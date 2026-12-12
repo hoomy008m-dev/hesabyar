@@ -106,6 +106,18 @@ function blocked(message){
   }catch(e){status.textContent=e.message||'بازیابی انجام نشد.'}
  };
 }
+async function askBackupPass(vaultPass){
+ while(true){
+  const p=prompt('برای فایل پشتیبان یک گذرواژه جداگانه و حداقل ۱۲ کاراکتری تعیین کن. این گذرواژه را جدا از گذرواژه مخزن نگه دار:');
+  if(p===null)throw Error('ساخت فایل پشتیبان لغو شد.');
+  if(p.length<12){alert('گذرواژه فایل پشتیبان باید حداقل ۱۲ نویسه داشته باشد.');continue}
+  if(p===vaultPass){alert('برای اینکه فایل پشتیبان راه بازیابی مستقل باشد، گذرواژه آن باید با گذرواژه مخزن متفاوت باشد.');continue}
+  const p2=prompt('گذرواژه فایل پشتیبان را دوباره وارد کن:');
+  if(p2===null)throw Error('ساخت فایل پشتیبان لغو شد.');
+  if(p!==p2){alert('دو گذرواژه فایل پشتیبان یکسان نیستند.');continue}
+  return p;
+ }
+}
 async function askPass(first){
  while(true){
   const p=prompt(first?'برای فعال‌سازی رمزگذاری اطلاعات، یک گذرواژه مستقل حداقل ۱۲ کاراکتری بساز. آن را در جای امن نگه دار؛ فراموشی آن یعنی از دست رفتن امکان بازیابی.':'گذرواژه مخزن رمزگذاری‌شده حساب‌یار را وارد کن:');
@@ -125,13 +137,14 @@ async function initialize(){
  }
  const plain=collectPlain();
  const pass=await askPass(true);
+ const backupPass=await askBackupPass(pass);
  const salt=rand(16);window.__hesabyarVaultSalt=b64(salt);
  const key=await derive(pass,salt,ITER);
  const env=await seal({app:'hesabyar',version:1,createdAt:new Date().toISOString(),storage:plain},key);
  const check=await openEnvelope(env,pass);
  if(JSON.stringify(check.storage)!==JSON.stringify(plain))throw Error('آزمون صحت رمزگذاری ناموفق بود؛ اطلاعات قبلی دست‌نخورده باقی ماند.');
- await makeBackup(plain,pass);
- if(!confirm('فایل پشتیبان رمزگذاری‌شده دانلود شد؟ تا وقتی فایل را در محل امنی نگه نداشته‌ای، تأیید نکن.'))throw Error('مهاجرت انجام نشد؛ اطلاعات قبلی حذف نشده‌اند.');
+ await makeBackup(plain,backupPass);
+ if(!confirm('فایل پشتیبان رمزگذاری‌شده دانلود شد؟ گذرواژه فایل پشتیبان با گذرواژه مخزن متفاوت است؛ هر دو را جداگانه و امن نگه دار. تا وقتی فایل را در محل امنی نگه نداشته‌ای، تأیید نکن.'))throw Error('مهاجرت انجام نشد؛ اطلاعات قبلی حذف نشده‌اند.');
  await vaultSet(env);
  const persisted=await vaultGet();
  const verify=await openEnvelope(persisted,pass);
