@@ -24,7 +24,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;fle
 </head>
 <body>
 <div class="wrap">
-<header class="top"><div><div class="brand">حساب<span>‌یار</span></div><div class="sub">مدیریت ساده و شخصی دخل‌وخرج</div></div><div class="pill">نسخه آفلاین</div></header>
+<header class="top"><div><div class="brand">حساب<span>‌یار</span></div><div class="sub">مدیریت ساده و شخصی دخل‌وخرج</div></div><button class="secondary" id="updateApp" type="button">↻ بررسی به‌روزرسانی</button></header>
 <section class="cards">
  <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
  <div class="card"><div class="k">مجموع هزینه</div><div class="v expense" id="expense">۰</div></div>
@@ -36,12 +36,16 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;fle
  <form id="txForm">
   <div class="field"><label for="type">نوع تراکنش</label><select id="type"><option value="expense">هزینه</option><option value="income">درآمد</option></select></div>
   <div class="field"><label for="amount">مبلغ (تومان)</label><input id="amount" type="number" min="1" inputmode="numeric" placeholder="مثلاً ۲۵۰۰۰۰" required></div>
-  <div class="field"><label for="category">دسته‌بندی</label><select id="category"><option>خوراک و خرید</option><option>قبض و خدمات</option><option>حمل‌ونقل</option><option>اجاره و مسکن</option><option>حقوق و درآمد</option><option>کافه و کسب‌وکار</option><option>تفریح</option><option>درمان</option><option>قسط و بدهی</option><option>سایر</option></select></div>
-  <div class="field"><label for="date">تاریخ</label><input id="date" type="date" required></div>
+  <div class="field"><label for="category">دسته‌بندی</label><select id="category"></select></div>
+  <div class="field"><label for="date">تاریخ شمسی</label><input id="date" type="text" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۲۱" maxlength="10" required></div>
   <div class="field full"><label for="note">شرح (اختیاری)</label><input id="note" maxlength="80" placeholder="مثلاً خرید روزانه"></div>
   <div class="field full"><button class="primary" type="submit">＋ ثبت تراکنش</button></div>
  </form>
  </div>
+</section>
+<section class="section">
+ <div class="heading"><h2>مدیریت دسته‌بندی‌ها</h2><span class="hint">قابل ویرایش</span></div>
+ <div class="panel"><div class="hint">دسته‌بندی‌های دلخواهت را اضافه یا حذف کن.</div><div class="actions"><button class="secondary" id="addCategory">＋ افزودن دسته‌بندی</button><button class="secondary" id="removeCategory">حذف دسته‌بندی</button></div><div id="categoryList" class="tx-meta" style="line-height:2;margin-top:10px"></div></div>
 </section>
 <section class="section">
  <div class="heading"><h2>تراکنش‌ها</h2><span class="hint" id="count">۰ مورد</span></div>
@@ -57,12 +61,22 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;fle
 <div class="foot">حساب‌یار · اطلاعات شما به سرور ارسال نمی‌شود و فقط در همین مرورگر نگهداری می‌شود.<br>برای استفاده شبیه اپ: در Safari گزینه Share و سپس Add to Home Screen را بزنید.</div>
 </div>
 <script>
-const KEY='hesabyar_transactions_v1';
+const KEY='hesabyar_transactions_v1', CATKEY='hesabyar_categories_v1';
+const DEFAULT_CATEGORIES=['خوراک و خرید','قبض و خدمات','حمل‌ونقل','اجاره و مسکن','حقوق و درآمد','کافه و کسب‌وکار','تفریح','درمان','قسط و بدهی','سایر'];
 let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch(e){items=[]}
+let categories=[];try{categories=JSON.parse(localStorage.getItem(CATKEY)||'null');if(!Array.isArray(categories)||!categories.length)categories=[...DEFAULT_CATEGORIES]}catch(e){categories=[...DEFAULT_CATEGORIES]}
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0));
-const isoToday=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-$('date').value=isoToday();
+const faDigits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const persianDateFmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
+function isoToJalali(iso){const [y,m,d]=iso.split('-').map(Number);const parts=persianDateFmt.formatToParts(new Date(y,m-1,d));const o={};parts.forEach(p=>{if(p.type!=='literal')o[p.type]=Number(p.value)});return String(o.year).padStart(4,'0')+'/'+String(o.month).padStart(2,'0')+'/'+String(o.day).padStart(2,'0')}
+function jalaliToIso(value){const a=faDigits(value).trim().replace(/[-.]/g,'/').split('/').map(Number);if(a.length!==3||!a.every(Number.isFinite))return null;const [jy,jm,jd]=a;if(jy<1300||jy>1500||jm<1||jm>12||jd<1||jd>31)return null;const target=[jy,jm,jd];const start=new Date(jy+621,0,1);for(let i=-5;i<380;i++){const dt=new Date(start);dt.setDate(dt.getDate()+i);const p={};persianDateFmt.formatToParts(dt).forEach(x=>{if(x.type!=='literal')p[x.type]=Number(x.value)});if(p.year===target[0]&&p.month===target[1]&&p.day===target[2])return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`}return null}
+function todayJalali(){return isoToJalali(new Date().toISOString().slice(0,10))}
+$('date').value=todayJalali();
+function renderCategories(){const sel=$('category'),old=sel.value;sel.innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');if(categories.includes(old))sel.value=old;$('categoryList').textContent=categories.join('  ·  ');localStorage.setItem(CATKEY,JSON.stringify(categories))}
+$('addCategory').onclick=()=>{const name=prompt('نام دسته‌بندی جدید:');if(!name||!name.trim())return;const clean=name.trim().slice(0,30);if(categories.includes(clean))return alert('این دسته‌بندی وجود دارد.');categories.push(clean);renderCategories()};
+$('removeCategory').onclick=()=>{const name=prompt('نام دقیق دسته‌بندی برای حذف را وارد کن:\n'+categories.join('، '));if(!name)return;if(items.some(x=>x.category===name.trim()))return alert('این دسته‌بندی در تراکنش‌های قبلی استفاده شده و برای حفظ سوابق قابل حذف نیست.');categories=categories.filter(x=>x!==name.trim());if(!categories.length)categories=[...DEFAULT_CATEGORIES];renderCategories()};
+renderCategories();
 function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
 function render(){
  let inc=items.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0), exp=items.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
@@ -70,11 +84,11 @@ function render(){
  let q=$('search').value.trim().toLowerCase(),f=$('filter').value;
  let rows=items.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  $('count').textContent=fmt(rows.length)+' مورد';
- $('list').innerHTML=rows.length?rows.map(x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(x.date)}</div><button class="smallbtn danger" onclick="removeTx(${x.id})">حذف</button></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`).join(''):'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
+ $('list').innerHTML=rows.length?rows.map(x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}</div><button class="smallbtn danger" onclick="removeTx(${x.id})">حذف</button></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`).join(''):'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 window.removeTx=id=>{if(confirm('این تراکنش حذف شود؟')){items=items.filter(x=>x.id!==id);save()}};
-$('txForm').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');items.push({id:Date.now(),type:$('type').value,amount,category:$('category').value,date:$('date').value,note:$('note').value.trim()});$('amount').value='';$('note').value='';save()});
+$('txForm').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');const iso=jalaliToIso($('date').value);if(!iso)return alert('تاریخ شمسی معتبر وارد کن؛ نمونه: ۱۴۰۵/۰۹/۲۱');items.push({id:Date.now(),type:$('type').value,amount,category:$('category').value,date:iso,note:$('note').value.trim()});$('amount').value='';$('note').value='';$('date').value=todayJalali();save()});
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify(items,null,2),'application/json');
@@ -82,6 +96,7 @@ $('csv').onclick=()=>{let lines=[['نوع','مبلغ تومان','دسته‌ب�
 $('restoreBtn').onclick=()=>$('restore').click();
 $('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(x=>x&&['income','expense'].includes(x.type)&&Number.isFinite(x.amount)))throw Error();if(confirm('نسخه پشتیبان جایگزین اطلاعات فعلی شود؟')){items=data;save();alert('بازیابی انجام شد.')}}catch(err){alert('فایل پشتیبان معتبر نیست.')}e.target.value=''};
 $('clear').onclick=()=>{if(confirm('همه تراکنش‌ها برای همیشه از این مرورگر حذف شوند؟')){items=[];save()}};
+$('updateApp').onclick=async()=>{const b=$('updateApp');b.disabled=true;b.textContent='در حال بررسی…';try{if(!('serviceWorker'in navigator)){alert('به‌روزرسانی خودکار در این مرورگر پشتیبانی نمی‌شود.');return}const reg=await navigator.serviceWorker.getRegistration('./');if(reg){await reg.update();if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});alert('نسخه جدید دریافت شد؛ برنامه دوباره بارگذاری می‌شود.');location.reload();return}alert('برنامه بررسی شد؛ در حال حاضر نسخه جدیدی موجود نیست.')}else{await navigator.serviceWorker.register('./sw.js');alert('بررسی به‌روزرسانی فعال شد. صفحه را دوباره باز کن.')}}catch(e){alert('بررسی به‌روزرسانی ناموفق بود. اتصال اینترنت را بررسی کن.')}finally{b.disabled=false;b.textContent='↻ بررسی به‌روزرسانی'}};
 render();
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));</script>
