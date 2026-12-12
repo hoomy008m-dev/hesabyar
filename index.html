@@ -492,7 +492,7 @@ function renderStatement(){
 $('statementAccount').addEventListener('change',renderStatement);
 $('statementMonth').addEventListener('input',renderStatement);
 
-$('recStart').value=todayJalali();$('recCategory').innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');$('recAccount').innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');render();renderReminders();renderAccounts();renderStatement();renderBudgets();renderReport();renderTransfers();renderDebts();renderLoans();renderAssets();renderGoals();processRecurring();renderRecurring();renderAccounting();
+$('recStart').value=todayJalali();$('recCategory').innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');$('recAccount').innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');render();renderReminders();renderAccounts();renderStatement();renderBudgets();renderReport();renderTransfers();renderDebts();renderLoans();renderAssets();renderGoals();processRecurring();renderRecurring();
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 const PINKEY='hesabyar_security_pin_v1', INTERNALBACKUPKEY='hesabyar_internal_backups_v1';
