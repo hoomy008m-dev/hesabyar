@@ -50,6 +50,10 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
 .drawer-backdrop.open{opacity:1;visibility:visible}
 .drawer{position:fixed;z-index:51;top:0;bottom:0;right:0;width:min(82vw,330px);padding:calc(22px + env(safe-area-inset-top)) 18px 24px;background:#111925;border-left:1px solid #344257;box-shadow:-20px 0 60px #0008;transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column;gap:8px}
 .drawer.open{transform:translateX(0)}
+/* Drawer scrolling fix: keep every menu item reachable on touch devices */
+.drawer{height:100vh;height:100dvh;max-height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;}
+.drawer-head,.nav-link,.drawer-foot{flex-shrink:0}
+.drawer-foot{margin-top:12px}
 .drawer-head{display:flex;justify-content:space-between;align-items:center;padding:8px 4px 20px;border-bottom:1px solid #2b3748;margin-bottom:8px}
 .drawer-head strong{font-size:21px}.drawer-head small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
 .drawer-close{background:#202b3b;color:#fff;padding:8px 12px}
