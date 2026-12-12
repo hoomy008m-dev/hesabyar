@@ -99,7 +99,7 @@ function blocked(message){
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
    const verify=await openEnvelope(vaultEnv,newPass);if(JSON.stringify(verify.storage)!==JSON.stringify(storage))throw Error('آزمون صحت بازیابی ناموفق بود.');
-   await vaultSet(vaultEnv);
+   await vaultSet(vaultEnv);const saved=await vaultGet(),savedCheck=await openEnvelope(saved,newPass);if(JSON.stringify(savedCheck.storage)!==JSON.stringify(storage))throw Error('بررسی ذخیره مخزن بازیابی‌شده ناموفق بود.');
    for(let i=native.length.get.call(raw)-1;i>=0;i--){const k=native.key.call(raw,i);if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}
    status.textContent='بازیابی موفق بود؛ برنامه دوباره بارگذاری می‌شود.';
    setTimeout(()=>location.reload(),500);
@@ -133,7 +133,7 @@ async function initialize(){
  if(!existing&&rawGet(VAULT_KEY)){existing=JSON.parse(rawGet(VAULT_KEY));await vaultSet(existing);rawRemove(VAULT_KEY)}
  if(existing){
   const env=existing;
-  while(true){try{const pass=await askPass(false),opened=await openEnvelope(env,pass);data=opened.storage;cryptoKey=opened.key;window.__hesabyarVaultSalt=env.salt;active=true;revision=savedRevision=0;patchStorage();sessionStorage.setItem(MARK,'1');return}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}} 
+  while(true){try{const pass=await askPass(false),opened=await openEnvelope(env,pass);data=opened.storage;cryptoKey=opened.key;window.__hesabyarVaultSalt=env.salt;const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}sessionStorage.setItem(MARK,'1');return}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}} 
  }
  const plain=collectPlain();
  const pass=await askPass(true);
