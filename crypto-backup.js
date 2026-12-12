@@ -23,6 +23,7 @@
   const p2=prompt('گذرواژه را دوباره وارد کن:');if(p2===null)return;if(p!==p2)throw Error('گذرواژه‌ها یکسان نیستند.');
   const salt=random(16),iv=random(12),iterations=310000,key=await derive(p,salt,iterations);
   const plain=enc.encode(JSON.stringify(currentBackup()));
+  if(plain.length>50*1024*1024)throw Error('حجم اطلاعات برای پشتیبان‌گیری بیش از ۵۰ مگابایت است.');
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,plain);
   const envelope={format:'hesabyar-encrypted-backup',version:2,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
   const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});
@@ -30,7 +31,7 @@
   alert('فایل پشتیبان رمزگذاری‌شده ساخته شد. گذرواژه را جداگانه و امن نگه دار؛ بدون آن بازیابی ممکن نیست.');
  }
  async function decryptFile(file){
-  if(file.size>50*1024*1024)throw Error('حجم فایل بیش از ۱۵ مگابایت است.');
+  if(file.size>50*1024*1024)throw Error('حجم فایل بیش از ۵۰ مگابایت است.');
   const env=JSON.parse(await file.text());
   if(!env||env.format!=='hesabyar-encrypted-backup'||![1,2].includes(env.version)||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('ساختار فایل رمزگذاری‌شده معتبر نیست.');
   if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات مشتق‌سازی کلید نامعتبر است.');
