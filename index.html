@@ -539,10 +539,11 @@ function journalBalances(){const map={};chartAccounts.forEach(a=>map[a.code]={ac
 function accountingEnsureAccount(sourceKey,name,type,rangeStart){
  let found=chartAccounts.find(a=>a.sourceKey===sourceKey);
  if(found){if(found.name!==name||found.type!==type){found.name=name;found.type=type}return found.code}
+ const preferred=chartAccounts.find(a=>String(a.code)===String(rangeStart)&&a.type===type&&!a.sourceKey);if(preferred){preferred.name=name;preferred.sourceKey=sourceKey;return preferred.code}
  const codeSet=new Set(chartAccounts.map(a=>String(a.code)));let code=rangeStart;while(codeSet.has(String(code)))code++;
  chartAccounts.push({code:String(code),name,type,sourceKey});return String(code)
 }
-function accountingCashCode(name){return accountingEnsureAccount('cash:'+name,'نقد و بانک · '+name,'asset',1010)}
+function accountingCashCode(name){const base=name==='نقدی'?1001:(/بانک/.test(name)?1002:1010);return accountingEnsureAccount('cash:'+name,'نقد و بانک · '+name,'asset',base)}
 function accountingCategoryCode(type,category){const income=type==='income';return accountingEnsureAccount('category:'+(income?'income':'expense')+':'+category,(income?'درآمد · ':'هزینه · ')+category,income?'revenue':'expense',income?4200:5200)}
 function accountingSystemCode(key,name,type,base){return accountingEnsureAccount(key,name,type,base)}
 function syncAccountingSources(){
