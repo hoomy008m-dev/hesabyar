@@ -169,6 +169,20 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
   </form>
  </div>
  <div class="panel" style="margin-top:14px">
+  <div class="heading"><h2>صورت‌های مالی</h2><span class="hint">مبتنی بر دفتر کل</span></div>
+  <div class="report-filter-grid">
+   <div class="field"><label for="fsFrom">از تاریخ شمسی</label><input id="fsFrom" maxlength="10" inputmode="numeric"></div>
+   <div class="field"><label for="fsTo">تا تاریخ شمسی</label><input id="fsTo" maxlength="10" inputmode="numeric"></div>
+   <div class="field full"><label for="fsAsOf">ترازنامه تا تاریخ شمسی</label><input id="fsAsOf" maxlength="10" inputmode="numeric"></div>
+  </div>
+  <div class="actions"><button class="primary" id="fsRefresh" type="button">به‌روزرسانی گزارش‌ها</button><button class="secondary" id="fsCloseYear" type="button">بستن سال مالی</button><button class="secondary danger" id="fsReopenYear" type="button">بازگشایی سال مالی</button></div>
+  <div id="fsCloseStatus" class="hint" style="line-height:1.9;margin-top:10px"></div>
+  <div class="heading" style="margin-top:20px"><h2>صورت سود و زیان</h2><span class="hint">بازه انتخاب‌شده</span></div>
+  <div id="fsProfitLoss"></div>
+  <div class="heading" style="margin-top:20px"><h2>ترازنامه</h2><span class="hint">مانده تا تاریخ انتخاب‌شده</span></div>
+  <div id="fsBalanceSheet"></div>
+ </div>
+ <div class="panel" style="margin-top:14px">
   <div class="heading"><h2>دفتر کل و معین</h2></div>
   <div class="field"><label for="ledgerAccount">انتخاب حساب</label><select id="ledgerAccount"></select></div>
   <div id="ledgerSummary" class="metric-grid" style="margin-top:12px"></div><div id="ledgerRows"></div>
@@ -185,7 +199,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
   <div class="heading"><h2>اسناد ثبت‌شده</h2><span class="hint" id="journalCount"></span></div>
   <div id="journalList"></div>
  </div>
- <div class="hint" style="margin-top:12px;line-height:1.9">توجه: دفتر کل و تراز آزمایشی این نسخه از اسناد دوبل ثبت‌شده در همین بخش محاسبه می‌شوند. تراکنش‌ها و سوابق قدیمی هنوز به‌صورت خودکار به سند حسابداری تبدیل نشده‌اند و گزارش‌های فعلی را تغییر نمی‌دهند.</div>
+ <div class="hint" style="margin-top:12px;line-height:1.9">توجه: اسناد دوبل شامل تراکنش‌ها، انتقال‌ها، بدهکار و بستانکار، وام‌ها، دارایی‌ها و بدهی‌های ثبت‌شده هستند. صورت‌های مالی این بخش فقط بر مبنای همین اسناد محاسبه می‌شوند؛ مواردی که هنوز سند ندارند در گزارش حسابداری دوبل منعکس نمی‌شوند.</div>
 </section>
 <section class="section menu-page" id="backupSection">
  <div class="heading"><h2>پشتیبان‌گیری و خروجی</h2></div>
@@ -591,12 +605,108 @@ function syncAccountingSources(){
  });
  (assets||[]).forEach(a=>{const n=Math.round(Number(a.value)||0);if(n>0)add('asset:'+a.id,todayIso(),'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:n},{accountCode:equity,credit:n}])});
  (liabilities||[]).forEach(l=>{const n=Math.round(Number(l.value)||0);if(n>0)add('liability:'+l.id,todayIso(),'ثبت بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:n},{accountCode:longLiability,credit:n}])});
- const manual=journalEntries.filter(v=>!v.sourceKey),next=[...manual,...generated];
+ const manual=journalEntries.filter(v=>!v.sourceKey||String(v.sourceKey).startsWith('closing:')),next=[...manual,...generated];
  if(JSON.stringify(next)!==JSON.stringify(journalEntries)){journalEntries=next;localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries))}
  if(JSON.stringify(chartAccounts)!==localStorage.getItem(CHARTKEY))localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));
 }
 
+
+function fsYearRange(year){
+ const from=jalaliToIso(String(year)+'/01/01');
+ const to=jalaliToIso(String(year)+'/12/30')||jalaliToIso(String(year)+'/12/29');
+ return from&&to?{from,to}:null;
+}
+function fsAccountMovements(from,to,includeClosing){
+ const map={};
+ journalEntries.filter(v=>v.date>=from&&v.date<=to&&(includeClosing||!String(v.sourceKey||'').startsWith('closing:'))).forEach(v=>(v.lines||[]).forEach(l=>{
+  const a=chartAccounts.find(x=>x.code===l.accountCode);if(!a)return;
+  if(!map[a.code])map[a.code]={account:a,debit:0,credit:0};
+  map[a.code].debit+=Number(l.debit||0);map[a.code].credit+=Number(l.credit||0);
+ }));
+ return Object.values(map);
+}
+function fsClosingData(year){
+ const range=fsYearRange(year);if(!range)return null;
+ const movements=fsAccountMovements(range.from,range.to,false),lines=[];
+ let revenue=0,expense=0;
+ movements.forEach(x=>{
+  const net=x.debit-x.credit;
+  if(x.account.type==='revenue'){
+   revenue-=net;
+   if(net>0)lines.push({accountCode:x.account.code,debit:Math.round(net),credit:0});
+   else if(net<0)lines.push({accountCode:x.account.code,debit:0,credit:Math.round(-net)});
+  }else if(x.account.type==='expense'){
+   expense+=net;
+   if(net>0)lines.push({accountCode:x.account.code,debit:0,credit:Math.round(net)});
+   else if(net<0)lines.push({accountCode:x.account.code,debit:Math.round(-net),credit:0});
+  }
+ });
+ const profit=Math.round(revenue-expense);
+ const retained=accountingEnsureAccount('system:retained-earnings','سود و زیان انباشته','equity',3101);
+ if(profit>0)lines.push({accountCode:retained,debit:0,credit:profit});
+ else if(profit<0)lines.push({accountCode:retained,debit:-profit,credit:0});
+ const debit=lines.reduce((s,l)=>s+l.debit,0),credit=lines.reduce((s,l)=>s+l.credit,0);
+ return {range,lines,revenue:Math.round(revenue),expense:Math.round(expense),profit,debit,credit};
+}
+function fsExistingClose(year){return journalEntries.find(v=>v.sourceKey==='closing:'+year)||null}
+function fsCloseIsConsistent(year){
+ const existing=fsExistingClose(year);if(!existing)return false;
+ const expected=fsClosingData(year);if(!expected||expected.debit!==expected.credit)return false;
+ const norm=arr=>arr.map(x=>[String(x.accountCode),Number(x.debit||0),Number(x.credit||0)]).sort((a,b)=>a[0].localeCompare(b[0]));
+ return JSON.stringify(norm(existing.lines||[]))===JSON.stringify(norm(expected.lines));
+}
+function fsRender(){
+ const from=jalaliToIso($('fsFrom').value),to=jalaliToIso($('fsTo').value),asOf=jalaliToIso($('fsAsOf').value);
+ if(!from||!to||from>to||!asOf){$('fsProfitLoss').innerHTML='<div class="empty">تاریخ‌ها را به‌درستی وارد کن.</div>';$('fsBalanceSheet').innerHTML='';$('fsCloseStatus').textContent='';return}
+ const movement=fsAccountMovements(from,to,false);
+ const rev=movement.filter(x=>x.account.type==='revenue'),exp=movement.filter(x=>x.account.type==='expense');
+ const revenue=Math.round(rev.reduce((s,x)=>s+x.credit-x.debit,0)),expense=Math.round(exp.reduce((s,x)=>s+x.debit-x.credit,0)),profit=revenue-expense;
+ const rows=(arr,kind)=>arr.filter(x=>x.debit!==x.credit).map(x=>{
+  const n=kind==='revenue'?x.credit-x.debit:x.debit-x.credit;
+  return '<div class="tx"><div><div class="tx-title">'+esc(x.account.code+' · '+x.account.name)+'</div><div class="tx-meta">'+(kind==='revenue'?'درآمد':'هزینه')+'</div></div><div class="tx-right"><b>'+fmt(n)+' تومان</b></div></div>';
+ }).join('');
+ $('fsProfitLoss').innerHTML='<div class="metric-grid"><div class="metric"><small>جمع درآمد</small><strong class="income">'+fmt(revenue)+'</strong></div><div class="metric"><small>جمع هزینه</small><strong class="expense">'+fmt(expense)+'</strong></div><div class="metric"><small>'+(profit>=0?'سود خالص':'زیان خالص')+'</small><strong class="'+(profit>=0?'income':'expense')+'">'+fmt(Math.abs(profit))+'</strong></div></div><div style="margin-top:12px"><div class="tx-title">جزئیات درآمد</div>'+(rows(rev,'revenue')||'<div class="empty">درآمدی در این بازه ثبت نشده است.</div>')+'<div class="tx-title" style="margin-top:16px">جزئیات هزینه</div>'+(rows(exp,'expense')||'<div class="empty">هزینه‌ای در این بازه ثبت نشده است.</div>')+'</div>';
+ const all=fsAccountMovements('0000-01-01',asOf,true);
+ const totals={asset:0,liability:0,equity:0},detail={asset:[],liability:[],equity:[]};
+ all.forEach(x=>{
+  const type=x.account.type;if(!Object.prototype.hasOwnProperty.call(totals,type))return;
+  const bal=type==='asset'?x.debit-x.credit:x.credit-x.debit;
+  if(Math.abs(bal)<0.5)return;totals[type]+=bal;detail[type].push({account:x.account,balance:Math.round(bal)});
+ });
+ const lastClose=journalEntries.filter(v=>String(v.sourceKey||'').startsWith('closing:')&&v.date<=asOf).sort((a,b)=>b.date.localeCompare(a.date))[0];
+ const pnlFrom=lastClose?lastClose.date:'0000-01-01';
+ const current=fsAccountMovements(pnlFrom,asOf,false).filter(x=>x.account.type==='revenue'||x.account.type==='expense');
+ const currentIncome=Math.round(current.reduce((s,x)=>s+(x.account.type==='revenue'?x.credit-x.debit:x.debit-x.credit),0));
+ const equity=Math.round(totals.equity+currentIncome),assets=Math.round(totals.asset),liabilities=Math.round(totals.liability),difference=assets-liabilities-equity;
+ const section=(key,title)=>'<div class="tx-title" style="margin-top:12px">'+title+'</div>'+(detail[key].map(x=>'<div class="tx"><div class="tx-title">'+esc(x.account.code+' · '+x.account.name)+'</div><div class="tx-right"><b>'+fmt(Math.abs(x.balance))+'</b><div class="tx-meta">'+(x.balance<0?'مانده منفی':'مانده')+'</div></div></div>').join('')||'<div class="hint">بدون مانده</div>');
+ $('fsBalanceSheet').innerHTML='<div class="metric-grid"><div class="metric"><small>جمع دارایی‌ها</small><strong>'+fmt(assets)+'</strong></div><div class="metric"><small>جمع بدهی‌ها</small><strong>'+fmt(liabilities)+'</strong></div><div class="metric"><small>حقوق مالکانه با سود دوره</small><strong>'+fmt(equity)+'</strong></div><div class="metric"><small>سود/زیان پس از آخرین بستن</small><strong class="'+(currentIncome>=0?'income':'expense')+'">'+fmt(currentIncome)+'</strong></div></div>'+section('asset','دارایی‌ها')+section('liability','بدهی‌ها')+section('equity','حقوق مالکانه')+'<div class="metric" style="margin-top:12px"><small>کنترل معادله حسابداری: دارایی − بدهی − حقوق مالکانه</small><strong class="'+(difference===0?'income':'expense')+'">'+fmt(difference)+'</strong><small>'+(difference===0?'تراز است.':'اختلاف وجود دارد؛ اسناد و مانده‌های افتتاحیه را بررسی کن.')+'</small></div>';
+ const jYear=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),range=fsYearRange(jYear),isFull=range&&from===range.from&&to===range.to,close=fsExistingClose(jYear);
+ const future=range&&range.to>todayIso(),consistent=close&&fsCloseIsConsistent(jYear);
+ $('fsCloseYear').disabled=!(isFull&&!future&&!close);
+ $('fsReopenYear').disabled=!close;
+ $('fsCloseStatus').textContent=close?(consistent?'سال مالی '+jYear+' بسته شده و سند اختتامیه با گردش فعلی حساب‌ها مطابقت دارد.':'هشدار: گردش حساب‌های این سال پس از بستن تغییر کرده است. گزارش را بررسی کن یا سال را بازگشایی و دوباره ببند.'):(isFull?(future?'سال مالی انتخاب‌شده هنوز به پایان نرسیده است.':'سال مالی کامل انتخاب شده و امکان بستن آن وجود دارد.'):'برای بستن سال، بازه گزارش را دقیقاً از ۱ فروردین تا آخر اسفند یک سال تنظیم کن.');
+}
+function fsCloseYear(){
+ const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),range=fsYearRange(year);
+ if(!range||jalaliToIso($('fsFrom').value)!==range.from||jalaliToIso($('fsTo').value)!==range.to)return alert('برای بستن سال، بازه را از ۱ فروردین تا آخر اسفند همان سال انتخاب کن.');
+ if(range.to>todayIso())return alert('سال مالی هنوز به پایان نرسیده است.');
+ if(fsExistingClose(year))return alert('برای این سال سند بستن قبلاً ثبت شده است.');
+ const data=fsClosingData(year);if(!data||data.debit!==data.credit)return alert('سند اختتامیه متوازن نیست؛ عملیات متوقف شد.');
+ if(!data.lines.length)return alert('در این سال گردش درآمد یا هزینه‌ای برای بستن وجود ندارد.');
+ const message='سال مالی '+year+' بسته شود؟\nجمع درآمد: '+fmt(data.revenue)+'\nجمع هزینه: '+fmt(data.expense)+'\n'+(data.profit>=0?'سود خالص: ':'زیان خالص: ')+fmt(Math.abs(data.profit))+' تومان\n\nاین عملیات یک سند اختتامیه متوازن ثبت می‌کند.';
+ if(!confirm(message))return;
+ let id=Date.now();while(journalEntries.some(v=>Number(v.id)===id))id++;
+ journalEntries.push({id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines});
+ localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries));renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
+}
+function fsReopenYear(){
+ const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),v=fsExistingClose(year);if(!v)return alert('برای این سال سند اختتامیه‌ای پیدا نشد.');
+ if(!confirm('سند اختتامیه سال '+year+' حذف و سال بازگشایی شود؟ این کار فقط سند بستن را حذف می‌کند و اسناد اصلی را تغییر نمی‌دهد.'))return;
+ journalEntries=journalEntries.filter(x=>x!==v);localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries));renderAccounting();alert('سال مالی بازگشایی شد.');
+}
+
 function renderAccounting(){syncAccountingSources();if(!$('journalLines'))return;const old=$('ledgerAccount').value;$('ledgerAccount').innerHTML='<option value="">همه حساب‌ها</option>'+journalAccountOptions(old);if(chartAccounts.some(a=>a.code===old))$('ledgerAccount').value=old;
+fsRender();
 $('chartOfAccounts').innerHTML=chartAccounts.map(a=>'<div class="tx"><div><div class="tx-title">'+esc(a.code)+' · '+esc(a.name)+'</div><div class="tx-meta">'+ACCOUNT_TYPE_LABEL[a.type]+'</div></div><span class="hint">کدینگ</span></div>').join('');
 const all=journalEntries.reduce((s,v)=>s+v.lines.reduce((n,l)=>n+Number(l.debit||0),0),0);$('journalKpis').innerHTML='<div class="metric"><small>تعداد اسناد</small><strong>'+fmt(journalEntries.length)+'</strong></div><div class="metric"><small>گردش بدهکار</small><strong>'+fmt(all)+'</strong></div><div class="metric"><small>حساب‌های تعریف‌شده</small><strong>'+fmt(chartAccounts.length)+'</strong></div>';
 const balances=journalBalances(),tb=balances.filter(x=>x.debit!==x.credit).map(x=>{const net=x.debit-x.credit;return '<div class="tx"><div><div class="tx-title">'+esc(x.account.code+' · '+x.account.name)+'</div><div class="tx-meta">'+ACCOUNT_TYPE_LABEL[x.account.type]+'</div></div><div class="tx-right"><div class="amount">'+(net>0?'بدهکار':'بستانکار')+'</div><b>'+fmt(Math.abs(net))+'</b></div></div>'}).join(''),td=balances.reduce((s,x)=>s+Math.max(0,x.debit-x.credit),0),tc=balances.reduce((s,x)=>s+Math.max(0,x.credit-x.debit),0);
@@ -607,6 +717,12 @@ const sorted=[...journalEntries].sort((a,b)=>b.date.localeCompare(a.date)||b.id-
 document.querySelectorAll('[data-journal-view]').forEach(b=>b.onclick=()=>{const v=journalEntries.find(x=>x.id===Number(b.dataset.journalView));if(v)alert(v.description+'\n'+isoToJalali(v.date)+'\n'+v.lines.map(l=>{const a=chartAccounts.find(x=>x.code===l.accountCode);return (a?a.name:l.accountCode)+' | بدهکار: '+fmt(l.debit)+' | بستانکار: '+fmt(l.credit)}).join('\n'))});
 document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{const id=Number(b.dataset.journalDelete),target=journalEntries.find(x=>x.id===id);if(!target||target.sourceKey)return;if(!confirm('این سند حسابداری حذف شود؟'))return;journalEntries=journalEntries.filter(x=>x.id!==id);localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries));renderAccounting()});
 }
+$('fsRefresh').onclick=fsRender;
+$('fsCloseYear').onclick=fsCloseYear;
+$('fsReopenYear').onclick=fsReopenYear;
+$('fsFrom').value=String(Number(todayJalali().split('/')[0]))+'/01/01';
+$('fsTo').value=todayJalali();
+$('fsAsOf').value=todayJalali();
 $('addJournalLine').onclick=()=>addJournalLine();
 $('ledgerAccount').addEventListener('change',renderAccounting);
 $('addLedgerAccount').onclick=()=>{const code=prompt('کد حساب (۳ تا ۸ رقم):');if(code===null)return;const c=faDigits(code).trim();if(!/^\d{3,8}$/.test(c)||chartAccounts.some(a=>a.code===c))return alert('کد حساب نامعتبر یا تکراری است.');const name=prompt('عنوان حساب:');if(name===null)return;const n=name.trim();if(!n||chartAccounts.some(a=>a.name===n))return alert('عنوان خالی یا تکراری است.');const type=prompt('ماهیت حساب را وارد کن: دارایی، بدهی، حقوق مالکانه، درآمد یا هزینه','دارایی');if(type===null)return;const types={'دارایی':'asset','بدهی':'liability','حقوق مالکانه':'equity','درآمد':'revenue','هزینه':'expense'},t=types[type.trim()];if(!t)return alert('ماهیت حساب معتبر نیست.');chartAccounts.push({code:c,name:n,type:t});localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));renderAccounting()};
