@@ -1,5 +1,5 @@
 if(window.top!==window.self){try{window.top.location=window.location.href}catch(e){document.documentElement.hidden=true}}
-if ("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(()=>{}));
+if ("serviceWorker" in navigator) { const registerHesabyarSW=()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(()=>{}); if(document.readyState==="complete")registerHesabyarSW();else addEventListener("load",registerHesabyarSW,{once:true}); }
 const PINKEY='hesabyar_security_pin_v1', INTERNALBACKUPKEY='hesabyar_internal_backups_v1';
 let idleLockTimer=null;
 const NETWORTH_HISTORY_KEY='hesabyar_networth_history_v1';
