@@ -93,7 +93,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
- <div class="drawer-foot">حساب‌یار · نسخه شخصی<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
+ <div class="drawer-foot">حساب‌یار · نسخه نهایی ۵۳<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
 <section class="cards" id="dashboard">
  <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
@@ -405,7 +405,7 @@ if(records.some(r=>items.some(x=>x.type===r.type&&x.amount===r.amount&&x.categor
 items.push(...records);$('amount').value='';$('note').value='';$('date').value=todayJalali();if($('splitToggle').checked){$('splitRows').innerHTML='';addSplitRow();addSplitRow();$('amount').value=''}save()});
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify({app:'hesabyar',version:11,createdAt:new Date().toISOString(),transactions:items,categories,reminders,accounts,budgets,openingBalances,openingDates,transfers,debts,loans,assets,liabilities,checks,goals,recurring,chartAccounts,journalEntries},null,2),'application/json');
+$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify({app:'hesabyar',version:12,createdAt:new Date().toISOString(),transactions:items,categories,reminders,accounts,budgets,openingBalances,openingDates,transfers,debts,loans,assets,liabilities,checks,goals,recurring,chartAccounts,journalEntries},null,2),'application/json');
 $('csv').onclick=()=>{const lines=[['بخش','نوع / عنوان','مبلغ یا اصل (تومان)','مانده (تومان)','تاریخ','حساب','وضعیت','شرح']];
 items.forEach(x=>lines.push(['تراکنش',x.type==='income'?'درآمد':'هزینه',x.amount,'',x.date,x.account||'نقدی','ثبت‌شده',(x.category||'')+' · '+(x.note||'')]));
 transfers.forEach(x=>lines.push(['انتقال وجه','انتقال بین حساب‌ها',x.amount,'',x.date,x.from+' ← '+x.to,'ثبت‌شده',x.note||'']));
