@@ -1,0 +1,60 @@
+/* Hesabyar encrypted portable backups: PBKDF2 + AES-256-GCM. */
+(()=> {
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const enc=new TextEncoder(),dec=new TextDecoder();
+ const b64=a=>btoa(String.fromCharCode(...a));
+ const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const random=n=>crypto.getRandomValues(new Uint8Array(n));
+ async function derive(pass,salt,iterations){
+  const material=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ }
+ function currentBackup(){
+  const keys=['hesabyar_transactions_v1','hesabyar_categories_v1','hesabyar_reminders_v1','hesabyar_accounts_v1','hesabyar_budgets_v1','hesabyar_opening_balances_v1','hesabyar_opening_dates_v1','hesabyar_transfers_v1','hesabyar_debts_v1','hesabyar_loans_v1','hesabyar_assets_v1','hesabyar_liabilities_v1','hesabyar_checks_v1','hesabyar_goals_v1','hesabyar_recurring_v1','hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1','hesabyar_report_presets_v1','hesabyar_networth_history_v1'];
+  const data={app:'hesabyar',version:13,createdAt:new Date().toISOString()};
+  for(const k of keys){const v=localStorage.getItem(k);if(v!==null){try{data[k]=JSON.parse(v)}catch{throw Error('داده ذخیره‌شده '+k+' قابل خواندن نیست.')}}}
+  return data;
+ }
+ async function exportEncrypted(){
+  if(!crypto.subtle)throw Error('مرورگر از Web Crypto پشتیبانی نمی‌کند؛ برنامه را از HTTPS باز کن.');
+  const p=prompt('گذرواژه پشتیبان رمزگذاری‌شده را وارد کن (حداقل ۱۲ نویسه؛ بهتر است عبارت طولانی و غیرقابل‌حدس باشد):');
+  if(p===null)return;
+  if(p.length<12)throw Error('گذرواژه باید حداقل ۱۲ نویسه داشته باشد.');
+  const p2=prompt('گذرواژه را دوباره وارد کن:');if(p2===null)return;if(p!==p2)throw Error('گذرواژه‌ها یکسان نیستند.');
+  const salt=random(16),iv=random(12),iterations=310000,key=await derive(p,salt,iterations);
+  const plain=enc.encode(JSON.stringify(currentBackup()));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128},key,plain);
+  const envelope={format:'hesabyar-encrypted-backup',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
+  const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-encrypted-backup.hesabyar';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  alert('فایل پشتیبان رمزگذاری‌شده ساخته شد. گذرواژه را جداگانه و امن نگه دار؛ بدون آن بازیابی ممکن نیست.');
+ }
+ async function decryptFile(file){
+  if(file.size>15*1024*1024)throw Error('حجم فایل بیش از ۱۵ مگابایت است.');
+  const env=JSON.parse(await file.text());
+  if(!env||env.format!=='hesabyar-encrypted-backup'||env.version!==1||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('ساختار فایل رمزگذاری‌شده معتبر نیست.');
+  if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات مشتق‌سازی کلید نامعتبر است.');
+  const pass=prompt('گذرواژه‌ای را که هنگام ساخت این فایل تعیین کردی وارد کن:');if(pass===null)return null;
+  const key=await derive(pass,unb64(env.salt),env.iterations);
+  let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv),tagLength:128},key,unb64(env.ciphertext))}catch{throw Error('گذرواژه اشتباه است یا فایل دستکاری/خراب شده است.')}
+  const data=JSON.parse(dec.decode(bytes));
+  if(!data||data.app!=='hesabyar'||!Array.isArray(data.hesabyar_transactions_v1))throw Error('محتوای پشتیبان پس از رمزگشایی معتبر نیست.');
+  return data;
+ }
+ function triggerExistingRestore(data){
+  const plain={app:'hesabyar',version:13,createdAt:data.createdAt};
+  const map={transactions:'hesabyar_transactions_v1',categories:'hesabyar_categories_v1',reminders:'hesabyar_reminders_v1',accounts:'hesabyar_accounts_v1',budgets:'hesabyar_budgets_v1',openingBalances:'hesabyar_opening_balances_v1',openingDates:'hesabyar_opening_dates_v1',transfers:'hesabyar_transfers_v1',debts:'hesabyar_debts_v1',loans:'hesabyar_loans_v1',assets:'hesabyar_assets_v1',liabilities:'hesabyar_liabilities_v1',checks:'hesabyar_checks_v1',goals:'hesabyar_goals_v1',recurring:'hesabyar_recurring_v1',chartAccounts:'hesabyar_chart_accounts_v1',journalEntries:'hesabyar_journal_entries_v1'};
+  for(const [field,key] of Object.entries(map))if(data[key]!==undefined)plain[field]=data[key];
+  const file=new File([JSON.stringify(plain)],'hesabyar-decrypted-restore.json',{type:'application/json'});
+  const input=$('restore');
+  try{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));}
+  catch{const blob=new Blob([JSON.stringify(plain,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-decrypted-restore.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);alert('این مرورگر اجازه انتقال امن فایل به فرم بازیابی را نداد. فایل JSON رمزگشایی‌شده دانلود شد؛ آن را با گزینه «بازیابی پشتیبان» وارد کن و پس از بازیابی، فایل موقت را امن حذف کن.');}
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  const btn=$('encryptedBackupBtn'),restoreBtn=$('encryptedRestoreBtn'),file=$('encryptedRestoreFile');
+  if(btn)btn.addEventListener('click',()=>exportEncrypted().catch(e=>alert(e.message||'ساخت فایل ناموفق بود.')));
+  if(restoreBtn&&file)restoreBtn.addEventListener('click',()=>file.click());
+  if(file)file.addEventListener('change',async()=>{try{if(!file.files[0])return;const data=await decryptFile(file.files[0]);if(data)triggerExistingRestore(data)}catch(e){alert(e.message||'رمزگشایی فایل ناموفق بود.')}finally{file.value=''}});
+ });
+})();
