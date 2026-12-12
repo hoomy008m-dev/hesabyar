@@ -211,7 +211,7 @@ if(records.some(r=>items.some(x=>x.type===r.type&&x.amount===r.amount&&x.categor
 items.push(...records);$('amount').value='';$('note').value='';$('date').value=todayJalali();if($('splitToggle').checked){$('splitRows').innerHTML='';addSplitRow();addSplitRow();$('amount').value=''}save()});
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify({app:'hesabyar',version:12,createdAt:new Date().toISOString(),transactions:items,categories,reminders,accounts,budgets,openingBalances,openingDates,transfers,debts,loans,assets,liabilities,checks,goals,recurring,chartAccounts,journalEntries},null,2),'application/json');
+$('backup').onclick=()=>{const secure=$('encryptedBackupBtn');if(secure)secure.click();else alert('پشتیبان رمزگذاری‌شده در دسترس نیست. اطلاعات را در فایل متنی ذخیره نکن.');};
 $('csv').onclick=()=>{const lines=[['بخش','نوع / عنوان','مبلغ یا اصل (تومان)','مانده (تومان)','تاریخ','حساب','وضعیت','شرح']];
 items.forEach(x=>lines.push(['تراکنش',x.type==='income'?'درآمد':'هزینه',x.amount,'',x.date,x.account||'نقدی','ثبت‌شده',(x.category||'')+' · '+(x.note||'')]));
 transfers.forEach(x=>lines.push(['انتقال وجه','انتقال بین حساب‌ها',x.amount,'',x.date,x.from+' ← '+x.to,'ثبت‌شده',x.note||'']));
