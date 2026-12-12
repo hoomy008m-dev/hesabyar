@@ -93,7 +93,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
- <div class="drawer-foot">حساب‌یار · نسخه نهایی ۶۱<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
+ <div class="drawer-foot">حساب‌یار · نسخه نهایی ۶۲<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
 <section class="cards" id="dashboard">
  <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
@@ -753,6 +753,29 @@ function fsClosingData(year){
  return {range,lines,revenue:Math.round(revenue),expense:Math.round(expense),profit,debit,credit};
 }
 function fsExistingClose(year){return journalEntries.find(v=>v.sourceKey==='closing:'+year)||null}
+function fsPriorYearIssues(year){
+ const range=fsYearRange(year);if(!range)return [];
+ const years={};
+ journalEntries.forEach(v=>{
+  if(!v.date||v.date>=range.from)return;
+  const jy=Number(faDigits(String(isoToJalali(v.date)||'')).split(/[\\/. -]/)[0]);
+  if(!jy||jy>=year)return;
+  (v.lines||[]).forEach(l=>{
+   const a=chartAccounts.find(x=>x.code===l.accountCode);
+   if(!a||(a.type!=='revenue'&&a.type!=='expense'))return;
+   if(!years[jy])years[jy]={};
+   if(!years[jy][a.code])years[jy][a.code]={debit:0,credit:0};
+   years[jy][a.code].debit+=Number(l.debit||0);
+   years[jy][a.code].credit+=Number(l.credit||0);
+  });
+ });
+ return Object.keys(years).map(Number).sort((a,b)=>a-b).filter(y=>{
+  const hasOpenBalance=Object.values(years[y]).some(x=>Math.abs(x.debit-x.credit)>=0.5);
+  if(!hasOpenBalance)return false;
+  const close=fsExistingClose(y);
+  return !close||!fsCloseIsConsistent(y);
+ });
+}
 function fsCloseIsConsistent(year){
  const existing=fsExistingClose(year);if(!existing)return false;
  const expected=fsClosingData(year);if(!expected||expected.debit!==expected.credit)return false;
@@ -786,16 +809,19 @@ function fsRender(){
  const section=(key,title)=>'<div class="tx-title" style="margin-top:12px">'+title+'</div>'+(detail[key].map(x=>'<div class="tx"><div class="tx-title">'+esc(x.account.code+' · '+x.account.name)+'</div><div class="tx-right"><b>'+fmt(Math.abs(x.balance))+'</b><div class="tx-meta">'+(x.balance<0?'مانده منفی':'مانده')+'</div></div></div>').join('')||'<div class="hint">بدون مانده</div>');
  $('fsBalanceSheet').innerHTML='<div class="metric-grid"><div class="metric"><small>جمع دارایی‌ها</small><strong>'+fmt(assets)+'</strong></div><div class="metric"><small>جمع بدهی‌ها</small><strong>'+fmt(liabilities)+'</strong></div><div class="metric"><small>حقوق مالکانه با سود دوره</small><strong>'+fmt(equity)+'</strong></div><div class="metric"><small>سود/زیان پس از آخرین بستن</small><strong class="'+(currentIncome>=0?'income':'expense')+'">'+fmt(currentIncome)+'</strong></div></div>'+section('asset','دارایی‌ها')+section('liability','بدهی‌ها')+section('equity','حقوق مالکانه')+'<div class="metric" style="margin-top:12px"><small>کنترل معادله حسابداری: دارایی − بدهی − حقوق مالکانه</small><strong class="'+(difference===0?'income':'expense')+'">'+fmt(difference)+'</strong><small>'+(difference===0?'تراز است.':'اختلاف وجود دارد؛ اسناد و مانده‌های افتتاحیه را بررسی کن.')+'</small></div>';
  const jYear=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),range=fsYearRange(jYear),isFull=range&&from===range.from&&to===range.to,close=fsExistingClose(jYear);
- const future=range&&range.to>todayIso(),consistent=close&&fsCloseIsConsistent(jYear);
- $('fsCloseYear').disabled=!(isFull&&!future&&!close);
+ const future=range&&range.to>todayIso(),consistent=close&&fsCloseIsConsistent(jYear),priorIssues=fsPriorYearIssues(jYear);
+ $('fsCloseYear').disabled=!(isFull&&!future&&!close&&!priorIssues.length);
  $('fsReopenYear').disabled=!close;
- $('fsCloseStatus').textContent=close?(consistent?'سال مالی '+jYear+' بسته شده و سند اختتامیه با گردش فعلی حساب‌ها مطابقت دارد.':'هشدار: گردش حساب‌های این سال پس از بستن تغییر کرده است. گزارش را بررسی کن یا سال را بازگشایی و دوباره ببند.'):(isFull?(future?'سال مالی انتخاب‌شده هنوز به پایان نرسیده است.':'سال مالی کامل انتخاب شده و امکان بستن آن وجود دارد.'):'برای بستن سال، بازه گزارش را دقیقاً از ۱ فروردین تا آخر اسفند یک سال تنظیم کن.');
+ let closeStatus=close?(consistent?'سال مالی '+jYear+' بسته شده و سند اختتامیه با گردش فعلی حساب‌ها مطابقت دارد.':'هشدار: گردش حساب‌های این سال پس از بستن تغییر کرده است. گزارش را بررسی کن یا سال را بازگشایی و دوباره ببند.'):(isFull?(future?'سال مالی انتخاب‌شده هنوز به پایان نرسیده است.':(priorIssues.length?'ابتدا سال‌های مالی قبل را ببند یا اصلاح کن.':'سال مالی کامل انتخاب شده و امکان بستن آن وجود دارد.')):'برای بستن سال، بازه گزارش را دقیقاً از ۱ فروردین تا آخر اسفند یک سال تنظیم کن.');
+ if(priorIssues.length)closeStatus+=' سال‌های نیازمند رسیدگی: '+priorIssues.join('، ')+'.';
+ $('fsCloseStatus').textContent=closeStatus;
 }
 function fsCloseYear(){
  const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),range=fsYearRange(year);
  if(!range||jalaliToIso($('fsFrom').value)!==range.from||jalaliToIso($('fsTo').value)!==range.to)return alert('برای بستن سال، بازه را از ۱ فروردین تا آخر اسفند همان سال انتخاب کن.');
  if(range.to>todayIso())return alert('سال مالی هنوز به پایان نرسیده است.');
  if(fsExistingClose(year))return alert('برای این سال سند بستن قبلاً ثبت شده است.');
+ const priorIssues=fsPriorYearIssues(year);if(priorIssues.length)return alert('ابتدا سال‌های مالی قبل را ببند یا اصلاح کن: '+priorIssues.join('، '));
  const data=fsClosingData(year);if(!data||data.debit!==data.credit)return alert('سند اختتامیه متوازن نیست؛ عملیات متوقف شد.');
  if(!data.lines.length)return alert('در این سال گردش درآمد یا هزینه‌ای برای بستن وجود ندارد.');
  const message='سال مالی '+year+' بسته شود؟\nجمع درآمد: '+fmt(data.revenue)+'\nجمع هزینه: '+fmt(data.expense)+'\n'+(data.profit>=0?'سود خالص: ':'زیان خالص: ')+fmt(Math.abs(data.profit))+' تومان\n\nاین عملیات یک سند اختتامیه متوازن ثبت می‌کند.';
