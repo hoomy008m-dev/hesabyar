@@ -1,5 +1,5 @@
 const CACHE_PREFIX='hesabyar-pwa-';
-const C='hesabyar-pwa-v99';
+const C='hesabyar-pwa-v100';
 const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png','./crypto-backup.js','./vault-bootstrap.js','./app-core.js','./app-security.js'];
 const SCOPE=new URL(self.registration.scope);
 const APP_INDEX=new URL('./index.html',SCOPE).href;
