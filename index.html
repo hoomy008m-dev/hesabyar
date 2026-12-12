@@ -93,7 +93,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
- <div class="drawer-foot">حساب‌یار · نسخه نهایی ۶۳<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
+ <div class="drawer-foot">حساب‌یار · نسخه نهایی ۶۴<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
 <section class="cards" id="dashboard">
  <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
@@ -804,7 +804,7 @@ function fsReconciliation(asOf){
  Object.entries(openingBalances||{}).forEach(([name,value])=>{
   const date=openingDates[name],parsed=date&&new Date(date+'T00:00:00');
   if(!Number.isSafeInteger(Number(value)))openingIssues.push('مبلغ افتتاحیه حساب '+name+' عدد صحیح نیست.');
-  if(!date||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!parsed||Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)openingIssues.push('تاریخ افتتاحیه حساب '+name+' معتبر نیست.');
+  if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!parsed||Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)openingIssues.push('تاریخ افتتاحیه حساب '+name+' معتبر نیست.');
   if(!accounts.includes(name))openingIssues.push('حساب افتتاحیه '+name+' در فهرست حساب‌ها وجود ندارد.');
  });
  return {trial:{debit:Math.round(trial.debit),credit:Math.round(trial.credit),difference:Math.round(trial.debit-trial.credit)},voucherIssues,cash,openingIssues};
