@@ -314,6 +314,28 @@ body.drawer-open{overflow:hidden;overscroll-behavior:none}
 .brand-lockup{display:flex;align-items:center;gap:10px;min-width:0}
 .app-logo{display:block;width:44px;height:44px;flex:0 0 44px;border-radius:13px;object-fit:cover;filter:drop-shadow(0 5px 12px rgba(0,0,0,.24))}
 @media(max-width:380px){.app-logo{width:39px;height:39px;flex-basis:39px;border-radius:12px}.brand-lockup{gap:8px}.brand{font-size:22px}}
+
+/* Mobile-first quick navigation */
+.mobile-nav{display:none}
+@media(max-width:700px){
+ .wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+ .mobile-nav{
+  position:fixed;z-index:40;right:12px;left:12px;bottom:calc(8px + env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+  padding:7px;background:rgba(18,28,41,.94);border:1px solid rgba(139,163,192,.22);
+  border-radius:20px;box-shadow:0 12px 36px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.05);
+  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)
+ }
+ .mobile-nav-item{display:flex;min-width:0;min-height:54px;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:5px 2px;background:transparent;border:1px solid transparent;border-radius:14px;color:#91a2b7;
+  font-size:10px;font-weight:650;line-height:1.2;-webkit-tap-highlight-color:transparent}
+ .mobile-nav-icon{font-size:21px;line-height:1.1;color:inherit}
+ .mobile-nav-item.active{color:#f0d18c;background:rgba(226,189,114,.11);border-color:rgba(226,189,114,.18)}
+ .mobile-nav-item:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+ body.drawer-open .mobile-nav{visibility:hidden}
+}
+@media(min-width:701px){.mobile-nav{display:none!important}}
+
 </style>
 </head>
 <body>
@@ -451,6 +473,13 @@ body.drawer-open{overflow:hidden;overscroll-behavior:none}
  <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px"><div class="heading"><h2>امنیت و پشتیبان خودکار</h2></div><div class="actions"><button class="secondary" id="setPinBtn" type="button">تنظیم / تغییر رمز برنامه</button><button class="secondary" id="lockNowBtn" type="button">قفل فوری</button><button class="secondary danger" id="disablePinBtn" type="button">غیرفعال‌سازی رمز</button></div><div class="security-note" id="pinStatus">رمز برنامه غیرفعال است.</div><div class="security-note">پس از ۵ دقیقه بی‌کاری یا خروج از برنامه، در صورت فعال بودن رمز، برنامه قفل می‌شود. PIN فقط قفل ورود است؛ رمزگذاری اصلی اطلاعات با گذرواژه مستقل انجام می‌شود. هنگام باز بودن برنامه، داده‌ها در حافظه موقت پردازش می‌شوند.</div><div class="heading" style="margin-top:18px"><h2>نسخه‌های پشتیبان داخلی</h2><span class="hint">۱۰ نسخه آخر</span></div><div class="security-note">هر بار ذخیره تراکنش، خروج از صفحه و به‌صورت دوره‌ای یک نسخه داخلی ساخته می‌شود. نسخه‌ها فقط در همین مرورگر و دستگاه هستند.</div><div class="actions"><button class="secondary" id="backupNowBtn" type="button">ایجاد پشتیبان همین حالا</button></div><div id="internalBackupList" class="backup-history"></div></div>
 </div>
 </section>
+
+<nav class="mobile-nav" id="mobileNav" aria-label="میانبرهای اصلی">
+ <button class="mobile-nav-item active" type="button" data-mobile-target="dashboard" aria-current="page"><span class="mobile-nav-icon">⌂</span><span>خانه</span></button>
+ <button class="mobile-nav-item" type="button" data-mobile-target="addTransaction"><span class="mobile-nav-icon">＋</span><span>ثبت</span></button>
+ <button class="mobile-nav-item" type="button" data-mobile-target="reportsSection"><span class="mobile-nav-icon">▤</span><span>گزارش</span></button>
+ <button class="mobile-nav-item" id="mobileMore" type="button" aria-label="باز کردن همه بخش‌ها"><span class="mobile-nav-icon">⋯</span><span>بیشتر</span></button>
+</nav>
 </div>
 <script src="./vault-bootstrap.js"></script>
 </body></html>
