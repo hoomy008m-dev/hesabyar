@@ -173,11 +173,19 @@ function showPage(id){
   if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');
  });
  $('homeBack').classList.toggle('visible',!home);
+ document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(btn=>{
+  const active=btn.dataset.mobileTarget===id;
+  btn.classList.toggle('active',active);
+  if(active)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
+ });
+ $('mobileMore')?.classList.toggle('active',!['dashboard','addTransaction','reportsSection'].includes(id));
  window.scrollTo({top:0,behavior:'smooth'});
  closeDrawer(false);
  menuToggle.focus({preventScroll:true});
 }
 document.querySelectorAll('.nav-link').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.target)));
+document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.mobileTarget)));
+$('mobileMore')?.addEventListener('click',openDrawer);
 $('homeBack').onclick=()=>showPage('dashboard');$('quickAdd').onclick=()=>showPage('addTransaction');$('openHistory').onclick=()=>showPage('transactionsSection');
 
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0));
