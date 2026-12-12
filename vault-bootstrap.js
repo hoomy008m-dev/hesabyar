@@ -11,6 +11,10 @@ let data=Object.create(null), cryptoKey=null, revision=0, savedRevision=0, timer
 function rawGet(k){return native.get.call(raw,k)}
 function rawSet(k,v){return native.set.call(raw,k,v)}
 function rawRemove(k){return native.remove.call(raw,k)}
+function vaultDb(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window))return reject(Error('این مرورگر از IndexedDB پشتیبانی نمی‌کند.'));const req=indexedDB.open('hesabyar-secure-vault',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('vault'))req.result.createObjectStore('vault')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('بازکردن مخزن امن ناموفق بود.'))})}
+async function vaultGet(){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readonly'),req=tx.objectStore('vault').get('primary');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('خواندن مخزن امن ناموفق بود.'));tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error||Error('خواندن مخزن امن ناموفق بود.'))}})}
+async function vaultSet(value){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(value,'primary');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن ناموفق بود.'))};tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن لغو شد.'))}})}
+async function vaultDelete(){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').delete('primary');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function derive(pass,salt,iterations=ITER){
  const material=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -35,9 +39,9 @@ function snapshot(){return Object.fromEntries(Object.entries(data))}
 async function persistNow(){
  if(!active)return;
  const target=revision, snap=snapshot();
- chain=chain.then(async()=>{
+ chain=chain.catch(()=>{}).then(async()=>{
   const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
-  rawSet(VAULT_KEY,JSON.stringify(env)); savedRevision=target;
+  await vaultSet(env); savedRevision=target;
  });
  await chain;
  if(revision!==savedRevision)await persistNow();
@@ -87,9 +91,10 @@ async function askPass(first){
 }
 async function initialize(){
  if(!crypto.subtle||!window.isSecureContext)throw Error('رمزگذاری فقط در مرورگر امن و HTTPS در دسترس است. برنامه را از نشانی رسمی HTTPS باز کن.');
- const existing=rawGet(VAULT_KEY);
+ let existing=await vaultGet();
+ if(!existing&&rawGet(VAULT_KEY)){existing=JSON.parse(rawGet(VAULT_KEY));await vaultSet(existing);rawRemove(VAULT_KEY)}
  if(existing){
-  const env=JSON.parse(existing);
+  const env=existing;
   while(true){try{const pass=await askPass(false),opened=await openEnvelope(env,pass);data=opened.storage;cryptoKey=opened.key;window.__hesabyarVaultSalt=env.salt;active=true;revision=savedRevision=0;patchStorage();sessionStorage.setItem(MARK,'1');return}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}} 
  }
  const plain=collectPlain();
@@ -101,17 +106,18 @@ async function initialize(){
  if(JSON.stringify(check.storage)!==JSON.stringify(plain))throw Error('آزمون صحت رمزگذاری ناموفق بود؛ اطلاعات قبلی دست‌نخورده باقی ماند.');
  await makeBackup(plain,pass);
  if(!confirm('فایل پشتیبان رمزگذاری‌شده دانلود شد؟ تا وقتی فایل را در محل امنی نگه نداشته‌ای، تأیید نکن.'))throw Error('مهاجرت انجام نشد؛ اطلاعات قبلی حذف نشده‌اند.');
- rawSet(VAULT_KEY,JSON.stringify(env));
- const persisted=JSON.parse(rawGet(VAULT_KEY));
+ await vaultSet(env);
+ const persisted=await vaultGet();
  const verify=await openEnvelope(persisted,pass);
  if(JSON.stringify(verify.storage)!==JSON.stringify(plain))throw Error('بررسی مخزن ذخیره‌شده ناموفق بود؛ داده‌های اصلی هنوز حذف نشده‌اند.');
  for(const k of Object.keys(plain))rawRemove(k);
+ rawRemove(VAULT_KEY);
  data=verify.storage;cryptoKey=verify.key;active=true;revision=savedRevision=0;patchStorage();sessionStorage.setItem(MARK,'1');
 }
 window.HesabyarVault={
  get enabled(){return active},
  async flush(){if(active){clearTimeout(timer);await persistNow()}},
- async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;sessionStorage.removeItem(MARK);location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
+ async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;sessionStorage.removeItem(MARK);if(document.hidden){const reloadOnReturn=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',reloadOnReturn);location.reload()}};document.addEventListener('visibilitychange',reloadOnReturn);return}location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
  async unlock(){if(active)return true;return false}
 };
 (async()=>{try{await initialize();await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js')}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
