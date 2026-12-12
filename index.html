@@ -93,7 +93,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
- <div class="drawer-foot">حساب‌یار · نسخه نهایی ۵۵<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
+ <div class="drawer-foot">حساب‌یار · نسخه نهایی ۵۶<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
 <section class="cards" id="dashboard">
  <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
@@ -437,9 +437,12 @@ function parseDelimited(text){
  return rows.filter(r=>r.some(x=>String(x).trim()));
 }
 function parseOfx(text){
+ const currency=((text.match(/<CURDEF>([^<\\r\\n]+)/i)||[])[1]||'').trim().toUpperCase();
+ if(currency&&!['IRR','IRT','TOMAN'].includes(currency))throw Error('واحد ارز فایل بانکی ('+currency+') پشتیبانی نمی‌شود؛ حساب‌یار فقط مبالغ تومانی را ثبت می‌کند.');
+ const divisor=currency==='IRR'?10:1;
  const blocks=[...text.matchAll(new RegExp('<STMTTRN>([\\s\\S]*?)(?=<STMTTRN>|</BANKTRANLIST>|</STMTRS>|$)','gi'))],out=[];
  const val=(b,k)=>{const m=b.match(new RegExp('<'+k+'>([^<\\r\\n]+)','i'));return m?m[1].trim():''};
- blocks.forEach(m=>{const b=m[1],raw=val(b,'TRNAMT'),n=Number(raw.replace(/,/g,'')),date=val(b,'DTPOSTED').slice(0,8),iso=date.length===8?date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8):'',name=val(b,'NAME'),memo=val(b,'MEMO'),type=raw.startsWith('-')?'expense':'income';if(Number.isFinite(n)&&n!==0&&importDateToIso(iso))out.push({type,amount:Math.round(Math.abs(n)),date:importDateToIso(iso),category:'واردات بانکی',account:accounts[0]||'نقدی',note:[name,memo].filter(Boolean).join(' · ')});});
+ blocks.forEach(m=>{const b=m[1],raw=val(b,'TRNAMT'),n=Number(raw.replace(/,/g,'')),date=val(b,'DTPOSTED').slice(0,8),iso=date.length===8?date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8):'',name=val(b,'NAME'),memo=val(b,'MEMO'),type=raw.startsWith('-')?'expense':'income',amount=Math.round(Math.abs(n)/divisor);if(Number.isFinite(n)&&n!==0&&Number.isSafeInteger(amount)&&amount>0&&importDateToIso(iso))out.push({type,amount,date:importDateToIso(iso),category:'واردات بانکی',account:accounts[0]||'نقدی',note:[name,memo].filter(Boolean).join(' · ')});});
  return out;
 }
 $('csvImportFile').onchange=async e=>{
@@ -457,8 +460,12 @@ $('csvImportFile').onchange=async e=>{
    if(amountCol<0||dateCol<0)throw Error('ستون مبلغ و تاریخ شناسایی نشد. عنوان ستون‌ها باید شامل Amount/مبلغ و Date/تاریخ باشد.');
    rows.forEach(r=>{
     if(section>=0&&String(r[section]||'').trim()!=='تراکنش')return;
-    const rawAmount=faDigits(String(r[amountCol]||'').replace(/[٬،]/g,'').replace(/(تومان|ریال|IRR|TOMAN)/gi,'').trim()).replace(/,/g,'');
-    const amountNum=Number(rawAmount);if(!Number.isFinite(amountNum)||amountNum===0)return;
+    const amountText=String(r[amountCol]||'');
+    const cellHasUnit=/(تومان|ریال|TOMAN|IRR)/i.test(amountText);
+    const rialUnit=cellHasUnit?/(ریال|IRR)/i.test(amountText):/(ریال|IRR)/i.test(headers[amountCol]);
+    if(/(USD|EUR|GBP|AED|TRY|CNY)/i.test(headers[amountCol])||/(USD|EUR|GBP|AED|TRY|CNY)/i.test(amountText))throw Error('واحد ارز خارجی پشتیبانی نمی‌شود؛ مبلغ را به تومان تبدیل کن.');
+    const rawAmount=faDigits(amountText.replace(/[٬،]/g,'').replace(/(تومان|ریال|IRR|TOMAN)/gi,'').trim()).replace(/,/g,'');
+    const amountNum=Number(rawAmount),normalizedAmount=Math.round(Math.abs(amountNum)/(rialUnit?10:1));if(!Number.isFinite(amountNum)||amountNum===0||!Number.isSafeInteger(normalizedAmount)||normalizedAmount<=0)return;
     const typeRaw=typeCol>=0?String(r[typeCol]||'').trim().toLocaleLowerCase('fa'):'';
     let type=/هزینه|پرداخت|برداشت|debit|expense|withdrawal|payment|خرید/.test(typeRaw)?'expense':/درآمد|دریافت|واریز|credit|income|deposit|refund/.test(typeRaw)?'income':amountNum<0?'expense':'income';
     const date=importDateToIso(r[dateCol]);if(!date)return;
@@ -466,7 +473,7 @@ $('csvImportFile').onchange=async e=>{
     let category=categoryCol>=0?String(r[categoryCol]||'').trim():'';
     if(section>=0&&!category&&note){const parts=note.split(' · ');category=(parts.shift()||'').trim();note=parts.join(' · ').trim()}
     const account=accountCol>=0?String(r[accountCol]||'').trim():(accounts[0]||'نقدی');
-    imported.push({type,amount:Math.round(Math.abs(amountNum)),date,account:account||accounts[0]||'نقدی',category:category||'واردات بانکی',note});
+    imported.push({type,amount:normalizedAmount,date,account:account||accounts[0]||'نقدی',category:category||'واردات بانکی',note});
    });
   }
   if(!imported.length)throw Error('هیچ تراکنش معتبری پیدا نشد. ستون تاریخ و مبلغ و قالب فایل را بررسی کن.');
