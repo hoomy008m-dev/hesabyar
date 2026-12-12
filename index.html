@@ -93,7 +93,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
- <div class="drawer-foot">حساب‌یار · نسخه نهایی ۵۶<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
+ <div class="drawer-foot">حساب‌یار · نسخه نهایی ۵۷<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
 <section class="cards" id="dashboard">
  <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
@@ -437,7 +437,7 @@ function parseDelimited(text){
  return rows.filter(r=>r.some(x=>String(x).trim()));
 }
 function parseOfx(text){
- const currency=((text.match(/<CURDEF>([^<\\r\\n]+)/i)||[])[1]||'').trim().toUpperCase();
+ const currency=((text.match(/<CURDEF>([^<\r\n]+)/i)||[])[1]||'').trim().toUpperCase();
  if(currency&&!['IRR','IRT','TOMAN'].includes(currency))throw Error('واحد ارز فایل بانکی ('+currency+') پشتیبانی نمی‌شود؛ حساب‌یار فقط مبالغ تومانی را ثبت می‌کند.');
  const divisor=currency==='IRR'?10:1;
  const blocks=[...text.matchAll(new RegExp('<STMTTRN>([\\s\\S]*?)(?=<STMTTRN>|</BANKTRANLIST>|</STMTRS>|$)','gi'))],out=[];
