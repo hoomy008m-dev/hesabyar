@@ -23,7 +23,32 @@ $('setPinBtn').onclick=async()=>{if(!crypto.subtle)return alert('برای ذخی
 $('lockNowBtn').onclick=()=>{if(!readPinConfig())return alert('ابتدا رمز برنامه را فعال کن.');showLock()};
 function collectLocalSnapshot(){const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!==PINKEY&&k!==INTERNALBACKUPKEY)data[k]=localStorage.getItem(k)}return data}
 function createInternalBackup(reason='ذخیره خودکار'){try{const data=collectLocalSnapshot();if(!Object.keys(data).length)return;let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]');if(!Array.isArray(list))list=[]}catch(e){}if(list[0]&&JSON.stringify(list[0].keys)===JSON.stringify(data))return;list.unshift({id:Date.now(),createdAt:new Date().toISOString(),reason,keys:data});list=list.slice(0,10);localStorage.setItem(INTERNALBACKUPKEY,JSON.stringify(list));renderInternalBackups()}catch(e){console.warn('Internal backup unavailable',e)}}
-function restoreInternalBackup(id){let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]')}catch(e){}const item=list.find(x=>x.id===id);if(!item||!item.keys)return;if(!confirm('این نسخه جایگزین اطلاعات فعلی شود؟ بهتر است ابتدا فایل پشتیبان جداگانه بگیری.'))return;try{createInternalBackup('پیش از بازیابی');Object.keys(item.keys).forEach(k=>{if(k.startsWith('hesabyar_')&&k!==PINKEY&&k!==INTERNALBACKUPKEY)localStorage.setItem(k,item.keys[k])});alert('نسخه داخلی بازیابی شد؛ برنامه دوباره بارگذاری می‌شود.');location.reload()}catch(e){alert('بازیابی نسخه داخلی ناموفق بود: '+e.message)}}
+async function restoreInternalBackup(id){
+ let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]')}catch(e){}
+ const item=list.find(x=>Number(x.id)===Number(id));
+ if(!item||!item.keys||typeof item.keys!=='object'||Array.isArray(item.keys))return alert('نسخه داخلی انتخاب‌شده معتبر نیست.');
+ const target=item.keys,entries=Object.entries(target);
+ if(!entries.length||entries.some(([k,v])=>!k.startsWith('hesabyar_')||k===PINKEY||k===INTERNALBACKUPKEY||typeof v!=='string'))return alert('ساختار نسخه داخلی معتبر نیست.');
+ try{for(const [,v] of entries)JSON.parse(v)}catch(e){return alert('یکی از بخش‌های نسخه داخلی ناقص یا خراب است؛ اطلاعات فعلی دست‌نخورده باقی ماند.')}
+ if(!confirm('این نسخه جایگزین اطلاعات فعلی شود؟ ابتدا یک نسخه داخلی از وضعیت فعلی نگه‌داری می‌شود.'))return;
+ const before=collectLocalSnapshot();
+ try{
+  createInternalBackup('پیش از بازیابی');
+  for(const k of Object.keys(before))if(!Object.prototype.hasOwnProperty.call(target,k))localStorage.removeItem(k);
+  for(const [k,v] of entries)localStorage.setItem(k,v);
+  await window.HesabyarVault?.flush?.();
+  alert('نسخه داخلی با موفقیت بازیابی شد؛ برنامه دوباره بارگذاری می‌شود.');
+  location.reload();
+ }catch(e){
+  try{
+   const current=collectLocalSnapshot();
+   for(const k of Object.keys(current))if(!Object.prototype.hasOwnProperty.call(before,k))localStorage.removeItem(k);
+   for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);
+   await window.HesabyarVault?.flush?.();
+  }catch(rollbackError){console.error('Internal backup rollback failed',rollbackError)}
+  alert('بازیابی انجام نشد و تلاش شد وضعیت قبلی برگردانده شود: '+(e.message||'خطای ذخیره‌سازی'));
+ }
+}
 function renderInternalBackups(){const el=$('internalBackupList');if(!el)return;let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]')}catch(e){}el.innerHTML=list.length?list.map(x=>'<div class="tx"><div><div class="tx-title">'+esc(x.reason||'پشتیبان')+'</div><div class="tx-meta">'+esc(new Date(x.createdAt).toLocaleString('fa-IR'))+' · '+Object.keys(x.keys||{}).length+' بخش داده</div></div><button class="smallbtn" type="button" data-restore-internal="'+esc(x.id)+'">بازیابی</button></div>').join(''):'<div class="empty">هنوز نسخه داخلی ساخته نشده است.</div>';el.querySelectorAll('[data-restore-internal]').forEach(b=>b.onclick=()=>restoreInternalBackup(Number(b.dataset.restoreInternal)))}
 function renderSecurity(){const cfg=readPinConfig();const deviceMode=!!window.HesabyarVault?.enabled;$('pinStatus').textContent=deviceMode?'ورود بدون رمز فعال است؛ کلید رمزگشایی فقط در حافظه امن همین مرورگر ذخیره شده. قفل آیفون را فعال نگه دار.':(cfg?'رمز برنامه فعال است.':'رمز برنامه غیرفعال است.');['setPinBtn','lockNowBtn','disablePinBtn'].forEach(id=>{const el=$(id);if(el){el.hidden=deviceMode;el.disabled=deviceMode||(!cfg&&id==='disablePinBtn')}});renderInternalBackups()}
 $('disablePinBtn').onclick=async()=>{const cfg=readPinConfig();if(!cfg)return alert('رمز برنامه فعال نیست.');const current=prompt('برای غیرفعال‌سازی، رمز فعلی را وارد کن:');if(current===null)return;try{if(!(await verifyPin(current)))return alert('رمز فعلی درست نیست.');if(!confirm('قفل برنامه غیرفعال شود؟ اطلاعات مالی همچنان روی همین دستگاه ذخیره می‌ماند.'))return;localStorage.removeItem(PINKEY);clearTimeout(idleLockTimer);$('securityLock').hidden=true;renderSecurity();alert('قفل برنامه غیرفعال شد.')}catch(e){alert('بررسی رمز ناموفق بود.')}};
