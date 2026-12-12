@@ -56,7 +56,7 @@ function patchStorage(){
  if(proto.__hesabyarVaultPatched)return;
  Object.defineProperty(proto,'__hesabyarVaultPatched',{value:true});
  proto.getItem=function(k){if(this!==raw)return native.get.call(this,k);k=String(k);if(k===VAULT_KEY)return null;if(k.startsWith('hesabyar_')&&k!==PIN_KEY)return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null;return native.get.call(this,k)};
- proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){data[k]=v;schedule();return}return native.set.call(this,k,v)};
+ proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){data[k]=v;rawRemove(k);schedule();return}return native.set.call(this,k,v)};
  proto.removeItem=function(k){if(this!==raw)return native.remove.call(this,k);k=String(k);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){delete data[k];rawRemove(k);schedule();return}return native.remove.call(this,k)};
  proto.key=function(i){if(this!==raw)return native.key.call(this,i);const ks=keysForStorage();return Number.isInteger(i)&&i>=0?ks[i]??null:null};
  try{Object.defineProperty(proto,'length',{configurable:true,get(){if(this!==raw)return native.length.get.call(this);return keysForStorage().length}})}catch(e){console.warn('Storage length wrapper unavailable',e)}
@@ -69,8 +69,9 @@ function collectPlain(){
 }
 async function makeBackup(storage,pass){
  const salt=rand(16),iv=rand(12),key=await derive(pass,salt,ITER);
- const payload={app:'hesabyar',version:2,createdAt:new Date().toISOString(),storage};
- const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,enc.encode(JSON.stringify(payload)));
+ const payload={app:'hesabyar',version:2,createdAt:new Date().toISOString(),storage},plain=enc.encode(JSON.stringify(payload));
+ if(plain.length>50*1024*1024)throw Error('حجم اطلاعات برای ساخت فایل پشتیبان از ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,plain);
  const envelope={format:'hesabyar-encrypted-backup',version:2,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
  const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-full-encrypted-backup.hesabyar';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
