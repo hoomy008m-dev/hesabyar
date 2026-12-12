@@ -90,7 +90,7 @@ async function initialize(){
  const existing=rawGet(VAULT_KEY);
  if(existing){
   const env=JSON.parse(existing);
-  while(true){try{const pass=await askPass(false),opened=await openEnvelope(env,pass);data=opened.storage;cryptoKey=opened.key;active=true;revision=savedRevision=0;patchStorage();sessionStorage.setItem(MARK,'1');return}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}} 
+  while(true){try{const pass=await askPass(false),opened=await openEnvelope(env,pass);data=opened.storage;cryptoKey=opened.key;window.__hesabyarVaultSalt=env.salt;active=true;revision=savedRevision=0;patchStorage();sessionStorage.setItem(MARK,'1');return}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}} 
  }
  const plain=collectPlain();
  const pass=await askPass(true);
