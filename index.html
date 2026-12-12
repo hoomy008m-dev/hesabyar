@@ -487,7 +487,7 @@ function renderAssets(){
  document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{const x=checks.find(y=>y.id===Number(b.dataset.cdel));if(!x)return;if(x.status==='cleared')return alert('چک وصول/پرداخت‌شده را حذف نکن؛ اگر برگشت خورده، از گزینه اصلاح برگشت استفاده کن.');if(!confirm('چک حذف شود؟'))return;checks=checks.filter(y=>y.id!==x.id);localStorage.setItem(CHECKKEY,JSON.stringify(checks));renderAssets()});
 }
 $('assetForm').addEventListener('submit',e=>{e.preventDefault();const title=$('assetTitle').value.trim(),value=Number($('assetValue').value);if(!title||!Number.isSafeInteger(value)||value<=0)return alert('عنوان و ارزش معتبر وارد کن.');assets.push({id:Date.now(),title,value,note:$('assetNote').value.trim(),createdAt:todayIso(),history:[{date:todayIso(),value,note:'ثبت اولیه'}]});localStorage.setItem(ASSETKEY,JSON.stringify(assets));$('assetForm').reset();renderAssets()});
-$('liabilityForm').addEventListener('submit',e=>{e.preventDefault();const title=$('liabilityTitle').value.trim(),value=Number($('liabilityValue').value);if(!title||!Number.isSafeInteger(value)||value<=0)return alert('عنوان و مبلغ معتبر وارد کن.');liabilities.push({id:Date.now(),title,value});localStorage.setItem(LIABILITYKEY,JSON.stringify(liabilities));$('liabilityForm').reset();renderAssets()});
+$('liabilityForm').addEventListener('submit',e=>{e.preventDefault();const title=$('liabilityTitle').value.trim(),value=Number($('liabilityValue').value);if(!title||!Number.isSafeInteger(value)||value<=0)return alert('عنوان و مبلغ معتبر وارد کن.');liabilities.push({id:Date.now(),title,value,createdAt:todayIso()});localStorage.setItem(LIABILITYKEY,JSON.stringify(liabilities));$('liabilityForm').reset();renderAssets()});
 $('checkForm').addEventListener('submit',e=>{e.preventDefault();const number=$('checkNumber').value.trim(),person=$('checkPerson').value.trim(),amount=Number($('checkAmount').value),date=jalaliToIso($('checkDate').value),account=$('checkAccount').value;if(!number||!person||!Number.isSafeInteger(amount)||amount<=0||!date||!accounts.includes(account))return alert('اطلاعات چک را بررسی کن.');if(checks.some(x=>x.number===number&&x.direction===$('checkDirection').value)&&!confirm('چکی با این شماره و نوع وجود دارد؛ دوباره ثبت شود؟'))return;checks.push({id:Date.now(),direction:$('checkDirection').value,number,person,amount,date,account,bank:$('checkBank').value.trim(),branch:$('checkBranch').value.trim(),note:$('checkNote').value.trim(),status:'pending'});localStorage.setItem(CHECKKEY,JSON.stringify(checks));$('checkForm').reset();renderAssets()});
 
 function renderStatement(){
@@ -603,8 +603,9 @@ function syncAccountingSources(){
   (l.prepayments||[]).forEach((p,index)=>{const n=Math.round(Number(p.amount)||0);if(n>0)add('loan-prepay:'+l.id+':'+(p.id||index),p.date,'پرداخت اضافه اصل · '+l.title,borrowed?[{accountCode:loanPayable,debit:n},{accountCode:c,credit:n}]:[{accountCode:c,debit:n},{accountCode:loanReceivable,credit:n}])});
   if(l.settlement){const n=Math.round(Number(l.settlement.principal)||0);if(n>0)add('loan-settlement:'+l.id,l.settlement.date,'تسویه اصل وام · '+l.title,borrowed?[{accountCode:loanPayable,debit:n},{accountCode:c,credit:n}]:[{accountCode:c,debit:n},{accountCode:loanReceivable,credit:n}])}
  });
- (assets||[]).forEach(a=>{const n=Math.round(Number(a.value)||0);if(n>0)add('asset:'+a.id,todayIso(),'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:n},{accountCode:equity,credit:n}])});
- (liabilities||[]).forEach(l=>{const n=Math.round(Number(l.value)||0);if(n>0)add('liability:'+l.id,todayIso(),'ثبت بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:n},{accountCode:longLiability,credit:n}])});
+ (assets||[]).forEach(a=>{const n=Math.round(Number(a.value)||0),date=a.createdAt||(a.history&&a.history[0]&&a.history[0].date)||todayIso();if(n>0)add('asset:'+a.id,date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:n},{accountCode:equity,credit:n}])});
+ (liabilities||[]).forEach(l=>{if(!l.createdAt){const stamp=Number(l.id),d=Number.isFinite(stamp)&&stamp>100000000000?new Date(stamp):new Date();l.createdAt=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}const n=Math.round(Number(l.value)||0);if(n>0)add('liability:'+l.id,l.createdAt,'ثبت بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:n},{accountCode:longLiability,credit:n}])});
+ if((liabilities||[]).some(l=>l.createdAt))localStorage.setItem(LIABILITYKEY,JSON.stringify(liabilities));
  const manual=journalEntries.filter(v=>!v.sourceKey||String(v.sourceKey).startsWith('closing:')),next=[...manual,...generated];
  if(JSON.stringify(next)!==JSON.stringify(journalEntries)){journalEntries=next;localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries))}
  if(JSON.stringify(chartAccounts)!==localStorage.getItem(CHARTKEY))localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));
@@ -655,6 +656,7 @@ function fsCloseIsConsistent(year){
  const norm=arr=>arr.map(x=>[String(x.accountCode),Number(x.debit||0),Number(x.credit||0)]).sort((a,b)=>a[0].localeCompare(b[0]));
  return JSON.stringify(norm(existing.lines||[]))===JSON.stringify(norm(expected.lines));
 }
+function fsNextIso(date){const p=date.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2]+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fsRender(){
  const from=jalaliToIso($('fsFrom').value),to=jalaliToIso($('fsTo').value),asOf=jalaliToIso($('fsAsOf').value);
  if(!from||!to||from>to||!asOf){$('fsProfitLoss').innerHTML='<div class="empty">تاریخ‌ها را به‌درستی وارد کن.</div>';$('fsBalanceSheet').innerHTML='';$('fsCloseStatus').textContent='';return}
@@ -674,7 +676,7 @@ function fsRender(){
   if(Math.abs(bal)<0.5)return;totals[type]+=bal;detail[type].push({account:x.account,balance:Math.round(bal)});
  });
  const lastClose=journalEntries.filter(v=>String(v.sourceKey||'').startsWith('closing:')&&v.date<=asOf).sort((a,b)=>b.date.localeCompare(a.date))[0];
- const pnlFrom=lastClose?lastClose.date:'0000-01-01';
+ const pnlFrom=lastClose?fsNextIso(lastClose.date):'0000-01-01';
  const current=fsAccountMovements(pnlFrom,asOf,false).filter(x=>x.account.type==='revenue'||x.account.type==='expense');
  const currentIncome=Math.round(current.reduce((s,x)=>s+(x.account.type==='revenue'?x.credit-x.debit:x.debit-x.credit),0));
  const equity=Math.round(totals.equity+currentIncome),assets=Math.round(totals.asset),liabilities=Math.round(totals.liability),difference=assets-liabilities-equity;
