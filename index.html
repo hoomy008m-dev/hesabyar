@@ -48,6 +48,22 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;fle
  <div class="panel"><div class="hint">دسته‌بندی‌های دلخواهت را اضافه یا حذف کن.</div><div class="actions"><button class="secondary" id="addCategory">＋ افزودن دسته‌بندی</button><button class="secondary" id="removeCategory">حذف دسته‌بندی</button></div><div id="categoryList" class="tx-meta" style="line-height:2;margin-top:10px"></div></div>
 </section>
 <section class="section">
+ <div class="heading"><h2>یادآوری پرداخت‌ها</h2><span class="hint" id="reminderCount">۰ یادآوری</span></div>
+ <div class="panel">
+  <form id="reminderForm">
+   <div class="field full"><label for="remTitle">عنوان یادآوری</label><input id="remTitle" maxlength="70" placeholder="مثلاً قسط بانک، اجاره خانه" required></div>
+   <div class="field"><label for="remAmount">مبلغ (تومان، اختیاری)</label><input id="remAmount" type="number" min="0" inputmode="numeric" placeholder="مثلاً ۱۵۰۰۰۰۰۰"></div>
+   <div class="field"><label for="remDate">موعد پرداخت شمسی</label><input id="remDate" inputmode="numeric" maxlength="10" placeholder="۱۴۰۵/۱۰/۰۱" required></div>
+   <div class="field"><label for="remTime">ساعت یادآوری</label><input id="remTime" type="time" value="09:00" required></div>
+   <div class="field"><label for="remRepeat">تکرار</label><select id="remRepeat"><option value="none">بدون تکرار</option><option value="monthly">هر ماه</option></select></div>
+   <div class="field full"><button class="primary" type="submit">＋ ثبت یادآوری</button></div>
+  </form>
+  <div class="actions"><button class="secondary" id="enableNotifications" type="button">فعال‌سازی اعلان‌ها</button></div>
+  <div class="hint" style="line-height:1.9;margin-top:8px">یادآوری‌ها روی همین دستگاه ذخیره می‌شوند. اعلان در زمان مقرر زمانی نمایش داده می‌شود که برنامه باز باشد؛ برای اطمینان، اعلان‌ها را فعال و برنامه را گاهی باز کن.</div>
+  <div id="reminderList" style="margin-top:12px"><div class="empty">هنوز یادآوری ثبت نشده است.</div></div>
+ </div>
+</section>
+<section class="section">
  <div class="heading"><h2>تراکنش‌ها</h2><span class="hint" id="count">۰ مورد</span></div>
  <div class="filters"><input id="search" placeholder="جست‌وجو در شرح یا دسته‌بندی"><select id="filter"><option value="all">همه تراکنش‌ها</option><option value="income">فقط درآمدها</option><option value="expense">فقط هزینه‌ها</option></select></div>
  <div class="panel" id="list"><div class="empty">هنوز تراکنشی ثبت نشده است.</div></div>
@@ -61,10 +77,10 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;fle
 <div class="foot">حساب‌یار · اطلاعات شما به سرور ارسال نمی‌شود و فقط در همین مرورگر نگهداری می‌شود.<br>برای استفاده شبیه اپ: در Safari گزینه Share و سپس Add to Home Screen را بزنید.</div>
 </div>
 <script>
-const KEY='hesabyar_transactions_v1', CATKEY='hesabyar_categories_v1';
+const KEY='hesabyar_transactions_v1', CATKEY='hesabyar_categories_v1', REMKEY='hesabyar_reminders_v1';
 const DEFAULT_CATEGORIES=['خوراک و خرید','قبض و خدمات','حمل‌ونقل','اجاره و مسکن','حقوق و درآمد','کافه و کسب‌وکار','تفریح','درمان','قسط و بدهی','سایر'];
 let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch(e){items=[]}
-let categories=[];try{categories=JSON.parse(localStorage.getItem(CATKEY)||'null');if(!Array.isArray(categories)||!categories.length)categories=[...DEFAULT_CATEGORIES]}catch(e){categories=[...DEFAULT_CATEGORIES]}
+let categories=[];try{categories=JSON.parse(localStorage.getItem(CATKEY)||'null');if(!Array.isArray(categories)||!categories.length)categories=[...DEFAULT_CATEGORIES]}catch(e){categories=[...DEFAULT_CATEGORIES]}\nlet reminders=[];try{reminders=JSON.parse(localStorage.getItem(REMKEY)||'[]');if(!Array.isArray(reminders))reminders=[]}catch(e){reminders=[]}
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0));
 const faDigits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -72,12 +88,30 @@ const persianDateFmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',m
 function isoToJalali(iso){const [y,m,d]=iso.split('-').map(Number);const parts=persianDateFmt.formatToParts(new Date(y,m-1,d));const o={};parts.forEach(p=>{if(p.type!=='literal')o[p.type]=Number(p.value)});return String(o.year).padStart(4,'0')+'/'+String(o.month).padStart(2,'0')+'/'+String(o.day).padStart(2,'0')}
 function jalaliToIso(value){const a=faDigits(value).trim().replace(/[-.]/g,'/').split('/').map(Number);if(a.length!==3||!a.every(Number.isFinite))return null;const [jy,jm,jd]=a;if(jy<1300||jy>1500||jm<1||jm>12||jd<1||jd>31)return null;const target=[jy,jm,jd];const start=new Date(jy+621,0,1);for(let i=-5;i<380;i++){const dt=new Date(start);dt.setDate(dt.getDate()+i);const p={};persianDateFmt.formatToParts(dt).forEach(x=>{if(x.type!=='literal')p[x.type]=Number(x.value)});if(p.year===target[0]&&p.month===target[1]&&p.day===target[2])return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`}return null}
 function todayJalali(){const d=new Date();return isoToJalali(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)}
-$('date').value=todayJalali();
+$('date').value=todayJalali();$('remDate').value=todayJalali();
 function renderCategories(){const sel=$('category'),old=sel.value;sel.innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');if(categories.includes(old))sel.value=old;$('categoryList').textContent=categories.join('  ·  ');localStorage.setItem(CATKEY,JSON.stringify(categories))}
 $('addCategory').onclick=()=>{const name=prompt('نام دسته‌بندی جدید:');if(!name||!name.trim())return;const clean=name.trim().slice(0,30);if(categories.includes(clean))return alert('این دسته‌بندی وجود دارد.');categories.push(clean);renderCategories()};
 $('removeCategory').onclick=()=>{const name=prompt('نام دقیق دسته‌بندی برای حذف را وارد کن:\n'+categories.join('، '));if(!name)return;if(items.some(x=>x.category===name.trim()))return alert('این دسته‌بندی در تراکنش‌های قبلی استفاده شده و برای حفظ سوابق قابل حذف نیست.');categories=categories.filter(x=>x!==name.trim());if(!categories.length)categories=[...DEFAULT_CATEGORIES];renderCategories()};
 renderCategories();
 function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
+function saveReminders(){localStorage.setItem(REMKEY,JSON.stringify(reminders));renderReminders()}
+function dateLabel(iso){return isoToJalali(iso)}
+function addMonth(iso){const d=new Date(iso+'T12:00:00');const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function renderReminders(){
+ const now=new Date(),today=now.toISOString().slice(0,10);
+ const rows=[...reminders].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ $('reminderCount').textContent=fmt(rows.length)+' یادآوری';
+ $('reminderList').innerHTML=rows.length?rows.map(r=>{
+  const overdue=r.date<today, due=r.date===today, status=overdue?'عقب‌افتاده':due?'موعد امروز':'در انتظار';
+  return `<div class="tx"><div style="min-width:0"><div class="tx-title">${esc(r.title)}</div><div class="tx-meta">${dateLabel(r.date)} · ${esc(r.time)} · ${r.repeat==='monthly'?'تکرار ماهانه':'یک‌بار'} · ${status}</div>${r.amount?'<div class="tx-meta">'+fmt(r.amount)+' تومان</div>':''}<div class="actions"><button class="smallbtn" onclick="completeReminder(${r.id})">انجام شد</button><button class="smallbtn danger" onclick="deleteReminder(${r.id})">حذف</button></div></div><div class="tx-right"><span class="pill">${overdue?'گذشته':due?'امروز':'موعد'}</span></div></div>`
+ }).join(''):'<div class="empty">هنوز یادآوری ثبت نشده است.</div>';
+}
+window.deleteReminder=id=>{if(confirm('این یادآوری حذف شود؟')){reminders=reminders.filter(r=>r.id!==id);saveReminders()}};
+window.completeReminder=id=>{const r=reminders.find(x=>x.id===id);if(!r)return;if(r.repeat==='monthly'){r.date=addMonth(r.date);r.notified='';}else reminders=reminders.filter(x=>x.id!==id);saveReminders()};
+$('reminderForm').addEventListener('submit',e=>{e.preventDefault();const date=jalaliToIso($('remDate').value);if(!date)return alert('تاریخ شمسی معتبر وارد کن.');const amount=Number($('remAmount').value||0);if(amount<0||!Number.isFinite(amount))return alert('مبلغ معتبر وارد کن.');reminders.push({id:Date.now(),title:$('remTitle').value.trim(),amount,date,time:$('remTime').value,repeat:$('remRepeat').value,notified:''});$('remTitle').value='';$('remAmount').value='';$('remDate').value=todayJalali();$('remTime').value='09:00';$('remRepeat').value='none';saveReminders()});
+$('enableNotifications').onclick=async()=>{if(!('Notification'in window))return alert('اعلان در این مرورگر پشتیبانی نمی‌شود.');const p=await Notification.requestPermission();alert(p==='granted'?'اعلان‌ها فعال شدند.':'اجازه اعلان داده نشد.')};
+function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const now=new Date(),today=now.toISOString().slice(0,10),time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');let changed=false;reminders.forEach(r=>{const key=today+' '+r.time;if(r.date===today&&r.time<=time&&r.notified!==key){try{new Notification('یادآوری حساب‌یار',{body:r.title+(r.amount?' · '+fmt(r.amount)+' تومان':'')}) ;r.notified=key;changed=true}catch(e){}}});if(changed)localStorage.setItem(REMKEY,JSON.stringify(reminders))}
+renderReminders();checkReminders();setInterval(checkReminders,30000);
 function render(){
  let inc=items.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0), exp=items.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
  $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(inc-exp);
@@ -91,13 +125,13 @@ window.removeTx=id=>{if(confirm('این تراکنش حذف شود؟')){items=it
 $('txForm').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');const iso=jalaliToIso($('date').value);if(!iso)return alert('تاریخ شمسی معتبر وارد کن؛ نمونه: ۱۴۰۵/۰۹/۲۱');items.push({id:Date.now(),type:$('type').value,amount,category:$('category').value,date:iso,note:$('note').value.trim()});$('amount').value='';$('note').value='';$('date').value=todayJalali();save()});
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify(items,null,2),'application/json');
+$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify({version:2,transactions:items,categories,reminders},null,2),'application/json');
 $('csv').onclick=()=>{let lines=[['نوع','مبلغ تومان','دسته‌بندی','تاریخ','شرح'],...items.map(x=>[x.type==='income'?'درآمد':'هزینه',x.amount,x.category,x.date,x.note])];let csv='\uFEFF'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download('hesabyar-transactions.csv',csv,'text/csv;charset=utf-8')};
 $('restoreBtn').onclick=()=>$('restore').click();
-$('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(x=>x&&['income','expense'].includes(x.type)&&Number.isFinite(x.amount)))throw Error();if(confirm('نسخه پشتیبان جایگزین اطلاعات فعلی شود؟')){items=data;save();alert('بازیابی انجام شد.')}}catch(err){alert('فایل پشتیبان معتبر نیست.')}e.target.value=''};
+$('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());const tx=Array.isArray(data)?data:data.transactions;if(!Array.isArray(tx)||!tx.every(x=>x&&['income','expense'].includes(x.type)&&Number.isFinite(x.amount)))throw Error();if(confirm('نسخه پشتیبان جایگزین اطلاعات فعلی شود؟')){items=tx;if(!Array.isArray(data)){if(Array.isArray(data.categories))categories=data.categories;if(Array.isArray(data.reminders))reminders=data.reminders;localStorage.setItem(CATKEY,JSON.stringify(categories));localStorage.setItem(REMKEY,JSON.stringify(reminders));renderCategories();renderReminders()}save();alert('بازیابی انجام شد.')}}catch(err){alert('فایل پشتیبان معتبر نیست.')}e.target.value=''};
 $('clear').onclick=()=>{if(confirm('همه تراکنش‌ها برای همیشه از این مرورگر حذف شوند؟')){items=[];save()}};
 $('updateApp').onclick=async()=>{const b=$('updateApp');b.disabled=true;b.textContent='در حال بررسی…';try{if(!('serviceWorker'in navigator)){alert('به‌روزرسانی خودکار در این مرورگر پشتیبانی نمی‌شود.');return}const reg=await navigator.serviceWorker.getRegistration('./');if(reg){await reg.update();if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});alert('نسخه جدید دریافت شد؛ برنامه دوباره بارگذاری می‌شود.');location.reload();return}alert('برنامه بررسی شد؛ در حال حاضر نسخه جدیدی موجود نیست.')}else{await navigator.serviceWorker.register('./sw.js');alert('بررسی به‌روزرسانی فعال شد. صفحه را دوباره باز کن.')}}catch(e){alert('بررسی به‌روزرسانی ناموفق بود. اتصال اینترنت را بررسی کن.')}finally{b.disabled=false;b.textContent='↻ بررسی به‌روزرسانی'}};
-render();
+render();renderReminders();
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));</script>
 </body></html>
