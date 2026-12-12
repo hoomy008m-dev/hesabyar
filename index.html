@@ -437,7 +437,7 @@ function parseDelimited(text){
  return rows.filter(r=>r.some(x=>String(x).trim()));
 }
 function parseOfx(text){
- const blocks=[...text.matchAll(/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi)],out=[];
+ const blocks=[...text.matchAll(new RegExp('<STMTTRN>([\\s\\S]*?)(?=<STMTTRN>|</BANKTRANLIST>|</STMTRS>|$)','gi'))],out=[];
  const val=(b,k)=>{const m=b.match(new RegExp('<'+k+'>([^<\\r\\n]+)','i'));return m?m[1].trim():''};
  blocks.forEach(m=>{const b=m[1],raw=val(b,'TRNAMT'),n=Number(raw.replace(/,/g,'')),date=val(b,'DTPOSTED').slice(0,8),iso=date.length===8?date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8):'',name=val(b,'NAME'),memo=val(b,'MEMO'),type=raw.startsWith('-')?'expense':'income';if(Number.isFinite(n)&&n!==0&&importDateToIso(iso))out.push({type,amount:Math.round(Math.abs(n)),date:importDateToIso(iso),category:'واردات بانکی',account:accounts[0]||'نقدی',note:[name,memo].filter(Boolean).join(' · ')});});
  return out;
