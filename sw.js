@@ -1,5 +1,5 @@
-const C='hesabyar-pwa-v55';
-const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg'];
+const C='hesabyar-pwa-v56';
+const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
