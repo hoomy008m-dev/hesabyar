@@ -44,7 +44,7 @@
  async function triggerExistingRestore(data){
   if(data&&data.storage&&typeof data.storage==='object'){
    if(!confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'))return;
-   try{if(typeof createInternalBackup==='function')createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده');for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}for(const [k,v] of Object.entries(data.storage)){if(k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'&&typeof v==='string')localStorage.setItem(k,v)}await window.HesabyarVault?.flush?.();alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload()}catch(e){alert('بازیابی کامل نشد: '+(e.message||''))}return;
+   try{if(typeof createInternalBackup==='function')createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده');const preRestore=localStorage.getItem('hesabyar_internal_backups_v1');for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}for(const [k,v] of Object.entries(data.storage)){if(k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'&&typeof v==='string')localStorage.setItem(k,v)}if(preRestore!==null)localStorage.setItem('hesabyar_internal_backups_v1',preRestore);await window.HesabyarVault?.flush?.();alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload()}catch(e){alert('بازیابی کامل نشد: '+(e.message||''))}return;
   }
 
   const plain={app:'hesabyar',version:13,createdAt:data.createdAt};
