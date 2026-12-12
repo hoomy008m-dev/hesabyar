@@ -1,6 +1,6 @@
 const CACHE_PREFIX='hesabyar-pwa-';
-const C='hesabyar-pwa-v72';
-const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png'];
+const C='hesabyar-pwa-v73';
+const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png','./crypto-backup.js'];
 const SCOPE=new URL(self.registration.scope);
 const APP_INDEX=new URL('./index.html',SCOPE).href;
 const ASSETS=new Set(A.map(path=>new URL(path,SCOPE).href));
