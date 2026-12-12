@@ -8,10 +8,10 @@ function renderNetWorthTrend(){const el=$('netWorthTrend');if(!el)return;let row
 function readPinConfig(){try{return JSON.parse(localStorage.getItem(PINKEY)||'null')}catch(e){return null}}
 async function pinDigest(pin,salt,iterations=150000){const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations,hash:'SHA-256'},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,'0')).join('')}
 function randomSalt(){const a=crypto.getRandomValues(new Uint8Array(16));return btoa(String.fromCharCode(...a))}
-function showLock(){const el=$('securityLock');if(!el)return;const app=document.querySelector('body > .wrap');if(app){app.setAttribute('inert','');app.setAttribute('aria-hidden','true')}el.hidden=false;$('unlockPin').value='';$('lockError').textContent='';setTimeout(()=>$('unlockPin').focus(),80)}
-function hideLock(){const el=$('securityLock');if(el)el.hidden=true;const app=document.querySelector('body > .wrap');if(app){app.removeAttribute('inert');app.removeAttribute('aria-hidden')}resetIdleLock()}
+function showLock(){if(window.HesabyarVault?.enabled&&!sessionStorage.getItem('__hesabyar_vault_ready_once')){window.HesabyarVault.lockAndReload();return}const el=$('securityLock');if(!el)return;const app=document.querySelector('body > .wrap');if(app){app.setAttribute('inert','');app.setAttribute('aria-hidden','true')}el.hidden=false;$('unlockPin').value='';$('lockError').textContent='';setTimeout(()=>$('unlockPin').focus(),80)}
+function hideLock(){const el=$('securityLock');if(el)el.hidden=true;const app=document.querySelector('body > .wrap');if(app){app.removeAttribute('inert');app.removeAttribute('aria-hidden')}sessionStorage.removeItem('__hesabyar_vault_ready_once');resetIdleLock()}
 document.addEventListener('keydown',event=>{const el=$('securityLock');if(!el||el.hidden||event.key!=='Tab')return;const focusable=[...el.querySelectorAll('input:not([disabled]),button:not([disabled])')];if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}});
-function resetIdleLock(){clearTimeout(idleLockTimer);if(readPinConfig())idleLockTimer=setTimeout(showLock,5*60*1000)}
+function resetIdleLock(){clearTimeout(idleLockTimer);if(readPinConfig()||window.HesabyarVault?.enabled)idleLockTimer=setTimeout(showLock,5*60*1000)}
 const PIN_ATTEMPT_KEY='hesabyar_pin_attempts_v1';
 function pinAttemptState(){try{const x=JSON.parse(sessionStorage.getItem(PIN_ATTEMPT_KEY)||'null');return x&&Number.isSafeInteger(x.count)&&Number.isFinite(x.blockedUntil)?x:{count:0,blockedUntil:0}}catch(e){return {count:0,blockedUntil:0}}}
 function pinLockRemaining(){return Math.max(0,pinAttemptState().blockedUntil-Date.now())}
@@ -31,10 +31,10 @@ $('backupNowBtn').onclick=()=>{createInternalBackup('پشتیبان دستی');r
 // هر تغییر در کلیدهای داده حساب‌یار، پس از پایان موج ذخیره‌سازی یک snapshot می‌سازد.
 if(!window.__hesabyarBackupHook){window.__hesabyarBackupHook=true;const originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){const result=originalSetItem.call(this,key,value);if(this===localStorage&&typeof key==='string'&&key.startsWith('hesabyar_')&&key!==PINKEY&&key!==INTERNALBACKUPKEY&&key!==NETWORTH_HISTORY_KEY){clearTimeout(window.__hesabyarBackupTimer);window.__hesabyarBackupTimer=setTimeout(()=>{captureNetWorthSnapshot();createInternalBackup('پشتیبان خودکار پس از تغییر اطلاعات');if(typeof renderAnalytics==='function')renderAnalytics()},1200)}return result}}
 ['pointerdown','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,resetIdleLock,{passive:true}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&readPinConfig())showLock();else resetIdleLock()});
-window.addEventListener('pagehide',()=>createInternalBackup('پیش از خروج'));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(readPinConfig()||window.HesabyarVault?.enabled))showLock();else resetIdleLock()});
+window.addEventListener('pagehide',()=>{createInternalBackup('پیش از خروج');window.HesabyarVault?.flush?.().catch(()=>{})});
 setInterval(()=>createInternalBackup('پشتیبان دوره‌ای'),15*60*1000);
-renderSecurity();captureNetWorthSnapshot();createInternalBackup('شروع نشست');if(readPinConfig())showLock();else resetIdleLock();
+renderSecurity();captureNetWorthSnapshot();createInternalBackup('شروع نشست');if(readPinConfig())showLock();else{sessionStorage.removeItem('__hesabyar_vault_ready_once');resetIdleLock()}
 
 
 /* Double-entry accounting: standalone, balanced vouchers */
