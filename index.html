@@ -34,7 +34,7 @@ body{background:radial-gradient(ellipse at 85% -10%,#26334a 0,transparent 38%),l
 .card.wide{background:linear-gradient(115deg,#26354a,#171f2d 72%);position:relative;overflow:hidden}
 .card.wide:after{content:"";position:absolute;width:170px;height:170px;border:1px solid #ffffff12;border-radius:50%;left:-55px;top:-90px;box-shadow:0 0 0 22px #ffffff08,0 0 0 45px #ffffff05}
 .v{font-size:26px;margin-top:16px}
-.section{margin-top:30px;scroll-margin-top:92px}.menu-page{display:none}.menu-page.menu-page-open{display:block}
+.section{margin-top:30px;scroll-margin-top:92px}.menu-page{display:none}.menu-page.menu-page-open{display:block}.dashboard-hidden{display:none!important}.home-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.home-tools button{min-height:54px}.home-recent{margin-top:22px}.home-recent .panel{padding:10px 16px}.home-title-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.home-title-row h2{font-size:16px;margin:0}.home-title-row button{font-size:11px;padding:9px 12px}.home-action{display:flex;align-items:center;justify-content:center;gap:8px}.home-action .plus{font-size:20px}.home-back{display:none}.home-back.visible{display:inline-flex}
 .heading{margin-bottom:14px}.heading h2{font-size:17px;display:flex;align-items:center;gap:10px}
 .heading h2:before{content:"";width:4px;height:19px;background:var(--gold);border-radius:8px;display:inline-block}
 .panel{background:linear-gradient(145deg,#141b27,#10151e);border:1px solid #293548;border-radius:22px;padding:18px;box-shadow:0 12px 34px #0002}
@@ -74,7 +74,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
 </head>
 <body>
 <div class="wrap">
-<header class="top"><div class="top-left"><button class="menu-toggle" id="menuToggle" aria-label="باز کردن منو" type="button">☰</button><div><div class="brand">حساب<span>‌یار</span></div><div class="sub">داشبورد مدیریت مالی شخصی</div></div></div><button class="secondary" id="updateApp" type="button">↻ بروزرسانی</button></header>
+<header class="top"><div class="top-left"><button class="menu-toggle" id="menuToggle" aria-label="باز کردن منو" type="button">☰</button><div><div class="brand">حساب<span>‌یار</span></div><div class="sub">داشبورد مدیریت مالی شخصی</div></div></div><div style="display:flex;gap:7px;align-items:center"><button class="secondary home-back" id="homeBack" type="button">⌂ خانه</button><button class="secondary" id="updateApp" type="button">↻ بروزرسانی</button></div></header>
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <aside class="drawer" id="appDrawer" aria-label="منوی اصلی">
  <div class="drawer-head"><div><strong>حساب‌یار</strong><small>فضای مدیریت مالی تو</small></div><button class="drawer-close" id="drawerClose" type="button">✕</button></div>
@@ -91,7 +91,11 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <div class="card"><div class="k">مجموع هزینه</div><div class="v expense" id="expense">۰</div></div>
  <div class="card wide"><div class="k">مانده کل</div><div class="v balance" id="balance">۰</div></div>
 </section>
-<section class="section" id="addTransaction">
+<div id="homePanel">
+ <div class="home-tools"><button class="primary home-action" id="quickAdd" type="button"><span class="plus">＋</span> ثبت تراکنش</button><button class="secondary home-action" id="openHistory" type="button">≡ مشاهده همه تراکنش‌ها</button></div>
+ <section class="home-recent"><div class="home-title-row"><h2>آخرین تراکنش‌ها</h2><span class="hint">۵ مورد اخیر</span></div><div class="panel" id="recentList"><div class="empty">هنوز تراکنشی ثبت نشده است.</div></div></section>
+</div>
+<section class="section menu-page" id="addTransaction">
  <div class="heading"><h2>ثبت تراکنش جدید</h2><span class="hint">مبالغ به تومان</span></div>
  <div class="panel">
  <form id="txForm">
@@ -127,7 +131,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
   <div id="reminderList" style="margin-top:12px"><div class="empty">هنوز یادآوری ثبت نشده است.</div></div>
  </div>
 </section>
-<section class="section" id="transactionsSection">
+<section class="section menu-page" id="transactionsSection">
  <div class="heading"><h2>تراکنش‌ها</h2><span class="hint" id="count">۰ مورد</span></div>
  <div class="filters"><input id="search" placeholder="جست‌وجو در شرح یا دسته‌بندی"><select id="filter"><option value="all">همه تراکنش‌ها</option><option value="income">فقط درآمدها</option><option value="expense">فقط هزینه‌ها</option></select></div>
  <div class="panel" id="list"><div class="empty">هنوز تراکنشی ثبت نشده است.</div></div>
@@ -205,7 +209,9 @@ const drawer=$('appDrawer'),backdrop=$('drawerBackdrop');
 function closeDrawer(){drawer.classList.remove('open');backdrop.classList.remove('open')}
 $('menuToggle').onclick=()=>{drawer.classList.add('open');backdrop.classList.add('open')};
 $('drawerClose').onclick=closeDrawer;backdrop.onclick=closeDrawer;
-document.querySelectorAll('.nav-link').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.nav-link').forEach(x=>x.classList.remove('active'));btn.classList.add('active');document.querySelectorAll('.menu-page').forEach(x=>x.classList.remove('menu-page-open'));const target=$(btn.dataset.target);if(target){if(target.classList.contains('menu-page'))target.classList.add('menu-page-open');target.scrollIntoView({behavior:'smooth',block:'start'})}closeDrawer()}));
+function showPage(id){const home=id==='dashboard';$('dashboard').classList.toggle('dashboard-hidden',!home);$('homePanel').classList.toggle('dashboard-hidden',!home);document.querySelectorAll('.menu-page').forEach(x=>x.classList.toggle('menu-page-open',x.id===id));document.querySelectorAll('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.target===id));$('homeBack').classList.toggle('visible',!home);window.scrollTo({top:0,behavior:'smooth'});closeDrawer()}
+document.querySelectorAll('.nav-link').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.target)));
+$('homeBack').onclick=()=>showPage('dashboard');$('quickAdd').onclick=()=>showPage('addTransaction');$('openHistory').onclick=()=>showPage('transactionsSection');
 
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0));
 const faDigits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -243,7 +249,11 @@ function render(){
  let q=$('search').value.trim().toLowerCase(),f=$('filter').value;
  let rows=items.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category+' '+(x.account||'نقدی')).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  $('count').textContent=fmt(rows.length)+' مورد';
- $('list').innerHTML=rows.length?rows.map(x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}</div><span class="account-chip">${esc(x.account||'نقدی')}</span><div><button class="smallbtn" onclick="editTx(${x.id})">ویرایش</button><button class="smallbtn danger" onclick="removeTx(${x.id})">حذف</button></div></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`).join(''):'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
+ const txHtml=x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}</div><span class="account-chip">${esc(x.account||'نقدی')}</span><div><button class="smallbtn" onclick="editTx(${x.id})">ویرایش</button><button class="smallbtn danger" onclick="removeTx(${x.id})">حذف</button></div></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`;
+ const empty='<div class="empty">موردی برای نمایش وجود ندارد.</div>';
+ $('list').innerHTML=rows.length?rows.map(txHtml).join(''):empty;
+ const recent=[...items].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,5);
+ $('recentList').innerHTML=recent.length?recent.map(txHtml).join(''):empty;
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 window.editTx=id=>{const x=items.find(t=>t.id===id);if(!x)return;const a=prompt('مبلغ جدید (تومان):',String(x.amount));if(a===null)return;const amount=Number(faDigits(a).replace(/,/g,''));if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر نیست.');const note=prompt('شرح تراکنش:',x.note||'');if(note===null)return;x.amount=amount;x.note=note.trim();save()};
