@@ -338,7 +338,7 @@ $('csvImportFile').onchange=async e=>{
 };
 function runDataAudit(){
  const issues=[],warn=[],counts={transactions:items.length,transfers:transfers.length,debts:debts.length,loans:loans.length,assets:assets.length,liabilities:liabilities.length,checks:checks.length,goals:goals.length,recurring:recurring.length,budgets:budgets.length,reminders:reminders.length,journals:journalEntries.length};
- const validDate=v=>typeof v==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00'))&&new Date(v+'T12:00:00').toISOString().slice(0,10)===v;
+ const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00'))&&new Date(v+'T12:00:00').toISOString().slice(0,10)===v;
  const money=(v,min=0)=>v!==null&&v!==''&&Number.isSafeInteger(Number(v))&&Number(v)>=min;
  const idCheck=(list,label)=>{const seen=new Set();list.forEach((x,i)=>{if(!x||typeof x!=='object'){issues.push(label+' نامعتبر در ردیف '+(i+1));return}if(x.id!==undefined&&x.id!==null){const id=String(x.id);if(seen.has(id))issues.push('شناسه تکراری '+label+': '+id);seen.add(id)}})};
  const accountSet=new Set(accounts),categorySet=new Set(categories);
@@ -358,8 +358,8 @@ function runDataAudit(){
  checks.forEach((x,i)=>{if(!x||!['received','issued'].includes(x.direction)||!['pending','cleared','bounced'].includes(x.status)||!x.number||!x.person||!money(x.amount,1)||!validDate(x.date)||!accountSet.has(x.account))issues.push('چک نامعتبر در ردیف '+(i+1));if(x&&x.clearedAt&&!validDate(x.clearedAt)||x&&x.bouncedAt&&!validDate(x.bouncedAt))issues.push('تاریخ وضعیت چک نامعتبر در ردیف '+(i+1))});
  goals.forEach((x,i)=>{if(!x||!x.title||!money(x.target,1)||!money(x.saved)||Number(x.saved)>Number(x.target)||x.date&&!validDate(x.date))issues.push('هدف پس‌انداز نامعتبر در ردیف '+(i+1))});
  recurring.forEach((x,i)=>{if(!x||!x.title||!['income','expense'].includes(x.type)||!money(x.amount,1)||!categorySet.has(x.category)||!accountSet.has(x.account)||!validDate(x.startDate)||!validDate(x.nextDate)||!['weekly','monthly','yearly'].includes(x.frequency)||typeof x.active!=='boolean')issues.push('تراکنش دوره‌ای نامعتبر در ردیف '+(i+1))});
- budgets.forEach((x,i)=>{if(!x||!categorySet.has(x.category)||!money(x.amount,1)||!/^\\d{4}-(0[1-9]|1[0-2])$/.test(String(x.month||'')))issues.push('بودجه نامعتبر در ردیف '+(i+1))});
- reminders.forEach((x,i)=>{if(!x||!x.title||!validDate(x.date)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(x.time||''))||!['none','monthly'].includes(x.repeat))issues.push('یادآوری نامعتبر در ردیف '+(i+1));if(x&&x.amount!==undefined&&!money(x.amount))issues.push('مبلغ یادآوری نامعتبر در ردیف '+(i+1))});
+ budgets.forEach((x,i)=>{if(!x||!categorySet.has(x.category)||!money(x.amount,1)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(x.month||'')))issues.push('بودجه نامعتبر در ردیف '+(i+1))});
+ reminders.forEach((x,i)=>{if(!x||!x.title||!validDate(x.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x.time||''))||!['none','monthly'].includes(x.repeat))issues.push('یادآوری نامعتبر در ردیف '+(i+1));if(x&&x.amount!==undefined&&!money(x.amount))issues.push('مبلغ یادآوری نامعتبر در ردیف '+(i+1))});
  const codes=new Set();chartAccounts.forEach((a,i)=>{if(!a||!a.code||codes.has(String(a.code))||!['asset','liability','equity','revenue','expense'].includes(a.type))issues.push('کدینگ حساب نامعتبر یا تکراری در ردیف '+(i+1));if(a)codes.add(String(a.code))});
  journalEntries.forEach((v,i)=>{const lines=v&&Array.isArray(v.lines)?v.lines:[],d=lines.reduce((s,l)=>s+Number(l&&l.debit||0),0),cr=lines.reduce((s,l)=>s+Number(l&&l.credit||0),0);if(!v||!validDate(v.date)||lines.length<2||d!==cr||!Number.isSafeInteger(d)||lines.some(l=>!l||!codes.has(String(l.accountCode))||!money(l.debit)||!money(l.credit)||Number(l.debit)>0&&Number(l.credit)>0))issues.push('سند حسابداری نامتوازن یا ناقص در ردیف '+(i+1))});
  const el=$('dataAuditResult');if(!el)return;
