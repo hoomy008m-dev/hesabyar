@@ -56,7 +56,7 @@
   catch{const blob=new Blob([JSON.stringify(plain,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-decrypted-restore.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);alert('این مرورگر اجازه انتقال امن فایل به فرم بازیابی را نداد. فایل JSON رمزگشایی‌شده دانلود شد؛ آن را با گزینه «بازیابی پشتیبان» وارد کن و پس از بازیابی، فایل موقت را امن حذف کن.');}
  }
  function initEncryptedBackupUI(){
-  const btn=$('encryptedBackupBtn'),restoreBtn=$('encryptedRestoreBtn'),file=$('encryptedRestoreFile');
+  const btn=$('backup'),restoreBtn=$('encryptedRestoreBtn'),file=$('encryptedRestoreFile');
   if(btn)btn.addEventListener('click',()=>exportEncrypted().catch(e=>alert(e.message||'ساخت فایل ناموفق بود.')));
   if(restoreBtn&&file)restoreBtn.addEventListener('click',()=>file.click());
   if(file)file.addEventListener('change',async()=>{try{if(!file.files[0])return;const data=await decryptFile(file.files[0]);if(data)await triggerExistingRestore(data)}catch(e){alert(e.message||'رمزگشایی فایل ناموفق بود.')}finally{file.value=''}});
