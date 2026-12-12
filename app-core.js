@@ -210,7 +210,7 @@ else{const amount=Number($('amount').value),category=$('category').value;if(!Num
 if(records.some(r=>items.some(x=>x.type===r.type&&x.amount===r.amount&&x.category===r.category&&(x.account||'نقدی')===r.account&&x.date===r.date&&(x.note||'')===r.note))&&!confirm('تراکنشی مشابه از قبل وجود دارد. با این حال ثبت شود؟'))return;
 items.push(...records);$('amount').value='';$('note').value='';$('date').value=todayJalali();if($('splitToggle').checked){$('splitRows').innerHTML='';addSplitRow();addSplitRow();$('amount').value=''}save()});
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
-function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function download(name,content,type){if(/\.csv$/i.test(name)&&!confirm('این فایل CSV بدون رمزگذاری ذخیره می‌شود و ممکن است شامل اطلاعات مالی باشد. فقط در محل امن نگهش دار. ادامه می‌دهی؟'))return;let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('backup').onclick=null;
 $('csv').onclick=()=>{const lines=[['بخش','نوع / عنوان','مبلغ یا اصل (تومان)','مانده (تومان)','تاریخ','حساب','وضعیت','شرح']];
 items.forEach(x=>lines.push(['تراکنش',x.type==='income'?'درآمد':'هزینه',x.amount,'',x.date,x.account||'نقدی','ثبت‌شده',(x.category||'')+' · '+(x.note||'')]));
