@@ -11,6 +11,7 @@ let data=Object.create(null), cryptoKey=null, revision=0, savedRevision=0, timer
 function rawGet(k){return native.get.call(raw,k)}
 function rawSet(k,v){return native.set.call(raw,k,v)}
 function rawRemove(k){return native.remove.call(raw,k)}
+function rawKeys(){const out=[],limit=native.length&&native.length.get?native.length.get.call(raw):10000;for(let i=0;i<limit;i++){const k=native.key.call(raw,i);if(k===null)break;if(k!==undefined)out.push(k)}return out}
 function vaultDb(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window))return reject(Error('این مرورگر از IndexedDB پشتیبانی نمی‌کند.'));const req=indexedDB.open('hesabyar-secure-vault',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('vault'))req.result.createObjectStore('vault')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('بازکردن مخزن امن ناموفق بود.'))})}
 async function vaultGet(){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readonly'),req=tx.objectStore('vault').get('primary');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('خواندن مخزن امن ناموفق بود.'));tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error||Error('خواندن مخزن امن ناموفق بود.'))}})}
 async function vaultSet(value){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(value,'primary');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن ناموفق بود.'))};tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن لغو شد.'))}})}
@@ -49,7 +50,7 @@ async function persistNow(){
 function schedule(){revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350)}
 function keysForStorage(){
  const keys=Object.keys(data);
- for(let i=0;i<native.length.get.call(raw);i++){const k=native.key.call(raw,i);if(k&&k!==VAULT_KEY&&!keys.includes(k))keys.push(k)}
+ for(const k of rawKeys()){if(k&&k!==VAULT_KEY&&!keys.includes(k))keys.push(k)}
  return keys;
 }
 function patchStorage(){
@@ -59,12 +60,12 @@ function patchStorage(){
  proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){data[k]=v;rawRemove(k);schedule();return}return native.set.call(this,k,v)};
  proto.removeItem=function(k){if(this!==raw)return native.remove.call(this,k);k=String(k);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){delete data[k];rawRemove(k);schedule();return}return native.remove.call(this,k)};
  proto.key=function(i){if(this!==raw)return native.key.call(this,i);const ks=keysForStorage();return Number.isInteger(i)&&i>=0?ks[i]??null:null};
- try{Object.defineProperty(proto,'length',{configurable:true,get(){if(this!==raw)return native.length.get.call(this);return keysForStorage().length}})}catch(e){console.warn('Storage length wrapper unavailable',e)}
- proto.clear=function(){if(this!==raw)return native.clear.call(this);data=Object.create(null);for(let i=native.length.get.call(raw)-1;i>=0;i--){const k=native.key.call(raw,i);if(k&&k!==VAULT_KEY&&k!==PIN_KEY)rawRemove(k)}schedule()};
+ const vaultLengthGetter=function(){if(this!==raw)return native.length&&native.length.get?native.length.get.call(this):0;return keysForStorage().length};try{Object.defineProperty(proto,'length',{configurable:true,get:vaultLengthGetter})}catch(e){try{Object.defineProperty(raw,'length',{configurable:true,get:vaultLengthGetter})}catch(e2){console.warn('Storage length wrapper unavailable',e2)}}
+ proto.clear=function(){if(this!==raw)return native.clear.call(this);data=Object.create(null);for(const k of rawKeys().reverse()){if(k&&k!==VAULT_KEY&&k!==PIN_KEY)rawRemove(k)}schedule()};
 }
 function collectPlain(){
  const out=Object.create(null);
- for(let i=0;i<native.length.get.call(raw);i++){const k=native.key.call(raw,i);if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){const v=rawGet(k);if(v!==null)out[k]=v}}
+ for(const k of rawKeys()){if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){const v=rawGet(k);if(v!==null)out[k]=v}}
  return out;
 }
 async function makeBackup(storage,pass){
@@ -101,7 +102,7 @@ function blocked(message){
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
    const verify=await openEnvelope(vaultEnv,newPass);if(JSON.stringify(verify.storage)!==JSON.stringify(storage))throw Error('آزمون صحت بازیابی ناموفق بود.');
    await vaultSet(vaultEnv);const saved=await vaultGet(),savedCheck=await openEnvelope(saved,newPass);if(JSON.stringify(savedCheck.storage)!==JSON.stringify(storage))throw Error('بررسی ذخیره مخزن بازیابی‌شده ناموفق بود.');
-   for(let i=native.length.get.call(raw)-1;i>=0;i--){const k=native.key.call(raw,i);if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}
+   for(const k of rawKeys().reverse()){if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}
    status.textContent='بازیابی موفق بود؛ برنامه دوباره بارگذاری می‌شود.';
    setTimeout(()=>location.reload(),500);
   }catch(e){status.textContent=e.message||'بازیابی انجام نشد.'}
