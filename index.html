@@ -205,7 +205,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <div class="heading"><h2>پشتیبان‌گیری و خروجی</h2></div>
  <div class="panel"><div class="hint">اطلاعات روی همین دستگاه و در حافظه مرورگر ذخیره می‌شود. برای جلوگیری از حذف اطلاعات، مرتباً پشتیبان بگیرید.</div>
  <div class="actions"><button class="secondary" id="backup">دریافت فایل پشتیبان</button><button class="secondary" id="csv">خروجی اکسل (CSV)</button></div>
- <div class="actions"><button class="secondary" id="restoreBtn">بازیابی پشتیبان</button><button class="secondary" id="csvImportBtn">ورود تراکنش از CSV</button><button class="secondary danger" id="clear">حذف همه تراکنش‌ها</button><input id="restore" type="file" accept="application/json" hidden><input id="csvImportFile" type="file" accept=".csv,text/csv" hidden></div>
+ <div class="actions"><button class="secondary" id="restoreBtn">بازیابی پشتیبان</button><button class="secondary" id="csvImportBtn">ورود تراکنش از CSV</button><button class="secondary danger" id="clear">حذف همه تراکنش‌ها</button><input id="restore" type="file" accept="application/json" hidden><input id="csvImportFile" type="file" accept=".csv,.ofx,.qfx,text/csv,application/x-ofx" hidden></div><div class="actions"><button class="secondary" id="dataAuditBtn" type="button">بررسی سلامت اطلاعات</button></div><div id="dataAuditResult" class="security-note" aria-live="polite"></div>
  <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px"><div class="heading"><h2>امنیت و پشتیبان خودکار</h2></div><div class="actions"><button class="secondary" id="setPinBtn" type="button">تنظیم / تغییر رمز برنامه</button><button class="secondary" id="lockNowBtn" type="button">قفل فوری</button><button class="secondary danger" id="disablePinBtn" type="button">غیرفعال‌سازی رمز</button></div><div class="security-note" id="pinStatus">رمز برنامه غیرفعال است.</div><div class="security-note">پس از ۵ دقیقه بی‌کاری یا خروج از برنامه، در صورت فعال بودن رمز، برنامه قفل می‌شود. رمز به‌صورت مشتق‌شده و نمک‌دار ذخیره می‌شود؛ با این حال این قفل جایگزین رمزگذاری کامل اطلاعات دستگاه نیست.</div><div class="heading" style="margin-top:18px"><h2>نسخه‌های پشتیبان داخلی</h2><span class="hint">۱۰ نسخه آخر</span></div><div class="security-note">هر بار ذخیره تراکنش، خروج از صفحه و به‌صورت دوره‌ای یک نسخه داخلی ساخته می‌شود. نسخه‌ها فقط در همین مرورگر و دستگاه هستند.</div><div class="actions"><button class="secondary" id="backupNowBtn" type="button">ایجاد پشتیبان همین حالا</button></div><div id="internalBackupList" class="backup-history"></div></div>
 </div>
 </section>
@@ -420,21 +420,79 @@ goals.forEach(x=>lines.push(['هدف پس‌انداز',x.title,x.target,x.saved
 recurring.forEach(x=>lines.push(['تراکنش دوره‌ای',x.type==='income'?'درآمد':'هزینه',x.amount,'',x.nextDate,x.account,x.active?'فعال':'متوقف',x.title]));
 const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download('hesabyar-full-export.csv',csv,'text/csv;charset=utf-8')};
 $('csvImportBtn').onclick=()=>$('csvImportFile').click();
-$('csvImportFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{
- if(file.size>10*1024*1024)throw Error('حجم فایل CSV بیش از ۱۰ مگابایت است.');
- const raw=(await file.text()).replace(/^\uFEFF/,'');
- const parseCSV=text=>{const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++}else if(ch==='"')quoted=false;else cell+=ch}else if(ch==='"')quoted=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);rows.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}if(quoted)throw Error('ساختار نقل‌قول در فایل CSV ناقص است.');if(cell.length||row.length){row.push(cell);rows.push(row)}return rows};
- const rows=parseCSV(raw);if(rows.length<2)throw Error('فایل CSV ردیف داده ندارد.');
- const header=rows.shift().map(x=>x.trim()),idx={section:header.indexOf('بخش'),type:header.indexOf('نوع / عنوان'),amount:header.indexOf('مبلغ یا اصل (تومان)'),date:header.indexOf('تاریخ'),account:header.indexOf('حساب'),note:header.indexOf('شرح')};
- if(Object.values(idx).some(x=>x<0))throw Error('ستون‌های فایل با خروجی CSV حساب‌یار مطابقت ندارد.');
- const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00'));
- const imported=[],bad=[];rows.forEach((r,i)=>{if(r[idx.section]!=='تراکنش')return;const kind=r[idx.type]==='درآمد'?'income':r[idx.type]==='هزینه'?'expense':null,amount=Number(faDigits(r[idx.amount]||'').replace(/,/g,'')),date=(r[idx.date]||'').trim(),account=(r[idx.account]||'نقدی').trim()||'نقدی',desc=(r[idx.note]||'').split(' · '),category=(desc.shift()||'سایر').trim(),note=desc.join(' · ').trim();if(!kind||!Number.isSafeInteger(amount)||amount<=0||!validDate(date)||!category){bad.push(i+2);return}imported.push({type:kind,amount,date,account,category,note})});
- if(!imported.length)throw Error('هیچ ردیف تراکنش معتبری پیدا نشد. فقط ردیف‌هایی با بخش «تراکنش» وارد می‌شوند.');
- const signature=x=>[x.type,x.amount,x.date,x.account||'نقدی',x.category,x.note||''].join('|'),seen=new Set(items.map(signature)),fresh=imported.filter(x=>!seen.has(signature(x)));if(!fresh.length)return alert('همه '+fmt(imported.length)+' تراکنش در برنامه وجود دارند؛ مورد جدیدی برای ورود نیست.');
- const skipped=imported.length-fresh.length;if(!confirm('تعداد '+fmt(imported.length)+' ردیف معتبر پیدا شد.\nتراکنش جدید: '+fmt(fresh.length)+'\nتکراری و ردشده: '+fmt(skipped)+'\nردیف نامعتبر: '+fmt(bad.length)+'\n\nتراکنش‌های جدید به اطلاعات فعلی اضافه شوند؟'))return;
- const ids=new Set(items.map(x=>Number(x.id)));let nextId=Date.now();fresh.forEach(x=>{while(ids.has(nextId))nextId++;x.id=nextId++;ids.add(x.id);items.push(x);if(!categories.includes(x.category))categories.push(x.category);if(!accounts.includes(x.account))accounts.push(x.account)});
- localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(CATKEY,JSON.stringify(categories));localStorage.setItem(ACCKEY,JSON.stringify(accounts));renderCategories();renderAccounts();save();alert(fmt(fresh.length)+' تراکنش با موفقیت اضافه شد.'+(bad.length?'\n'+fmt(bad.length)+' ردیف نامعتبر نادیده گرفته شد.':''));
- }catch(err){alert('ورود CSV انجام نشد: '+err.message)}finally{e.target.value=''}};
+function importDateToIso(raw){
+ const s=faDigits(String(raw||'').trim()).replace(/[.]/g,'/');if(!s)return null;
+ if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const d=new Date(s+'T12:00:00');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?s:null}
+ const p=s.split(/[\/-]/).map(Number);if(p.length!==3||!p.every(Number.isFinite))return null;
+ if(p[0]>=1300&&p[0]<=1500)return jalaliToIso(p.join('/'));
+ let y,m,d;if(p[0]>=1900){[y,m,d]=p}else if(p[2]>=1900){[d,m,y]=p}else return null;
+ const iso=String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),dt=new Date(iso+'T12:00:00');
+ return dt.getFullYear()===y&&dt.getMonth()+1===m&&dt.getDate()===d?iso:null;
+}
+function parseDelimited(text){
+ const first=(text.split(/\r?\n/).find(x=>x.trim())||''),counts=[',',';','\t'].map(ch=>({ch,n:(first.match(new RegExp(ch==='\t'?'\\t':ch===';'?';':',','g'))||[]).length})).sort((a,b)=>b.n-a.n),sep=counts[0].ch;
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++}else if(ch==='"')quoted=false;else cell+=ch}else if(ch==='"')quoted=true;else if(ch===sep){row.push(cell);cell=''}else if(ch==='\n'){row.push(cell);rows.push(row);row=[];cell=''}else if(ch!=='\r')cell+=ch}
+ if(quoted)throw Error('ساختار نقل‌قول در CSV ناقص است.');if(cell.length||row.length){row.push(cell);rows.push(row)}
+ return rows.filter(r=>r.some(x=>String(x).trim()));
+}
+function parseOfx(text){
+ const blocks=[...text.matchAll(/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi)],out=[];
+ const val=(b,k)=>{const m=b.match(new RegExp('<'+k+'>([^<\\r\\n]+)','i'));return m?m[1].trim():''};
+ blocks.forEach(m=>{const b=m[1],raw=val(b,'TRNAMT'),n=Number(raw.replace(/,/g,'')),date=val(b,'DTPOSTED').slice(0,8),iso=date.length===8?date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8):'',name=val(b,'NAME'),memo=val(b,'MEMO'),type=raw.startsWith('-')?'expense':'income';if(Number.isFinite(n)&&n!==0&&importDateToIso(iso))out.push({type,amount:Math.round(Math.abs(n)),date:importDateToIso(iso),category:'واردات بانکی',account:accounts[0]||'نقدی',note:[name,memo].filter(Boolean).join(' · ')});});
+ return out;
+}
+$('csvImportFile').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  if(file.size>15*1024*1024)throw Error('حجم فایل بیش از ۱۵ مگابایت است.');
+  const raw=(await file.text()).replace(/^\uFEFF/,'');let imported=[];
+  if(/\.ofx$|\.qfx$/i.test(file.name)||/<OFX>/i.test(raw)){
+   imported=parseOfx(raw);
+  }else{
+   const rows=parseDelimited(raw);if(rows.length<2)throw Error('فایل ردیف داده ندارد.');
+   const norm=x=>String(x||'').trim().toLocaleLowerCase('fa').replace(/[\s_\-()（）]/g,'');
+   const headers=rows.shift().map(norm),find=names=>headers.findIndex(h=>names.some(n=>h===norm(n)||h.includes(norm(n))));
+   const section=find(['بخش','section']),typeCol=find(['نوع / عنوان','نوع','type','transaction type','دبیت/کردیت']),amountCol=find(['مبلغ یا اصل (تومان)','مبلغ','amount','value','transaction amount']),dateCol=find(['تاریخ','date','posted date']),accountCol=find(['حساب','account','account name']),categoryCol=find(['دسته‌بندی','دسته','category']),noteCol=find(['شرح','توضیحات','یادداشت','description','memo','payee','نام طرف حساب']);
+   if(amountCol<0||dateCol<0)throw Error('ستون مبلغ و تاریخ شناسایی نشد. عنوان ستون‌ها باید شامل Amount/مبلغ و Date/تاریخ باشد.');
+   rows.forEach(r=>{
+    if(section>=0&&String(r[section]||'').trim()!=='تراکنش')return;
+    const rawAmount=faDigits(String(r[amountCol]||'').replace(/[٬،]/g,'').replace(/(تومان|ریال|IRR|TOMAN)/gi,'').trim()).replace(/,/g,'');
+    const amountNum=Number(rawAmount);if(!Number.isFinite(amountNum)||amountNum===0)return;
+    const typeRaw=typeCol>=0?String(r[typeCol]||'').trim().toLocaleLowerCase('fa'):'';
+    let type=/هزینه|پرداخت|برداشت|debit|expense|withdrawal|payment|خرید/.test(typeRaw)?'expense':/درآمد|دریافت|واریز|credit|income|deposit|refund/.test(typeRaw)?'income':amountNum<0?'expense':'income';
+    const date=importDateToIso(r[dateCol]);if(!date)return;
+    const note=noteCol>=0?String(r[noteCol]||'').trim():'';
+    const category=categoryCol>=0?String(r[categoryCol]||'').trim():'';
+    const account=accountCol>=0?String(r[accountCol]||'').trim():(accounts[0]||'نقدی');
+    imported.push({type,amount:Math.round(Math.abs(amountNum)),date,account:account||accounts[0]||'نقدی',category:category||'واردات بانکی',note});
+   });
+  }
+  if(!imported.length)throw Error('هیچ تراکنش معتبری پیدا نشد. ستون تاریخ و مبلغ و قالب فایل را بررسی کن.');
+  const signature=x=>[x.type,x.amount,x.date,x.account||'نقدی',x.category||'سایر',x.note||''].join('|');
+  const seen=new Set(items.map(signature)),fresh=[];let duplicate=0;
+  imported.forEach(x=>{const k=signature(x);if(seen.has(k))duplicate++;else{seen.add(k);fresh.push(x)}});
+  if(!fresh.length)return alert('تمام '+fmt(imported.length)+' ردیف واردشده تکراری هستند؛ داده‌ای اضافه نشد.');
+  if(!confirm('پیش‌نمایش ورود اطلاعات\\nتراکنش شناسایی‌شده: '+fmt(imported.length)+'\\nتراکنش جدید: '+fmt(fresh.length)+'\\nتکراری: '+fmt(duplicate)+'\\n\\nاطلاعات جدید به حساب‌یار اضافه شوند؟'))return;
+  const ids=new Set(items.map(x=>Number(x.id)));let id=Date.now();
+  fresh.forEach(x=>{while(ids.has(id))id++;x.id=id++;ids.add(x.id);items.push(x);if(!categories.includes(x.category))categories.push(x.category);if(!accounts.includes(x.account))accounts.push(x.account)});
+  localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(CATKEY,JSON.stringify(categories));localStorage.setItem(ACCKEY,JSON.stringify(accounts));
+  renderCategories();renderAccounts();save();alert(fmt(fresh.length)+' تراکنش اضافه شد. '+(duplicate?fmt(duplicate)+' مورد تکراری نادیده گرفته شد.':''));
+ }catch(err){alert('ورود فایل انجام نشد: '+err.message)}finally{e.target.value=''}
+};
+function runDataAudit(){
+ const issues=[],warn=[];const ids=new Set(),sigs=new Set();
+ items.forEach((x,i)=>{
+  if(!x||!['income','expense'].includes(x.type)||!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<=0||!importDateToIso(x.date))issues.push('تراکنش نامعتبر در ردیف '+(i+1));
+  if(x&&ids.has(String(x.id)))issues.push('شناسه تکراری تراکنش: '+x.id);if(x)ids.add(String(x.id));
+  if(x){const k=[x.type,x.amount,x.date,x.account||'نقدی',x.category||'',x.note||''].join('|');if(sigs.has(k))warn.push('تراکنش مشابه: '+(x.note||x.category||x.id));sigs.add(k)}
+ });
+ const codes=new Set();chartAccounts.forEach(a=>{if(!a||!a.code||codes.has(String(a.code))||!['asset','liability','equity','revenue','expense'].includes(a.type))issues.push('کدینگ حساب نامعتبر یا تکراری: '+(a&&a.code));if(a)codes.add(String(a.code))});
+ journalEntries.forEach(v=>{const lines=v&&Array.isArray(v.lines)?v.lines:[],d=lines.reduce((s,l)=>s+Number(l.debit||0),0),cr=lines.reduce((s,l)=>s+Number(l.credit||0),0);if(!v||!v.date||lines.length<2||d!==cr||!Number.isSafeInteger(d))issues.push('سند حسابداری نامتوازن یا ناقص: '+(v&&v.description||'بدون عنوان'));lines.forEach(l=>{if(!codes.has(String(l.accountCode)))issues.push('حساب تعریف‌نشده در سند: '+l.accountCode)})});
+ const el=$('dataAuditResult');if(!el)return;
+ el.innerHTML='<div class="metric-grid"><div class="metric"><small>تراکنش بررسی‌شده</small><strong>'+fmt(items.length)+'</strong></div><div class="metric"><small>اسناد حسابداری</small><strong>'+fmt(journalEntries.length)+'</strong></div><div class="metric"><small>ایراد قطعی</small><strong class="'+(issues.length?'expense':'income')+'">'+fmt(issues.length)+'</strong></div><div class="metric"><small>موارد مشابه</small><strong>'+fmt(warn.length)+'</strong></div></div>'+(issues.length?'<div class="expense" style="margin-top:10px">موارد نیازمند بررسی</div>'+issues.slice(0,30).map(x=>'<div class="tx-meta">• '+esc(x)+'</div>').join(''):'<div class="income" style="margin-top:10px">ساختار داده‌ها و توازن اسناد بررسی‌شده مشکلی نشان نداد.</div>')+(warn.length?'<div class="hint" style="margin-top:8px">هشدارهای مشابه: '+warn.slice(0,10).map(esc).join('، ')+'</div>':'');
+}
+$('dataAuditBtn').onclick=runDataAudit;
 $('restoreBtn').onclick=()=>$('restore').click();
 $('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>10*1024*1024)throw Error('حجم فایل بیش از ۱۰ مگابایت است.');const data=JSON.parse(await f.text());if(!Array.isArray(data)&&(!data||data.app!=='hesabyar'))throw Error('این فایل پشتیبان حساب‌یار نیست.');const tx=Array.isArray(data)?data:data.transactions;if(!Array.isArray(tx)||!tx.every(x=>x&&['income','expense'].includes(x.type)&&Number.isSafeInteger(Number(x.amount))&&Number(x.amount)>0&&typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&typeof x.category==='string'&&typeof (x.account||'نقدی')==='string'))throw Error('تراکنش‌ها معتبر نیستند.');const next={items:tx,categories:Array.isArray(data.categories)?data.categories:categories,reminders:Array.isArray(data.reminders)?data.reminders:reminders,accounts:Array.isArray(data.accounts)?data.accounts:accounts,budgets:Array.isArray(data.budgets)?data.budgets:budgets,openingBalances:data.openingBalances&&typeof data.openingBalances==='object'&&!Array.isArray(data.openingBalances)?data.openingBalances:openingBalances,openingDates:data.openingDates&&typeof data.openingDates==='object'&&!Array.isArray(data.openingDates)?data.openingDates:{},transfers:Array.isArray(data.transfers)?data.transfers:transfers,debts:Array.isArray(data.debts)?data.debts:debts,loans:Array.isArray(data.loans)?data.loans:[],assets:Array.isArray(data.assets)?data.assets:[],liabilities:Array.isArray(data.liabilities)?data.liabilities:[],checks:Array.isArray(data.checks)?data.checks:[],goals:Array.isArray(data.goals)?data.goals:[],recurring:Array.isArray(data.recurring)?data.recurring:[],chartAccounts:Array.isArray(data.chartAccounts)?data.chartAccounts:chartAccounts,journalEntries:Array.isArray(data.journalEntries)?data.journalEntries:[]};if(!next.assets.every(x=>x&&typeof x.title==='string'&&Number.isSafeInteger(Number(x.value))&&Number(x.value)>0))throw Error('اطلاعات دارایی‌ها معتبر نیست.');
 if(!next.liabilities.every(x=>x&&typeof x.title==='string'&&Number.isSafeInteger(Number(x.value))&&Number(x.value)>0))throw Error('اطلاعات بدهی‌ها معتبر نیست.');
