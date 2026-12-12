@@ -14,6 +14,9 @@ function rawRemove(k){return native.remove.call(raw,k)}
 function rawKeys(){const out=[],limit=native.length&&native.length.get?native.length.get.call(raw):10000;for(let i=0;i<limit;i++){const k=native.key.call(raw,i);if(k===null)break;if(k!==undefined)out.push(k)}return out}
 function vaultDb(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window))return reject(Error('این مرورگر از IndexedDB پشتیبانی نمی‌کند.'));const req=indexedDB.open('hesabyar-secure-vault',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('vault'))req.result.createObjectStore('vault')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('بازکردن مخزن امن ناموفق بود.'))})}
 async function vaultGet(){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readonly'),req=tx.objectStore('vault').get('primary');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('خواندن مخزن امن ناموفق بود.'));tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error||Error('خواندن مخزن امن ناموفق بود.'))}})}
+async function vaultGetDeviceKey(){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readonly'),req=tx.objectStore('vault').get('device-key');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('خواندن کلید دستگاه ناموفق بود.'));tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error||Error('خواندن کلید دستگاه ناموفق بود.'))}})}
+async function vaultSetDeviceKey(key){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(key,'device-key');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('ذخیره کلید دستگاه ناموفق بود.'))};tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره کلید دستگاه لغو شد.'))}})}
+async function vaultDeleteDeviceKey(){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').delete('device-key');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('حذف کلید دستگاه ناموفق بود.'))}})}
 async function vaultSet(value){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(value,'primary');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن ناموفق بود.'))};tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن لغو شد.'))}})}
 async function vaultDelete(){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').delete('primary');tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function derive(pass,salt,iterations=ITER){
@@ -29,7 +32,7 @@ async function openEnvelope(env,pass){
  if(!env||env.format!=='hesabyar-vault'||env.version!==1||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('ساختار مخزن رمزگذاری‌شده معتبر نیست.');
  const salt=unb64(env.salt),iv=unb64(env.iv),cipher=unb64(env.ciphertext);
  if(salt.length!==16||iv.length!==12||cipher.length<16||cipher.length>50*1024*1024)throw Error('داده رمزگذاری‌شده ناقص یا نامعتبر است.');
- const key=await derive(pass,salt,env.iterations);
+ const key=(pass&&typeof pass==='object'&&pass.type==='secret'&&pass.algorithm?.name==='AES-GCM')?pass:await derive(pass,salt,env.iterations);
  let plain;try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,cipher)}catch{throw Error('گذرواژه اشتباه است یا اطلاعات رمزگذاری‌شده آسیب دیده است.')}
  const obj=JSON.parse(dec.decode(plain));
  if(!obj||obj.app!=='hesabyar'||obj.version!==1||!obj.storage||typeof obj.storage!=='object'||Array.isArray(obj.storage))throw Error('ساختار اطلاعات پس از رمزگشایی معتبر نیست.');
@@ -135,7 +138,22 @@ async function initialize(){
  if(!existing&&rawGet(VAULT_KEY)){existing=JSON.parse(rawGet(VAULT_KEY));await vaultSet(existing);rawRemove(VAULT_KEY)}
  if(existing){
   const env=existing;
-  while(true){try{const pass=await askPass(false),opened=await openEnvelope(env,pass);data=opened.storage;cryptoKey=opened.key;window.__hesabyarVaultSalt=env.salt;const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}startupGrant=true;return}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}} 
+  let opened=null;
+  const deviceKey=await vaultGetDeviceKey();
+  if(deviceKey){try{opened=await openEnvelope(env,deviceKey)}catch(e){console.warn('Device key unavailable; emergency passphrase required.',e)}}
+  if(!opened){
+   while(true){try{const pass=await askPass(false);opened=await openEnvelope(env,pass);break}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}}
+   await vaultSetDeviceKey(opened.key);
+   const savedDeviceKey=await vaultGetDeviceKey();
+   if(!savedDeviceKey)throw Error('مرورگر نتوانست کلید ورود بی‌رمز را روی این دستگاه ذخیره کند؛ اطلاعات تغییری نکرده‌اند.');
+   const deviceCheck=await openEnvelope(env,savedDeviceKey);
+   if(!deviceCheck||!deviceCheck.storage)throw Error('آزمون کلید دستگاه ناموفق بود؛ گذرواژه اضطراری همچنان قابل استفاده است.');
+  }
+  data=opened.storage;cryptoKey=opened.key;window.__hesabyarVaultSalt=env.salt;
+  const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
+  active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
+  if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
+  rawRemove(PIN_KEY);startupGrant=true;return;
  }
  const plain=collectPlain();
  const pass=await askPass(true);
@@ -151,7 +169,9 @@ async function initialize(){
  const persisted=await vaultGet();
  const verify=await openEnvelope(persisted,pass);
  if(JSON.stringify(verify.storage)!==JSON.stringify(plain))throw Error('بررسی مخزن ذخیره‌شده ناموفق بود؛ داده‌های اصلی هنوز حذف نشده‌اند.');
+ try{await vaultSetDeviceKey(verify.key);const storedDeviceKey=await vaultGetDeviceKey();const deviceVerify=await openEnvelope(persisted,storedDeviceKey);if(!deviceVerify||JSON.stringify(deviceVerify.storage)!==JSON.stringify(plain))throw Error('کلید ذخیره‌شده قابل تأیید نیست.')}catch(deviceError){await vaultDeleteDeviceKey();await vaultDelete();throw Error('ورود بدون رمز روی این مرورگر قابل فعال‌سازی نیست؛ اطلاعات قبلی حذف نشده‌اند. '+(deviceError.message||''))}
  for(const k of Object.keys(plain))rawRemove(k);
+ rawRemove(PIN_KEY);
  rawRemove(VAULT_KEY);
  data=verify.storage;cryptoKey=verify.key;active=true;revision=savedRevision=0;patchStorage();startupGrant=true;
 }
