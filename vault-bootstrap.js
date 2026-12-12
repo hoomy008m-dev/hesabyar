@@ -76,9 +76,35 @@ async function makeBackup(storage,pass){
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-full-encrypted-backup.hesabyar';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 function blocked(message){
- document.body.innerHTML='<main dir="rtl" style="max-width:560px;margin:12vh auto;padding:24px;color:#f4f6fb;background:#121722;border:1px solid #334155;border-radius:20px;font:16px/2 Tahoma,Arial;text-align:center"><h2>قفل امنیتی حساب‌یار</h2><p id="vaultBlockMessage"></p><button id="vaultRetry" style="padding:12px 22px;border:0;border-radius:12px;background:#d8b46a;font-weight:bold">تلاش دوباره</button></main>';
+ document.body.innerHTML='<main dir="rtl" style="max-width:560px;margin:8vh auto;padding:24px;color:#f4f6fb;background:#121722;border:1px solid #334155;border-radius:20px;font:15px/2 Tahoma,Arial;text-align:center"><h2>قفل امنیتی حساب‌یار</h2><p id="vaultBlockMessage"></p><button id="vaultRetry" style="padding:12px 22px;border:0;border-radius:12px;background:#d8b46a;font-weight:bold">تلاش دوباره</button><hr style="border-color:#334155;margin:22px 0"><h3>بازیابی از فایل پشتیبان رمزگذاری‌شده</h3><p>اگر گذرواژه مخزن را فراموش کرده‌ای، با فایل پشتیبان کامل و گذرواژه همان فایل می‌توانی مخزن تازه بسازی.</p><input id="vaultRecoveryFile" type="file" accept=".hesabyar,application/json" style="display:block;width:100%;margin:10px 0;padding:10px"><input id="vaultBackupPass" type="password" autocomplete="current-password" placeholder="گذرواژه فایل پشتیبان" style="display:block;width:100%;margin:10px 0;padding:12px"><input id="vaultNewPass" type="password" autocomplete="new-password" placeholder="گذرواژه جدید مخزن (حداقل ۱۲ نویسه)" style="display:block;width:100%;margin:10px 0;padding:12px"><input id="vaultNewPass2" type="password" autocomplete="new-password" placeholder="تکرار گذرواژه جدید" style="display:block;width:100%;margin:10px 0;padding:12px"><button id="vaultRecover" style="padding:12px 22px;border:0;border-radius:12px;background:#d8b46a;font-weight:bold">بازیابی و ساخت مخزن جدید</button><p id="vaultRecoveryStatus" role="status"></p></main>';
  document.getElementById('vaultBlockMessage').textContent=message;
  document.getElementById('vaultRetry').onclick=()=>location.reload();
+ document.getElementById('vaultRecover').onclick=async()=>{
+  const status=document.getElementById('vaultRecoveryStatus');
+  try{
+   const file=document.getElementById('vaultRecoveryFile').files[0],backupPass=document.getElementById('vaultBackupPass').value,newPass=document.getElementById('vaultNewPass').value,newPass2=document.getElementById('vaultNewPass2').value;
+   if(!file)throw Error('ابتدا فایل پشتیبان را انتخاب کن.');
+   if(file.size>50*1024*1024)throw Error('حجم فایل بیش از ۵۰ مگابایت است.');
+   if(newPass.length<12)throw Error('گذرواژه جدید باید حداقل ۱۲ نویسه داشته باشد.');
+   if(newPass!==newPass2)throw Error('تکرار گذرواژه جدید یکسان نیست.');
+   const env=JSON.parse(await file.text());
+   if(!env||env.format!=='hesabyar-encrypted-backup'||env.version!==2||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('این نسخه پشتیبان کامل و رمزگذاری‌شده حساب‌یار نیست.');
+   if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات رمزگذاری فایل نامعتبر است.');
+   const backupKey=await derive(backupPass,unb64(env.salt),env.iterations);
+   let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv),tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},backupKey,unb64(env.ciphertext))}catch{throw Error('گذرواژه فایل اشتباه است یا فایل آسیب دیده است.')}
+   const payload=JSON.parse(dec.decode(bytes)),storage=payload&&payload.storage;
+   if(!payload||payload.app!=='hesabyar'||!storage||typeof storage!=='object'||Array.isArray(storage))throw Error('اطلاعات فایل پشتیبان معتبر نیست.');
+   for(const [k,val] of Object.entries(storage)){if(!k.startsWith('hesabyar_')||k===PIN_KEY||typeof val!=='string')throw Error('یکی از بخش‌های فایل پشتیبان ساختار معتبری ندارد.')}
+   const salt=rand(16),iv=rand(12),key=await derive(newPass,salt,ITER);
+   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
+   const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
+   const verify=await openEnvelope(vaultEnv,newPass);if(JSON.stringify(verify.storage)!==JSON.stringify(storage))throw Error('آزمون صحت بازیابی ناموفق بود.');
+   await vaultSet(vaultEnv);
+   for(let i=native.length.get.call(raw)-1;i>=0;i--){const k=native.key.call(raw,i);if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}
+   status.textContent='بازیابی موفق بود؛ برنامه دوباره بارگذاری می‌شود.';
+   setTimeout(()=>location.reload(),500);
+  }catch(e){status.textContent=e.message||'بازیابی انجام نشد.'}
+ };
 }
 async function askPass(first){
  while(true){
