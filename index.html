@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'sha256-hjMV4Pa8nRXpXIUfpjuqRosjoR0kEkwJ8Pu9ZSA1s/Y=' 'sha256-A+LXKU0vzUaTm1FthBF6arCsOguB+ltUAMWAVNsFWdk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'sha256-hPyyQT6A/kkO66cyIcPridsixhtEiJYm+qcQxuOm9xI=' 'sha256-A+LXKU0vzUaTm1FthBF6arCsOguB+ltUAMWAVNsFWdk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="theme-color" content="#101114">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -79,7 +79,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
 .split-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.8fr) auto;gap:8px;align-items:center;margin:9px 0}.split-row button{padding:9px}.split-row input,.split-row select{min-width:0}.split-total-ok{color:var(--gold)}
 
 #securityLock[hidden]{display:none!important}#securityLock{position:fixed;inset:0;z-index:9999;background:rgba(5,8,13,.97);display:grid;place-items:center;padding:24px}#securityLock .lock-card{width:min(100%,390px);background:#151e2b;border:1px solid #35445a;border-radius:22px;padding:24px;text-align:center;box-shadow:0 25px 80px #0009}#securityLock h2{margin:0 0 8px}#securityLock p{color:#aab6c8;font-size:13px;line-height:1.9}#securityLock input{text-align:center;letter-spacing:8px;font-size:22px}#securityLock .lock-error{color:#ff7180;min-height:22px;font-size:12px}.security-note{font-size:11px;color:var(--muted);line-height:1.9;margin-top:12px}.backup-history{margin-top:14px}.backup-history .tx{align-items:center}
-</style>
+.amount-in-words{color:#d8b46a;font-size:11px;line-height:1.8;min-height:18px;padding:0 3px;direction:rtl;text-align:right;overflow-wrap:anywhere}.amount-in-words:empty{display:none}</style>
 </head>
 <body>
 <div id="securityLock" hidden><div class="lock-card"><div style="font-size:34px;color:#d8b46a">⌑</div><h2>حساب‌یار قفل است</h2><p>برای دسترسی به اطلاعات مالی، رمز عددی خود را وارد کن.</p><form id="unlockForm" style="display:grid;grid-template-columns:1fr;gap:12px"><input id="unlockPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="رمز عددی" required><button class="primary" type="submit">باز کردن برنامه</button></form><div class="lock-error" id="lockError"></div></div></div>
@@ -95,7 +95,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
- <div class="drawer-foot">حساب‌یار · نسخه نهایی ۶۷<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
+ <div class="drawer-foot">حساب‌یار · نسخه نهایی ۶۸<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
 <section class="cards" id="dashboard">
  <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
@@ -242,7 +242,13 @@ const $=id=>document.getElementById(id);
 const HesabyarNativeNumber=window.Number;
 window.Number=new Proxy(HesabyarNativeNumber,{apply(target,thisArg,args){if(typeof args[0]==='string')args[0]=args[0].replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\u00a0\u202f ]/g,'');return Reflect.apply(target,thisArg,args)},construct(target,args,newTarget){if(typeof args[0]==='string')args[0]=args[0].replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\u00a0\u202f ]/g,'');return Reflect.construct(target,args,newTarget)}});
 const formatPersianInteger=value=>{const digits=String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9-]/g,'');if(!digits||digits==='-')return digits;const n=HesabyarNativeNumber(digits);return Number.isFinite(n)?new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0,useGrouping:true}).format(n):digits};
-function formatNumericField(el){if(!el||!el.matches('input[data-number-format]'))return;const before=el.value,position=el.selectionStart??before.length,digitsBefore=before.slice(0,position).replace(/[^0-9۰-۹٠-٩]/g,'').length,formatted=formatPersianInteger(before);if(formatted===before)return;el.value=formatted;let pos=0,count=0;while(pos<formatted.length&&count<digitsBefore){if(/[0-9۰-۹٠-٩]/.test(formatted[pos]))count++;pos++}try{el.setSelectionRange(pos,pos)}catch(e){}}
+const faSmallWords=['صفر','یک','دو','سه','چهار','پنج','شش','هفت','هشت','نه','ده','یازده','دوازده','سیزده','چهارده','پانزده','شانزده','هفده','هجده','نوزده'];
+const faTensWords=['','','بیست','سی','چهل','پنجاه','شصت','هفتاد','هشتاد','نود'];
+const faHundredsWords=['','یکصد','دویست','سیصد','چهارصد','پانصد','ششصد','هفتصد','هشتصد','نهصد'];
+function faThreeDigits(n){const p=[];const h=Math.floor(n/100),r=n%100;if(h)p.push(faHundredsWords[h]);if(r<20){if(r)p.push(faSmallWords[r])}else{p.push(faTensWords[Math.floor(r/10)]);if(r%10)p.push(faSmallWords[r%10])}return p.join(' و ')}
+function amountToPersianWords(value){let raw=String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\s]/g,'').replace(/[^0-9-]/g,'');if(!raw||raw==='-')return '';let n=HesabyarNativeNumber(raw);if(!HesabyarNativeNumber.isSafeInteger(n)||n<0)return '';if(n===0)return 'صفر';const units=['','هزار','میلیون','میلیارد','تریلیون','کوادریلیون'];const parts=[];let i=0;while(n>0&&i<units.length){const group=n%1000;if(group){const words=faThreeDigits(group);parts.unshift(units[i]?words+' '+units[i]:words)}n=Math.floor(n/1000);i++}if(n>0)return '';return parts.join(' و ')}
+function updateAmountWords(el){if(!el||!el.matches('input[data-number-format]'))return;const field=el.closest('.field');const label=field?.querySelector('label')?.textContent||'';if(!/(مبلغ|موجودی|مانده|بدهکار|بستانکار|پرداخت|دریافت|سرمایه|قیمت|اصل وام|ارزش)/.test(label))return;let note=field.querySelector('.amount-in-words');if(!note){note=document.createElement('div');note.className='amount-in-words';note.setAttribute('aria-live','polite');el.insertAdjacentElement('afterend',note)}const words=amountToPersianWords(el.value);note.textContent=words?(words+' تومان'):'معادل نوشتاری مبلغ';}
+function formatNumericField(el){if(!el||!el.matches('input[data-number-format]'))return;const before=el.value,position=el.selectionStart??before.length,digitsBefore=before.slice(0,position).replace(/[^0-9۰-۹٠-٩]/g,'').length,formatted=formatPersianInteger(before);if(formatted!==before){el.value=formatted;let pos=0,count=0;while(pos<formatted.length&&count<digitsBefore){if(/[0-9۰-۹٠-٩]/.test(formatted[pos]))count++;pos++}try{el.setSelectionRange(pos,pos)}catch(e){}}updateAmountWords(el)}
 document.addEventListener('input',event=>{if(event.target.matches('input[data-number-format]'))formatNumericField(event.target)});
 document.addEventListener('focusin',event=>{if(event.target.matches('input[data-number-format]'))formatNumericField(event.target)});
 
