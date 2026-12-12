@@ -1,0 +1,119 @@
+/* Hesabyar encrypted local vault. All app data is encrypted at rest; plaintext exists only in the unlocked tab's memory. */
+(()=>{'use strict';
+const VAULT_KEY='__hesabyar_vault_v1', PIN_KEY='hesabyar_security_pin_v1', MARK='__hesabyar_vault_ready_once';
+const ITER=310000, enc=new TextEncoder(), dec=new TextDecoder();
+const raw=window.localStorage, proto=Storage.prototype;
+const native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:proto.key,clear:proto.clear,length:Object.getOwnPropertyDescriptor(proto,'length')};
+const b64=a=>btoa(String.fromCharCode(...a)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rand=n=>crypto.getRandomValues(new Uint8Array(n));
+const copy=o=>JSON.parse(JSON.stringify(o));
+let data=Object.create(null), cryptoKey=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, busy=false;
+function rawGet(k){return native.get.call(raw,k)}
+function rawSet(k,v){return native.set.call(raw,k,v)}
+function rawRemove(k){return native.remove.call(raw,k)}
+async function derive(pass,salt,iterations=ITER){
+ const material=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(obj,key){
+ const iv=rand(12),plain=enc.encode(JSON.stringify(obj));
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,plain);
+ return {format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:window.__hesabyarVaultSalt,iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
+}
+async function openEnvelope(env,pass){
+ if(!env||env.format!=='hesabyar-vault'||env.version!==1||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('ساختار مخزن رمزگذاری‌شده معتبر نیست.');
+ const salt=unb64(env.salt),iv=unb64(env.iv),cipher=unb64(env.ciphertext);
+ if(salt.length!==16||iv.length!==12||cipher.length<16||cipher.length>50*1024*1024)throw Error('داده رمزگذاری‌شده ناقص یا نامعتبر است.');
+ const key=await derive(pass,salt,env.iterations);
+ let plain;try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,cipher)}catch{throw Error('گذرواژه اشتباه است یا اطلاعات رمزگذاری‌شده آسیب دیده است.')}
+ const obj=JSON.parse(dec.decode(plain));
+ if(!obj||obj.app!=='hesabyar'||obj.version!==1||!obj.storage||typeof obj.storage!=='object'||Array.isArray(obj.storage))throw Error('ساختار اطلاعات پس از رمزگشایی معتبر نیست.');
+ for(const [k,v] of Object.entries(obj.storage)){if(!k.startsWith('hesabyar_')||k===PIN_KEY||typeof v!=='string')throw Error('ساختار یکی از بخش‌های اطلاعات معتبر نیست.')}
+ return {key,storage:obj.storage};
+}
+function snapshot(){return Object.fromEntries(Object.entries(data))}
+async function persistNow(){
+ if(!active)return;
+ const target=revision, snap=snapshot();
+ chain=chain.then(async()=>{
+  const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
+  rawSet(VAULT_KEY,JSON.stringify(env)); savedRevision=target;
+ });
+ await chain;
+ if(revision!==savedRevision)await persistNow();
+}
+function schedule(){revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350)}
+function keysForStorage(){
+ const keys=Object.keys(data);
+ for(let i=0;i<native.length.get.call(raw);i++){const k=native.key.call(raw,i);if(k&&k!==VAULT_KEY&&!keys.includes(k))keys.push(k)}
+ return keys;
+}
+function patchStorage(){
+ if(proto.__hesabyarVaultPatched)return;
+ Object.defineProperty(proto,'__hesabyarVaultPatched',{value:true});
+ proto.getItem=function(k){if(this!==raw)return native.get.call(this,k);k=String(k);if(k===VAULT_KEY)return null;if(k.startsWith('hesabyar_')&&k!==PIN_KEY)return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null;return native.get.call(this,k)};
+ proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){data[k]=v;schedule();return}return native.set.call(this,k,v)};
+ proto.removeItem=function(k){if(this!==raw)return native.remove.call(this,k);k=String(k);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){delete data[k];rawRemove(k);schedule();return}return native.remove.call(this,k)};
+ proto.key=function(i){if(this!==raw)return native.key.call(this,i);const ks=keysForStorage();return Number.isInteger(i)&&i>=0?ks[i]??null:null};
+ try{Object.defineProperty(proto,'length',{configurable:true,get(){if(this!==raw)return native.length.get.call(this);return keysForStorage().length}})}catch(e){console.warn('Storage length wrapper unavailable',e)}
+ proto.clear=function(){if(this!==raw)return native.clear.call(this);data=Object.create(null);for(let i=native.length.get.call(raw)-1;i>=0;i--){const k=native.key.call(raw,i);if(k&&k!==VAULT_KEY&&k!==PIN_KEY)rawRemove(k)}schedule()};
+}
+function collectPlain(){
+ const out=Object.create(null);
+ for(let i=0;i<native.length.get.call(raw);i++){const k=native.key.call(raw,i);if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){const v=rawGet(k);if(v!==null)out[k]=v}}
+ return out;
+}
+async function makeBackup(storage,pass){
+ const salt=rand(16),iv=rand(12),key=await derive(pass,salt,ITER);
+ const payload={app:'hesabyar',version:2,createdAt:new Date().toISOString(),storage};
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,enc.encode(JSON.stringify(payload)));
+ const envelope={format:'hesabyar-encrypted-backup',version:2,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
+ const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-full-encrypted-backup.hesabyar';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function blocked(message){
+ document.body.innerHTML='<main dir="rtl" style="max-width:560px;margin:12vh auto;padding:24px;color:#f4f6fb;background:#121722;border:1px solid #334155;border-radius:20px;font:16px/2 Tahoma,Arial;text-align:center"><h2>قفل امنیتی حساب‌یار</h2><p id="vaultBlockMessage"></p><button id="vaultRetry" style="padding:12px 22px;border:0;border-radius:12px;background:#d8b46a;font-weight:bold">تلاش دوباره</button></main>';
+ document.getElementById('vaultBlockMessage').textContent=message;
+ document.getElementById('vaultRetry').onclick=()=>location.reload();
+}
+async function askPass(first){
+ while(true){
+  const p=prompt(first?'برای فعال‌سازی رمزگذاری اطلاعات، یک گذرواژه مستقل حداقل ۱۲ کاراکتری بساز. آن را در جای امن نگه دار؛ فراموشی آن یعنی از دست رفتن امکان بازیابی.':'گذرواژه مخزن رمزگذاری‌شده حساب‌یار را وارد کن:');
+  if(p===null)throw Error('ورود گذرواژه لغو شد.');
+  if(p.length<12){alert('گذرواژه باید حداقل ۱۲ نویسه داشته باشد.');continue}
+  if(first){const p2=prompt('گذرواژه را دوباره وارد کن:');if(p2===null)throw Error('راه‌اندازی لغو شد.');if(p!==p2){alert('دو گذرواژه یکسان نیستند.');continue}}
+  return p;
+ }
+}
+async function initialize(){
+ if(!crypto.subtle||!window.isSecureContext)throw Error('رمزگذاری فقط در مرورگر امن و HTTPS در دسترس است. برنامه را از نشانی رسمی HTTPS باز کن.');
+ const existing=rawGet(VAULT_KEY);
+ if(existing){
+  const env=JSON.parse(existing);
+  while(true){try{const pass=await askPass(false),opened=await openEnvelope(env,pass);data=opened.storage;cryptoKey=opened.key;active=true;revision=savedRevision=0;patchStorage();sessionStorage.setItem(MARK,'1');return}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}} 
+ }
+ const plain=collectPlain();
+ const pass=await askPass(true);
+ const salt=rand(16);window.__hesabyarVaultSalt=b64(salt);
+ const key=await derive(pass,salt,ITER);
+ const env=await seal({app:'hesabyar',version:1,createdAt:new Date().toISOString(),storage:plain},key);
+ const check=await openEnvelope(env,pass);
+ if(JSON.stringify(check.storage)!==JSON.stringify(plain))throw Error('آزمون صحت رمزگذاری ناموفق بود؛ اطلاعات قبلی دست‌نخورده باقی ماند.');
+ await makeBackup(plain,pass);
+ if(!confirm('فایل پشتیبان رمزگذاری‌شده دانلود شد؟ تا وقتی فایل را در محل امنی نگه نداشته‌ای، تأیید نکن.'))throw Error('مهاجرت انجام نشد؛ اطلاعات قبلی حذف نشده‌اند.');
+ rawSet(VAULT_KEY,JSON.stringify(env));
+ const persisted=JSON.parse(rawGet(VAULT_KEY));
+ const verify=await openEnvelope(persisted,pass);
+ if(JSON.stringify(verify.storage)!==JSON.stringify(plain))throw Error('بررسی مخزن ذخیره‌شده ناموفق بود؛ داده‌های اصلی هنوز حذف نشده‌اند.');
+ for(const k of Object.keys(plain))rawRemove(k);
+ data=verify.storage;cryptoKey=verify.key;active=true;revision=savedRevision=0;patchStorage();sessionStorage.setItem(MARK,'1');
+}
+window.HesabyarVault={
+ get enabled(){return active},
+ async flush(){if(active){clearTimeout(timer);await persistNow()}},
+ async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;sessionStorage.removeItem(MARK);location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
+ async unlock(){if(active)return true;return false}
+};
+(async()=>{try{await initialize();await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js')}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
+function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('بارگذاری فایل برنامه ناموفق بود: '+src));document.body.appendChild(s)})}
+})();
