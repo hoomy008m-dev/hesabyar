@@ -1,6 +1,41 @@
-const C='hesabyar-pwa-v68';
+const CACHE_PREFIX='hesabyar-pwa-';
+const C='hesabyar-pwa-v69';
 const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
-self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(n=>{const q=n.clone();caches.open(C).then(c=>c.put(e.request,q));return n}).catch(()=>caches.match('./index.html'))))});
+const SCOPE=new URL(self.registration.scope);
+const APP_INDEX=new URL('./index.html',SCOPE).href;
+const ASSETS=new Set(A.map(path=>new URL(path,SCOPE).href));
+self.addEventListener('install',event=>{
+ event.waitUntil(caches.open(C).then(cache=>cache.addAll(A)).then(()=>self.skipWaiting()));
+});
+self.addEventListener('message',event=>{
+ if(event.data&&event.data.type==='SKIP_WAITING')self.skipWaiting();
+});
+self.addEventListener('activate',event=>{
+ event.waitUntil(caches.keys().then(keys=>Promise.all(
+  keys.filter(key=>key.startsWith(CACHE_PREFIX)&&key!==C).map(key=>caches.delete(key))
+ )).then(()=>self.clients.claim()));
+});
+self.addEventListener('fetch',event=>{
+ const request=event.request;
+ if(request.method!=='GET')return;
+ const url=new URL(request.url);
+ if(url.origin!==SCOPE.origin||!url.pathname.startsWith(SCOPE.pathname))return;
+ if(request.mode==='navigate'){
+  event.respondWith(fetch(request).then(response=>{
+   if(response.ok){
+    const copy=response.clone();
+    caches.open(C).then(cache=>cache.put(APP_INDEX,copy)).catch(()=>{});
+   }
+   return response;
+  }).catch(()=>caches.match(APP_INDEX)));
+  return;
+ }
+ if(!ASSETS.has(url.href))return;
+ event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{
+  if(response.ok&&response.type==='basic'){
+   const copy=response.clone();
+   caches.open(C).then(cache=>cache.put(request,copy)).catch(()=>{});
+  }
+  return response;
+ })));
+});
