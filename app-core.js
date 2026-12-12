@@ -213,16 +213,18 @@ $('enableNotifications').onclick=async()=>{if(!('Notification'in window))return 
 function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');let changed=false;reminders.forEach(r=>{const key=today+' '+r.time;if(r.date===today&&r.time<=time&&r.notified!==key){try{new Notification('یادآوری حساب‌یار',{body:r.title+(r.amount?' · '+fmt(r.amount)+' تومان':'')}) ;r.notified=key;changed=true}catch(e){}}});if(changed)localStorage.setItem(REMKEY,JSON.stringify(reminders))}
 renderReminders();checkReminders();setInterval(checkReminders,30000);renderBudgets();renderReport();
 function render(){
- let inc=items.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0), exp=items.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+ let inc=0,exp=0;
+ for(const x of items){if(x.type==='income')inc+=x.amount;else if(x.type==='expense')exp+=x.amount}
  $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(accounts.reduce((sum,a)=>sum+accountBalance(a),0));
  $('netWorth').textContent=fmt(calculateNetWorth());renderAssets();
  let q=$('search').value.trim().toLowerCase(),f=$('filter').value;
- let rows=items.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category+' '+(x.account||'نقدی')).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ const sortedItems=[...items].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ let rows=sortedItems.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category+' '+(x.account||'نقدی')).toLowerCase().includes(q)));
  $('count').textContent=fmt(rows.length)+' مورد';
  const txHtml=x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}${x.splitGroupId?' · تراکنش چندبخشی':''}</div><span class="account-chip">${esc(x.account||'نقدی')}</span><div><button class="smallbtn" ${x.splitGroupId?"disabled":""} data-edit-tx="${esc(x.id)}">ویرایش</button><button class="smallbtn danger" data-remove-tx="${esc(x.id)}">حذف${x.splitGroupId?" گروه":""}</button></div></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`;
  const empty='<div class="empty">موردی برای نمایش وجود ندارد.</div>';
  $('list').innerHTML=rows.length?rows.map(txHtml).join(''):empty;
- const recent=[...items].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,5);
+ const recent=sortedItems.slice(0,5);
  $('recentList').innerHTML=recent.length?recent.map(txHtml).join(''):empty;
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx)))));
