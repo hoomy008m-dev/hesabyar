@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حساب‌یار">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>حساب‌یار | حسابداری شخصی</title>
+<style>
+:root{--bg:#0e0f12;--panel:#181a20;--panel2:#20232b;--text:#f4f4f5;--muted:#9a9da8;--line:#2c303a;--green:#49d6a1;--red:#ff737d;--gold:#e6c27a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Tahoma,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:760px;margin:auto;padding:22px 16px 40px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.brand{font-size:22px;font-weight:800;letter-spacing:-.5px}.brand span{color:var(--gold)}.sub{color:var(--muted);font-size:12px;margin-top:5px}.pill{border:1px solid var(--line);padding:8px 11px;border-radius:30px;color:var(--muted);font-size:11px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{background:linear-gradient(145deg,#1d2027,#17191f);border:1px solid var(--line);border-radius:18px;padding:15px;min-height:100px}.card.wide{grid-column:1/-1}.k{font-size:12px;color:var(--muted)}.v{font-size:22px;font-weight:800;margin-top:12px;direction:ltr;text-align:right;overflow-wrap:anywhere}.income{color:var(--green)}.expense{color:var(--red)}.balance{color:var(--gold)}
+.section{margin-top:24px}.heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.heading h2{font-size:16px;margin:0}.hint{font-size:11px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;flex-direction:column;gap:7px}.field.full{grid-column:1/-1}label{font-size:12px;color:var(--muted)}input,select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px;color:var(--text);font:inherit;font-size:14px;outline:none}input:focus,select:focus{border-color:var(--gold)}button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 14px;font-weight:700}.primary{background:var(--gold);color:#171717}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.danger{color:var(--red)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}
+.filters{display:flex;gap:8px;margin-bottom:10px}.filters input,.filters select{min-width:0}.tx{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line)}.tx:last-child{border-bottom:0}.tx-title{font-weight:700;font-size:14px}.tx-meta{font-size:11px;color:var(--muted);margin-top:5px}.tx-right{text-align:left;white-space:nowrap}.amount{font-weight:800;font-size:14px;direction:ltr}.empty{text-align:center;color:var(--muted);font-size:13px;padding:25px 5px}.smallbtn{background:transparent;color:var(--muted);padding:5px 7px;font-size:11px}.foot{color:var(--muted);font-size:11px;line-height:1.9;margin-top:20px;text-align:center}
+@media(max-width:420px){.v{font-size:19px}.filters{flex-direction:column}form{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><div><div class="brand">حساب<span>‌یار</span></div><div class="sub">مدیریت ساده و شخصی دخل‌وخرج</div></div><div class="pill">نسخه آفلاین</div></header>
+<section class="cards">
+ <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
+ <div class="card"><div class="k">مجموع هزینه</div><div class="v expense" id="expense">۰</div></div>
+ <div class="card wide"><div class="k">مانده کل</div><div class="v balance" id="balance">۰</div></div>
+</section>
+<section class="section">
+ <div class="heading"><h2>ثبت تراکنش جدید</h2><span class="hint">مبالغ به تومان</span></div>
+ <div class="panel">
+ <form id="txForm">
+  <div class="field"><label for="type">نوع تراکنش</label><select id="type"><option value="expense">هزینه</option><option value="income">درآمد</option></select></div>
+  <div class="field"><label for="amount">مبلغ (تومان)</label><input id="amount" type="number" min="1" inputmode="numeric" placeholder="مثلاً ۲۵۰۰۰۰" required></div>
+  <div class="field"><label for="category">دسته‌بندی</label><select id="category"><option>خوراک و خرید</option><option>قبض و خدمات</option><option>حمل‌ونقل</option><option>اجاره و مسکن</option><option>حقوق و درآمد</option><option>کافه و کسب‌وکار</option><option>تفریح</option><option>درمان</option><option>قسط و بدهی</option><option>سایر</option></select></div>
+  <div class="field"><label for="date">تاریخ</label><input id="date" type="date" required></div>
+  <div class="field full"><label for="note">شرح (اختیاری)</label><input id="note" maxlength="80" placeholder="مثلاً خرید روزانه"></div>
+  <div class="field full"><button class="primary" type="submit">＋ ثبت تراکنش</button></div>
+ </form>
+ </div>
+</section>
+<section class="section">
+ <div class="heading"><h2>تراکنش‌ها</h2><span class="hint" id="count">۰ مورد</span></div>
+ <div class="filters"><input id="search" placeholder="جست‌وجو در شرح یا دسته‌بندی"><select id="filter"><option value="all">همه تراکنش‌ها</option><option value="income">فقط درآمدها</option><option value="expense">فقط هزینه‌ها</option></select></div>
+ <div class="panel" id="list"><div class="empty">هنوز تراکنشی ثبت نشده است.</div></div>
+</section>
+<section class="section">
+ <div class="heading"><h2>پشتیبان‌گیری و خروجی</h2></div>
+ <div class="panel"><div class="hint">اطلاعات روی همین دستگاه و در حافظه مرورگر ذخیره می‌شود. برای جلوگیری از حذف اطلاعات، مرتباً پشتیبان بگیرید.</div>
+ <div class="actions"><button class="secondary" id="backup">دریافت فایل پشتیبان</button><button class="secondary" id="csv">خروجی اکسل (CSV)</button></div>
+ <div class="actions"><button class="secondary" id="restoreBtn">بازیابی پشتیبان</button><button class="secondary danger" id="clear">حذف همه اطلاعات</button><input id="restore" type="file" accept="application/json" hidden></div></div>
+</section>
+<div class="foot">حساب‌یار · اطلاعات شما به سرور ارسال نمی‌شود و فقط در همین مرورگر نگهداری می‌شود.<br>برای استفاده شبیه اپ: در Safari گزینه Share و سپس Add to Home Screen را بزنید.</div>
+</div>
+<script>
+const KEY='hesabyar_transactions_v1';
+let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch(e){items=[]}
+const $=id=>document.getElementById(id);
+const fmt=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0));
+const isoToday=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+$('date').value=isoToday();
+function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
+function render(){
+ let inc=items.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0), exp=items.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+ $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(inc-exp);
+ let q=$('search').value.trim().toLowerCase(),f=$('filter').value;
+ let rows=items.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ $('count').textContent=fmt(rows.length)+' مورد';
+ $('list').innerHTML=rows.length?rows.map(x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(x.date)}</div><button class="smallbtn danger" onclick="removeTx(${x.id})">حذف</button></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`).join(''):'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.removeTx=id=>{if(confirm('این تراکنش حذف شود؟')){items=items.filter(x=>x.id!==id);save()}};
+$('txForm').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');items.push({id:Date.now(),type:$('type').value,amount,category:$('category').value,date:$('date').value,note:$('note').value.trim()});$('amount').value='';$('note').value='';save()});
+$('search').addEventListener('input',render);$('filter').addEventListener('change',render);
+function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify(items,null,2),'application/json');
+$('csv').onclick=()=>{let lines=[['نوع','مبلغ تومان','دسته‌بندی','تاریخ','شرح'],...items.map(x=>[x.type==='income'?'درآمد':'هزینه',x.amount,x.category,x.date,x.note])];let csv='\uFEFF'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download('hesabyar-transactions.csv',csv,'text/csv;charset=utf-8')};
+$('restoreBtn').onclick=()=>$('restore').click();
+$('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(x=>x&&['income','expense'].includes(x.type)&&Number.isFinite(x.amount)))throw Error();if(confirm('نسخه پشتیبان جایگزین اطلاعات فعلی شود؟')){items=data;save();alert('بازیابی انجام شد.')}}catch(err){alert('فایل پشتیبان معتبر نیست.')}e.target.value=''};
+$('clear').onclick=()=>{if(confirm('همه تراکنش‌ها برای همیشه از این مرورگر حذف شوند؟')){items=[];save()}};
+render();
+</script>
+<script>if ("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));</script>
+</body></html>
