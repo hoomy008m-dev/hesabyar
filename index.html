@@ -648,8 +648,8 @@ function fsClosingData(year){
   const net=x.debit-x.credit;
   if(x.account.type==='revenue'){
    revenue-=net;
-   if(net>0)lines.push({accountCode:x.account.code,debit:Math.round(net),credit:0});
-   else if(net<0)lines.push({accountCode:x.account.code,debit:0,credit:Math.round(-net)});
+   if(net<0)lines.push({accountCode:x.account.code,debit:Math.round(-net),credit:0});
+   else if(net>0)lines.push({accountCode:x.account.code,debit:0,credit:Math.round(net)});
   }else if(x.account.type==='expense'){
    expense+=net;
    if(net>0)lines.push({accountCode:x.account.code,debit:0,credit:Math.round(net)});
