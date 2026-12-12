@@ -1,4 +1,4 @@
-const C='hesabyar-pwa-v10';
+const C='hesabyar-pwa-v11';
 const A=['./','./index.html','./manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(A)));self.skipWaiting()});
 self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
