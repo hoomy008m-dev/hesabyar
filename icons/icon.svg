@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#101114"/><rect x="34" y="34" width="444" height="444" rx="92" fill="none" stroke="#c7a86a" stroke-width="10"/><path d="M142 158h228v48H196v58h150v46H196v46h174v48H142z" fill="#f3f0e8"/><circle cx="370" cy="142" r="26" fill="#c7a86a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">نشان حساب‌یار</title><desc id="desc">نشان هندسی دفتر مالی با مسیر رو به رشد</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1b2a3e"/><stop offset="1" stop-color="#090e17"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2d89b"/><stop offset="1" stop-color="#c39345"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9" result="b"/><feComposite in="SourceGraphic" in2="b" operator="over"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect x="22" y="22" width="468" height="468" rx="96" fill="none" stroke="#d8b46a" stroke-opacity=".62" stroke-width="8"/>
+<path d="M142 140h-20a28 28 0 0 0-28 28v176a28 28 0 0 0 28 28h20" fill="none" stroke="#f1f4f8" stroke-width="30" stroke-linecap="round"/>
+<path d="M370 140h20a28 28 0 0 1 28 28v176a28 28 0 0 1-28 28h-20" fill="none" stroke="#f1f4f8" stroke-width="30" stroke-linecap="round"/>
+<path d="M164 338V258M224 338V218M284 338V178" fill="none" stroke="url(#gold)" stroke-width="26" stroke-linecap="round"/>
+<path d="M150 216l83-62 64 34 78-74" fill="none" stroke="url(#gold)" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M334 114h41v41" fill="none" stroke="#f2d89b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="150" cy="216" r="13" fill="#f2d89b"/><circle cx="375" cy="114" r="12" fill="#f2d89b"/>
+</svg>
