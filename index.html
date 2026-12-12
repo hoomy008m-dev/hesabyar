@@ -60,6 +60,16 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
 @media(min-width:700px){.cards{grid-template-columns:repeat(3,1fr)}.card.wide{grid-column:auto}.top{border-radius:0 0 18px 18px}.wrap{padding-left:26px;padding-right:26px}}
 @media(max-width:420px){.wrap{padding-left:14px;padding-right:14px}.top{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}.brand{font-size:21px}.v{font-size:20px}}
 
+
+.top{direction:rtl}.top-left{direction:rtl;order:0}.menu-toggle{order:0;flex:0 0 44px}.top #updateApp{margin-right:auto}
+.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{background:#101824;border:1px solid #29384b;border-radius:16px;padding:14px}
+.metric strong{display:block;font-size:18px;margin-top:8px;direction:ltr;text-align:right}
+.metric small{color:var(--muted);font-size:11px}
+.progress{height:8px;background:#263244;border-radius:20px;overflow:hidden;margin-top:9px}
+.progress span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#d8b46a,#48d6a0)}
+.account-chip{display:inline-flex;padding:6px 9px;border-radius:9px;background:#202c3d;color:#d9c28f;font-size:10px;margin-top:6px}
+@media(max-width:420px){.metric-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -70,7 +80,7 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <div class="drawer-head"><div><strong>حساب‌یار</strong><small>فضای مدیریت مالی تو</small></div><button class="drawer-close" id="drawerClose" type="button">✕</button></div>
  <button class="nav-link active" data-target="dashboard"><span class="nav-icon">⌂</span>داشبورد مالی</button>
  <button class="nav-link" data-target="addTransaction"><span class="nav-icon">＋</span>ثبت تراکنش</button>
- <button class="nav-link" data-target="categoriesSection"><span class="nav-icon">▦</span>دسته‌بندی‌ها</button>
+ <button class="nav-link" data-target="accountsSection"><span class="nav-icon">▣</span>حساب‌ها و صندوق‌ها</button><button class="nav-link" data-target="budgetsSection"><span class="nav-icon">◫</span>بودجه‌بندی</button><button class="nav-link" data-target="reportsSection"><span class="nav-icon">▤</span>گزارش‌های مالی</button><button class="nav-link" data-target="categoriesSection"><span class="nav-icon">▦</span>دسته‌بندی‌ها</button>
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
@@ -87,13 +97,16 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
  <form id="txForm">
   <div class="field"><label for="type">نوع تراکنش</label><select id="type"><option value="expense">هزینه</option><option value="income">درآمد</option></select></div>
   <div class="field"><label for="amount">مبلغ (تومان)</label><input id="amount" type="number" min="1" inputmode="numeric" placeholder="مثلاً ۲۵۰۰۰۰" required></div>
-  <div class="field"><label for="category">دسته‌بندی</label><select id="category"></select></div>
+  <div class="field"><label for="category">دسته‌بندی</label><select id="category"></select></div><div class="field"><label for="account">حساب / محل پرداخت</label><select id="account"></select></div>
   <div class="field"><label for="date">تاریخ شمسی</label><input id="date" type="text" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۲۱" maxlength="10" required></div>
   <div class="field full"><label for="note">شرح (اختیاری)</label><input id="note" maxlength="80" placeholder="مثلاً خرید روزانه"></div>
   <div class="field full"><button class="primary" type="submit">＋ ثبت تراکنش</button></div>
  </form>
  </div>
 </section>
+<section class="section" id="accountsSection"><div class="heading"><h2>حساب‌ها و صندوق‌ها</h2><span class="hint">تفکیک موجودی</span></div><div class="panel"><div class="hint">حساب بانکی، کیف پول نقدی یا محل نگهداری پول را جداگانه مدیریت کن.</div><div class="actions"><button class="secondary" id="addAccount" type="button">＋ افزودن حساب</button></div><div id="accountList" class="metric-grid" style="margin-top:12px"></div></div></section>
+<section class="section" id="budgetsSection"><div class="heading"><h2>بودجه‌بندی ماهانه</h2><span class="hint">کنترل سقف هزینه‌ها</span></div><div class="panel"><form id="budgetForm"><div class="field"><label for="budgetCategory">دسته‌بندی</label><select id="budgetCategory"></select></div><div class="field"><label for="budgetAmount">سقف بودجه (تومان)</label><input id="budgetAmount" type="number" min="1" inputmode="numeric" required placeholder="مثلاً ۲۰۰۰۰۰۰۰"></div><div class="field full"><button class="primary" type="submit">＋ ثبت بودجه این ماه</button></div></form><div id="budgetList" style="margin-top:14px"></div></div></section>
+<section class="section" id="reportsSection"><div class="heading"><h2>گزارش مالی ماهانه</h2><span class="hint">بر اساس تراکنش‌ها</span></div><div class="panel"><div class="field"><label for="reportMonth">ماه گزارش</label><input id="reportMonth" type="month"></div><div id="reportContent" style="margin-top:14px"></div></div></section>
 <section class="section" id="categoriesSection">
  <div class="heading"><h2>مدیریت دسته‌بندی‌ها</h2><span class="hint">قابل ویرایش</span></div>
  <div class="panel"><div class="hint">دسته‌بندی‌های دلخواهت را اضافه یا حذف کن.</div><div class="actions"><button class="secondary" id="addCategory">＋ افزودن دسته‌بندی</button><button class="secondary" id="removeCategory">حذف دسته‌بندی</button></div><div id="categoryList" class="tx-meta" style="line-height:2;margin-top:10px"></div></div>
@@ -128,12 +141,64 @@ button{border-radius:13px;transition:transform .16s ease,filter .16s ease}button
 <div class="foot">حساب‌یار · اطلاعات شما به سرور ارسال نمی‌شود و فقط در همین مرورگر نگهداری می‌شود.<br>برای استفاده شبیه اپ: در Safari گزینه Share و سپس Add to Home Screen را بزنید.</div>
 </div>
 <script>
-const KEY='hesabyar_transactions_v1', CATKEY='hesabyar_categories_v1', REMKEY='hesabyar_reminders_v1';
+const KEY='hesabyar_transactions_v1', CATKEY='hesabyar_categories_v1', REMKEY='hesabyar_reminders_v1', ACCKEY='hesabyar_accounts_v1', BUDKEY='hesabyar_budgets_v1';
 const DEFAULT_CATEGORIES=['خوراک و خرید','قبض و خدمات','حمل‌ونقل','اجاره و مسکن','حقوق و درآمد','کافه و کسب‌وکار','تفریح','درمان','قسط و بدهی','سایر'];
 let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch(e){items=[]}
 let categories=[];try{categories=JSON.parse(localStorage.getItem(CATKEY)||'null');if(!Array.isArray(categories)||!categories.length)categories=[...DEFAULT_CATEGORIES]}catch(e){categories=[...DEFAULT_CATEGORIES]}
 let reminders=[];try{reminders=JSON.parse(localStorage.getItem(REMKEY)||'[]');if(!Array.isArray(reminders))reminders=[]}catch(e){reminders=[]}
+let accounts=[];try{accounts=JSON.parse(localStorage.getItem(ACCKEY)||'null');if(!Array.isArray(accounts)||!accounts.length)accounts=['نقدی','حساب بانکی']}catch(e){accounts=['نقدی','حساب بانکی']}
+let budgets=[];try{budgets=JSON.parse(localStorage.getItem(BUDKEY)||'[]');if(!Array.isArray(budgets))budgets=[]}catch(e){budgets=[]}
 const $=id=>document.getElementById(id);
+
+function renderAccounts(){
+ const sel=$('account'),old=sel.value;
+ sel.innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');
+ if(accounts.includes(old))sel.value=old;
+ $('accountList').innerHTML=accounts.map(a=>{
+  const bal=items.filter(x=>(x.account||'نقدی')===a).reduce((s,x)=>s+(x.type==='income'?x.amount:-x.amount),0);
+  return '<div class="metric"><small>'+esc(a)+'</small><strong>'+fmt(bal)+'</strong><small>تومان · مانده حساب</small></div>';
+ }).join('');
+ $('budgetCategory').innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');
+ localStorage.setItem(ACCKEY,JSON.stringify(accounts));
+}
+$('addAccount').onclick=()=>{
+ const n=prompt('نام حساب جدید (مثلاً بانک ملت یا کیف پول):');
+ if(!n||!n.trim())return;
+ const v=n.trim().slice(0,35);
+ if(accounts.includes(v))return alert('این حساب از قبل وجود دارد.');
+ accounts.push(v);renderAccounts();
+};
+function currentMonth(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+$('reportMonth').value=currentMonth();
+function renderBudgets(){
+ const month=$('reportMonth').value||currentMonth();
+ const monthItems=items.filter(x=>x.date.slice(0,7)===month&&x.type==='expense');
+ const rows=budgets.filter(b=>b.month===month);
+ $('budgetList').innerHTML=rows.length?rows.map(b=>{
+  const used=monthItems.filter(x=>x.category===b.category).reduce((s,x)=>s+x.amount,0);
+  const pct=Math.min(100,Math.round(used/b.amount*100));
+  return '<div class="tx"><div style="width:100%"><div class="tx-title">'+esc(b.category)+'</div><div class="tx-meta">مصرف '+fmt(used)+' از '+fmt(b.amount)+' تومان · '+pct+'٪</div><div class="progress"><span style="width:'+pct+'%"></span></div><button class="smallbtn danger" data-budget="'+encodeURIComponent(b.category)+'">حذف بودجه</button></div></div>';
+ }).join(''):'<div class="empty">برای این ماه هنوز بودجه‌ای تعیین نشده.</div>';
+ document.querySelectorAll('[data-budget]').forEach(btn=>btn.onclick=()=>{
+  const cat=decodeURIComponent(btn.dataset.budget);
+  budgets=budgets.filter(b=>!(b.category===cat&&b.month===month));
+  localStorage.setItem(BUDKEY,JSON.stringify(budgets));renderBudgets();
+ });
+}
+$('budgetForm').addEventListener('submit',e=>{
+ e.preventDefault();const amount=Number($('budgetAmount').value),category=$('budgetCategory').value,month=$('reportMonth').value||currentMonth();
+ if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ بودجه معتبر نیست.');
+ budgets=budgets.filter(b=>!(b.category===category&&b.month===month));budgets.push({category,amount,month});
+ localStorage.setItem(BUDKEY,JSON.stringify(budgets));$('budgetAmount').value='';renderBudgets();
+});
+function renderReport(){
+ const month=$('reportMonth').value||currentMonth(),rows=items.filter(x=>x.date.slice(0,7)===month);
+ const inc=rows.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0),exp=rows.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+ const cats=[...new Set(rows.filter(x=>x.type==='expense').map(x=>x.category))].map(c=>({name:c,total:rows.filter(x=>x.type==='expense'&&x.category===c).reduce((s,x)=>s+x.amount,0)})).sort((a,b)=>b.total-a.total);
+ $('reportContent').innerHTML='<div class="metric-grid"><div class="metric"><small>درآمد ماه</small><strong class="income">'+fmt(inc)+'</strong></div><div class="metric"><small>هزینه ماه</small><strong class="expense">'+fmt(exp)+'</strong></div><div class="metric"><small>خالص ماه</small><strong>'+fmt(inc-exp)+'</strong></div><div class="metric"><small>تعداد تراکنش</small><strong>'+fmt(rows.length)+'</strong></div></div><h3 style="font-size:13px;margin:18px 0 8px">هزینه به تفکیک دسته‌بندی</h3>'+(cats.length?cats.map(c=>'<div class="tx"><span class="tx-title">'+esc(c.name)+'</span><b>'+fmt(c.total)+' تومان</b></div>').join(''):'<div class="empty">در این ماه هزینه‌ای ثبت نشده است.</div>');
+}
+$('reportMonth').addEventListener('change',()=>{renderReport();renderBudgets()});
+
 
 const drawer=$('appDrawer'),backdrop=$('drawerBackdrop');
 function closeDrawer(){drawer.classList.remove('open');backdrop.classList.remove('open')}
@@ -151,8 +216,8 @@ $('date').value=todayJalali();$('remDate').value=todayJalali();
 function renderCategories(){const sel=$('category'),old=sel.value;sel.innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');if(categories.includes(old))sel.value=old;$('categoryList').textContent=categories.join('  ·  ');localStorage.setItem(CATKEY,JSON.stringify(categories))}
 $('addCategory').onclick=()=>{const name=prompt('نام دسته‌بندی جدید:');if(!name||!name.trim())return;const clean=name.trim().slice(0,30);if(categories.includes(clean))return alert('این دسته‌بندی وجود دارد.');categories.push(clean);renderCategories()};
 $('removeCategory').onclick=()=>{const name=prompt('نام دقیق دسته‌بندی برای حذف را وارد کن:\n'+categories.join('، '));if(!name)return;if(items.some(x=>x.category===name.trim()))return alert('این دسته‌بندی در تراکنش‌های قبلی استفاده شده و برای حفظ سوابق قابل حذف نیست.');categories=categories.filter(x=>x!==name.trim());if(!categories.length)categories=[...DEFAULT_CATEGORIES];renderCategories()};
-renderCategories();
-function save(){localStorage.setItem(KEY,JSON.stringify(items));render()}
+renderCategories();renderAccounts();
+function save(){localStorage.setItem(KEY,JSON.stringify(items));render();renderAccounts();renderBudgets();renderReport()}
 function saveReminders(){localStorage.setItem(REMKEY,JSON.stringify(reminders));renderReminders()}
 function dateLabel(iso){return isoToJalali(iso)}
 function addMonth(iso){const d=new Date(iso+'T12:00:00');const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -170,27 +235,28 @@ window.completeReminder=id=>{const r=reminders.find(x=>x.id===id);if(!r)return;i
 $('reminderForm').addEventListener('submit',e=>{e.preventDefault();const date=jalaliToIso($('remDate').value);if(!date)return alert('تاریخ شمسی معتبر وارد کن.');const amount=Number($('remAmount').value||0);if(amount<0||!Number.isFinite(amount))return alert('مبلغ معتبر وارد کن.');reminders.push({id:Date.now(),title:$('remTitle').value.trim(),amount,date,time:$('remTime').value,repeat:$('remRepeat').value,notified:''});$('remTitle').value='';$('remAmount').value='';$('remDate').value=todayJalali();$('remTime').value='09:00';$('remRepeat').value='none';saveReminders()});
 $('enableNotifications').onclick=async()=>{if(!('Notification'in window))return alert('اعلان در این مرورگر پشتیبانی نمی‌شود.');const p=await Notification.requestPermission();alert(p==='granted'?'اعلان‌ها فعال شدند.':'اجازه اعلان داده نشد.')};
 function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');let changed=false;reminders.forEach(r=>{const key=today+' '+r.time;if(r.date===today&&r.time<=time&&r.notified!==key){try{new Notification('یادآوری حساب‌یار',{body:r.title+(r.amount?' · '+fmt(r.amount)+' تومان':'')}) ;r.notified=key;changed=true}catch(e){}}});if(changed)localStorage.setItem(REMKEY,JSON.stringify(reminders))}
-renderReminders();checkReminders();setInterval(checkReminders,30000);
+renderReminders();checkReminders();setInterval(checkReminders,30000);renderBudgets();renderReport();
 function render(){
  let inc=items.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0), exp=items.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
  $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(inc-exp);
  let q=$('search').value.trim().toLowerCase(),f=$('filter').value;
- let rows=items.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ let rows=items.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category+' '+(x.account||'نقدی')).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  $('count').textContent=fmt(rows.length)+' مورد';
- $('list').innerHTML=rows.length?rows.map(x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}</div><button class="smallbtn danger" onclick="removeTx(${x.id})">حذف</button></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`).join(''):'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
+ $('list').innerHTML=rows.length?rows.map(x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}</div><span class="account-chip">${esc(x.account||'نقدی')}</span><div><button class="smallbtn" onclick="editTx(${x.id})">ویرایش</button><button class="smallbtn danger" onclick="removeTx(${x.id})">حذف</button></div></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`).join(''):'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+window.editTx=id=>{const x=items.find(t=>t.id===id);if(!x)return;const a=prompt('مبلغ جدید (تومان):',String(x.amount));if(a===null)return;const amount=Number(faDigits(a).replace(/,/g,''));if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر نیست.');const note=prompt('شرح تراکنش:',x.note||'');if(note===null)return;x.amount=amount;x.note=note.trim();save()};
 window.removeTx=id=>{if(confirm('این تراکنش حذف شود؟')){items=items.filter(x=>x.id!==id);save()}};
-$('txForm').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');const iso=jalaliToIso($('date').value);if(!iso)return alert('تاریخ شمسی معتبر وارد کن؛ نمونه: ۱۴۰۵/۰۹/۲۱');items.push({id:Date.now(),type:$('type').value,amount,category:$('category').value,date:iso,note:$('note').value.trim()});$('amount').value='';$('note').value='';$('date').value=todayJalali();save()});
+$('txForm').addEventListener('submit',e=>{e.preventDefault();let amount=Number($('amount').value);if(!Number.isFinite(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');const iso=jalaliToIso($('date').value);if(!iso)return alert('تاریخ شمسی معتبر وارد کن؛ نمونه: ۱۴۰۵/۰۹/۲۱');items.push({id:Date.now(),type:$('type').value,amount,category:$('category').value,account:$('account').value||'نقدی',date:iso,note:$('note').value.trim()});$('amount').value='';$('note').value='';$('date').value=todayJalali();save()});
 $('search').addEventListener('input',render);$('filter').addEventListener('change',render);
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify({version:2,transactions:items,categories,reminders},null,2),'application/json');
+$('backup').onclick=()=>download('hesabyar-backup.json',JSON.stringify({version:3,transactions:items,categories,reminders,accounts,budgets},null,2),'application/json');
 $('csv').onclick=()=>{let lines=[['نوع','مبلغ تومان','دسته‌بندی','تاریخ','شرح'],...items.map(x=>[x.type==='income'?'درآمد':'هزینه',x.amount,x.category,x.date,x.note])];let csv='\uFEFF'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download('hesabyar-transactions.csv',csv,'text/csv;charset=utf-8')};
 $('restoreBtn').onclick=()=>$('restore').click();
-$('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());const tx=Array.isArray(data)?data:data.transactions;if(!Array.isArray(tx)||!tx.every(x=>x&&['income','expense'].includes(x.type)&&Number.isFinite(x.amount)))throw Error();if(confirm('نسخه پشتیبان جایگزین اطلاعات فعلی شود؟')){items=tx;if(!Array.isArray(data)){if(Array.isArray(data.categories))categories=data.categories;if(Array.isArray(data.reminders))reminders=data.reminders;localStorage.setItem(CATKEY,JSON.stringify(categories));localStorage.setItem(REMKEY,JSON.stringify(reminders));renderCategories();renderReminders()}save();alert('بازیابی انجام شد.')}}catch(err){alert('فایل پشتیبان معتبر نیست.')}e.target.value=''};
+$('restore').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());const tx=Array.isArray(data)?data:data.transactions;if(!Array.isArray(tx)||!tx.every(x=>x&&['income','expense'].includes(x.type)&&Number.isFinite(x.amount)))throw Error();if(confirm('نسخه پشتیبان جایگزین اطلاعات فعلی شود؟')){items=tx;if(!Array.isArray(data)){if(Array.isArray(data.categories))categories=data.categories;if(Array.isArray(data.reminders))reminders=data.reminders;if(Array.isArray(data.accounts))accounts=data.accounts;if(Array.isArray(data.budgets))budgets=data.budgets;localStorage.setItem(ACCKEY,JSON.stringify(accounts));localStorage.setItem(BUDKEY,JSON.stringify(budgets));localStorage.setItem(CATKEY,JSON.stringify(categories));localStorage.setItem(REMKEY,JSON.stringify(reminders));renderCategories();renderAccounts();renderReminders();renderBudgets();renderReport()}save();alert('بازیابی انجام شد.')}}catch(err){alert('فایل پشتیبان معتبر نیست.')}e.target.value=''};
 $('clear').onclick=()=>{if(confirm('همه تراکنش‌ها برای همیشه از این مرورگر حذف شوند؟')){items=[];save()}};
 $('updateApp').onclick=async()=>{const b=$('updateApp');b.disabled=true;b.textContent='در حال بررسی…';try{if(!('serviceWorker'in navigator)){alert('به‌روزرسانی خودکار در این مرورگر پشتیبانی نمی‌شود.');return}const reg=await navigator.serviceWorker.getRegistration('./');if(reg){await reg.update();if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});alert('نسخه جدید دریافت شد؛ برنامه دوباره بارگذاری می‌شود.');location.reload();return}alert('برنامه بررسی شد؛ در حال حاضر نسخه جدیدی موجود نیست.')}else{await navigator.serviceWorker.register('./sw.js');alert('بررسی به‌روزرسانی فعال شد. صفحه را دوباره باز کن.')}}catch(e){alert('بررسی به‌روزرسانی ناموفق بود. اتصال اینترنت را بررسی کن.')}finally{b.disabled=false;b.textContent='↻ بررسی به‌روزرسانی'}};
-render();renderReminders();
+render();renderReminders();renderAccounts();renderBudgets();renderReport();
 </script>
 <script>if ("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));</script>
 </body></html>
