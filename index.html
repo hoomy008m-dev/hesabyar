@@ -462,8 +462,9 @@ $('csvImportFile').onchange=async e=>{
     const typeRaw=typeCol>=0?String(r[typeCol]||'').trim().toLocaleLowerCase('fa'):'';
     let type=/هزینه|پرداخت|برداشت|debit|expense|withdrawal|payment|خرید/.test(typeRaw)?'expense':/درآمد|دریافت|واریز|credit|income|deposit|refund/.test(typeRaw)?'income':amountNum<0?'expense':'income';
     const date=importDateToIso(r[dateCol]);if(!date)return;
-    const note=noteCol>=0?String(r[noteCol]||'').trim():'';
-    const category=categoryCol>=0?String(r[categoryCol]||'').trim():'';
+    let note=noteCol>=0?String(r[noteCol]||'').trim():'';
+    let category=categoryCol>=0?String(r[categoryCol]||'').trim():'';
+    if(section>=0&&!category&&note){const parts=note.split(' · ');category=(parts.shift()||'').trim();note=parts.join(' · ').trim()}
     const account=accountCol>=0?String(r[accountCol]||'').trim():(accounts[0]||'نقدی');
     imported.push({type,amount:Math.round(Math.abs(amountNum)),date,account:account||accounts[0]||'نقدی',category:category||'واردات بانکی',note});
    });
