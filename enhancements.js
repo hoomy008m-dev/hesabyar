@@ -20,4 +20,5 @@ function appStatus(){const top=document.querySelector('.top');if(!top)return;ens
 function renderAll(){dashboardInsights();dueCenter();budgetWarnings();if(window.__hesabyarAdvancedFilter)window.__hesabyarAdvancedFilter()}
 function init(){addStyle();dashboardInsights();advancedSearch();reconciliation();reportExport();backupHealth();dueCenter();appStatus();budgetWarnings();const original=window.render;if(typeof original==='function'&&!window.__hesabyarRenderWrapped){window.__hesabyarRenderWrapped=true;window.render=function(){const result=original.apply(this,arguments);try{renderAll()}catch(e){console.warn('Upgrade render hook',e)}return result}}document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderAll()});setTimeout(renderAll,300)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+const fi=document.createElement('script');fi.src='./financial-intelligence.js';fi.defer=true;document.body.appendChild(fi);
 })();
