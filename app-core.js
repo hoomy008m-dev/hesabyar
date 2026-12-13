@@ -340,7 +340,8 @@ function render(){
  $('list').innerHTML=rows.length?rows.map(txHtml).join(''):empty;
  const recent=sortedItems.slice(0,5);
  $('recentList').innerHTML=recent.length?recent.map(txHtml).join(''):empty;
- ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-detail-tx]').forEach(b=>b.addEventListener('click',()=>showTransactionDetail(Number(b.dataset.detailTx)))));\n ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
+ ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-detail-tx]').forEach(b=>b.addEventListener('click',()=>showTransactionDetail(Number(b.dataset.detailTx)))));
+ ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx)))));
  renderAnalytics();renderHomeTrend();
 }
