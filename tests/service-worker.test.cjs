@@ -1,0 +1,82 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(require('node:path').join(__dirname, '..', 'sw.js'), 'utf8');
+const scope = 'https://example.test/hesabyar/';
+const cacheName = 'hesabyar-pwa-v184';
+const appIndex = scope + 'index.html';
+
+function createHarness(fetchImpl, seedIndex = true) {
+  const handlers = {};
+  const store = new Map();
+  if (seedIndex) store.set(appIndex, new Response('cached app shell', { status: 200 }));
+  const cache = {
+    async match(key) {
+      return store.get(typeof key === 'string' ? key : key.url);
+    },
+    async put(key, response) {
+      store.set(typeof key === 'string' ? key : key.url, response);
+    }
+  };
+  const caches = {
+    async open(name) {
+      assert.equal(name, cacheName);
+      return cache;
+    },
+    async keys() { return [cacheName]; },
+    async delete() { return true; }
+  };
+  const self = {
+    registration: { scope },
+    clients: { claim: async () => {} },
+    addEventListener(name, callback) { handlers[name] = callback; },
+    skipWaiting: async () => {}
+  };
+  vm.runInNewContext(source, { self, caches, fetch: fetchImpl, URL, Promise, Response });
+  return { handlers, store };
+}
+
+async function requestNavigation(harness) {
+  let responsePromise;
+  harness.handlers.fetch({
+    request: { method: 'GET', mode: 'navigate', url: scope },
+    respondWith(value) { responsePromise = value; }
+  });
+  assert.ok(responsePromise, 'navigation request must be intercepted');
+  return responsePromise;
+}
+
+test('service worker serves the cached app shell when navigation is offline', async () => {
+  const harness = createHarness(async () => { throw new Error('offline'); });
+  const response = await requestNavigation(harness);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'cached app shell');
+});
+
+test('service worker falls back to the cached app shell for server errors', async () => {
+  const harness = createHarness(async () => new Response('temporarily unavailable', { status: 503 }));
+  const response = await requestNavigation(harness);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'cached app shell');
+});
+
+test('service worker serves fresh navigation and refreshes the offline app shell', async () => {
+  const harness = createHarness(async () => new Response('fresh app shell', { status: 200 }));
+  const response = await requestNavigation(harness);
+  assert.equal(await response.text(), 'fresh app shell');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await harness.store.get(appIndex).text(), 'fresh app shell');
+});
+
+test('service worker returns a network error when no offline shell exists', async () => {
+  const harness = createHarness(async () => { throw new Error('offline'); }, false);
+  const response = await requestNavigation(harness);
+  assert.equal(response.type, 'error');
+});
+
+test('service worker uses a new cache namespace for the updated app shell', () => {
+  assert.match(source, /const C=['"]hesabyar-pwa-v184['"]/);
+});

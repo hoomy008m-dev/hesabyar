@@ -1,5 +1,5 @@
 const CACHE_PREFIX='hesabyar-pwa-';
-const C='hesabyar-pwa-v183';
+const C='hesabyar-pwa-v184';
 const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png','./crypto-backup.js','./vault-bootstrap.js','./app-core.js','./app-security.js','./enhancements.js','./financial-intelligence.js','./financial-calendar.js'];
 const SCOPE=new URL(self.registration.scope);
 const APP_INDEX=new URL('./index.html',SCOPE).href;
@@ -30,21 +30,29 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==SCOPE.origin||!url.pathname.startsWith(SCOPE.pathname))return;
  if(request.mode==='navigate'){
-  event.respondWith(fetch(request,{cache:'no-store'}).then(response=>{
-   if(response.ok){
-    const copy=response.clone();
-    caches.open(C).then(cache=>cache.put(APP_INDEX,copy)).catch(()=>{});
+  event.respondWith((async()=>{
+   const cache=await caches.open(C);
+   const fallback=await cache.match(APP_INDEX);
+   try{
+    const response=await fetch(request,{cache:'no-store'});
+    if(response.ok){
+     cache.put(APP_INDEX,response.clone()).catch(()=>{});
+     return response;
+    }
+    return fallback||response;
+   }catch(error){
+    return fallback||Response.error();
    }
-   return response;
-  }).catch(()=>caches.match(APP_INDEX)));
+  })());
   return;
  }
  if(!ASSETS.has(url.href))return;
- event.respondWith(caches.match(request).then(cached=>cached||fetch(request,{cache:'no-store'}).then(response=>{
-  if(response.ok&&response.type==='basic'){
-   const copy=response.clone();
-   caches.open(C).then(cache=>cache.put(request,copy)).catch(()=>{});
-  }
+ event.respondWith((async()=>{
+  const cache=await caches.open(C);
+  const cached=await cache.match(request);
+  if(cached)return cached;
+  const response=await fetch(request,{cache:'no-store'});
+  if(response.ok&&response.type==='basic')cache.put(request,response.clone()).catch(()=>{});
   return response;
- })));
+ })());
 });
