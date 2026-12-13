@@ -94,6 +94,8 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await page.locator('#loanPrincipal').fill('1200000');
   await page.locator('#loanRate').fill('18');
   await page.locator('#loanMonths').fill('12');
+  await page.locator('#loanStart').fill(await page.locator('#date').inputValue());
+  await page.locator('#loanAccount').selectOption('نقدی');
   await page.locator('#loanForm button[type="submit"]').click();
   await expect(page.locator('#loanList')).toContainText('E2E وام آزمایشی');
 
