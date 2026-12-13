@@ -116,3 +116,49 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await expect(page.locator('#loanList')).toContainText('E2E وام آزمایشی');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+test('partial loan payment and debt over-settlement are guarded', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    window.prompt = () => 'Hesabyar-E2E-Vault-2026!';
+    window.confirm = () => true;
+    window.alert = message => { window.__lastAlert = String(message); };
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+
+  // A debt settlement larger than the outstanding amount must be rejected.
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="debtsSection"]').click();
+  await page.locator('#debtType').selectOption('receivable');
+  await page.locator('#debtPerson').fill('E2E کنترل سقف تسویه');
+  await page.locator('#debtAmount').fill('50000');
+  await page.locator('#debtForm button[type="submit"]').click();
+  await page.locator('#debtList [data-debt-pay]').click();
+  await page.locator('#hesabyarInputDialog .app-input-control').fill('60000');
+  await page.locator('#hesabyarInputDialog .app-input-accept').click();
+  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('حداکثر');
+  await expect(page.locator('#debtList')).toContainText('تسویه‌شده: ۰');
+  await expect(page.locator('#debtList')).toContainText('مانده: ۵۰٬۰۰۰');
+
+  // A partial loan installment must remain partially unpaid, not be marked paid.
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="loansSection"]').click();
+  await page.locator('#loanTitle').fill('E2E قسط جزئی');
+  await page.locator('#loanPrincipal').fill('1200000');
+  await page.locator('#loanRate').fill('0');
+  await page.locator('#loanMonths').fill('12');
+  await page.locator('#loanStart').fill(await page.locator('#date').inputValue());
+  await page.locator('#loanAccount').selectOption('نقدی');
+  await page.locator('#loanForm button[type="submit"]').click();
+  await expect(page.locator('#loanList')).toContainText('E2E قسط جزئی');
+  await page.locator('#loanList [data-loan-pay]').click();
+  await page.locator('#hesabyarInputDialog .app-input-control').fill('1000');
+  await page.locator('#hesabyarInputDialog .app-input-accept').click();
+  await page.locator('#loanList [data-loan-schedule]').click();
+  const schedule = page.locator('#loanSchedule-').first();
+  await expect(page.locator('#loanList')).toContainText('پرداخت جزئی');
+  expect(pageErrors, 'no runtime errors in payment guard scenarios').toEqual([]);
+});
