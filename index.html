@@ -1336,6 +1336,72 @@ button{touch-action:manipulation}
  html{scroll-behavior:auto!important}
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+
+/* Hesabyar visual & motion refinement v165 — GPU-friendly, touch-aware */
+@keyframes hy-intro-in{
+ from{opacity:0;transform:translateY(9px) scale(.992)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes hy-card-in{
+ from{opacity:0;transform:translateY(11px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes hy-soft-glow{
+ 0%,100%{box-shadow:0 10px 26px rgba(0,0,0,.15),inset 0 1px rgba(255,255,255,.04)}
+ 50%{box-shadow:0 14px 32px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.06)}
+}
+.dashboard-intro.brand-intro{
+ animation:hy-intro-in .42s cubic-bezier(.2,.7,.25,1) both;
+}
+#dashboard .cards>.card{
+ animation:hy-card-in .42s cubic-bezier(.2,.7,.25,1) both;
+}
+#dashboard .cards>.card:nth-child(2){animation-delay:45ms}
+#dashboard .cards>.card:nth-child(3){animation-delay:85ms}
+#dashboard .cards>.card:nth-child(4){animation-delay:125ms}
+#dashboard .cards>.card:nth-child(5){animation-delay:165ms}
+#dashboard .cards>.card:nth-child(6){animation-delay:205ms}
+#dashboard .home-trend{
+ animation:hy-intro-in .48s .08s cubic-bezier(.2,.7,.25,1) both;
+}
+.card,.panel,.tx,.nav-link,.mobile-nav-item,button,.smallbtn{
+ transition:transform .18s ease,border-color .18s ease,background-color .18s ease,box-shadow .18s ease, color .18s ease;
+}
+button:active,.smallbtn:active,.mobile-nav-item:active{
+ transform:scale(.975);
+}
+.nav-link .nav-icon,.mobile-nav-icon{
+ transition:transform .2s ease,background-color .2s ease,color .2s ease;
+}
+.nav-link.active .nav-icon{transform:translateX(-1px)}
+.mobile-nav-item.active .mobile-nav-icon{transform:translateY(-2px)}
+.tx{
+ border-color:rgba(143,165,193,.12);
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .panel:hover{border-color:rgba(216,184,117,.2)}
+ .tx:hover{background:rgba(35,51,71,.34);border-color:rgba(216,184,117,.18)}
+ .nav-link:hover .nav-icon{transform:translateX(-2px)}
+ .mobile-nav-item:hover .mobile-nav-icon{transform:translateY(-1px)}
+ button:not(:disabled):hover,.smallbtn:not(:disabled):hover{filter:brightness(1.055)}
+}
+button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav-item:focus-visible{
+ outline:2px solid rgba(233,201,133,.78);
+ outline-offset:3px;
+}
+@media(max-width:600px){
+ #dashboard .cards>.card{animation-duration:.34s}
+ .tx{transition:background-color .16s ease,border-color .16s ease}
+ button:active,.smallbtn:active,.mobile-nav-item:active{transform:scale(.985)}
+}
+@media(prefers-reduced-motion:reduce){
+ .dashboard-intro.brand-intro,#dashboard .cards>.card,#dashboard .home-trend{animation:none!important}
+ .card,.panel,.tx,.nav-link,.mobile-nav-item,button,.smallbtn,
+ .nav-link .nav-icon,.mobile-nav-icon{transition:none!important}
+ button:active,.smallbtn:active,.mobile-nav-item:active,
+ .nav-link.active .nav-icon,.mobile-nav-item.active .mobile-nav-icon{transform:none!important}
+}
 </style>
 </head>
 <body>
