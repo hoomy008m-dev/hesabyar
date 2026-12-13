@@ -61,7 +61,17 @@ Live payments must remain disabled until all are true:
 | Renewal method | Fresh customer-authorized payment unless recurring mandate is confirmed |
 | Prices | Not set; validate with customer research |
 
-## 6. Next decision required
+## 6. Owner-provided readiness update
+
+The owner reports having both an Iranian mobile number and an Iranian bank account. This is self-reported and still needs provider-side verification that the mobile number and settlement account are registered to the same individual seller and meet current KYC requirements.
+
+Still to confirm:
+- Individual tax file / taxpayer workbench status.
+- Verifiable seller address and postal code.
+- Whether a suitable domain and eNAMAD (or another applicable authorization) are available or required for the chosen provider.
+- Current country of residence and practical ability to complete Iranian seller KYC and onboarding.
+
+## 7. Next decision required
 
 The product owner must choose the intended seller route before provider comparison can become concrete:
 
