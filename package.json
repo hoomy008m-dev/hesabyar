@@ -1,0 +1,13 @@
+{
+  "name": "hesabyar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hesabyar PWA quality and financial regression tests",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "test:syntax": "node --check app-core.js && node --check app-security.js && node --check crypto-backup.js && node --check vault-bootstrap.js && node --check enhancements.js && node --check financial-intelligence.js && node --check financial-calendar.js && node --check sw.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
