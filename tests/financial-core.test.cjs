@@ -87,7 +87,7 @@ test('financial core: loan payment IDs are collision-safe and accounting source 
   assert.match(core, /l\.payments\.push\(\{id:nextFinancialRecordId\(\),number:row\.number/);
   assert.match(core, /items\.push\(\{id:nextFinancialRecordId\(\),type:'expense'/);
   const security = read('app-security.js');
-  assert.match(security, /loan-payment:'\+esc\(l\.id\)\+': '\+esc\(p\.id===undefined\?index:p\.id\)/);
+  assert.match(security, /loan-payment:'\+esc\(l\.id\)\+':'\+esc\(p\.id===undefined\?index:p\.id\)/);
 });
 
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
