@@ -56,5 +56,6 @@ test('all financial record creation paths use the shared collision-safe allocato
   ]) assert.ok(core.includes(fragment), 'missing collision-safe creation path: ' + fragment);
   assert.ok(security.includes('journalEntries.push({id:nextRecordId(journalEntries)'), 'manual journal entries must use the shared allocator');
   assert.ok(security.includes('list.unshift({id:nextRecordId(list)'), 'internal backup entries must use the shared allocator');
+  assert.equal(core.includes('id:loanId+0.5'), false, 'loan fee transaction IDs must use the shared allocator');
   assert.equal(core.includes('id:Date.now()'), false, 'no record ID may be a raw millisecond timestamp');
 });
