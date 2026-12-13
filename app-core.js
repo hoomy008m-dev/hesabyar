@@ -276,6 +276,23 @@ $('enableNotifications').onclick=async()=>{if(!('Notification'in window))return 
 function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');let changed=false;reminders.forEach(r=>{const key=today+' '+r.time;if(r.date===today&&r.time<=time&&r.notified!==key){try{new Notification('یادآوری حساب‌یار',{body:r.title+(r.amount?' · '+fmt(r.amount)+' تومان':'')}) ;r.notified=key;changed=true}catch(e){}}});if(changed)localStorage.setItem(REMKEY,JSON.stringify(reminders))}
 renderReminders();checkReminders();setInterval(checkReminders,30000);renderBudgets();renderReport();
 let homeTrendRange='30',homeTrendSelected=-1;
+const DASH_PREF_KEY='hesabyar_dashboard_view_v1';
+function applyDashboardPreferences(){
+ let prefs={};try{prefs=JSON.parse(localStorage.getItem(DASH_PREF_KEY)||'{}')||{}}catch(e){}
+ const nodes={income:document.querySelector('.income-card'),expense:document.querySelector('.expense-card'),networth:document.querySelector('.networth-card'),trend:document.querySelector('.home-trend'),recent:document.querySelector('.home-recent')};
+ Object.entries(nodes).forEach(([key,node])=>{if(node)node.hidden=prefs[key]===false});
+ document.querySelectorAll('[data-dashboard-widget]').forEach(input=>input.checked=prefs[input.dataset.dashboardWidget]!==false);
+}
+$('dashboardCustomize')?.addEventListener('click',()=>{const p=$('dashboardCustomizePanel'),open=p.hidden;p.hidden=!open;$('dashboardCustomize').setAttribute('aria-expanded',String(open))});
+$('dashboardCustomizePanel')?.querySelectorAll('[data-dashboard-widget]').forEach(input=>input.addEventListener('change',()=>{let p={};try{p=JSON.parse(localStorage.getItem(DASH_PREF_KEY)||'{}')||{}}catch(e){}p[input.dataset.dashboardWidget]=input.checked;localStorage.setItem(DASH_PREF_KEY,JSON.stringify(p));applyDashboardPreferences()}));
+document.querySelectorAll('[data-amount-shortcut]').forEach(button=>button.addEventListener('click',()=>{$('amount').value=fmt(Number(button.dataset.amountShortcut));$('amount').dispatchEvent(new Event('input',{bubbles:true}));$('amount').focus()}));
+$('closeTransactionDetail')?.addEventListener('click',()=>$('transactionDetailDialog').close());
+function showTransactionDetail(id){
+ const x=items.find(t=>Number(t.id)===Number(id));if(!x)return;
+ const rows=[['نوع',x.type==='income'?'درآمد':'هزینه'],['مبلغ',fmt(x.amount)+' تومان'],['دسته‌بندی',x.category||'—'],['حساب',x.account||'نقدی'],['تاریخ',isoToJalali(x.date)],['شرح',x.note||'بدون شرح'],...(x.splitGroupId?[['نوع ثبت','تراکنش چندبخشی'],['شناسه گروه',String(x.splitGroupId)]]:[])];
+ $('transactionDetailContent').innerHTML=rows.map(([k,v])=>'<div class="transaction-detail-row"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>').join('');
+ $('transactionDetailDialog').showModal();
+}
 function renderHomeTrend(){
  const host=$('homeTrendChart'),detail=$('homeTrendDetail');if(!host||!detail)return;
  const now=new Date(),todayIso=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -317,12 +334,12 @@ function render(){
  const sortedItems=[...items].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  let rows=sortedItems.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category+' '+(x.account||'نقدی')).toLowerCase().includes(q)));
  $('count').textContent=fmt(rows.length)+' مورد';
- const txHtml=x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}${x.splitGroupId?' · تراکنش چندبخشی':''}</div><span class="account-chip">${esc(x.account||'نقدی')}</span><div><button class="smallbtn" ${x.splitGroupId?"disabled":""} data-edit-tx="${esc(x.id)}">ویرایش</button><button class="smallbtn danger" data-remove-tx="${esc(x.id)}">حذف${x.splitGroupId?" گروه":""}</button></div></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`;
+ const txHtml=x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}${x.splitGroupId?' · تراکنش چندبخشی':''}</div><span class="account-chip">${esc(x.account||'نقدی')}</span><div><button class="smallbtn tx-detail" data-detail-tx="${esc(x.id)}">جزئیات</button><button class="smallbtn" ${x.splitGroupId?"disabled":""} data-edit-tx="${esc(x.id)}">ویرایش</button><button class="smallbtn danger" data-remove-tx="${esc(x.id)}">حذف${x.splitGroupId?" گروه":""}</button></div></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`;
  const empty='<div class="empty">موردی برای نمایش وجود ندارد.</div>';
  $('list').innerHTML=rows.length?rows.map(txHtml).join(''):empty;
  const recent=sortedItems.slice(0,5);
  $('recentList').innerHTML=recent.length?recent.map(txHtml).join(''):empty;
- ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
+ ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-detail-tx]').forEach(b=>b.addEventListener('click',()=>showTransactionDetail(Number(b.dataset.detailTx)))));\n ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx)))));
  renderAnalytics();renderHomeTrend();
 }
