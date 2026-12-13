@@ -415,8 +415,7 @@ function render(){
  let inc=0,exp=0;
  for(const x of items){if(x.type==='income')inc+=x.amount;else if(x.type==='expense')exp+=x.amount}
  $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(accounts.reduce((sum,a)=>sum+accountBalance(a),0));
- const netWorth=calculateNetWorth();
- $('netWorth').textContent=fmt(netWorth);renderAssets();
+ renderAssets();
  let q=$('search').value.trim().toLowerCase(),f=$('filter').value;
  const sortedItems=[...items].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  let rows=sortedItems.filter(x=>(f==='all'||x.type===f)&&(!q||(x.note+' '+x.category+' '+(x.account||'نقدی')).toLowerCase().includes(q)));
@@ -759,7 +758,8 @@ function calculateNetWorth(){const cash=accounts.reduce((s,a)=>s+accountBalance(
 function renderFinanceCalendar(){const today=todayIso(),end=new Date(today+'T12:00:00');end.setDate(end.getDate()+45);const endIso=end.toISOString().slice(0,10),events=[];for(const c of checks){if(c.status==='pending'&&c.date<=endIso)events.push({date:c.date,title:(c.direction==='received'?'وصول چک ':'پرداخت چک ')+c.number,amount:c.amount,overdue:c.date<today,account:c.account})}for(const l of loans){if(l.settlement||l.startDate>endIso)continue;const schedule=loanSchedule(l);for(const r of schedule){if(!r.paid&&r.date<=endIso)events.push({date:r.date,title:'قسط '+r.number+' · '+l.title,amount:Math.round(r.remainingDue),overdue:r.date<today,account:l.account})}}events.sort((a,b)=>a.date.localeCompare(b.date));$('financeCalendar').innerHTML=events.length?events.map(e=>'<div class="tx"><div><div class="tx-title">'+esc(e.title)+'</div><div class="tx-meta">'+isoToJalali(e.date)+' · '+esc(e.account||'')+' · '+(e.overdue?'سررسید گذشته':e.date===today?'موعد امروز':'پیش رو')+'</div></div><div class="tx-right"><b>'+fmt(e.amount)+'</b><div class="tx-meta">تومان</div></div></div>').join(''):'<div class="empty">تا ۴۵ روز آینده سررسید ثبت‌شده‌ای وجود ندارد.</div>'}
 function renderAssets(){
  if(typeof syncAccountingSources==='function')syncAccountingSources();
- $('netWorth').textContent=fmt(calculateNetWorth());
+ const netWorth=calculateNetWorth();
+ $('netWorth').textContent=fmt(netWorth);
  const at=assets.reduce((s,x)=>s+x.value,0),lt=liabilities.reduce((s,x)=>s+x.value,0),dp=debts.filter(x=>x.type==='payable').reduce((s,x)=>s+Math.max(0,x.amount-x.paid),0),dr=debts.filter(x=>x.type==='receivable').reduce((s,x)=>s+Math.max(0,x.amount-x.paid),0),lp=loans.filter(x=>x.direction==='borrowed'&&x.startDate<=todayIso()).reduce((s,x)=>s+loanOutstanding(x),0),lr=loans.filter(x=>x.direction==='lent'&&x.startDate<=todayIso()).reduce((s,x)=>s+loanOutstanding(x),0);
  $('netWorthBreakdown').innerHTML='<div class="metric"><small>موجودی حساب‌ها</small><strong>'+fmt(accounts.reduce((s,a)=>s+accountBalance(a),0))+'</strong></div><div class="metric"><small>دارایی‌ها</small><strong>'+fmt(at)+'</strong></div><div class="metric"><small>مطالبات</small><strong class="income">'+fmt(dr+lr)+'</strong></div><div class="metric"><small>بدهی‌ها</small><strong class="expense">'+fmt(lt+dp+lp)+'</strong></div><div class="metric" style="grid-column:1/-1"><small>ارزش خالص دارایی</small><strong>'+fmt(netWorth)+'</strong></div>';
  $('assetList').innerHTML=assets.length?assets.map(x=>'<div class="tx"><div><div class="tx-title">'+esc(x.title)+'</div><div class="tx-meta">'+fmt(x.value)+' تومان · '+esc(x.note||'')+'</div></div><div><button class="smallbtn" data-aedit="'+esc(x.id)+'">ویرایش</button><button class="smallbtn" data-ahistory="'+esc(x.id)+'">تاریخچه</button><button class="smallbtn danger" data-adel="'+esc(x.id)+'">حذف</button></div></div>').join(''):'<div class="empty">دارایی‌ای ثبت نشده است.</div>';
