@@ -375,7 +375,7 @@ test('account reconciliation: balance and statement agree across transactions, d
   const expected = makeBalanceApi(data).accountBalance('cash');
   const html = renderStatementForTest(data);
   assert.equal(expected, 1675);
-  assert.match(html, new RegExp('مانده فعلی[\\s\\S]*?' + expected));
+  assert.match(html, new RegExp('مانده فعلی[\s\S]*?' + expected));
   assert.doesNotMatch(html, /NaN|Infinity/);
 });
 
@@ -454,8 +454,8 @@ test('account date boundary: future transactions, transfers and loan starts do n
   const expected = 1550;
   assert.equal(makeBalanceApi(data).accountBalance('cash'), expected);
   const html = renderStatementForTest(data);
-  assert.match(html, /مانده پایان دوره[\\s\\S]*?1550/);
-  assert.match(html, /درآمد[\\s\\S]*?250/);
+  assert.match(html, /مانده پایان دوره[\s\S]*?1550/);
+  assert.match(html, /درآمد[\s\S]*?250/);
   assert.match(html, /دریافت اصل وام/);
   assert.match(html, /انتقال از bank/);
   assert.doesNotMatch(html, /999|500|700|2026-12-14|NaN|Infinity/);
