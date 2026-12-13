@@ -96,7 +96,7 @@ document.addEventListener('focusin',event=>{if(event.target.matches('input[data-
 
 
 function moneyValue(value){const n=Number(value??0);return Number.isFinite(n)?n:0}
-function sumTransactionAmounts(rows,type){return rows.filter(x=>x.type===type).reduce((sum,x)=>sum+moneyValue(x.amount),0)}
+function sumTransactionAmounts(rows,type){return rows.filter(x=>x.type===type&&(x.debtId===undefined||x.debtId===null)).reduce((sum,x)=>sum+moneyValue(x.amount),0)}
 function loanCashForAccount(a,asOf=todayIso()){return loans.reduce((sum,l)=>{if(l.account!==a||!l.startDate||l.startDate>asOf)return sum;const sign=l.direction==='borrowed'?1:-1;sum+=sign*moneyValue(l.principal);(l.payments||[]).filter(p=>p.date<=asOf).forEach(p=>{sum+=-sign*moneyValue(p.principal)});(l.prepayments||[]).filter(p=>p.date<=asOf).forEach(p=>{sum+=-sign*moneyValue(p.amount)});if(l.settlement&&l.settlement.date<=asOf)sum+=-sign*moneyValue(l.settlement.principal);return sum},0)}
 function accountBalance(a,asOf=todayIso()){const base=(openingDates[a]||'0000-01-01')<=asOf?moneyValue(openingBalances[a]):0;const tx=items.filter(x=>(x.account||'نقدی')===a&&x.date<=asOf).reduce((s,x)=>s+(x.type==='income'?1:-1)*moneyValue(x.amount),0);const tr=transfers.filter(x=>x.date<=asOf).reduce((s,x)=>s+(x.to===a?moneyValue(x.amount):0)-(x.from===a?moneyValue(x.amount):0),0);return base+tx+tr+loanCashForAccount(a,asOf)}
 function renderAccounts(){
@@ -172,7 +172,7 @@ function jalaliMonthShift(year,month,offset){const n=year*12+month-1+offset;retu
 function renderAnalytics(){
  const todayKey=todayJalali().slice(0,7),todayParts=todayKey.split('/').map(Number),jy=todayParts[0],jm=todayParts[1],months=[],monthTotals=new Map(),cats={};
  for(let i=-5;i<=0;i++){const p=jalaliMonthShift(jy,jm,i),key=p.year+'/'+String(p.month).padStart(2,'0');monthTotals.set(key,{income:0,expense:0});months.push({key,label:String(p.month).padStart(2,'0'),income:0,expense:0,net:0})}
- for(const x of items){const key=transactionMonthKey(x),bucket=monthTotals.get(key);if(bucket){if(x.type==='income')bucket.income+=moneyValue(x.amount);else if(x.type==='expense')bucket.expense+=moneyValue(x.amount)}if(key===todayKey&&x.type==='expense')cats[x.category]=(cats[x.category]||0)+moneyValue(x.amount)}
+ for(const x of items){if(x.debtId!==undefined&&x.debtId!==null)continue;const key=transactionMonthKey(x),bucket=monthTotals.get(key);if(bucket){if(x.type==='income')bucket.income+=moneyValue(x.amount);else if(x.type==='expense')bucket.expense+=moneyValue(x.amount)}if(key===todayKey&&x.type==='expense')cats[x.category]=(cats[x.category]||0)+moneyValue(x.amount)}
  months.forEach(m=>{const t=monthTotals.get(m.key);m.income=t.income;m.expense=t.expense;m.net=m.income-m.expense})
  const cur=months[5],prev=months[4],avg=months.slice(0,5).reduce((n,x)=>n+x.net,0)/5,cash=accounts.reduce((n,x)=>n+accountBalance(x),0),forecast=cash+avg*6,pct=(v,t)=>t>0?Math.round(v/t*100):0,margin=cur.income?cur.net/cur.income*100:0,costRate=cur.income?cur.expense/cur.income*100:0;
  $('analyticsSummary').innerHTML='<div class="metric"><small>برآیند ماه جاری</small><strong class="'+(cur.net>=0?'income':'expense')+'">'+(cur.net>=0?'+':'−')+fmt(Math.abs(cur.net))+'</strong><small>درآمد منهای هزینه</small></div><div class="metric"><small>حاشیه خالص</small><strong class="'+(margin>=0?'income':'expense')+'">'+fmt(margin)+'٪</strong><small>برآیند ÷ درآمد</small></div><div class="metric"><small>نسبت هزینه به درآمد</small><strong>'+fmt(costRate)+'٪</strong></div><div class="metric"><small>تغییر برآیند با ماه قبل</small><strong class="'+(cur.net-prev.net>=0?'income':'expense')+'">'+(cur.net>=prev.net?'+':'−')+fmt(Math.abs(cur.net-prev.net))+'</strong></div><div class="metric"><small>میانگین برآیند ۵ ماه قبل</small><strong class="'+(avg>=0?'income':'expense')+'">'+fmt(avg)+'</strong></div><div class="metric"><small>مانده برآوردی ۶ ماه بعد</small><strong class="'+(forecast>=0?'income':'expense')+'">'+fmt(forecast)+'</strong></div>';
@@ -422,6 +422,7 @@ function renderDashboardPeriodInsight(){
  const previousKey=previous.year+'/'+String(previous.month).padStart(2,'0');
  const totals={[currentKey]:{income:0,expense:0},[previousKey]:{income:0,expense:0}};
  for(const tx of items){
+  if(tx.debtId!==undefined&&tx.debtId!==null)continue;
   const key=transactionMonthKey(tx),bucket=totals[key];
   if(!bucket)continue;
   if(tx.type==='income')bucket.income+=moneyValue(tx.amount);
