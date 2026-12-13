@@ -305,3 +305,38 @@ test('account statement: monthly opening balance includes prior string-valued ac
   assert.match(html, /مانده پایان دوره[\s\S]*?1250/);
   assert.doesNotMatch(html, /NaN/);
 });
+
+
+const moneyValueFn = extractFunction(core, 'moneyValue');
+const sumTransactionAmountsFn = extractFunction(core, 'sumTransactionAmounts');
+const transactionTotalsApi = new Function(
+  moneyValueFn + ';' + sumTransactionAmountsFn + ';return {moneyValue,sumTransactionAmounts};'
+)();
+
+test('financial summaries: string and malformed monetary values are normalized safely', () => {
+  const rows = [
+    { type: 'income', amount: '1000' },
+    { type: 'income', amount: '250' },
+    { type: 'income', amount: 'invalid' },
+    { type: 'expense', amount: '400' },
+    { type: 'expense', amount: null }
+  ];
+  assert.equal(transactionTotalsApi.moneyValue('1,250'), 1250);
+  assert.equal(transactionTotalsApi.moneyValue('invalid'), 0);
+  assert.equal(transactionTotalsApi.sumTransactionAmounts(rows, 'income'), 1250);
+  assert.equal(transactionTotalsApi.sumTransactionAmounts(rows, 'expense'), 400);
+});
+
+test('financial summaries: dashboard, reports, analytics and budgets use safe amount aggregation', () => {
+  const dashboard = extractFunction(core, 'render');
+  const reports = extractFunction(core, 'renderReport');
+  const annual = extractFunction(core, 'renderAnnualReport');
+  const analytics = extractFunction(core, 'renderAnalytics');
+  const budgets = extractFunction(core, 'renderBudgets');
+  assert.match(dashboard, /sumTransactionAmounts\(items,'income'\)/);
+  assert.match(dashboard, /sumTransactionAmounts\(items,'expense'\)/);
+  assert.match(reports, /moneyValue\(x\.amount\)/);
+  assert.match(annual, /moneyValue\(x\.amount\)/);
+  assert.match(analytics, /moneyValue\(x\.amount\)/);
+  assert.match(budgets, /moneyValue\(x\.amount\)/);
+});
