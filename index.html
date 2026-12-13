@@ -643,6 +643,50 @@ button:active{transform:scale(.975)}
 @media(max-width:360px){.wrap{padding-left:11px;padding-right:11px}.cards{gap:7px}.card{padding:12px}.v{font-size:17px}.mobile-nav{right:7px!important;left:7px!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 
+
+/* Premium dashboard balance hero and financial summary cards */
+.dashboard-intro{align-items:center;margin-top:12px;margin-bottom:18px}
+.dashboard-intro h1{font-size:clamp(21px,5vw,27px);letter-spacing:-.7px}
+.dashboard-intro p{max-width:34ch}
+.dashboard-eyebrow{color:#e2c78e;letter-spacing:.25px}
+.currency-chip{background:linear-gradient(145deg,rgba(216,184,117,.13),rgba(216,184,117,.045));border-color:rgba(216,184,117,.28);color:#e8d5ad}
+.dashboard-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.dashboard-cards .card{min-width:0}
+.dashboard-cards .balance-hero{grid-column:1/-1;min-height:174px;padding:20px 21px 17px;background:radial-gradient(circle at 8% 105%,rgba(226,194,127,.13),transparent 34%),linear-gradient(118deg,#263d59 0%,#1a2c43 48%,#101d30 100%);border:1px solid rgba(226,194,127,.4);box-shadow:0 18px 42px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.1);isolation:isolate}
+.balance-hero:before{content:"";position:absolute;z-index:-1;width:190px;height:190px;left:-42px;top:-104px;border:1px solid rgba(240,217,159,.16);border-radius:50%;box-shadow:0 0 0 18px rgba(240,217,159,.035),0 0 0 38px rgba(240,217,159,.025),0 0 0 60px rgba(240,217,159,.018);pointer-events:none}
+.balance-hero:after{content:"";position:absolute;z-index:-1;width:115px;height:115px;right:-58px;bottom:-74px;border:1px solid rgba(240,217,159,.12);border-radius:50%;box-shadow:0 0 0 16px rgba(240,217,159,.025);pointer-events:none}
+.balance-hero-top,.balance-hero-bottom,.summary-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.balance-hero .k{color:#d7e0eb;font-size:12px;font-weight:750}
+.balance-hero-tag{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border-radius:999px;border:1px solid rgba(238,216,169,.2);background:rgba(6,14,25,.2);color:#d9c79e;font-size:10px;font-weight:650}
+.balance-hero-dot{width:6px;height:6px;border-radius:50%;background:#74d7b1;box-shadow:0 0 0 3px rgba(116,215,177,.12)}
+.balance-hero .v{position:relative;margin:20px 0 17px;font-size:clamp(30px,7vw,39px);line-height:1.25;font-weight:850;letter-spacing:-.8px;color:#f5e5bb;text-shadow:0 2px 18px rgba(240,217,159,.08);overflow-wrap:anywhere}
+.balance-hero-bottom{padding-top:11px;border-top:1px solid rgba(239,221,183,.13);color:#aebdd0;font-size:10px}
+.balance-hero-mark{color:#e6cc91;font-size:16px}
+.summary-card{min-height:120px;padding:15px 15px 13px;border-radius:18px}
+.summary-card .k{font-size:11px;color:#b8c5d5}
+.summary-card .v{font-size:clamp(18px,4.7vw,23px);margin-top:13px;font-weight:800;letter-spacing:-.35px;overflow-wrap:anywhere}
+.summary-icon{width:25px;height:25px;display:grid;place-items:center;border-radius:9px;font-size:15px;font-weight:800}
+.income-icon{color:#75dfb6;background:rgba(98,214,170,.11)}
+.expense-icon{color:#ff9ba2;background:rgba(240,120,131,.11)}
+.income-card{background:linear-gradient(145deg,rgba(21,46,49,.92),rgba(13,27,34,.98));border-color:rgba(98,214,170,.2)}
+.expense-card{background:linear-gradient(145deg,rgba(49,31,43,.9),rgba(28,21,32,.98));border-color:rgba(240,120,131,.19)}
+.summary-caption{margin-top:7px;color:#8f9fb3;font-size:10px;line-height:1.6}
+.networth-card{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:88px;padding:15px 17px;background:linear-gradient(110deg,#17263a,#111d2e);border-color:rgba(151,177,210,.2)}
+.networth-copy{min-width:0}
+.networth-card .k{font-size:12px;color:#d5dce5}
+.networth-card .summary-caption{max-width:30ch;margin-top:5px}
+.networth-card .v{flex:0 1 auto;max-width:52%;margin:0;font-size:clamp(17px,4.5vw,22px);color:#e7d4a8;text-align:left;overflow-wrap:anywhere}
+@media(max-width:390px){
+ .dashboard-intro{gap:8px}.dashboard-intro h1{font-size:20px}.currency-chip{font-size:9px;padding:6px 8px}
+ .dashboard-cards{gap:8px}.balance-hero{padding:17px!important;min-height:160px!important}
+ .summary-card{padding:13px 11px;min-height:112px}.summary-card .v{font-size:17px}
+ .networth-card{padding:13px}.networth-card .v{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .balance-hero{animation:balanceHeroIn .5s ease both}
+ @keyframes balanceHeroIn{from{opacity:.7;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+}
+
 </style>
 </head>
 <body>
@@ -669,10 +713,15 @@ button:active{transform:scale(.975)}
  <div><div class="dashboard-eyebrow"><span class="dashboard-live-dot"></span> نمای کلی حساب‌یار</div><h1>وضعیت مالی تو، یک‌جا</h1><p>درآمد، هزینه و دارایی‌ها را سریع و شفاف دنبال کن.</p></div>
  <span class="currency-chip">مبالغ به تومان</span>
 </div>
-<section class="cards" id="dashboard">
- <div class="card"><div class="k">مجموع درآمد</div><div class="v income" id="income">۰</div></div>
- <div class="card"><div class="k">مجموع هزینه</div><div class="v expense" id="expense">۰</div></div>
- <div class="card wide"><div class="k">مانده کل</div><div class="v balance" id="balance">۰</div></div><div class="card wide"><div class="k">ارزش خالص دارایی</div><div class="v balance" id="netWorth">۰</div><div class="hint">موجودی حساب‌ها + دارایی‌ها + مطالبات − بدهی‌ها</div></div>
+<section class="cards dashboard-cards" id="dashboard" aria-label="خلاصه وضعیت مالی">
+ <article class="card wide balance-hero" aria-label="مانده کل حساب‌ها">
+  <div class="balance-hero-top"><div class="k">مانده کل</div><span class="balance-hero-tag"><span class="balance-hero-dot"></span> موجودی حساب‌ها</span></div>
+  <div class="v balance" id="balance">۰</div>
+  <div class="balance-hero-bottom"><span>برآیند موجودی حساب‌ها</span><span class="balance-hero-mark" aria-hidden="true">✦</span></div>
+ </article>
+ <article class="card summary-card income-card"><div class="summary-card-top"><span class="k">مجموع درآمد</span><span class="summary-icon income-icon" aria-hidden="true">↗</span></div><div class="v income" id="income">۰</div><div class="summary-caption">درآمدهای ثبت‌شده</div></article>
+ <article class="card summary-card expense-card"><div class="summary-card-top"><span class="k">مجموع هزینه</span><span class="summary-icon expense-icon" aria-hidden="true">↘</span></div><div class="v expense" id="expense">۰</div><div class="summary-caption">هزینه‌های ثبت‌شده</div></article>
+ <article class="card wide networth-card"><div class="networth-copy"><div class="k">ارزش خالص دارایی</div><div class="summary-caption">موجودی حساب‌ها + دارایی‌ها + مطالبات − بدهی‌ها</div></div><div class="v balance" id="netWorth">۰</div></article>
 </section>
 <div id="homePanel">
  <section class="home-trend panel" aria-labelledby="homeTrendTitle">
