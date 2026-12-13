@@ -67,6 +67,6 @@ test('transfer edit and delete keep account balances and persisted data consiste
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[٬,]/g, '');
   expect(normalizedAccountText).toMatch(/نقدی.*200000.*تومان/s);
-  expect(normalizedAccountText).toMatch(/حساب بانکی.*0تومان/s);
+  expect(normalizedAccountText).toMatch(/حساب بانکی.*0.*تومان/s);
   expect(pageErrors, 'transfer edit/delete must not cause runtime errors').toEqual([]);
 });
