@@ -513,6 +513,41 @@ button:disabled{filter:saturate(.6)}
  .menu-page select{font-size:12px;padding:9px}
  #reportsSection .report-filter-grid{gap:8px}
 }
+
+/* Consistent inner-page and form experience */
+.menu-page{animation:page-enter .22s ease both}
+@keyframes page-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.menu-page>.heading{align-items:flex-end;gap:12px;padding:0 2px 2px}
+.menu-page>.heading .hint{max-width:48%;text-align:left;line-height:1.6}
+.menu-page>.panel{overflow:hidden}
+.menu-page form{align-items:start}
+.menu-page .field{min-width:0}
+.menu-page .field.full>button[type=submit]{width:100%;min-height:50px;margin-top:3px;font-size:13px}
+.menu-page input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.menu-page select,.menu-page textarea{width:100%;min-width:0}
+.menu-page input[data-number-format]{font-size:15px;font-weight:700;letter-spacing:.15px}
+.menu-page .tx{min-width:0}
+.menu-page .tx>div:first-child{min-width:0;overflow-wrap:anywhere}
+.menu-page .tx-right{flex-shrink:0}
+.menu-page .actions>.primary,.menu-page .actions>.secondary{min-height:46px}
+.menu-page .metric{min-width:0;overflow:hidden}
+.menu-page .metric strong{overflow-wrap:anywhere;line-height:1.45}
+.menu-page .filters{align-items:center}
+.menu-page .filters>*{min-width:0;flex:1}
+.menu-page .empty{border:1px dashed rgba(145,162,183,.22);border-radius:14px;background:rgba(255,255,255,.015)}
+.menu-page hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.menu-page :focus-visible{scroll-margin-bottom:100px}
+@media(max-width:700px){
+ .menu-page{scroll-margin-top:82px}
+ .menu-page>.heading{padding:0 2px}
+ .menu-page>.heading .hint{font-size:10px}
+ .menu-page>.panel{box-shadow:0 10px 24px rgba(0,0,0,.12)}
+ .menu-page .field.full>button[type=submit]{position:relative}
+ .menu-page .tx{align-items:flex-start}
+ .menu-page .tx-right{text-align:left}
+}
+@media(prefers-reduced-motion:reduce){.menu-page{animation:none}}
+
 </style>
 </head>
 <body>
