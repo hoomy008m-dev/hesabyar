@@ -50,7 +50,9 @@ const rateFn = extractFunction(core, 'loanRateMonthly');
 const installmentFn = extractFunction(core, 'loanInstallment');
 const scheduleFn = extractFunction(core, 'loanSchedule');
 const outstandingFn = extractFunction(core, 'loanOutstanding');
-const categoryMatch = core.match(/function validCategoryName\(value\)\{[^\n]+\}/);\nassert.ok(categoryMatch, 'function validCategoryName must exist');\nconst categoryFn = categoryMatch[0];
+const categoryMatch = core.match(/function validCategoryName\(value\)\{[^\n]+\}/);
+assert.ok(categoryMatch, 'function validCategoryName must exist');
+const categoryFn = categoryMatch[0];
 const loanApi = new Function('addMonth', 'todayIso', rateFn + ';' + installmentFn + ';' + scheduleFn + ';' + outstandingFn + ';return {loanRateMonthly,loanInstallment,loanSchedule,loanOutstanding};')(addMonth, () => '2026-12-13');
 const validCategoryName = new Function(categoryFn + ';return validCategoryName;')();
 
