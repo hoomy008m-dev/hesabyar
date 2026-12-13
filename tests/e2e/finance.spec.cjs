@@ -240,6 +240,13 @@ test('savings goals refresh the financial intelligence dashboard', async ({ page
   }));
   expect(goalFormState, JSON.stringify(goalFormState)).toMatchObject({valid: true});
   await page.locator('#goalForm button[type="submit"]').click();
+  const goalSubmitDebug = await page.evaluate(() => ({
+    goals: window.HesabyarGoals?.(),
+    stored: localStorage.getItem('hesabyar_goals_v1'),
+    toast: document.querySelector('#appToastRegion')?.innerText,
+    form: {title: document.querySelector('#goalTitle')?.value, target: document.querySelector('#goalTarget')?.value, saved: document.querySelector('#goalSaved')?.value}
+  }));
+  expect(goalSubmitDebug.goals, JSON.stringify(goalSubmitDebug)).toHaveLength(1);
   await expect(page.locator('#goalList')).toContainText('E2E هدف سفر');
   await expect(page.locator('#fiGoals')).toContainText('E2E هدف سفر');
   await expect(page.locator('#fiGoals')).toContainText('۲۵٪');
