@@ -59,7 +59,7 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await page.locator('#note').fill('E2E تراکنش چندبخشی');
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#registrationTxList')).toContainText('E2E تراکنش چندبخشی');
-  await expect(page.locator('#registrationTxList .tx')).toHaveCount(2);
+  await expect(page.locator('#registrationTxList .tx')).toHaveCount(3);
 
   // Navigate through the real drawer and reject an invalid same-account transfer.
   await page.locator('#menuToggle').click();
