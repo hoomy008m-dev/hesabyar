@@ -52,7 +52,15 @@ async function makeEnvelope(page, password, storage) {
 
 async function openRestore(page, envelope) {
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="backupSection"]').click();
+  const drawer = page.locator('#appDrawer');
+  const backupLink = drawer.locator('[data-target="backupSection"]');
+  await expect(drawer).toHaveClass(/open/);
+  // The desktop drawer can be taller than the viewport. Scroll its own
+  // overflow container before clicking the lower navigation entries.
+  await drawer.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await backupLink.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await expect(backupLink).toBeInViewport();
+  await backupLink.click();
   await page.locator('#encryptedRestoreBtn').click();
   await page.locator('#encryptedRestoreFile').setInputFiles({
     name: 'integrity-test.hesabyar',
