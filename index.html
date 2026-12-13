@@ -977,6 +977,20 @@ body{
  #dashboard .card:active{transform:scale(.992)}
 }
 
+#smartTxSuggestions{width:100%;border:1px solid rgba(230,194,122,.24);border-radius:15px;padding:12px;background:linear-gradient(145deg,rgba(26,39,55,.9),rgba(17,25,36,.94));margin:2px 0 4px}
+#smartTxSuggestions .smart-tx-head{display:flex;flex-direction:column;gap:4px;margin-bottom:9px}
+#smartTxSuggestions .smart-tx-head strong{font-size:13px;color:#f0d59a}
+#smartTxSuggestions .smart-tx-head span,#smartTxSuggestions .smart-tx-foot{font-size:11px;color:#aab7c6;line-height:1.8}
+#smartTxSuggestions .smart-tx-list{display:grid;gap:7px}
+#smartTxSuggestions .smart-tx-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:right;padding:10px;border:1px solid #334357;border-radius:11px;background:rgba(255,255,255,.035);color:var(--text);cursor:pointer}
+#smartTxSuggestions .smart-tx-item:active{border-color:var(--gold);background:rgba(230,194,122,.09)}
+#smartTxSuggestions .smart-tx-copy,#smartTxSuggestions .smart-tx-amount{display:flex;flex-direction:column;gap:4px;min-width:0}
+#smartTxSuggestions .smart-tx-copy strong{font-size:12px;overflow-wrap:anywhere}
+#smartTxSuggestions .smart-tx-copy small,#smartTxSuggestions .smart-tx-amount small{font-size:10px;color:#aab7c6}
+#smartTxSuggestions .smart-tx-amount{text-align:left;flex-shrink:0}
+#smartTxSuggestions .smart-tx-amount strong{font-size:12px;color:#f0d59a;font-variant-numeric:tabular-nums}
+#smartTxSuggestions .smart-tx-foot{margin-top:8px}
+@media(max-width:420px){#smartTxSuggestions{padding:10px}#smartTxSuggestions .smart-tx-item{padding:9px}}
 </style>
 </head>
 <body>
@@ -1035,6 +1049,7 @@ body{
  <div class="panel">
  <form id="txForm">
   <div class="field"><label for="type">نوع تراکنش</label><select id="type"><option value="expense">هزینه</option><option value="income">درآمد</option></select></div>
+  <div class="field full"><div id="smartTxSuggestions" aria-live="polite"></div></div>
   <div class="field full"><label>مبلغ‌های سریع</label><div class="amount-shortcuts"><button type="button" data-amount-shortcut="100000">۱۰۰ هزار</button><button type="button" data-amount-shortcut="250000">۲۵۰ هزار</button><button type="button" data-amount-shortcut="500000">۵۰۰ هزار</button><button type="button" data-amount-shortcut="1000000">۱ میلیون</button></div></div><div class="field"><label for="amount">مبلغ (تومان)</label><input id="amount" type="text" data-number-format autocomplete="off" min="1" inputmode="numeric" placeholder="مثلاً ۲۵۰۰۰۰" required></div>
   <div class="field full"><label style="display:flex;align-items:center;gap:9px"><input id="splitToggle" type="checkbox" style="width:auto"> ثبت به‌صورت چندبخشی</label></div>
   <div class="field full" id="splitPanel" hidden><div class="hint">مبلغ کل را بین دسته‌بندی‌ها تقسیم کن. جمع بخش‌ها باید دقیقاً برابر مبلغ کل باشد.</div><div id="splitRows"></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="smallbtn" type="button" id="addSplitRow">＋ افزودن بخش</button><strong id="splitSum">جمع بخش‌ها: ۰ تومان</strong></div></div>
