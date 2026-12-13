@@ -56,9 +56,11 @@ const categoryFn = categoryMatch[0];
 const loanApi = new Function('addMonth', 'todayIso', rateFn + ';' + installmentFn + ';' + scheduleFn + ';' + outstandingFn + ';return {loanRateMonthly,loanInstallment,loanSchedule,loanOutstanding};')(addMonth, () => '2026-12-13');
 const validCategoryName = new Function(categoryFn + ';return validCategoryName;')();
 const calendarSource = read('financial-calendar.js');
-const calendarValidator = calendarSource.match(/const valid=s=>\\{[^\\n]+\\};/);
-assert.ok(calendarValidator, 'financial calendar ISO date validator must exist');
-const isValidCalendarDate = new Function('s', calendarValidator[0] + ';return valid(s);');
+const calendarValidatorStart = calendarSource.indexOf('const valid=s=>');
+const calendarValidatorEnd = calendarSource.indexOf('\n', calendarValidatorStart);
+assert.ok(calendarValidatorStart >= 0 && calendarValidatorEnd > calendarValidatorStart, 'financial calendar ISO date validator must exist');
+const calendarValidator = calendarSource.slice(calendarValidatorStart, calendarValidatorEnd);
+const isValidCalendarDate = new Function('s', calendarValidator + ';return valid(s);');
 
 test('financial calendar: rejects normalized impossible dates and accepts leap days', () => {
   assert.equal(isValidCalendarDate('2024-02-29'), true);
