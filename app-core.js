@@ -790,14 +790,15 @@ function renderNetWorthTrend(){
  const today=todayIso(),value=Math.round(calculateNetWorth());
  let history=[];
  try{const parsed=JSON.parse(localStorage.getItem(NET_WORTH_HISTORY_KEY)||'[]');if(Array.isArray(parsed))history=parsed.filter(x=>x&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&Number.isFinite(Number(x.value))).map(x=>({date:x.date,value:Number(x.value)}))}catch(e){}
- const existing=history.findIndex(x=>x.date===today);
- if(existing>=0){if(history[existing].value!==value)history[existing].value=value}
- else history.push({date:today,value});
+ const existing=history.findIndex(x=>x.date===today);let shouldSave=false;
+ if(existing>=0){if(history[existing].value!==value){history[existing].value=value;shouldSave=true}}
+ else{history.push({date:today,value});shouldSave=true}
  history.sort((a,b)=>a.date.localeCompare(b.date));
  const cutoff=new Date(today+'T12:00:00');cutoff.setDate(cutoff.getDate()-365);
- const cutoffIso=cutoff.toISOString().slice(0,10);
+ const cutoffIso=cutoff.toISOString().slice(0,10),beforeTrim=history.length;
  history=history.filter(x=>x.date>=cutoffIso).slice(-370);
- try{if(existing<0||history[history.length-1]?.value!==value)localStorage.setItem(NET_WORTH_HISTORY_KEY,JSON.stringify(history));else if(existing>=0)localStorage.setItem(NET_WORTH_HISTORY_KEY,JSON.stringify(history))}catch(e){}
+ if(history.length!==beforeTrim)shouldSave=true;
+ try{if(shouldSave)localStorage.setItem(NET_WORTH_HISTORY_KEY,JSON.stringify(history))}catch(e){}
  if(!history.length){node.innerHTML='<div class="empty">هنوز داده‌ای برای نمایش روند ارزش خالص ثبت نشده است.</div>';return}
  const width=720,height=210,left=62,right=18,top=18,bottom=38,values=history.map(x=>x.value);
  const min=Math.min(...values),max=Math.max(...values),range=Math.max(1,max-min),low=min-range*.12,high=max+range*.12;
