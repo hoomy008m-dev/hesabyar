@@ -69,6 +69,8 @@ The owner confirms having a verifiable address and postal code available for sel
 
 The owner confirms that no dedicated domain has been registered for Hesabyar yet. Domain selection and registration are therefore an outstanding launch task; do not assume a domain or eNAMAD approval exists.
 
+The owner confirms that they do not yet have an IRNIC account / NIC handle. Creating and verifying an IRNIC account, then checking and registering an available domain in the owner's own name, remains pending. Do not represent hesabyar.ir as available or registered until verified in IRNIC.
+
 ## 6. Owner-provided readiness update
 
 The owner reports having both an Iranian mobile number and an Iranian bank account. This is self-reported and still needs provider-side verification that the mobile number and settlement account are registered to the same individual seller and meet current KYC requirements.
