@@ -236,6 +236,39 @@ $('reminderForm').addEventListener('submit',e=>{e.preventDefault();const date=ja
 $('enableNotifications').onclick=async()=>{if(!('Notification'in window))return alert('اعلان در این مرورگر پشتیبانی نمی‌شود.');const p=await Notification.requestPermission();alert(p==='granted'?'اعلان‌ها فعال شدند.':'اجازه اعلان داده نشد.')};
 function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');let changed=false;reminders.forEach(r=>{const key=today+' '+r.time;if(r.date===today&&r.time<=time&&r.notified!==key){try{new Notification('یادآوری حساب‌یار',{body:r.title+(r.amount?' · '+fmt(r.amount)+' تومان':'')}) ;r.notified=key;changed=true}catch(e){}}});if(changed)localStorage.setItem(REMKEY,JSON.stringify(reminders))}
 renderReminders();checkReminders();setInterval(checkReminders,30000);renderBudgets();renderReport();
+let homeTrendRange='30',homeTrendSelected=-1;
+function renderHomeTrend(){
+ const host=$('homeTrendChart'),detail=$('homeTrendDetail');if(!host||!detail)return;
+ const now=new Date(),todayIso=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+ let points=[];
+ if(homeTrendRange==='6m'){
+  const parts=todayJalali().split('/').map(Number),totals=new Map(),labels=[];
+  for(let i=-5;i<=0;i++){const p=jalaliMonthShift(parts[0],parts[1],i),key=p.year+'/'+String(p.month).padStart(2,'0');totals.set(key,{income:0,expense:0});labels.push({key,label:String(p.month).padStart(2,'0')+'/'+String(p.year).slice(-2)})}
+  items.forEach(x=>{if(!x.date||!Number.isFinite(Number(x.amount)))return;const key=isoToJalali(x.date).slice(0,7),t=totals.get(key);if(t){if(x.type==='income')t.income+=Number(x.amount);else if(x.type==='expense')t.expense+=Number(x.amount)}});
+  points=labels.map(x=>{const t=totals.get(x.key);return {...t,net:t.income-t.expense,label:x.label,full:x.key}});
+ }else{
+  const days=Number(homeTrendRange),start=new Date(now);start.setHours(12,0,0,0);start.setDate(start.getDate()-(days-1));
+  const totals=new Map();
+  for(let i=0;i<days;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;totals.set(key,{income:0,expense:0,label:isoToJalali(key).slice(5)})}
+  items.forEach(x=>{const t=totals.get(x.date);if(t&&Number.isFinite(Number(x.amount))){if(x.type==='income')t.income+=Number(x.amount);else if(x.type==='expense')t.expense+=Number(x.amount)}});
+  points=[...totals.entries()].map(([full,t])=>({...t,net:t.income-t.expense,full}));
+ }
+ document.querySelectorAll('[data-home-trend-range]').forEach(b=>{const active=b.dataset.homeTrendRange===homeTrendRange;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
+ if(!points.length||!items.length){host.innerHTML='<div class="home-trend-empty">برای نمایش روند، هنوز تراکنشی ثبت نشده است.</div>';detail.textContent='پس از ثبت درآمد یا هزینه، نمودار به‌صورت خودکار به‌روز می‌شود.';return}
+ const W=640,H=220,L=48,R=14,T=16,B=35,plotW=W-L-R,plotH=H-T-B;
+ const values=points.flatMap(p=>[p.income,p.expense,p.net]),min=Math.min(0,...values),max=Math.max(0,...values),span=Math.max(1,max-min),y=v=>T+(max-v)/span*plotH,x=i=>L+(points.length===1?plotW/2:i/(points.length-1)*plotW);
+ const path=key=>points.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[key]).toFixed(1)).join(' ');
+ const grid=[0,1,2,3].map(i=>{const val=max-(span*i/3),yy=y(val);return '<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#344256" stroke-width="1" stroke-dasharray="3 5"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end" fill="#8494a9" font-size="10">'+esc(fmt(val))+'</text>'}).join('');
+ const labels=points.map((p,i)=>{if(points.length>12&&i%Math.ceil(points.length/6)!==0&&i!==points.length-1)return '';return '<text x="'+x(i)+'" y="'+(H-9)+'" text-anchor="middle" fill="#91a2b7" font-size="10">'+esc(p.label)+'</text>'}).join('');
+ const series=[['income','#48d6a0'],['expense','#ff7180'],['net','#e2bd72']];
+ const lines=series.map(([k,color])=>'<path d="'+path(k)+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>').join('');
+ const circles=points.map((p,i)=>'<g class="trend-point'+(i===homeTrendSelected?' selected':'')+'" data-trend-point="'+i+'" tabindex="0" role="button" aria-label="'+esc(p.full)+'؛ درآمد '+esc(fmt(p.income))+'؛ هزینه '+esc(fmt(p.expense))+'؛ برآیند '+esc(fmt(p.net))+'"><circle cx="'+x(i)+'" cy="'+y(p.income)+'" r="4" fill="#48d6a0" stroke="#101925" stroke-width="1.5"/><circle cx="'+x(i)+'" cy="'+y(p.expense)+'" r="4" fill="#ff7180" stroke="#101925" stroke-width="1.5"/><circle cx="'+x(i)+'" cy="'+y(p.net)+'" r="4" fill="#e2bd72" stroke="#101925" stroke-width="1.5"/><title>'+esc(p.full)+' | درآمد '+esc(fmt(p.income))+' | هزینه '+esc(fmt(p.expense))+' | خالص '+esc(fmt(p.net))+'</title></g>').join('');
+ host.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+grid+lines+circles+labels+'</svg>';
+ const show=i=>{if(i<0||i>=points.length)return;homeTrendSelected=i;const p=points[i];detail.innerHTML='<strong>'+esc(p.full)+'</strong> · <span class="income">درآمد '+fmt(p.income)+'</span> · <span class="expense">هزینه '+fmt(p.expense)+'</span> · <strong class="'+(p.net>=0?'income':'expense')+'">برآیند '+(p.net>=0?'+':'−')+fmt(Math.abs(p.net))+'</strong>';host.querySelectorAll('[data-trend-point]').forEach(el=>el.classList.toggle('selected',Number(el.dataset.trendPoint)===i))};
+ host.querySelectorAll('[data-trend-point]').forEach(el=>{const i=Number(el.dataset.trendPoint);el.addEventListener('click',()=>show(i));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i)}})});
+ show(homeTrendSelected>=0&&homeTrendSelected<points.length?homeTrendSelected:points.length-1);
+}
+document.querySelectorAll('[data-home-trend-range]').forEach(b=>b.addEventListener('click',()=>{homeTrendRange=b.dataset.homeTrendRange;homeTrendSelected=-1;renderHomeTrend()}));
 function render(){
  let inc=0,exp=0;
  for(const x of items){if(x.type==='income')inc+=x.amount;else if(x.type==='expense')exp+=x.amount}
@@ -252,7 +285,7 @@ function render(){
  $('recentList').innerHTML=recent.length?recent.map(txHtml).join(''):empty;
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx)))));
- renderAnalytics();
+ renderAnalytics();renderHomeTrend();
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function refreshLinkedDebt(d){const linked=items.filter(t=>Number(t.debtId)===Number(d.id));if(linked.length||d.basePaid!==undefined)d.paid=Number(d.basePaid||0)+linked.reduce((s,t)=>s+t.amount,0)}
