@@ -348,3 +348,63 @@ test('encrypted backup rejects authenticated payloads with invalid stored JSON w
   expect(await page.evaluate(() => localStorage.getItem('hesabyar_transactions_v1'))).toBe(before);
   expect(pageErrors, 'invalid encrypted payload must not replace data or throw').toEqual([]);
 });
+
+
+test('category management rejects numeric-only names and safely migrates transaction references on rename', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    const startupPrompts = [
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Backup-2026!',
+      'Hesabyar-E2E-Backup-2026!'
+    ];
+    window.prompt = () => startupPrompts.shift() || 'Hesabyar-E2E-Backup-2026!';
+    window.confirm = () => true;
+    window.alert = message => { window.__lastAlert = String(message); };
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="categoriesSection"]').click();
+  const initialCount = await page.locator('#categoryList [data-category-row]').count();
+
+  await page.locator('#addCategory').click();
+  await page.locator('#hesabyarInputDialog .app-input-control').fill('12345');
+  await page.locator('#hesabyarInputDialog .app-input-accept').click();
+  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('حداقل یک حرف');
+  await expect(page.locator('#categoryList [data-category-row]')).toHaveCount(initialCount);
+
+  await page.locator('#addCategory').click();
+  await page.locator('#hesabyarInputDialog .app-input-control').fill('دسته آزمایشی');
+  await page.locator('#hesabyarInputDialog .app-input-accept').click();
+  await expect(page.locator('#categoryList')).toContainText('دسته آزمایشی');
+
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="addTransaction"]').click();
+  await page.locator('#type').selectOption('expense');
+  await page.locator('#amount').fill('25000');
+  await page.locator('#category').selectOption({ label: 'دسته آزمایشی' });
+  await page.locator('#note').fill('E2E وابستگی دسته');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E وابستگی دسته');
+
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="categoriesSection"]').click();
+  await page.locator('#categoryList [data-edit-category]').filter({ hasText: 'ویرایش' }).last().click();
+  await page.locator('#hesabyarInputDialog .app-input-control').fill('دسته آزمایشی جدید');
+  await page.locator('#hesabyarInputDialog .app-input-accept').click();
+  await expect(page.locator('#categoryList')).toContainText('دسته آزمایشی جدید');
+  await expect.poll(() => page.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]');
+    return rows.find(x => x.note === 'E2E وابستگی دسته')?.category;
+  })).toBe('دسته آزمایشی جدید');
+
+  await page.locator('#categoryList [data-delete-category]').last().click();
+  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('استفاده شده');
+  await expect(page.locator('#categoryList')).toContainText('دسته آزمایشی جدید');
+  expect(pageErrors, 'category management must not trigger runtime errors').toEqual([]);
+});
