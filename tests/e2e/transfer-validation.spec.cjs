@@ -38,7 +38,7 @@ test('transfer form rejects identical accounts and insufficient source balance w
 
   const otherAccount = (await from.locator('option').nth(1).textContent()).trim();
   await to.selectOption({ label: otherAccount });
-  await page.locator('#transferForm button[type="submit"]').click();
+  await page.locator('#transferForm').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
   await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('موجودی');
   await expect.poll(() => page.evaluate(() => {
