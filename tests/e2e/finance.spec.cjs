@@ -232,8 +232,8 @@ test('savings goals refresh the financial intelligence dashboard', async ({ page
   await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'false');
   await page.locator('#appDrawer [data-target="goalsSection"]').click();
   await page.locator('#goalTitle').fill('E2E هدف سفر');
-  await page.locator('#goalTarget').fill('1000000');
-  await page.locator('#goalSaved').fill('250000');
+  await page.locator('#goalTarget').fill('10000000');
+  await page.locator('#goalSaved').fill('2500000');
   const goalFormState = await page.locator('#goalForm').evaluate(form => ({
     valid: form.checkValidity(),
     fields: [...form.querySelectorAll('input')].map(input => ({id: input.id, value: input.value, valid: input.checkValidity(), message: input.validationMessage}))
@@ -250,5 +250,5 @@ test('savings goals refresh the financial intelligence dashboard', async ({ page
   await expect(page.locator('#goalList')).toContainText('E2E هدف سفر');
   await expect(page.locator('#fiGoals')).toContainText('E2E هدف سفر');
   await expect(page.locator('#fiGoals')).toContainText('۲۵٪');
-  expect(await page.evaluate(() => window.HesabyarIntelligence.snapshot().goalSummary.remaining)).toBe(750000);
+  expect(await page.evaluate(() => window.HesabyarIntelligence.snapshot().goalSummary.remaining)).toBe(7500000);
 });
