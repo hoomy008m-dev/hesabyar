@@ -375,7 +375,7 @@ test('category management rejects numeric-only names and safely migrates transac
   await page.locator('#addCategory').click();
   await page.locator('#hesabyarInputDialog .app-input-control').fill('12345');
   await page.locator('#hesabyarInputDialog .app-input-accept').click();
-  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('حداقل یک حرف');
+  await expect(page.locator('#appToastRegion')).toContainText('حداقل یک حرف');
   await expect(page.locator('#categoryList [data-category-row]')).toHaveCount(initialCount);
 
   await page.locator('#addCategory').click();
@@ -404,7 +404,7 @@ test('category management rejects numeric-only names and safely migrates transac
   })).toBe('دسته آزمایشی جدید');
 
   await page.locator('#categoryList [data-delete-category]').last().click();
-  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('استفاده شده');
+  await expect(page.locator('#appToastRegion')).toContainText('استفاده شده');
   await expect(page.locator('#categoryList')).toContainText('دسته آزمایشی جدید');
   expect(pageErrors, 'category management must not trigger runtime errors').toEqual([]);
 });
