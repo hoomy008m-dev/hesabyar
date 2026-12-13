@@ -19,6 +19,7 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await expect(page.locator('#netWorthTrend')).not.toBeEmpty();
   await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'true');
 
   // Create an income transaction and verify it appears in the transaction ledger.
@@ -104,17 +105,8 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
-  await page.waitForTimeout(1000);
-  console.log('reload-state-debug', await page.evaluate(() => ({
-    ready: document.readyState,
-    vaultEnabled: !!window.HesabyarVault?.enabled,
-    loanList: document.querySelector('#loanList')?.innerText || '',
-    debtList: document.querySelector('#debtList')?.innerText || '',
-    transactionList: document.querySelector('#list')?.innerText || '',
-    localKeys: Object.keys(localStorage)
-  })));
-  console.log('reload-page-errors', pageErrors);
   await expect(page.locator('#loanList')).not.toBeEmpty({ timeout: 45000 });
+  expect(pageErrors, 'runtime errors after encrypted reload').toEqual([]);
   await expect(page.locator('#menuToggle')).toBeVisible();
   await page.locator('#menuToggle').click();
   await page.locator('#appDrawer [data-target="transactionsSection"]').click();
