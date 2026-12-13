@@ -312,12 +312,12 @@ function fsClosingPreflight(range,asOf,existingClose,priorIssues,reconciliation,
  return '';
 }
 function fsCloseYear(){
- const year=Number(faDigits($('fsFrom').value).split(/[\\/. -]/)[0]),range=fsYearRange(year);
+ const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),range=fsYearRange(year);
  if(!range||jalaliToIso($('fsFrom').value)!==range.from||jalaliToIso($('fsTo').value)!==range.to)return alert('برای بستن سال، بازه را از ۱ فروردین تا آخر اسفند همان سال انتخاب کن.');
  const asOf=todayIso(),existing=fsExistingClose(year),priorIssues=fsPriorYearIssues(year),reconciliation=fsReconciliation(range.to),data=fsClosingData(year);
  const issue=fsClosingPreflight(range,asOf,existing,priorIssues,reconciliation,data);
  if(issue)return alert(issue);
- const message='سال مالی '+year+' بسته شود؟\\nجمع درآمد: '+fmt(data.revenue)+'\\nجمع هزینه: '+fmt(data.expense)+'\\n'+(data.profit>=0?'سود خالص: ':'زیان خالص: ')+fmt(Math.abs(data.profit))+' تومان\\n\\nاین عملیات یک سند اختتامیه متوازن ثبت می‌کند.';
+ const message='سال مالی '+year+' بسته شود؟\nجمع درآمد: '+fmt(data.revenue)+'\nجمع هزینه: '+fmt(data.expense)+'\n'+(data.profit>=0?'سود خالص: ':'زیان خالص: ')+fmt(Math.abs(data.profit))+' تومان\n\nاین عملیات یک سند اختتامیه متوازن ثبت می‌کند.';
  if(!confirm(message))return;
  const id=nextRecordId(journalEntries);
  journalEntries.push({id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines});
