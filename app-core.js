@@ -448,6 +448,7 @@ $('updateApp').onclick=async()=>{
   const timer=setTimeout(()=>{worker.removeEventListener('statechange',changed);reject(new Error('زمان دریافت نسخه جدید بیش از حد طول کشید.'))},45000);
   const changed=()=>{if(['installed','activated'].includes(worker.state)){clearTimeout(timer);worker.removeEventListener('statechange',changed);resolve()}else if(worker.state==='redundant'){clearTimeout(timer);worker.removeEventListener('statechange',changed);reject(new Error('مرورگر نصب نسخه جدید را رد کرد.'))}};
   worker.addEventListener('statechange',changed);
+  changed();
  });
  const waitForController=()=>new Promise(resolve=>{
   if(controllerChanged)return resolve(true);
@@ -471,7 +472,7 @@ $('updateApp').onclick=async()=>{
   reg.addEventListener('updatefound',onFound);
   try{await reg.update()}finally{reg.removeEventListener('updatefound',onFound)}
   candidate=reg.installing||reg.waiting||candidate;
-  if(candidate&&candidate.state==='redundant')candidate=null;
+  if(candidate&&candidate.state==='redundant')throw new Error('نصب نسخه جدید ناموفق شد؛ دریافت فایل‌های برنامه کامل نشد.');
   if(candidate){
    setStatus('در حال دریافت نسخه جدید…');
    await waitForWorker(candidate);
