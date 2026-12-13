@@ -252,3 +252,44 @@ test('savings goals refresh the financial intelligence dashboard', async ({ page
   await expect(page.locator('#fiGoals')).toContainText('۲۵٪');
   expect(await page.evaluate(() => window.HesabyarIntelligence.snapshot().goalSummary.remaining)).toBe(7500000);
 });
+
+
+test('mobile layout: dashboard and drawer fit an iPhone-width viewport without horizontal scrolling', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-mobile', 'mobile viewport audit');
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addInitScript(() => {
+    const startupPrompts = [
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Backup-2026!',
+      'Hesabyar-E2E-Backup-2026!'
+    ];
+    window.prompt = () => startupPrompts.shift() || 'Hesabyar-E2E-Backup-2026!';
+    window.confirm = () => true;
+    window.alert = () => {};
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const dashboardWidth = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth
+  }));
+  expect(dashboardWidth.document, JSON.stringify(dashboardWidth)).toBeLessThanOrEqual(dashboardWidth.viewport);
+  expect(dashboardWidth.body, JSON.stringify(dashboardWidth)).toBeLessThanOrEqual(dashboardWidth.viewport);
+  await page.locator('#menuToggle').click();
+  await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'false');
+  const drawerWidth = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth
+  }));
+  expect(drawerWidth.document, JSON.stringify(drawerWidth)).toBeLessThanOrEqual(drawerWidth.viewport);
+  expect(drawerWidth.body, JSON.stringify(drawerWidth)).toBeLessThanOrEqual(drawerWidth.viewport);
+  await page.locator('#appDrawer [data-target="transactionsSection"]').click();
+  await expect(page.locator('#list')).toBeVisible();
+  expect(pageErrors, 'mobile layout must not trigger runtime errors').toEqual([]);
+});
