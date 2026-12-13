@@ -425,10 +425,10 @@ function renderDashboardPeriodInsight(){
   else if(tx.type==='expense')bucket.expense+=Number(tx.amount);
  }
  const current=totals[currentKey],prior=totals[previousKey],net=current.income-current.expense;
- const compare=(value,base)=>{
+ const compare=(value,base,inverse=false)=>{
   if(base===0)return value===0?'<span class="period-neutral">بدون تغییر</span>':'<span class="period-neutral">شروع ثبت</span>';
   const pct=Math.round((value-base)/Math.abs(base)*100);
-  const cls=pct>0?'period-up':pct<0?'period-down':'period-neutral';
+  const favorable=inverse?-pct:pct;const cls=favorable>0?'period-up':favorable<0?'period-down':'period-neutral';
   const sign=pct>0?'+':'';
   return '<span class="'+cls+'">'+sign+fmt(pct)+'٪ نسبت به ماه قبل</span>';
  };
@@ -436,7 +436,7 @@ function renderDashboardPeriodInsight(){
  host.innerHTML='<div class="period-insight-head"><div><strong>عملکرد این ماه</strong><span>مقایسه با ماه قبل</span></div><span class="period-month">'+esc(currentKey.replace('/',' / '))+'</span></div>'+
   '<div class="period-insight-grid">'+
   '<div class="period-metric"><span class="period-metric-label">درآمد این ماه</span><strong class="income">'+money(current.income)+'</strong>'+compare(current.income,prior.income)+'</div>'+
-  '<div class="period-metric"><span class="period-metric-label">هزینه این ماه</span><strong class="expense">'+money(current.expense)+'</strong>'+compare(current.expense,prior.expense)+'</div>'+
+  '<div class="period-metric"><span class="period-metric-label">هزینه این ماه</span><strong class="expense">'+money(current.expense)+'</strong>'+compare(current.expense,prior.expense,true)+'</div>'+
   '<div class="period-metric period-net"><span class="period-metric-label">برآیند این ماه</span><strong class="'+(net>=0?'income':'expense')+'">'+(net>0?'+':'')+money(net)+'</strong><span class="period-neutral">درآمد منهای هزینه</span></div>'+
   '</div>';
 }
