@@ -10,15 +10,17 @@ on:
 permissions:
   contents: read
 
+# Keep each validation run independent. A newer commit must not cancel an
+# in-flight browser regression suite before its results and diagnostics exist.
 concurrency:
-  group: hesabyar-quality-${{ github.ref }}
-  cancel-in-progress: true
+  group: hesabyar-quality-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   quality:
     name: Automated regression and syntax tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
