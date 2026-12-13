@@ -1,0 +1,98 @@
+const { test, expect } = require('@playwright/test');
+
+test('core money workflows work in a real Chromium browser', async ({ page }) => {
+  const pageErrors = [];
+  const promptAnswers = [
+    'Hesabyar-E2E-Vault-2026!',
+    'Hesabyar-E2E-Vault-2026!',
+    'Hesabyar-E2E-Backup-2026!',
+    'Hesabyar-E2E-Backup-2026!'
+  ];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('dialog', async dialog => {
+    if (dialog.type() === 'prompt') {
+      const answer = promptAnswers.shift();
+      await dialog.accept(answer || 'Hesabyar-E2E-Backup-2026!');
+    } else if (dialog.type() === 'confirm') {
+      await dialog.accept();
+    } else {
+      await dialog.dismiss();
+    }
+  });
+
+  await page.goto('/');
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'true');
+
+  // Create an income transaction and verify it appears in the transaction ledger.
+  await page.locator('#quickAdd').click();
+  await expect(page.locator('#txForm')).toBeVisible();
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('1000000');
+  await page.locator('#note').fill('E2E درآمد آزمایشی');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E درآمد آزمایشی');
+
+  // Edit the transaction, then confirm deletion.
+  await page.locator('#registrationTxList [data-edit-tx]').first().click();
+  await expect(page.locator('#txForm button[type="submit"]')).toContainText('ذخیره تغییرات');
+  await page.locator('#note').fill('E2E درآمد ویرایش‌شده');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E درآمد ویرایش‌شده');
+  await page.locator('#registrationTxList [data-remove-tx]').first().click();
+  await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible();
+  await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
+  await expect(page.locator('#registrationTxList')).not.toContainText('E2E درآمد ویرایش‌شده');
+
+  // Split transaction: sum of parts must be preserved and rendered.
+  await page.locator('#splitToggle').check();
+  const splitAmounts = page.locator('#splitRows .split-amount');
+  await splitAmounts.nth(0).fill('120000');
+  await splitAmounts.nth(1).fill('80000');
+  await expect(page.locator('#amount')).toHaveValue('200000');
+  await page.locator('#note').fill('E2E تراکنش چندبخشی');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E تراکنش چندبخشی');
+  await expect(page.locator('#registrationTxList .tx')).toHaveCount(2);
+
+  // Navigate through the real drawer and reject an invalid same-account transfer.
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="transfersSection"]').click();
+  await expect(page.locator('#transferForm')).toBeVisible();
+  await page.locator('#transferFrom').selectOption('نقدی');
+  await page.locator('#transferTo').selectOption('نقدی');
+  await page.locator('#transferAmount').fill('50000');
+  await page.locator('#transferForm button[type="submit"]').click();
+  await expect(page.locator('#appToastRegion')).toContainText('متفاوت');
+
+  // A valid transfer is recorded and shown in the transfer list.
+  await page.locator('#transferTo').selectOption('حساب بانکی');
+  await page.locator('#transferAmount').fill('50000');
+  await page.locator('#transferForm button[type="submit"]').click();
+  await expect(page.locator('#transferList')).toContainText('نقدی');
+  await expect(page.locator('#transferList')).toContainText('حساب بانکی');
+
+  // Register a receivable and verify the debt list updates.
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="debtsSection"]').click();
+  await page.locator('#debtType').selectOption('receivable');
+  await page.locator('#debtPerson').fill('E2E طرف حساب');
+  await page.locator('#debtAmount').fill('300000');
+  await page.locator('#debtForm button[type="submit"]').click();
+  await expect(page.locator('#debtList')).toContainText('E2E طرف حساب');
+
+  // Add a loan and verify the schedule is generated.
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="loansSection"]').click();
+  await page.locator('#loanTitle').fill('E2E وام آزمایشی');
+  await page.locator('#loanPrincipal').fill('1200000');
+  await page.locator('#loanRate').fill('18');
+  await page.locator('#loanMonths').fill('12');
+  await page.locator('#loanForm button[type="submit"]').click();
+  await expect(page.locator('#loanList')).toContainText('E2E وام آزمایشی');
+
+  // Explicitly flush encrypted storage before the browser context is closed.
+  await page.evaluate(() => window.HesabyarVault.flush());
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
