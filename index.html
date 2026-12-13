@@ -813,6 +813,170 @@ th{color:#d8c18e;font-weight:750;background:rgba(226,189,114,.055)}
 @media(hover:hover){.nav-link:hover{background:rgba(47,65,88,.42);border-color:rgba(151,174,205,.13)}.nav-link:hover .nav-icon{transform:translateY(-1px);border-color:rgba(216,180,106,.34)}}
 @media(max-width:700px){.nav-link{min-height:50px}.mobile-nav-item.active{color:#f4d99e}}
 
+
+/* Signature dashboard redesign — premium editorial finance */
+:root{
+ --gold-bright:#f0d99f;
+ --gold-soft:#d8b875;
+ --navy-950:#080f1b;
+ --navy-900:#0d1929;
+ --navy-800:#14253b;
+}
+body{
+ background:
+  radial-gradient(ellipse at 86% 4%,rgba(71,91,125,.25),transparent 33%),
+  radial-gradient(ellipse at 5% 34%,rgba(38,63,91,.16),transparent 32%),
+  linear-gradient(180deg,#080e18 0%,#080d16 52%,#070b13 100%);
+}
+.top{
+ background:linear-gradient(180deg,rgba(8,15,26,.97),rgba(8,15,26,.84));
+ border-bottom:1px solid rgba(216,184,117,.13);
+ box-shadow:0 12px 35px rgba(0,0,0,.2);
+}
+.brand{font-size:26px;letter-spacing:-.9px;text-shadow:0 2px 18px rgba(216,184,117,.1)}
+.dashboard-intro{
+ position:relative;isolation:isolate;overflow:hidden;
+ padding:17px 17px 16px;margin:5px 0 14px;
+ border:1px solid rgba(216,184,117,.17);border-radius:21px;
+ background:linear-gradient(112deg,rgba(25,43,65,.93),rgba(14,26,42,.86) 66%,rgba(19,31,47,.76));
+ box-shadow:0 14px 34px rgba(0,0,0,.17),inset 0 1px rgba(255,255,255,.045);
+}
+.dashboard-intro:before{
+ content:"";position:absolute;z-index:-1;width:190px;height:190px;left:-65px;top:-104px;
+ border:1px solid rgba(240,217,159,.14);border-radius:50%;
+ box-shadow:0 0 0 19px rgba(240,217,159,.035),0 0 0 40px rgba(240,217,159,.02);
+}
+.dashboard-intro:after{
+ content:"";position:absolute;z-index:-1;left:22px;bottom:13px;width:62px;height:1px;
+ background:linear-gradient(90deg,transparent,rgba(240,217,159,.55),transparent)
+}
+.dashboard-eyebrow{color:#e8cd91;font-size:10px;font-weight:800;letter-spacing:.35px}
+.dashboard-live-dot{width:6px;height:6px;box-shadow:0 0 0 4px rgba(85,212,162,.1),0 0 12px rgba(85,212,162,.35)}
+.dashboard-intro h1{margin:9px 0 5px;color:#fbf6e9;font-size:clamp(22px,4vw,29px);font-weight:850;letter-spacing:-.65px}
+.dashboard-intro p{color:#aab9ca;font-size:11px;line-height:1.9}
+.currency-chip{
+ margin-top:5px;padding:8px 11px;border-radius:12px;
+ border:1px solid rgba(216,184,117,.23);
+ background:linear-gradient(145deg,rgba(216,184,117,.13),rgba(216,184,117,.045));
+ color:#ecd8aa;font-size:10px;box-shadow:inset 0 1px rgba(255,255,255,.04)
+}
+#dashboard.cards{gap:10px}
+#dashboard .card{
+ position:relative;isolation:isolate;overflow:hidden;min-width:0;
+ border:1px solid rgba(152,174,201,.15);border-radius:20px;
+ background:linear-gradient(145deg,rgba(22,37,57,.98),rgba(13,24,39,.99));
+ box-shadow:0 12px 27px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.045);
+}
+#dashboard .card:before{
+ content:"";position:absolute;z-index:-1;width:118px;height:118px;left:-48px;bottom:-74px;
+ border:1px solid rgba(225,204,159,.09);border-radius:50%;
+ box-shadow:0 0 0 16px rgba(225,204,159,.025),0 0 0 33px rgba(225,204,159,.016);
+}
+#dashboard .balance-hero{
+ min-height:132px;padding:19px 20px 15px;
+ border-color:rgba(225,195,131,.32);
+ background:
+  radial-gradient(ellipse at 12% 110%,rgba(224,191,124,.15),transparent 42%),
+  linear-gradient(112deg,#263d59 0%,#192d45 48%,#101d30 100%);
+ box-shadow:0 17px 38px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.09);
+}
+#dashboard .balance-hero:after{
+ content:"";position:absolute;z-index:-1;width:190px;height:190px;left:-46px;top:-128px;
+ border:1px solid rgba(240,217,159,.17);border-radius:50%;
+ box-shadow:0 0 0 22px rgba(240,217,159,.035),0 0 0 47px rgba(240,217,159,.022);
+}
+.balance-hero-top,.balance-hero-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.balance-hero-tag{
+ display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border-radius:999px;
+ border:1px solid rgba(225,204,159,.17);background:rgba(7,15,26,.2);
+ color:#d5c7a6;font-size:9px;font-weight:700;white-space:nowrap
+}
+.balance-hero-dot{width:6px;height:6px;border-radius:50%;background:#57d6a5;box-shadow:0 0 10px rgba(87,214,165,.6)}
+#dashboard .balance-hero .v{margin:12px 0 7px;font-size:clamp(27px,6.6vw,37px);font-weight:850;letter-spacing:-.65px;color:#fff8e9}
+.balance-hero-bottom{color:#aebdd0;font-size:9px}
+.balance-hero-mark{color:#e7ca8b;font-size:17px;text-shadow:0 0 18px rgba(231,202,139,.3)}
+#dashboard .summary-card{
+ min-height:119px;padding:15px 15px 13px;
+}
+#dashboard .income-card{
+ background:linear-gradient(145deg,rgba(18,48,49,.96),rgba(13,31,39,.99));
+ border-color:rgba(83,203,162,.2)
+}
+#dashboard .expense-card{
+ background:linear-gradient(145deg,rgba(53,34,47,.96),rgba(31,25,39,.99));
+ border-color:rgba(239,126,139,.19)
+}
+.summary-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.summary-icon{
+ width:31px;height:31px;flex:0 0 31px;display:grid;place-items:center;
+ border-radius:11px;border:1px solid rgba(255,255,255,.08);
+ background:rgba(255,255,255,.045)
+}
+.summary-icon svg{width:17px;height:17px;display:block}
+.income-icon{color:#67dfb2;background:rgba(71,207,157,.1);border-color:rgba(71,207,157,.17)}
+.expense-icon{color:#ff9ba5;background:rgba(244,111,128,.1);border-color:rgba(244,111,128,.16)}
+#dashboard .summary-card .v{margin:12px 0 5px;font-size:clamp(17px,4.2vw,24px);font-weight:800;line-height:1.3}
+#dashboard .income-card .v{color:#8ce4c1}
+#dashboard .expense-card .v{color:#ffabb2}
+.summary-caption{color:#9eafc2;font-size:9px;line-height:1.7}
+#dashboard .networth-card{
+ min-height:91px;padding:15px 17px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+ background:linear-gradient(112deg,rgba(29,40,58,.98),rgba(17,27,43,.99));
+ border-color:rgba(216,184,117,.19)
+}
+.networth-copy{min-width:0}
+.networth-copy .k{color:#e0d1ad;font-size:11px}
+.networth-value{display:flex;align-items:center;gap:11px;min-width:0}
+.networth-icon{color:#e4c98f;background:rgba(216,184,117,.09);border-color:rgba(216,184,117,.18)}
+#dashboard .networth-card .v{margin:0;color:#f1dfb8;font-size:clamp(17px,4.5vw,24px)}
+.home-trend{
+ border:1px solid rgba(143,169,200,.16);
+ background:linear-gradient(150deg,rgba(18,31,49,.98),rgba(11,21,35,.99));
+ box-shadow:0 15px 34px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.035)
+}
+.home-trend h2{color:#f4eedf;font-size:15px;font-weight:800}
+.home-trend .hint{color:#98aabd}
+.home-trend-detail{border:1px solid rgba(143,169,200,.1);background:rgba(5,13,23,.32)}
+.home-tools button{min-height:51px;border-radius:15px;font-size:12px;font-weight:800}
+.home-tools .primary{background:linear-gradient(135deg,#f1d99f,#c69c58);box-shadow:0 8px 20px rgba(198,156,88,.18)}
+.home-tools .secondary{background:linear-gradient(145deg,#1c2b40,#111e30);border-color:rgba(143,169,200,.2)}
+.home-recent .home-title-row h2{color:#f3ecdc;font-weight:800}
+.home-recent .panel{border:1px solid rgba(143,169,200,.15);background:linear-gradient(150deg,#111e30,#0c1726)}
+@media(min-width:701px){
+ .dashboard-intro{padding:21px 23px;margin-bottom:16px}
+ #dashboard.cards{gap:13px}
+ #dashboard .balance-hero{min-height:145px;padding:21px 23px}
+ #dashboard .summary-card{min-height:130px;padding:17px}
+ #dashboard .networth-card{min-height:104px}
+}
+@media(max-width:700px){
+ .dashboard-intro{padding:14px 13px;border-radius:18px;gap:8px}
+ .dashboard-intro h1{font-size:20px;letter-spacing:-.4px}
+ .dashboard-intro p{font-size:10px;max-width:230px}
+ .currency-chip{padding:7px 8px;font-size:9px}
+ #dashboard.cards{gap:8px}
+ #dashboard .balance-hero{min-height:119px;padding:15px 14px 12px}
+ #dashboard .summary-card{min-height:108px;padding:12px 11px}
+ #dashboard .summary-card .v{font-size:clamp(16px,4.25vw,21px)}
+ #dashboard .networth-card{min-height:82px;padding:12px}
+ .summary-caption{font-size:8px}
+ .home-tools{gap:8px}
+ .home-tools button{font-size:11px;padding:10px 8px}
+}
+@media(max-width:360px){
+ .dashboard-intro{padding:12px 10px}
+ .dashboard-intro h1{font-size:18px}
+ .currency-chip{font-size:8px;padding:6px}
+ #dashboard .balance-hero{padding:13px 11px}
+ #dashboard .summary-card{padding:10px}
+ #dashboard .summary-card .v{font-size:15px}
+ #dashboard .networth-card .v{font-size:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #dashboard .card{transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+ #dashboard .card:active{transform:scale(.992)}
+}
+
 </style>
 </head>
 <body>
@@ -847,9 +1011,9 @@ th{color:#d8c18e;font-weight:750;background:rgba(226,189,114,.055)}
   <div class="v balance" id="balance">۰</div>
   <div class="balance-hero-bottom"><span>برآیند موجودی حساب‌ها</span><span class="balance-hero-mark" aria-hidden="true">✦</span></div>
  </article>
- <article class="card summary-card income-card"><div class="summary-card-top"><span class="k">مجموع درآمد</span><span class="summary-icon income-icon" aria-hidden="true">↗</span></div><div class="v income" id="income">۰</div><div class="summary-caption">درآمدهای ثبت‌شده</div></article>
- <article class="card summary-card expense-card"><div class="summary-card-top"><span class="k">مجموع هزینه</span><span class="summary-icon expense-icon" aria-hidden="true">↘</span></div><div class="v expense" id="expense">۰</div><div class="summary-caption">هزینه‌های ثبت‌شده</div></article>
- <article class="card wide networth-card"><div class="networth-copy"><div class="k">ارزش خالص دارایی</div><div class="summary-caption">موجودی حساب‌ها + دارایی‌ها + مطالبات − بدهی‌ها</div></div><div class="v balance" id="netWorth">۰</div></article>
+ <article class="card summary-card income-card"><div class="summary-card-top"><span class="k">مجموع درآمد</span><span class="summary-icon income-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11l4 4 6-8"/><path d="M14 7h6v6"/></svg></span></div><div class="v income" id="income">۰</div><div class="summary-caption">درآمدهای ثبت‌شده</div></article>
+ <article class="card summary-card expense-card"><div class="summary-card-top"><span class="k">مجموع هزینه</span><span class="summary-icon expense-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 6 6 4-4 6 8"/><path d="M14 17h6v-6"/></svg></span></div><div class="v expense" id="expense">۰</div><div class="summary-caption">هزینه‌های ثبت‌شده</div></article>
+ <article class="card wide networth-card"><div class="networth-copy"><div class="k">ارزش خالص دارایی</div><div class="summary-caption">موجودی حساب‌ها + دارایی‌ها + مطالبات − بدهی‌ها</div></div><div class="networth-value"><span class="summary-icon networth-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M5 16V9m5 7V5m5 11v-4m5 4V7"/><path d="m4 7 6-4 5 3 5-4"/></svg></span><div class="v balance" id="netWorth">۰</div></div></article>
 </section>
 <div id="homePanel">
  <section class="home-trend panel" aria-labelledby="homeTrendTitle">
