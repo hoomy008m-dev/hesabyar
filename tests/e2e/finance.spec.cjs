@@ -162,3 +162,32 @@ test('partial loan payment and debt over-settlement are guarded', async ({ page 
   await expect(page.locator('#loanList')).toContainText('پرداخت جزئی');
   expect(pageErrors, 'no runtime errors in payment guard scenarios').toEqual([]);
 });
+
+
+test('encrypted backup rejects malformed cryptographic parameters before asking for a password', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(() => {
+    window.__promptCalls = 0;
+    window.prompt = () => { window.__promptCalls++; return 'Hesabyar-E2E-Backup-2026!'; };
+    window.confirm = () => true;
+    window.alert = message => { window.__lastAlert = String(message); };
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+
+  const malformed = {
+    format: 'hesabyar-encrypted-backup', version: 2,
+    algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256',
+    iterations: 310000, salt: 'AQ==', iv: 'AQ==', ciphertext: 'AQ=='
+  };
+  await page.locator('#encryptedRestoreFile').setInputFiles({
+    name: 'malformed.hesabyar',
+    mimeType: 'application/vnd.hesabyar.encrypted+json',
+    buffer: Buffer.from(JSON.stringify(malformed))
+  });
+  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('طول داده');
+  expect(await page.evaluate(() => window.__promptCalls)).toBe(0);
+  expect(pageErrors, 'malformed backup must not cause runtime errors').toEqual([]);
+});
