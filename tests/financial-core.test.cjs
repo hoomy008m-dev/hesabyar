@@ -76,6 +76,23 @@ function loan(overrides = {}) {
   return { id: 1, direction: 'borrowed', principal: 12000000, annualRate: 18, months: 12, startDate: '2026-01-31', interestMethod: 'reducing', payments: [], prepayments: [], ...overrides };
 }
 
+test('financial core: loan payment and prepayment identities are collision-safe across nested financial records', () => {
+  const allocator = extractFunction(core, 'nextRecordId');
+  const helper = extractFunction(core, 'nextFinancialRecordId');
+  const allocate = new Function('items', 'loans', 'Date', allocator + ';' + helper + ';return nextFinancialRecordId;')(
+    [{ id: 1700000000000 }, { id: 1700000000001 }],
+    [{ id: 1700000000002, payments: [{ id: 1700000000003 }], prepayments: [{ id: 1700000000004 }] }],
+    { now: () => 1700000000000 }
+  );
+  assert.equal(allocate(), 1700000000005);
+  assert.match(core, /l\\.payments\\.push\\(\\{id:nextFinancialRecordId\\(\\),number:row\\.number/);
+  assert.match(core, /l\\.prepayments\\.push\\(\\{id:nextFinancialRecordId\\(\\),date:todayIso\\(\\)/);
+  assert.match(core, /items\\.push\\(\\{id:nextFinancialRecordId\\(\\),type:'expense'/);
+  assert.match(core, /items\\.push\\(\\{id:nextFinancialRecordId\\(\\),type:'income'/);
+  const accounting = read('app-security.js');
+  assert.match(accounting, /loan-payment:'\\+esc\\(l\\.id\\)\\+':'\\+esc\\(p\\.id==null\\?index:p\\.id\\)/);
+});
+ 
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
