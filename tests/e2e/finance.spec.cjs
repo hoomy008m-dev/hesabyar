@@ -9,18 +9,14 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
     'Hesabyar-E2E-Backup-2026!'
   ];
   page.on('pageerror', error => pageErrors.push(error.message));
-  page.on('dialog', async dialog => {
-    if (dialog.type() === 'prompt') {
-      const answer = promptAnswers.shift();
-      await dialog.accept(answer || 'Hesabyar-E2E-Backup-2026!');
-    } else if (dialog.type() === 'confirm') {
-      await dialog.accept();
-    } else {
-      await dialog.dismiss();
-    }
-  });
+  await page.addInitScript((answers) => {
+    const queue = [...answers];
+    window.prompt = () => queue.shift() || 'Hesabyar-E2E-Backup-2026!';
+    window.confirm = () => true;
+    window.alert = () => {};
+  }, promptAnswers);
 
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'true');
@@ -102,5 +98,14 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
 
   // Explicitly flush encrypted storage before the browser context is closed.
   await page.evaluate(() => window.HesabyarVault.flush());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="transactionsSection"]').click();
+  await expect(page.locator('#list')).toContainText('E2E تراکنش چندبخشی');
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="loansSection"]').click();
+  await expect(page.locator('#loanList')).toContainText('E2E وام آزمایشی');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
