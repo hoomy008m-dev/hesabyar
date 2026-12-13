@@ -65,6 +65,8 @@ The owner confirms that they are currently resident in Iran. This is self-report
 
 The owner confirms having an individual tax file / tax account. This is self-reported; activity classification, filing status and obligations for software subscriptions still need confirmation with the tax portal or a qualified Iranian tax adviser.
 
+The owner confirms having a verifiable address and postal code available for seller onboarding. This is self-reported; the payment provider must still accept the address evidence and confirm whether it must match a specific registered activity location.
+
 ## 6. Owner-provided readiness update
 
 The owner reports having both an Iranian mobile number and an Iranian bank account. This is self-reported and still needs provider-side verification that the mobile number and settlement account are registered to the same individual seller and meet current KYC requirements.
