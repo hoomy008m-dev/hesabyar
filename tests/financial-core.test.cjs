@@ -171,3 +171,30 @@ test('service worker cache version is explicit and includes every app runtime mo
     assert.ok(sw.includes('./' + file), 'service worker precache missing ' + file);
   }
 });
+
+
+const intelligence = read('financial-intelligence.js');
+const goalStatsFn = extractFunction(intelligence, 'goalStats');
+const goalStats = new Function(goalStatsFn + ';return goalStats;')();
+
+test('financial intelligence: savings goals report accurate progress and ignore malformed rows', () => {
+  const result = goalStats([
+    { title: 'سفر', target: 1000000, saved: 250000 },
+    { title: 'خرید', target: 500000, saved: 600000 },
+    { title: 'مبلغ نامعتبر', target: 0, saved: 0 },
+    { title: 'داده ناقص', target: 200000 }
+  ]);
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.target, 1500000);
+  assert.equal(result.saved, 850000);
+  assert.equal(result.remaining, 750000);
+  assert.equal(result.percent, 57);
+  assert.equal(result.completed, 1);
+  assert.equal(result.rows[1].percent, 100);
+  assert.equal(result.rows[1].remaining, 0);
+});
+
+test('financial intelligence: empty or malformed savings goals return a safe zero state', () => {
+  assert.deepEqual(goalStats([]), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
+  assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
+});
