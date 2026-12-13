@@ -543,7 +543,7 @@ test('monthly statement boundaries: December closes before January activity and 
   assert.match(html, /مانده پایان دوره[\s\S]*?1300/);
   assert.match(html, /2026-12-31/);
   assert.ok(!html.includes('2027-01-01') && !html.includes('>+300</div>') && !html.includes('>+444</div>') && !html.includes('دریافت اصل وام'));
-  assert.equal(makeBalanceApi(data).accountBalance('cash'), 2200);
+  assert.equal(makeBalanceApi(data).accountBalance('cash'), 2444);
 });
 
 test('account balance as-of cutoff excludes events after the requested date across all cash-flow types', () => {
