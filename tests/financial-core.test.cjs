@@ -359,3 +359,23 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   assert.match(integrated, /moneyValue\(x\.paid\)/);
   assert.match(accountCards, /opening=moneyValue\(openingBalances\[a\]\)/);
 });
+
+
+test('account reconciliation: balance and statement agree across transactions, debt settlement, transfers and loan cash flows', () => {
+  const data = {
+    account: 'cash', openingBalances: { cash: '1000' }, openingDates: { cash: '2026-01-01' },
+    items: [
+      { id: 1, account: 'cash', type: 'income', amount: '500', date: '2026-12-01' },
+      { id: 2, account: 'cash', type: 'expense', amount: '100', date: '2026-12-02' },
+      { id: 3, account: 'cash', type: 'income', amount: '200', date: '2026-12-03', debtId: 9 }
+    ],
+    transfers: [{ id: 4, from: 'cash', to: 'bank', amount: '150', date: '2026-12-04' }],
+    loans: [{ id: 5, account: 'cash', direction: 'borrowed', principal: '300', startDate: '2026-12-05', payments: [{ date: '2026-12-06', number: 1, principal: '50' }], prepayments: [{ date: '2026-12-07', afterNumber: 1, amount: '25' }], settlement: null }]
+  };
+  const expected = makeBalanceApi(data).accountBalance('cash');
+  const html = renderStatementForTest(data);
+  assert.equal(expected, 1675);
+  assert.match(html, new RegExp('مانده پایان دوره[\\s\\S]*?' + expected));
+  assert.match(html, new RegExp('مانده فعلی[\\s\\S]*?' + expected));
+  assert.doesNotMatch(html, /NaN|Infinity/);
+});
