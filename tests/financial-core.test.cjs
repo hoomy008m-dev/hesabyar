@@ -199,7 +199,7 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
 
-const balanceFunctions = extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
+const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
   return new Function('items','transfers','loans','openingBalances','openingDates','todayIso',
     balanceFunctions + ';return {accountBalance,loanCashForAccount};')(
