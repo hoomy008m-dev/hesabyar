@@ -113,6 +113,24 @@ test('accounting history: future-dated asset and liability values are excluded f
   assert.ok(sync.includes('const asOf=todayIso()'));
 });
 
+test('accounting history: future-dated value is not posted early and sanitization is persisted', () => {
+  const security = read('app-security.js');
+  const helper = extractFunction(security, 'accountingCurrentValue');
+  const currentValue = new Function('todayIso', helper + ';return accountingCurrentValue;')(() => '2026-12-14');
+  const history = [
+    { date: '2026-12-01', value: 100 },
+    { date: '2026-12-10', value: 150 },
+    { date: '2027-01-01', value: 250 }
+  ];
+  assert.equal(currentValue(250, history, '2026-12-14'), 150);
+  assert.equal(currentValue(300, history.slice(0, 2), '2026-12-14'), 300);
+  const sync = extractFunction(security, 'syncAccountingSources');
+  assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,asOf)'));
+  assert.ok(sync.includes('accountingCurrentValue(l.value,l.history,asOf)'));
+  assert.match(sync, /JSON\\.stringify\\(a\\.history\\)!==oldHistory\\)assetsChanged=true/);
+  assert.match(sync, /JSON\\.stringify\\(l\\.history\\)!==oldHistory\\)liabilitiesChanged=true/);
+});
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
