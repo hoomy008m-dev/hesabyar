@@ -13,9 +13,12 @@ module.exports = defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
-    serviceWorkers: 'block',
-    ...devices['Desktop Chrome']
+    serviceWorkers: 'block'
   },
+  projects: [
+    { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium-mobile', use: { ...devices['iPhone 13'], browserName: 'chromium' } }
+  ],
   webServer: {
     command: 'node tests/server.cjs',
     url: 'http://127.0.0.1:4173',
