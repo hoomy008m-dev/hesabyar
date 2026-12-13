@@ -20,13 +20,24 @@ Both customer groups can choose monthly or annual billing. Launch market: Iran. 
 - Existing local users must not lose data during any migration.
 - A green CI run proves only the automated checks that ran; it does not certify production security, legal compliance, payment handling or physical-device compatibility.
 
+## Zero-budget launch decision
+
+The owner has approved a **0 toman upfront budget** for commercialization. Treat this as a hard constraint until the owner changes it.
+
+- Keep the existing GitHub Pages PWA and current production deployment; do not purchase a domain, hosting, SMS credits, ads or paid development tools.
+- Use free-tier tools only where their current limits and terms are suitable. Do not promise unlimited capacity or production-grade availability from a free tier.
+- Start with product polish, local-first improvements, automated tests, customer interviews and a clearly non-binding interest list. Do not collect sensitive financial data or accept payments through an improvised workaround.
+- Use the existing GitHub Pages address temporarily. A custom domain is deferred, not a blocker for product validation.
+- Do not implement live authentication, cloud financial-data storage or payment processing until a suitable backend, privacy/security design and funding path are available. Mock billing may be used for development only and must be visibly non-live.
+- Any unavoidable provider, legal, tax or infrastructure charge must be disclosed and approved by the owner before it is incurred. Never create a paid service or subscription on the owner's behalf.
+
 ## Release gates
 
 ### Gate 0 — Product and market decisions
 
 - [x] Confirm first launch country/market: Iran.
 - [x] Set customer-facing currency convention: toman; store integer amounts with an explicit currency/unit and convert to rials only at the payment adapter boundary.
-- [ ] Confirm legal seller/entity, required tax/invoice rules and eligibility to obtain a payment gateway. **Blocking: no seller/business file or merchant acceptance currently exists.**
+- [ ] Confirm legal seller/entity, required tax/invoice rules and eligibility to obtain a payment gateway. **Blocking: merchant acceptance is not yet available; individual seller eligibility and activity-specific obligations still require provider/authority confirmation.**
 - [ ] Evaluate Iranian payment providers only after seller eligibility is clarified; compare onboarding requirements, API reliability, refund/verification flow and recurring-payment capability.
 - [ ] Do not assume automatic card charging is available. If a provider does not offer a compliant recurring mandate, implement monthly/annual subscriptions with renewal reminders and a fresh user-authorized payment each cycle.
 - [ ] Confirm SMS provider and phone-number verification/recovery flow.
@@ -126,7 +137,7 @@ Every financial record must be scoped to a workspace. Never rely on a workspace 
 ## Immediate implementation sequence
 
 1. Keep production main stable; use feature branches and reviewed pull requests.
-2. Complete seller/legal readiness before selecting a payment provider or accepting money. See `SELLER_READINESS_IR.md`.
+2. Keep seller/legal readiness on a no-cost research track; do not apply for paid services or accept money until costs and eligibility are confirmed. See `SELLER_READINESS_IR.md`.
 3. Validate demand and willingness to pay without collecting payments (interviews, landing-page interest and clearly labelled non-binding plan tests).
 4. Build backend identity, workspace and authorization foundation before cloud sync.
 5. Build subscription lifecycle and server-side entitlements with a mock payment adapter; keep live checkout disabled.
@@ -145,3 +156,10 @@ Every financial record must be scoped to a workspace. Never rely on a workspace 
 - Whether businesses need multiple staff accounts at launch: **Not yet confirmed**.
 - Whether offline-first operation is mandatory: **Recommended, with safe sync/conflict handling**.
 - Proposed prices (to be validated, not guessed): **Not yet set**.
+
+
+## Owner-approved budget constraint
+
+- Commercialization budget: **0 toman** until the owner explicitly approves a change.
+- Custom domain / IRNIC account: deferred; neither is represented as purchased or registered.
+- Hosting, SMS, payment gateway and paid marketing: no paid commitments authorized.
