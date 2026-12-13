@@ -76,6 +76,20 @@ function loan(overrides = {}) {
   return { id: 1, direction: 'borrowed', principal: 12000000, annualRate: 18, months: 12, startDate: '2026-01-31', interestMethod: 'reducing', payments: [], prepayments: [], ...overrides };
 }
 
+test('financial core: loan payment IDs are collision-safe and accounting source keys remain stable', () => {
+  const helper = extractFunction(core, 'nextFinancialRecordId');
+  const allocate = new Function('items','loans','Date', helper + ';return nextFinancialRecordId;')(
+    [{ id: 1700000000000 }, { id: 1700000000001 }],
+    [{ id: 1700000000002, payments: [{ id: 1700000000003 }], prepayments: [] }],
+    { now: () => 1700000000000 }
+  );
+  assert.equal(allocate(), 1700000000004);
+  assert.match(core, /l\.payments\.push\(\{id:nextFinancialRecordId\(\),number:row\.number/);
+  assert.match(core, /items\.push\(\{id:nextFinancialRecordId\(\),type:'expense'/);
+  const security = read('app-security.js');
+  assert.match(security, /loan-payment:'\+esc\(l\.id\)\+': '\+esc\(p\.id===undefined\?index:p\.id\)/);
+});
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
