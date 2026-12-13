@@ -138,6 +138,7 @@ test('partial loan payment and debt over-settlement are guarded', async ({ page 
 
   // A debt settlement larger than the outstanding amount must be rejected.
   await page.locator('#menuToggle').click();
+  await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'false');
   await page.locator('#appDrawer [data-target="debtsSection"]').click();
   await page.locator('#debtType').selectOption('receivable');
   await page.locator('#debtPerson').fill('E2E کنترل سقف تسویه');
@@ -152,6 +153,7 @@ test('partial loan payment and debt over-settlement are guarded', async ({ page 
 
   // A partial loan installment must remain partially unpaid, not be marked paid.
   await page.locator('#menuToggle').click();
+  await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'false');
   await page.locator('#appDrawer [data-target="loansSection"]').click();
   await page.locator('#loanTitle').fill('E2E قسط جزئی');
   await page.locator('#loanPrincipal').fill('1200000');
