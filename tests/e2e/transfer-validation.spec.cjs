@@ -24,9 +24,9 @@ test('transfer form rejects identical accounts and insufficient source balance w
   const from = page.locator('#transferFrom');
   const to = page.locator('#transferTo');
   await expect(from.locator('option')).toHaveCount(2, { timeout: 15000 });
-  const account = await from.locator('option').first().getAttribute('value');
-  await from.selectOption(account);
-  await to.selectOption(account);
+  const account = (await from.locator('option').first().textContent()).trim();
+  await from.selectOption({ label: account });
+  await to.selectOption({ label: account });
   await page.locator('#transferAmount').fill('1');
   await page.locator('#transferDate').fill('1405/09/23');
   await page.locator('#transferForm button[type="submit"]').click();
@@ -36,8 +36,8 @@ test('transfer form rejects identical accounts and insufficient source balance w
     return JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]').length;
   })).toBe(0);
 
-  const otherAccount = await from.locator('option').nth(1).getAttribute('value');
-  await to.selectOption(otherAccount);
+  const otherAccount = (await from.locator('option').nth(1).textContent()).trim();
+  await to.selectOption({ label: otherAccount });
   await page.locator('#transferForm button[type="submit"]').click();
 
   await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('موجودی');
