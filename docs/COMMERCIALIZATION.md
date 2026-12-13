@@ -138,7 +138,7 @@ Every financial record must be scoped to a workspace. Never rely on a workspace 
 
 - First launch market/country: **Iran**.
 - Primary customer-facing currency: **Toman** (gateway adapters must handle rial conversion explicitly).
-- Legal seller / business entity: **No business or merchant-acceptance file currently exists; legal seller route is not yet selected. Live payment activation is blocked.**
+- Legal seller / business entity: **Individual seller in owner's own name selected; no business or merchant-acceptance file currently exists, and eligibility remains to be verified. Live payment activation is blocked.**
 - Payment provider available to that seller: **Not yet selected; verify eligibility and recurring-payment terms directly with providers**.
 - Subscription renewal: **Monthly and annual plans; automatic recurring debit is not assumed. Manual renewal is the safe fallback unless a compliant recurring mandate is confirmed**.
 - SMS provider: **Not yet selected**.
