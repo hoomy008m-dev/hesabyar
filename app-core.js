@@ -21,6 +21,7 @@ let assets=[];try{assets=JSON.parse(localStorage.getItem(ASSETKEY)||'[]');if(!Ar
 let liabilities=[];try{liabilities=JSON.parse(localStorage.getItem(LIABILITYKEY)||'[]');if(!Array.isArray(liabilities))liabilities=[]}catch(e){liabilities=[]}
 let checks=[];try{checks=JSON.parse(localStorage.getItem(CHECKKEY)||'[]');if(!Array.isArray(checks))checks=[]}catch(e){checks=[]}
 let goals=[];try{goals=JSON.parse(localStorage.getItem(GOALKEY)||'[]');if(!Array.isArray(goals))goals=[]}catch(e){goals=[]}
+window.HesabyarGoals=()=>goals;
 let recurring=[];try{recurring=JSON.parse(localStorage.getItem(RECURKEY)||'[]');if(!Array.isArray(recurring))recurring=[]}catch(e){recurring=[]}
 
 const $=id=>document.getElementById(id);
