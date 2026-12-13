@@ -282,16 +282,16 @@ function finishCategoryDrag(commit=true){
  categoryDragState=null;
  state.row.classList.remove('is-dragging');
  $('categoryList').querySelectorAll('.is-drop-target').forEach(el=>el.classList.remove('is-drop-target'));
- if(commit&&state.target&&state.target!==state.value){
-  const from=categories.indexOf(state.value),to=categories.indexOf(state.target);
-  if(from>=0&&to>=0){categories.splice(from,1);categories.splice(to,0,state.value);renderCategories()}
+ if(commit&&Number.isInteger(state.targetIndex)){
+  const from=categories.indexOf(state.value);let to=state.targetIndex;
+  if(from>=0){if(to>from)to--;to=Math.max(0,Math.min(to,categories.length-1));if(from!==to){categories.splice(from,1);categories.splice(to,0,state.value);renderCategories()}}
  }
 }
 $('categoryList').addEventListener('pointerdown',e=>{
  const handle=e.target.closest('.category-drag-handle');if(!handle||e.button!==0)return;
  const row=handle.closest('[data-category-row]');if(!row)return;
  const value=decodeURIComponent(row.dataset.categoryRow);if(!categories.includes(value))return;
- e.preventDefault();categoryDragState={value,row,target:value,pointerId:e.pointerId};
+ e.preventDefault();categoryDragState={value,row,targetIndex:categories.indexOf(value),pointerId:e.pointerId};
  row.classList.add('is-dragging');
  try{handle.setPointerCapture(e.pointerId)}catch(_){}
 });
@@ -301,7 +301,7 @@ document.addEventListener('pointermove',e=>{
  $('categoryList').querySelectorAll('.is-drop-target').forEach(el=>el.classList.remove('is-drop-target'));
  if(!targetRow||!$('categoryList').contains(targetRow))return;
  const target=decodeURIComponent(targetRow.dataset.categoryRow);if(!categories.includes(target))return;
- state.target=target;if(targetRow!==state.row)targetRow.classList.add('is-drop-target');
+ const rect=targetRow.getBoundingClientRect();state.targetIndex=categories.indexOf(target)+(e.clientY>rect.top+rect.height/2?1:0);if(targetRow!==state.row)targetRow.classList.add('is-drop-target');
 });
 document.addEventListener('pointerup',e=>{if(categoryDragState&&e.pointerId===categoryDragState.pointerId)finishCategoryDrag(true)});
 document.addEventListener('pointercancel',e=>{if(categoryDragState&&e.pointerId===categoryDragState.pointerId)finishCategoryDrag(false)});
