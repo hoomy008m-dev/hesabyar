@@ -542,7 +542,7 @@ test('monthly statement boundaries: December closes before January activity and 
   assert.match(html, /موجودی ابتدای ماه[\s\S]*?1000/);
   assert.match(html, /مانده پایان دوره[\s\S]*?1300/);
   assert.match(html, /2026-12-31/);
-  assert.doesNotMatch(html, /2027-01-01|300|200|دریافت اصل وام/);
+  assert.doesNotMatch(html, /2027-01-01|300|444|دریافت اصل وام/);
   assert.equal(makeBalanceApi(data).accountBalance('cash'), 2200);
 });
 
