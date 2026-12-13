@@ -687,6 +687,99 @@ button:active{transform:scale(.975)}
  @keyframes balanceHeroIn{from{opacity:.7;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 }
 
+
+/* Hesabyar visual cleanup v1: spacing, hierarchy and mobile consistency */
+:root{
+ --space-page:clamp(18px,3vw,26px);
+ --space-card:clamp(14px,2.4vw,19px);
+ --line-soft:rgba(143,165,193,.14);
+ --surface-soft:rgba(24,37,54,.72);
+}
+.wrap{max-width:960px}
+.section{margin-top:24px}
+.section.menu-page{padding-bottom:10px}
+.section.menu-page>.heading:first-child{margin:2px 0 15px;align-items:center}
+.section.menu-page>.heading:first-child h2{font-size:18px;letter-spacing:-.25px}
+.section.menu-page>.heading:first-child .hint{max-width:45%;text-align:left;line-height:1.6}
+.panel{padding:var(--space-card);border-color:var(--line-soft);box-shadow:0 10px 28px rgba(0,0,0,.12),inset 0 1px rgba(255,255,255,.025)}
+.section .panel+.panel{margin-top:12px}
+.section .heading:not(:first-child){margin-top:22px}
+form{align-items:end}
+.field{min-width:0}
+.field.full{grid-column:1/-1}
+input,select,textarea{min-width:0;max-width:100%}
+.actions{align-items:stretch}
+.actions button{min-width:0}
+.tx{padding:13px 3px;border-bottom:1px solid var(--line-soft)}
+.tx:last-child{border-bottom:0}
+.tx-meta{line-height:1.75}
+.account-chip{max-width:100%;overflow-wrap:anywhere}
+.metric-grid,.upgrade-grid,.report-filter-grid{align-items:stretch}
+.metric,.upgrade-tile{min-width:0;overflow:hidden}
+.metric strong,.upgrade-tile strong{overflow-wrap:anywhere;line-height:1.5}
+.drawer{gap:4px}
+.drawer-group-label{margin-top:11px;padding-top:10px}
+.nav-link{letter-spacing:0}
+.nav-link.active{box-shadow:inset -3px 0 var(--gold),inset 0 1px rgba(255,255,255,.025)}
+.home-tools button{line-height:1.55}
+.dashboard-custom-tools{margin-bottom:8px}
+.dashboard-custom-tools>button{min-height:36px;padding:7px 11px}
+.dashboard-intro{margin-top:7px;margin-bottom:15px}
+.dashboard-intro p{max-width:38ch}
+.currency-chip{align-self:flex-start;margin-top:8px}
+#dashboard .dashboard-cards{gap:10px}
+#dashboard .summary-card,#dashboard .networth-card{min-height:108px}
+#dashboard .summary-card .v,#dashboard .networth-card .v{line-height:1.35;overflow-wrap:anywhere}
+#dashboard .balance-hero{display:flex;flex-direction:column;justify-content:center}
+#dashboard .balance-hero .v{font-size:clamp(25px,6vw,34px)}
+button,input,select,textarea{font-family:inherit}
+button{line-height:1.45}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:3px}
+table{width:100%;font-size:12px}
+th,td{padding:10px 9px;border-bottom:1px solid var(--line-soft);text-align:right;vertical-align:middle}
+th{color:#d8c18e;font-weight:750;background:rgba(226,189,114,.055)}
+@media(max-width:700px){
+ .wrap{padding-left:14px;padding-right:14px}
+ .section{margin-top:20px}
+ .section.menu-page>.heading:first-child{margin-bottom:12px}
+ .section.menu-page>.heading:first-child h2{font-size:16px}
+ .section.menu-page>.heading:first-child .hint{font-size:10px}
+ .panel{padding:14px;border-radius:18px}
+ form{gap:10px}
+ .field{gap:6px}
+ input,select,textarea{min-height:44px;padding:11px 12px;font-size:13px}
+ .actions{gap:7px}
+ .actions button{flex:1 1 calc(50% - 7px);padding:10px}
+ .tx{gap:8px;padding:12px 1px}
+ .tx-title{line-height:1.6}
+ .tx-right{max-width:44%}
+ .amount{font-size:13px}
+ .dashboard-intro{align-items:flex-start}
+ .dashboard-intro>div{min-width:0}
+ .dashboard-intro h1{line-height:1.4}
+ .currency-chip{margin-top:17px}
+ #dashboard .dashboard-cards{gap:8px}
+ #dashboard .summary-card,#dashboard .networth-card{padding:12px 11px;min-height:102px}
+ .mobile-nav{padding:6px;gap:3px}
+ .mobile-nav-item{min-height:51px}
+}
+@media(max-width:380px){
+ .wrap{padding-left:11px;padding-right:11px}
+ .top{margin-left:-11px;margin-right:-11px;padding-left:11px;padding-right:11px}
+ .dashboard-intro{gap:6px}
+ .currency-chip{font-size:9px;padding:6px 7px}
+ .section.menu-page>.heading:first-child .hint{max-width:40%}
+ .panel{padding:12px}
+ .actions button{font-size:12px}
+}
+@media(min-width:701px){
+ .section.menu-page>.heading:first-child{padding-bottom:10px;border-bottom:1px solid var(--line-soft)}
+ .section .panel{border-radius:20px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .nav-link,.mobile-nav-item,.panel,.card{transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}
+}
+
 </style>
 </head>
 <body>
