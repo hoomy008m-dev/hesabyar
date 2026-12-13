@@ -234,6 +234,11 @@ test('savings goals refresh the financial intelligence dashboard', async ({ page
   await page.locator('#goalTitle').fill('E2E هدف سفر');
   await page.locator('#goalTarget').fill('1000000');
   await page.locator('#goalSaved').fill('250000');
+  const goalFormState = await page.locator('#goalForm').evaluate(form => ({
+    valid: form.checkValidity(),
+    fields: [...form.querySelectorAll('input')].map(input => ({id: input.id, value: input.value, valid: input.checkValidity(), message: input.validationMessage}))
+  }));
+  expect(goalFormState, JSON.stringify(goalFormState)).toMatchObject({valid: true});
   await page.locator('#goalForm button[type="submit"]').click();
   await expect(page.locator('#goalList')).toContainText('E2E هدف سفر');
   await expect(page.locator('#fiGoals')).toContainText('E2E هدف سفر');
