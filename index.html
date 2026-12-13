@@ -590,6 +590,59 @@ button:disabled{filter:saturate(.6)}
 .app-input-card .app-confirm-actions{margin-top:5px}
 @media(max-width:480px){.app-input-card .app-confirm-actions{flex-direction:column-reverse}.app-input-control{font-size:16px}}
 
+
+/* Hesabyar premium navy & gold visual system — presentation only */
+:root{
+ --bg:#070b13;--panel:#101a29;--panel2:#172438;--text:#f4f1e9;--muted:#a3afc0;--line:rgba(193,166,112,.19);
+ --gold:#d8b875;--gold-bright:#f0d99f;--green:#62d6aa;--red:#f07883;
+ color-scheme:dark;
+}
+html{background:#070b13;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:radial-gradient(ellipse at 92% -12%,rgba(53,76,108,.42),transparent 42%),radial-gradient(ellipse at 0% 40%,rgba(35,51,73,.18),transparent 36%),#070b13;color:var(--text);-webkit-font-smoothing:antialiased}
+::selection{background:rgba(216,184,117,.3);color:#fff}
+.wrap{max-width:900px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom))}
+.top{background:rgba(7,11,19,.88);border-bottom:1px solid rgba(216,184,117,.15);box-shadow:0 10px 32px rgba(0,0,0,.18);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.brand{color:#f7f2e7;font-weight:850;letter-spacing:-.7px}.brand span{color:var(--gold-bright)}
+.app-logo{border:1px solid rgba(216,184,117,.36);box-shadow:0 5px 20px rgba(0,0,0,.32),0 0 0 3px rgba(216,184,117,.045)}
+.pill{background:rgba(216,184,117,.07);border-color:rgba(216,184,117,.22);color:#d8c69e}
+.cards{gap:11px}
+.card{position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(23,36,55,.98),rgba(13,22,35,.99));border:1px solid rgba(181,158,113,.2);border-radius:21px;padding:17px;box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.035)}
+.card.wide{background:linear-gradient(118deg,#263953 0%,#17263b 58%,#101b2c 100%);border-color:rgba(224,195,137,.32);box-shadow:0 16px 38px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.07)}
+.card.wide:after{border-color:rgba(240,217,159,.13);box-shadow:0 0 0 22px rgba(240,217,159,.035),0 0 0 45px rgba(240,217,159,.02)}
+.k,.card .k{color:#b4c0d0;font-weight:600;letter-spacing:.1px}.v{color:#fbf6e9;font-variant-numeric:tabular-nums}.balance{color:var(--gold-bright)}
+.section{margin-top:25px}.heading{gap:10px}.heading h2{color:#f4f0e7;font-weight:800;letter-spacing:-.2px}.heading h2:before{background:linear-gradient(180deg,#f0d99f,#b98e4c);box-shadow:0 0 12px rgba(216,184,117,.18)}
+.panel{background:linear-gradient(150deg,rgba(17,27,42,.98),rgba(12,20,32,.99));border:1px solid rgba(181,158,113,.17);border-radius:20px;box-shadow:0 12px 32px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.025)}
+.metric{background:linear-gradient(145deg,#17263a,#101a2a);border-color:rgba(216,184,117,.18);border-radius:17px}.metric strong{color:#f5edda;font-variant-numeric:tabular-nums}.metric small,.hint,.sub{color:#9eacbf}
+input,select,textarea{background:#0b1421!important;border:1px solid #2a3a50!important;border-radius:13px!important;color:#f5f2eb!important;min-height:46px;transition:border-color .18s,box-shadow .18s,background .18s}
+input:focus,select:focus,textarea:focus{border-color:#c9a96a!important;box-shadow:0 0 0 3px rgba(216,184,117,.12)!important}
+input::placeholder,textarea::placeholder{color:#718096}
+button{min-height:43px;transition:transform .16s ease,filter .16s ease,border-color .16s ease,background .16s ease;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.975)}
+.primary,.home-action.primary{background:linear-gradient(135deg,#f0d99f,#c69c58)!important;color:#171b22!important;border:1px solid rgba(255,236,190,.4)!important;box-shadow:0 7px 18px rgba(174,132,65,.18),inset 0 1px rgba(255,255,255,.35)}
+.secondary,.smallbtn{background:linear-gradient(145deg,#1b2a40,#142136);border:1px solid rgba(170,154,121,.2);color:#e8e2d5}
+.danger{color:#ff929a!important}
+.tx{border-bottom-color:rgba(178,161,128,.14)}.tx-title{color:#f0eee8}.tx-meta{color:#91a1b5}.amount{font-variant-numeric:tabular-nums}
+.home-trend{background:linear-gradient(145deg,#111e30,#0c1625);border:1px solid rgba(216,184,117,.2);border-radius:20px;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.home-trend-ranges .smallbtn.active{background:rgba(216,184,117,.13);border-color:rgba(240,217,159,.58);color:#f0d99f}
+.mobile-nav{background:rgba(10,18,30,.94)!important;border-color:rgba(216,184,117,.25)!important;box-shadow:0 14px 40px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.07)!important}
+.mobile-nav-item{color:#9baabd}.mobile-nav-item.active{color:#f0d99f!important;background:linear-gradient(180deg,rgba(216,184,117,.16),rgba(216,184,117,.055))!important;border-color:rgba(216,184,117,.2)!important}
+.mobile-nav-icon{color:inherit}
+.drawer{background:linear-gradient(160deg,#142238,#0b1422)!important;border-left-color:rgba(216,184,117,.24)!important}.drawer-head{border-bottom-color:rgba(216,184,117,.18)}
+.nav-link{border-radius:13px!important}.nav-link.active,.nav-link[aria-current=page]{background:rgba(216,184,117,.12)!important;border-color:rgba(216,184,117,.22)!important;color:#f0d99f!important}
+.app-dialog,.app-confirm-card,.app-input-card{background:linear-gradient(145deg,#17263a,#0d1726)!important;border:1px solid rgba(216,184,117,.3)!important;border-radius:22px!important;box-shadow:0 24px 70px rgba(0,0,0,.55)!important}
+.app-confirm-accept{background:linear-gradient(135deg,#f0d99f,#c69c58)!important;color:#171b22!important}
+:focus-visible{outline:2px solid #e6ca8c!important;outline-offset:3px}
+@media(max-width:700px){
+ .wrap{padding-left:14px;padding-right:14px;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+ .top{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}
+ .cards{gap:9px}.card{padding:15px;min-height:108px;border-radius:18px}.v{font-size:clamp(17px,5vw,23px)}
+ .section{margin-top:22px}.panel{padding:15px;border-radius:18px}
+ .home-tools{gap:9px}.home-tools button{min-height:52px}
+ .mobile-nav{right:10px!important;left:10px!important;bottom:calc(7px + env(safe-area-inset-bottom))!important;border-radius:19px!important}
+}
+@media(max-width:360px){.wrap{padding-left:11px;padding-right:11px}.cards{gap:7px}.card{padding:12px}.v{font-size:17px}.mobile-nav{right:7px!important;left:7px!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
 </style>
 </head>
 <body>
