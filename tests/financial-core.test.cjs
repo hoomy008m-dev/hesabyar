@@ -204,7 +204,7 @@ function makeBalanceApi(data) {
   return new Function('items','transfers','loans','openingBalances','openingDates','todayIso',
     balanceFunctions + ';return {accountBalance,loanCashForAccount};')(
       data.items || [], data.transfers || [], data.loans || [],
-      data.openingBalances || {}, data.openingDates || {}, () => '2026-12-13'
+      data.openingBalances || {}, data.openingDates || {}, () => data.todayIso || '2026-12-13'
     );
 }
 
@@ -265,7 +265,7 @@ function renderStatementForTest(data = {}) {
   )(
     id => elements[id],
     value => String(value),
-    () => '2026-12-13',
+    () => data.todayIso || '2026-12-13',
     value => value.endsWith('/01') ? (value.startsWith('1405/09') ? '2026-12-01' : '2027-01-01') : null,
     value => value,
     value => String(value ?? ''),
@@ -459,4 +459,110 @@ test('account date boundary: future transactions, transfers and loan starts do n
   assert.match(html, /دریافت اصل وام/);
   assert.match(html, /انتقال از bank/);
   assert.doesNotMatch(html, /999|500|700|2026-12-14|NaN|Infinity/);
+});
+
+
+test('account reconciliation matrix: generated transactions, transfers and loan cash flows match statements for every account', () => {
+  for (let seed = 1; seed <= 16; seed++) {
+    const accounts = ['cash', 'bank', 'wallet'];
+    const openingBalances = Object.fromEntries(accounts.map((a, i) => [a, String(1000 + seed * 17 + i * 113)]));
+    const openingDates = Object.fromEntries(accounts.map(a => [a, '2026-01-01']));
+    const items = [];
+    for (let i = 0; i < 9; i++) {
+      const account = accounts[(i + seed) % accounts.length];
+      items.push({
+        id: seed * 100 + i, account,
+        type: (i + seed) % 3 === 0 ? 'expense' : 'income',
+        amount: String((i + 1) * (seed + 11) * 7),
+        date: '2026-12-' + String((i % 12) + 1).padStart(2, '0'),
+        ...(i % 4 === 0 ? { debtId: seed * 10 + i } : {})
+      });
+    }
+    const transfers = [];
+    for (let i = 0; i < 7; i++) {
+      const from = accounts[(i + seed) % 3];
+      const to = accounts[(i + seed + 1) % 3];
+      transfers.push({
+        id: seed * 200 + i, from, to,
+        amount: String((i + 2) * (seed + 3) * 5),
+        date: '2026-12-' + String((i % 12) + 1).padStart(2, '0')
+      });
+    }
+    const loans = [
+      {
+        id: seed * 10 + 1, account: 'cash', direction: 'borrowed',
+        principal: String(900 + seed), startDate: '2026-12-02',
+        payments: [{ number: 1, date: '2026-12-05', principal: String(100 + seed) }],
+        prepayments: [{ afterNumber: 1, date: '2026-12-08', amount: String(50 + seed) }],
+        settlement: { date: '2026-12-12', principal: String(750 + seed) }
+      },
+      {
+        id: seed * 10 + 2, account: 'bank', direction: 'lent',
+        principal: String(600 + seed), startDate: '2026-12-03',
+        payments: [{ number: 1, date: '2026-12-06', principal: String(100 + seed) }],
+        prepayments: [{ afterNumber: 1, date: '2026-12-09', amount: String(50 + seed) }],
+        settlement: null
+      },
+      {
+        id: seed * 10 + 3, account: 'wallet', direction: 'borrowed',
+        principal: '999999', startDate: '2026-12-14',
+        payments: [], prepayments: [], settlement: null
+      }
+    ];
+    const data = { openingBalances, openingDates, items, transfers, loans, todayIso: '2026-12-13' };
+    for (const account of accounts) {
+      data.account = account;
+      const expected = makeBalanceApi(data).accountBalance(account);
+      const html = renderStatementForTest(data);
+      assert.ok(html.includes('<small>مانده فعلی</small><strong>' + expected + '</strong>'),
+        'seed ' + seed + ', account ' + account + ' must reconcile');
+      assert.doesNotMatch(html, /NaN|Infinity/);
+    }
+  }
+});
+
+test('monthly statement boundaries: December closes before January activity and future rows stay excluded', () => {
+  const data = {
+    account: 'cash', month: '1405/09', todayIso: '2027-01-15',
+    openingBalances: { cash: '1000' }, openingDates: { cash: '2026-01-01' },
+    items: [
+      { id: 1, account: 'cash', type: 'income', amount: '200', date: '2026-12-31' },
+      { id: 2, account: 'cash', type: 'income', amount: '300', date: '2027-01-01' }
+    ],
+    transfers: [
+      { id: 3, from: 'bank', to: 'cash', amount: '100', date: '2026-12-31' },
+      { id: 4, from: 'bank', to: 'cash', amount: '200', date: '2027-01-01' }
+    ],
+    loans: [{
+      id: 5, account: 'cash', direction: 'borrowed', principal: '400',
+      startDate: '2027-01-01', payments: [], prepayments: [], settlement: null
+    }]
+  };
+  const html = renderStatementForTest(data);
+  assert.match(html, /موجودی ابتدای ماه[\s\S]*?1000/);
+  assert.match(html, /مانده پایان دوره[\s\S]*?1300/);
+  assert.match(html, /2026-12-31/);
+  assert.doesNotMatch(html, /2027-01-01|300|200|دریافت اصل وام/);
+  assert.equal(makeBalanceApi(data).accountBalance('cash'), 2200);
+});
+
+test('account balance as-of cutoff excludes events after the requested date across all cash-flow types', () => {
+  const data = {
+    todayIso: '2026-12-10',
+    openingBalances: { cash: '1000' }, openingDates: { cash: '2026-01-01' },
+    items: [
+      { account: 'cash', type: 'income', amount: '100', date: '2026-12-10' },
+      { account: 'cash', type: 'income', amount: '900', date: '2026-12-11' }
+    ],
+    transfers: [
+      { from: 'bank', to: 'cash', amount: '50', date: '2026-12-10' },
+      { from: 'bank', to: 'cash', amount: '500', date: '2026-12-11' }
+    ],
+    loans: [
+      { account: 'cash', direction: 'borrowed', principal: '200', startDate: '2026-12-10', payments: [], prepayments: [], settlement: null },
+      { account: 'cash', direction: 'borrowed', principal: '700', startDate: '2026-12-11', payments: [], prepayments: [], settlement: null }
+    ]
+  };
+  assert.equal(makeBalanceApi(data).accountBalance('cash'), 1350);
+  assert.equal(makeBalanceApi({...data, todayIso: '2026-12-11'}).accountBalance('cash'), 3450);
 });
