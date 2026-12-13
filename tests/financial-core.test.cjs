@@ -76,6 +76,62 @@ function loan(overrides = {}) {
   return { id: 1, direction: 'borrowed', principal: 12000000, annualRate: 18, months: 12, startDate: '2026-01-31', interestMethod: 'reducing', payments: [], prepayments: [], ...overrides };
 }
 
+test('financial core: loan payment and prepayment identities are collision-safe across nested financial records', () => {
+  const allocator = extractFunction(core, 'nextRecordId');
+  const helper = extractFunction(core, 'nextFinancialRecordId');
+  const allocate = new Function('items', 'loans', 'Date', allocator + ';' + helper + ';return nextFinancialRecordId;')(
+    [{ id: 1700000000000 }, { id: 1700000000001 }],
+    [{ id: 1700000000002, payments: [{ id: 1700000000003 }], prepayments: [{ id: 1700000000004 }] }],
+    { now: () => 1700000000000 }
+  );
+  assert.equal(allocate(), 1700000000005);
+  assert.ok(core.includes('l.payments.push({id:nextFinancialRecordId(),number:row.number'));
+  assert.ok(core.includes('l.prepayments.push({id:nextFinancialRecordId(),date:todayIso()'));
+  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'expense'"));
+  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'income'"));
+  const accounting = read('app-security.js');
+  assert.ok(accounting.includes("loan-payment:'+esc(l.id)+':'+esc(p.id==null?index:p.id)"));
+});
+
+test('accounting history: future-dated asset and liability values are excluded from current-period journal generation', () => {
+  const security = read('app-security.js');
+  const helper = extractFunction(security, 'accountingEffectiveHistory');
+  const effective = new Function('todayIso', helper + ';return accountingEffectiveHistory;')(() => '2026-12-14');
+  const history = [
+    { date: '2026-12-01', value: 100 },
+    { date: '2027-01-01', value: 250 },
+    { date: '2026-12-10', value: 150 }
+  ];
+  assert.deepEqual(effective(history, '2026-12-14'), [
+    { date: '2026-12-01', value: 100 },
+    { date: '2026-12-10', value: 150 }
+  ]);
+  assert.deepEqual(effective([{ date: '2027-01-01', value: 250 }], '2026-12-14'), []);
+  const sync = extractFunction(security, 'syncAccountingSources');
+  assert.ok(sync.includes('accountingEffectiveHistory(a.history,asOf)'));
+  assert.ok(sync.includes('accountingEffectiveHistory(l.history,asOf)'));
+  assert.ok(sync.includes('const asOf=todayIso()'));
+});
+
+test('accounting history: future-dated value is not posted early and sanitization is persisted', () => {
+  const security = read('app-security.js');
+  const historyHelper = extractFunction(security, 'accountingEffectiveHistory');
+  const helper = extractFunction(security, 'accountingCurrentValue');
+  const currentValue = new Function('todayIso', historyHelper + ';' + helper + ';return accountingCurrentValue;')(() => '2026-12-14');
+  const history = [
+    { date: '2026-12-01', value: 100 },
+    { date: '2026-12-10', value: 150 },
+    { date: '2027-01-01', value: 250 }
+  ];
+  assert.equal(currentValue(250, history, '2026-12-14'), 150);
+  assert.equal(currentValue(300, history.slice(0, 2), '2026-12-14'), 300);
+  const sync = extractFunction(security, 'syncAccountingSources');
+  assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,asOf)'));
+  assert.ok(sync.includes('accountingCurrentValue(l.value,l.history,asOf)'));
+  assert.ok(sync.includes('if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;'));
+  assert.ok(sync.includes('if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;'));
+});
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
