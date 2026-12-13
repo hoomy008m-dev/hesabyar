@@ -45,6 +45,14 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
   await expect(page.locator('#registrationTxList')).not.toContainText('E2E درآمد ویرایش‌شده');
 
+  // Replenish the cash account so the transfer scenario has a real available balance.
+  await page.locator('#quickAdd').click();
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('1000000');
+  await page.locator('#note').fill('E2E موجودی انتقال');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E موجودی انتقال');
+
   // Split transaction: sum of parts must be preserved and rendered.
   await page.locator('#splitToggle').check();
   const splitAmounts = page.locator('#splitRows .split-amount');
