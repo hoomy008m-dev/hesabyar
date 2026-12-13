@@ -36,6 +36,14 @@ test('ID allocator accounts for legacy fractional IDs and string IDs', () => {
   assert.equal(allocate(rows, 1), 1800000000001);
 });
 
+test('transaction IDs are allocated after asynchronous duplicate confirmation', () => {
+  const confirm = core.indexOf('if(records.some(r=>items.some');
+  const allocation = core.indexOf('if(records.length>1&&records.every(r=>r.splitGroupId!==undefined))', confirm);
+  const append = core.indexOf('items.push(...records)', confirm);
+  assert.ok(confirm >= 0 && allocation > confirm && append > allocation,
+    'IDs must be reallocated after the duplicate-confirmation await and immediately before append');
+});
+
 test('all financial record creation paths use the shared collision-safe allocator', () => {
   for (const fragment of [
     'items.push({id:nextRecordId(items)',
