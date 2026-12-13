@@ -349,6 +349,9 @@ body.drawer-open{overflow:hidden;overscroll-behavior:none}
 button,.smallbtn,select,input[type="date"]{touch-action:manipulation}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold,#e2bd72);outline-offset:2px}
 
+
+/* Home dashboard line trend */
+.home-trend{margin:14px 0 18px;padding:15px;overflow:hidden}.home-trend .home-title-row{align-items:flex-start;gap:10px;flex-wrap:wrap}.home-trend h2{margin:0 0 4px;font-size:15px}.home-trend-ranges{display:flex;gap:5px;flex-wrap:wrap}.home-trend-ranges .smallbtn{padding:6px 9px;font-size:10px}.home-trend-ranges .smallbtn.active{border-color:rgba(226,189,114,.7);color:#e2bd72;background:rgba(226,189,114,.1)}.home-trend-legend{display:flex;gap:15px;flex-wrap:wrap;margin:15px 0 4px;color:#aab8c9;font-size:10px}.home-trend-legend span{display:inline-flex;align-items:center;gap:6px}.home-trend-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}.income-dot{background:#48d6a0}.expense-dot{background:#ff7180}.net-dot{background:#e2bd72}.home-trend-chart{width:100%;min-height:180px}.home-trend-chart svg{display:block;width:100%;height:auto;overflow:visible}.home-trend-chart .trend-point{cursor:pointer;outline:none}.home-trend-chart .trend-point:focus circle,.home-trend-chart .trend-point.selected circle{stroke:#fff;stroke-width:3}.home-trend-detail{min-height:34px;padding:9px 10px;margin-top:3px;border-radius:10px;background:rgba(255,255,255,.035);color:#c3cedb;font-size:11px;line-height:1.9}.home-trend-detail strong{color:#f2f5fa}.home-trend-empty{padding:30px 8px;text-align:center;color:#91a2b7;font-size:12px}@media(max-width:520px){.home-trend{padding:12px}.home-trend .home-title-row{display:flex}.home-trend-ranges{width:100%}.home-trend-ranges .smallbtn{flex:1}.home-trend-chart{min-height:150px}}
 </style>
 </head>
 <body>
@@ -377,7 +380,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  <div class="card wide"><div class="k">مانده کل</div><div class="v balance" id="balance">۰</div></div><div class="card wide"><div class="k">ارزش خالص دارایی</div><div class="v balance" id="netWorth">۰</div><div class="hint">موجودی حساب‌ها + دارایی‌ها + مطالبات − بدهی‌ها</div></div>
 </section>
 <div id="homePanel">
- <div class="home-tools"><button class="primary home-action" id="quickAdd" type="button"><span class="plus">＋</span> ثبت تراکنش</button><button class="secondary home-action" id="openHistory" type="button">≡ مشاهده همه تراکنش‌ها</button></div>
+ <section class="home-trend panel" aria-labelledby="homeTrendTitle">
+ <div class="home-title-row"><div><h2 id="homeTrendTitle">روند مالی</h2><span class="hint">بالا و پایین شدن درآمد، هزینه و برآیند</span></div>
+ <div class="home-trend-ranges" role="group" aria-label="بازه نمودار">
+  <button type="button" class="smallbtn" data-home-trend-range="7">۷ روز</button>
+  <button type="button" class="smallbtn active" data-home-trend-range="30" aria-pressed="true">۳۰ روز</button>
+  <button type="button" class="smallbtn" data-home-trend-range="6m">۶ ماه</button>
+ </div></div>
+ <div class="home-trend-legend"><span><i class="income-dot"></i>درآمد</span><span><i class="expense-dot"></i>هزینه</span><span><i class="net-dot"></i>برآیند</span></div>
+ <div id="homeTrendChart" class="home-trend-chart" role="img" aria-label="نمودار خطی روند درآمد، هزینه و برآیند"></div>
+ <div id="homeTrendDetail" class="home-trend-detail" aria-live="polite">برای مشاهده جزئیات، یکی از نقاط نمودار را لمس کن.</div>
+</section>
+<div class="home-tools"><button class="primary home-action" id="quickAdd" type="button"><span class="plus">＋</span> ثبت تراکنش</button><button class="secondary home-action" id="openHistory" type="button">≡ مشاهده همه تراکنش‌ها</button></div>
  <section class="home-recent"><div class="home-title-row"><h2>آخرین تراکنش‌ها</h2><span class="hint">۵ مورد اخیر</span></div><div class="panel" id="recentList"><div class="empty">هنوز تراکنشی ثبت نشده است.</div></div></section>
 </div>
 <section class="section menu-page" id="addTransaction">
