@@ -426,7 +426,7 @@ test('account opening date: balances and statements exclude earlier activity but
   };
   assert.equal(makeBalanceApi(data).accountBalance('cash'), 465);
   const html = renderStatementForTest(data);
-  assert.match(html, /مانده فعلی[\\s\\S]*?465/);
+  assert.match(html, /مانده فعلی[\s\S]*?465/);
   assert.doesNotMatch(html, /2026-12-01|2026-12-02|دریافت اصل وام/);
   assert.match(html, /بازپرداخت اصل وام/);
   assert.match(html, /انتقال از bank/);
