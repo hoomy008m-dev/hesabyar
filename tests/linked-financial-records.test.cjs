@@ -1,0 +1,102 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
+const refreshDebt = core.match(/function refreshLinkedDebt\(d\)\{[^\n]+\}/)?.[0];
+const removeTx = core.match(/window\.removeTx=async id=>\{[^\n]+\};/)?.[0];
+const editTx = core.match(/window\.editTx=async id=>\{[^\n]+\};/)?.[0];
+
+assert.ok(refreshDebt, 'refreshLinkedDebt must exist');
+assert.ok(removeTx, 'removeTx must exist');
+assert.ok(editTx, 'editTx must exist');
+
+function makeHarness({ items, debts }) {
+  const alerts = [];
+  const persisted = {};
+  let saveCalls = 0;
+  let confirmCalls = 0;
+  const window = {};
+  const context = {
+    window, items, debts, DEBTKEY: 'debts',
+    moneyValue: value => Number(value) || 0,
+    appConfirm: async () => { confirmCalls++; return true; },
+    alert: message => alerts.push(String(message)),
+    save: () => { saveCalls++; },
+    localStorage: { setItem: (key, value) => { persisted[key] = value; } }
+  };
+  vm.runInNewContext(refreshDebt + '\n' + removeTx + '\n' + editTx, context);
+  return {
+    window, items, debts, alerts, persisted,
+    get saveCalls() { return saveCalls; },
+    get confirmCalls() { return confirmCalls; }
+  };
+}
+
+test('deleting a debt settlement recalculates paid amount from remaining linked settlements and basePaid', async () => {
+  const items = [
+    { id: 1, debtId: 7, amount: 200, type: 'income' },
+    { id: 2, debtId: 7, amount: 300, type: 'income' },
+    { id: 3, debtId: 8, amount: 900, type: 'income' }
+  ];
+  const debts = [
+    { id: 7, amount: 1000, paid: 600, basePaid: 100 },
+    { id: 8, amount: 1200, paid: 900 }
+  ];
+  const h = makeHarness({ items, debts });
+
+  await h.window.removeTx(1);
+
+  assert.equal(items.some(item => item.id === 1), false);
+  assert.equal(items.some(item => item.id === 2), true);
+  assert.equal(debts[0].paid, 400, 'basePaid 100 plus remaining linked settlement 300');
+  assert.equal(debts[1].paid, 900, 'unrelated debt must remain unchanged');
+  assert.deepEqual(JSON.parse(h.persisted.debts), debts);
+  assert.equal(h.saveCalls, 1);
+  assert.equal(h.confirmCalls, 1);
+  assert.deepEqual(h.alerts, []);
+});
+
+test('deleting a debt-linked settlement without basePaid preserves only remaining linked payments', async () => {
+  const items = [
+    { id: 10, debtId: 4, amount: 250 },
+    { id: 11, debtId: 4, amount: 150 }
+  ];
+  const debts = [{ id: 4, amount: 700, paid: 400 }];
+  const h = makeHarness({ items, debts });
+
+  await h.window.removeTx(10);
+
+  assert.equal(debts[0].paid, 150);
+  assert.deepEqual(JSON.parse(h.persisted.debts), debts);
+});
+
+test('loan- and check-linked transactions cannot be deleted or edited through ordinary transaction actions', async () => {
+  for (const link of [{ loanId: 12 }, { checkId: 13 }]) {
+    const original = { id: 20, amount: 500, ...link };
+    const h = makeHarness({ items: [original], debts: [] });
+
+    await h.window.removeTx(20);
+    await h.window.editTx(20);
+
+    assert.equal(h.items.length, 1, 'linked transaction must remain');
+    assert.equal(h.items[0], original);
+    assert.equal(h.saveCalls, 0, 'guarded actions must not persist changes');
+    assert.equal(h.confirmCalls, 0, 'guarded deletion must not ask for confirmation');
+    assert.equal(h.alerts.length, 2, 'both edit and delete must explain the restriction');
+  }
+});
+
+test('debt-linked transactions cannot be edited through ordinary transaction editor', async () => {
+  const original = { id: 30, amount: 800, debtId: 14 };
+  const h = makeHarness({ items: [original], debts: [{ id: 14, amount: 1000, paid: 800 }] });
+
+  await h.window.editTx(30);
+
+  assert.equal(h.items[0], original);
+  assert.equal(h.saveCalls, 0);
+  assert.equal(h.alerts.length, 1);
+});
