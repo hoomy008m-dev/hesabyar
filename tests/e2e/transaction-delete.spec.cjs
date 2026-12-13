@@ -20,6 +20,7 @@ test('deleting an unlinked transaction removes it and recalculates account balan
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
   await page.locator('#quickAdd').click();
+  await expect(page.locator('#txForm')).toBeVisible();
   await page.locator('#type').selectOption('income');
   await page.locator('#amount').fill('175000');
   await page.locator('#note').fill('E2E تراکنش برای حذف');
