@@ -1,0 +1,165 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const core = read('app-core.js');
+
+function extractFunction(source, name) {
+  const marker = new RegExp('function\\s+' + name + '\\s*\\(');
+  const match = marker.exec(source);
+  assert.ok(match, 'function ' + name + ' must exist');
+  const start = match.index;
+  const open = source.indexOf('{', match.index);
+  let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
+  for (let i = open; i < source.length; i++) {
+    const ch = source[i], next = source[i + 1];
+    if (lineComment) { if (ch === '\\n') lineComment = false; continue; }
+    if (blockComment) { if (ch === '*' && next === '/') { blockComment = false; i++; } continue; }
+    if (quote) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\\\') { escaped = true; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && next === '/') { lineComment = true; i++; continue; }
+    if (ch === '/' && next === '*') { blockComment = true; i++; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue; }
+    if (ch === '{') depth++;
+    if (ch === '}' && --depth === 0) return source.slice(start, i + 1);
+  }
+  throw new Error('Unclosed function ' + name);
+}
+
+function addMonth(iso, months = 1, anchorDate = iso) {
+  const d = new Date(iso + 'T12:00:00');
+  const anchor = new Date(anchorDate + 'T12:00:00');
+  const day = anchor.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+const rateFn = extractFunction(core, 'loanRateMonthly');
+const installmentFn = extractFunction(core, 'loanInstallment');
+const scheduleFn = extractFunction(core, 'loanSchedule');
+const outstandingFn = extractFunction(core, 'loanOutstanding');
+const categoryFn = extractFunction(core, 'validCategoryName');
+const loanApi = new Function('addMonth', 'todayIso', rateFn + ';' + installmentFn + ';' + scheduleFn + ';' + outstandingFn + ';return {loanRateMonthly,loanInstallment,loanSchedule,loanOutstanding};')(addMonth, () => '2026-12-13');
+const validCategoryName = new Function(categoryFn + ';return validCategoryName;')();
+
+function loan(overrides = {}) {
+  return { id: 1, direction: 'borrowed', principal: 12000000, annualRate: 18, months: 12, startDate: '2026-01-31', interestMethod: 'reducing', payments: [], prepayments: [], ...overrides };
+}
+
+test('financial core: loan installment is finite and non-negative for valid inputs', () => {
+  for (const method of ['flat', 'reducing']) {
+    for (const rate of [0, 1, 12, 18, 36, 100]) {
+      const l = loan({ interestMethod: method, annualRate: rate });
+      const value = loanApi.loanInstallment(l);
+      assert.ok(Number.isFinite(value) && value >= 0, method + ' at ' + rate + '%');
+    }
+  }
+});
+
+test('financial core: schedules preserve installment count, order and non-negative balances', () => {
+  for (const method of ['flat', 'reducing']) {
+    for (const months of [1, 2, 6, 12, 24, 60, 120]) {
+      const l = loan({ interestMethod: method, months, annualRate: 0 });
+      const rows = loanApi.loanSchedule(l);
+      assert.equal(rows.length, months);
+      assert.deepEqual(rows.map(x => x.number), Array.from({length: months}, (_, i) => i + 1));
+      for (const row of rows) {
+        for (const key of ['opening', 'interest', 'principal', 'total', 'closing', 'remainingDue']) {
+          assert.ok(Number.isFinite(row[key]) && row[key] >= 0, key + ' must be non-negative');
+        }
+        assert.equal(row.total, row.principal + row.interest);
+        assert.ok(row.principal <= row.opening);
+        assert.ok(row.closing <= row.opening);
+      }
+      assert.equal(rows.at(-1).closing, 0);
+    }
+  }
+});
+
+test('financial core: zero-interest schedule amortizes principal exactly', () => {
+  const l = loan({ principal: 1000000, annualRate: 0, months: 10 });
+  const rows = loanApi.loanSchedule(l);
+  assert.equal(rows.reduce((sum, row) => sum + row.principal, 0), 1000000);
+  assert.ok(rows.every(row => row.interest === 0));
+});
+
+test('financial core: prepayment never creates a negative principal balance', () => {
+  const l = loan({ principal: 5000000, months: 12, prepayments: [{ id: 2, date: '2026-03-01', amount: 1500000, afterNumber: 2 }] });
+  const rows = loanApi.loanSchedule(l);
+  assert.ok(rows.length > 0 && rows.length <= 12);
+  assert.ok(rows.every(row => row.opening >= 0 && row.closing >= 0 && row.extraPrincipal >= 0));
+  assert.equal(rows[2].extraPrincipal, 1500000);
+});
+
+test('financial core: partial installment payment keeps an outstanding amount', () => {
+  const base = loan();
+  const first = loanApi.loanSchedule(base)[0];
+  const partial = Math.max(1, Math.floor(first.total / 2));
+  base.payments = [{ number: 1, date: '2026-02-28', amount: partial, principal: Math.floor(partial / 2), interest: partial - Math.floor(partial / 2) }];
+  const row = loanApi.loanSchedule(base)[0];
+  assert.equal(row.paidAmount, partial);
+  assert.equal(row.paid, false);
+  assert.equal(row.remainingDue, first.total - partial);
+  assert.ok(row.closing >= 0);
+});
+
+test('financial core: outstanding principal respects payment dates and settlement dates', () => {
+  const l = loan({ principal: 10000000, prepayments: [{ date: '2026-12-01', amount: 1000000 }], payments: [{ date: '2026-12-02', principal: 2000000 }] });
+  assert.equal(loanApi.loanOutstanding(l, '2026-11-30'), 10000000);
+  assert.equal(loanApi.loanOutstanding(l, '2026-12-03'), 7000000);
+  l.settlement = { date: '2026-12-05', principal: 7000000 };
+  assert.equal(loanApi.loanOutstanding(l, '2026-12-04'), 7000000);
+  assert.equal(loanApi.loanOutstanding(l, '2026-12-05'), 0);
+});
+
+test('category validation rejects empty, numeric-only and overlong names', () => {
+  assert.equal(validCategoryName(''), false);
+  assert.equal(validCategoryName('۱۲۳'), false);
+  assert.equal(validCategoryName('123'), false);
+  assert.equal(validCategoryName('خوراک'), true);
+  assert.equal(validCategoryName('Food 2'), true);
+  assert.equal(validCategoryName('الف'.repeat(31)), false);
+});
+
+test('application JavaScript files parse without syntax errors', () => {
+  const files = fs.readdirSync(root).filter(name => name.endsWith('.js'));
+  assert.ok(files.length >= 5);
+  for (const file of files) {
+    const source = read(file);
+    assert.doesNotThrow(() => new vm.Script(source, { filename: file }), file);
+  }
+});
+
+test('HTML has unique IDs, balanced CSS and reduced-motion support', () => {
+  const html = read('index.html');
+  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, 'duplicate HTML IDs found');
+  const styles = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style>/gi)].map(match => match[1]);
+  assert.ok(styles.length > 0, 'inline CSS must exist');
+  for (const css of styles) {
+    let depth = 0;
+    for (const char of css) { if (char === '{') depth++; if (char === '}') depth--; assert.ok(depth >= 0, 'CSS closes before opening'); }
+    assert.equal(depth, 0, 'unbalanced CSS braces');
+  }
+  assert.match(html, /prefers-reduced-motion\\s*:\\s*reduce/i);
+});
+
+test('service worker cache version is explicit and includes every app runtime module', () => {
+  const sw = read('sw.js');
+  assert.match(sw, /const C=['"]hesabyar-pwa-v\\d+['"]/);
+  for (const file of ['app-core.js', 'app-security.js', 'crypto-backup.js', 'vault-bootstrap.js', 'enhancements.js', 'financial-intelligence.js', 'financial-calendar.js']) {
+    assert.ok(sw.includes('./' + file), 'service worker precache missing ' + file);
+  }
+});
