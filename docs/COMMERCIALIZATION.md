@@ -26,8 +26,8 @@ Both customer groups can choose monthly or annual billing. Launch market: Iran. 
 
 - [x] Confirm first launch country/market: Iran.
 - [x] Set customer-facing currency convention: toman; store integer amounts with an explicit currency/unit and convert to rials only at the payment adapter boundary.
-- [ ] Confirm legal seller/entity, required tax/invoice rules and eligibility to obtain a payment gateway.
-- [ ] Evaluate Iranian payment providers for merchant onboarding, API reliability, refund/verification flow and recurring-payment capability.
+- [ ] Confirm legal seller/entity, required tax/invoice rules and eligibility to obtain a payment gateway. **Blocking: no seller/business file or merchant acceptance currently exists.**
+- [ ] Evaluate Iranian payment providers only after seller eligibility is clarified; compare onboarding requirements, API reliability, refund/verification flow and recurring-payment capability.
 - [ ] Do not assume automatic card charging is available. If a provider does not offer a compliant recurring mandate, implement monthly/annual subscriptions with renewal reminders and a fresh user-authorized payment each cycle.
 - [ ] Confirm SMS provider and phone-number verification/recovery flow.
 - [ ] Define cancellation, refund, failed-payment grace period and data-retention policies.
@@ -126,17 +126,19 @@ Every financial record must be scoped to a workspace. Never rely on a workspace 
 ## Immediate implementation sequence
 
 1. Keep production main stable; use feature branches and reviewed pull requests.
-2. Complete market/payment/legal decisions before selecting a payment provider.
-3. Build backend identity, workspace and authorization foundation before cloud sync.
-4. Build subscription lifecycle and server-side entitlements.
-5. Add personal migration/sync, then business collaboration.
-6. Run closed beta and security review before public paid launch.
+2. Complete seller/legal readiness before selecting a payment provider or accepting money. See `SELLER_READINESS_IR.md`.
+3. Validate demand and willingness to pay without collecting payments (interviews, landing-page interest and clearly labelled non-binding plan tests).
+4. Build backend identity, workspace and authorization foundation before cloud sync.
+5. Build subscription lifecycle and server-side entitlements with a mock payment adapter; keep live checkout disabled.
+6. After seller eligibility is confirmed, select a provider and implement its verified server-side checkout/webhook adapter.
+7. Add personal migration/sync, then business collaboration.
+8. Run closed beta, operational checks and security review before public paid launch.
 
 ## Decisions still required from product owner
 
 - First launch market/country: **Iran**.
 - Primary customer-facing currency: **Toman** (gateway adapters must handle rial conversion explicitly).
-- Legal seller / business entity: **Not yet confirmed**.
+- Legal seller / business entity: **No business or merchant-acceptance file currently exists; legal seller route is not yet selected. Live payment activation is blocked.**
 - Payment provider available to that seller: **Not yet selected; verify eligibility and recurring-payment terms directly with providers**.
 - Subscription renewal: **Monthly and annual plans; automatic recurring debit is not assumed. Manual renewal is the safe fallback unless a compliant recurring mandate is confirmed**.
 - SMS provider: **Not yet selected**.
