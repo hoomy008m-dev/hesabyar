@@ -293,3 +293,58 @@ test('mobile layout: dashboard and drawer fit an iPhone-width viewport without h
   await expect(page.locator('#list')).toBeVisible();
   expect(pageErrors, 'mobile layout must not trigger runtime errors').toEqual([]);
 });
+
+
+test('encrypted backup rejects authenticated payloads with invalid stored JSON without replacing current data', async ({ page }) => {
+  const pageErrors = [];
+  const backupPass = 'Hesabyar-E2E-Backup-2026!';
+  await page.addInitScript((pass) => {
+    const startupPrompts = [
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Vault-2026!',
+      pass,
+      pass,
+      pass
+    ];
+    window.prompt = () => startupPrompts.shift() || pass;
+    window.confirm = () => true;
+    window.alert = message => { window.__lastAlert = String(message); };
+  }, backupPass);
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const before = await page.evaluate(() => localStorage.getItem('hesabyar_transactions_v1'));
+  const envelope = await page.evaluate(async (pass) => {
+    const enc = new TextEncoder();
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const material = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' },
+      material, { name: 'AES-GCM', length: 256 }, false, ['encrypt']
+    );
+    const payload = {
+      app: 'hesabyar', version: 14, createdAt: new Date().toISOString(),
+      storage: { hesabyar_transactions_v1: '{invalid-json', hesabyar_categories_v1: '[]' }
+    };
+    const ciphertext = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: enc.encode('hesabyar-backup-v2') },
+      key, enc.encode(JSON.stringify(payload))
+    );
+    const b64 = bytes => btoa(String.fromCharCode(...bytes));
+    return {
+      format: 'hesabyar-encrypted-backup', version: 2,
+      algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256', iterations: 310000,
+      salt: b64(salt), iv: b64(iv), ciphertext: b64(new Uint8Array(ciphertext))
+    };
+  }, backupPass);
+  await page.locator('#encryptedRestoreFile').setInputFiles({
+    name: 'authenticated-invalid-data.hesabyar',
+    mimeType: 'application/vnd.hesabyar.encrypted+json',
+    buffer: Buffer.from(JSON.stringify(envelope))
+  });
+  await expect(page.locator('#appToastRegion')).toContainText('JSON');
+  expect(await page.evaluate(() => localStorage.getItem('hesabyar_transactions_v1'))).toBe(before);
+  expect(pageErrors, 'invalid encrypted payload must not replace data or throw').toEqual([]);
+});
