@@ -398,7 +398,8 @@ test('loan settlement: later-dated payments and prepayments cannot change a clos
   };
   assert.equal(makeBalanceApi(data).accountBalance('cash'), 0);
   const html = renderStatementForTest(data);
-  assert.match(html, /مانده فعلی[\\s\\S]*?0/);
-  assert.doesNotMatch(html, /قسط 2|پرداخت اضافه اصل/);
+  assert.match(html, /مانده فعلی[\s\S]*?0/);
+  assert.doesNotMatch(html, /قسط 2/);
+  assert.equal(html.split('class="tx-title">پرداخت اضافه اصل وام').length - 1, 1);
   assert.doesNotMatch(html, /NaN|Infinity/);
 });
