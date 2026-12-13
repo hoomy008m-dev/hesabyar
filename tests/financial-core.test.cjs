@@ -403,3 +403,33 @@ test('loan settlement: later-dated payments and prepayments cannot change a clos
   assert.equal(html.split('class="tx-title">پرداخت اضافه اصل وام').length - 1, 1);
   assert.doesNotMatch(html, /NaN|Infinity/);
 });
+
+
+test('account opening date: balances and statements exclude earlier activity but retain later loan repayments and both transfer directions', () => {
+  const data = {
+    account: 'cash', openingBalances: { cash: '500' }, openingDates: { cash: '2026-12-05' },
+    items: [
+      { id: 1, account: 'cash', type: 'income', amount: '1000', date: '2026-12-01' },
+      { id: 2, account: 'cash', type: 'income', amount: '200', date: '2026-12-06' },
+      { id: 3, account: 'cash', type: 'expense', amount: '50', date: '2026-12-07' }
+    ],
+    transfers: [
+      { id: 4, from: 'bank', to: 'cash', amount: '300', date: '2026-12-02' },
+      { id: 5, from: 'cash', to: 'bank', amount: '100', date: '2026-12-08' },
+      { id: 6, from: 'bank', to: 'cash', amount: '40', date: '2026-12-09' }
+    ],
+    loans: [{
+      id: 7, account: 'cash', direction: 'borrowed', principal: '1000', startDate: '2026-12-02',
+      payments: [{ date: '2026-12-06', number: 1, principal: '100' }],
+      prepayments: [{ date: '2026-12-07', afterNumber: 1, amount: '25' }], settlement: null
+    }]
+  };
+  assert.equal(makeBalanceApi(data).accountBalance('cash'), 465);
+  const html = renderStatementForTest(data);
+  assert.match(html, /مانده فعلی[\\s\\S]*?465/);
+  assert.doesNotMatch(html, /2026-12-01|2026-12-02|دریافت اصل وام/);
+  assert.match(html, /بازپرداخت اصل وام/);
+  assert.match(html, /انتقال از bank/);
+  assert.match(html, /انتقال به bank/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+});
