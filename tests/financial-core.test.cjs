@@ -437,7 +437,7 @@ test('account opening date: balances and statements exclude earlier activity but
 test('account date boundary: future transactions, transfers and loan starts do not affect current or monthly statements', () => {
   const data = {
     account: 'cash', month: '1405/09',
-    openingBalances: { cash: '1000' }, openingDates: { cash: '2026-12-01' },
+    openingBalances: { cash: '1000' }, openingDates: { cash: '2026-01-01' },
     items: [
       { id: 1, account: 'cash', type: 'income', amount: '250', date: '2026-12-13' },
       { id: 2, account: 'cash', type: 'income', amount: '999', date: '2026-12-14' }
