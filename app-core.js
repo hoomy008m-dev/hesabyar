@@ -349,11 +349,15 @@ function render(){
  const txHtml=x=>`<div class="tx"><div><div class="tx-title">${esc(x.note||x.category)}</div><div class="tx-meta">${esc(x.category)} · ${esc(isoToJalali(x.date))}${x.splitGroupId?' · تراکنش چندبخشی':''}</div><span class="account-chip">${esc(x.account||'نقدی')}</span><div><button class="smallbtn tx-detail" data-detail-tx="${esc(x.id)}">جزئیات</button><button class="smallbtn" ${x.splitGroupId?"disabled":""} data-edit-tx="${esc(x.id)}">ویرایش</button><button class="smallbtn danger" data-remove-tx="${esc(x.id)}">حذف${x.splitGroupId?" گروه":""}</button></div></div><div class="tx-right"><div class="amount ${x.type==='income'?'income':'expense'}">${x.type==='income'?'+':'−'} ${fmt(x.amount)}</div><div class="tx-meta">${x.type==='income'?'درآمد':'هزینه'}</div></div></div>`;
  const empty='<div class="empty">موردی برای نمایش وجود ندارد.</div>';
  $('list').innerHTML=rows.length?rows.map(txHtml).join(''):empty;
+ const registrationRows=sortedItems.slice(0,20);if($('registrationTxList'))$('registrationTxList').innerHTML=registrationRows.length?registrationRows.map(txHtml).join(''):empty;
  const recent=sortedItems.slice(0,5);
  $('recentList').innerHTML=recent.length?recent.map(txHtml).join(''):empty;
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-detail-tx]').forEach(b=>b.addEventListener('click',()=>showTransactionDetail(Number(b.dataset.detailTx)))));
+ if($('registrationTxList'))$('registrationTxList').querySelectorAll('[data-detail-tx]').forEach(b=>b.addEventListener('click',()=>showTransactionDetail(Number(b.dataset.detailTx))));
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
+ if($('registrationTxList'))$('registrationTxList').querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx))));
  ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx)))));
+ if($('registrationTxList'))$('registrationTxList').querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx))));
  renderAnalytics();renderHomeTrend();
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
