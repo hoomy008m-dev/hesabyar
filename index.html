@@ -548,6 +548,25 @@ button:disabled{filter:saturate(.6)}
 }
 @media(prefers-reduced-motion:reduce){.menu-page{animation:none}}
 
+
+/* Navigation hierarchy and consistent icon tiles */
+.drawer-group-label{
+ flex:0 0 auto;margin:13px 8px 2px;padding:0 8px;
+ color:#8294aa;font-size:10px;font-weight:800;letter-spacing:.55px;
+}
+.drawer-group-label:not(:first-of-type){border-top:1px solid rgba(135,157,184,.13);padding-top:13px}
+.nav-link{position:relative;min-height:48px;gap:13px;font-weight:650}
+.nav-link .nav-icon{
+ flex:0 0 32px;width:32px;height:32px;border:1px solid rgba(226,189,114,.13);
+ background:linear-gradient(145deg,#2b3d54,#1d2b3e);
+ box-shadow:inset 0 1px rgba(255,255,255,.045);
+ font-size:17px;line-height:1
+}
+.nav-link.active .nav-icon{background:linear-gradient(145deg,#4b412e,#2e3040);border-color:rgba(226,189,114,.4);color:#f2d394}
+.nav-link.active{font-weight:800}
+.drawer{gap:5px}
+@media(max-width:700px){.drawer-group-label{font-size:10px}.nav-link{min-height:49px}}
+
 </style>
 </head>
 <body>
@@ -558,9 +577,13 @@ button:disabled{filter:saturate(.6)}
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <aside class="drawer" id="appDrawer" aria-label="منوی اصلی" aria-hidden="true" inert>
  <div class="drawer-head"><div><strong>حساب‌یار</strong><small>فضای مدیریت مالی تو</small></div><button class="drawer-close" id="drawerClose" type="button">✕</button></div>
+ <div class="drawer-group-label">نمای کلی</div>
  <button class="nav-link active" data-target="dashboard"><span class="nav-icon">⌂</span>داشبورد مالی</button>
  <button class="nav-link" data-target="addTransaction"><span class="nav-icon">＋</span>ثبت تراکنش</button>
- <button class="nav-link" data-target="accountsSection"><span class="nav-icon">▣</span>حساب‌ها و صندوق‌ها</button><button class="nav-link" data-target="transfersSection"><span class="nav-icon">⇄</span>انتقال وجه</button><button class="nav-link" data-target="debtsSection"><span class="nav-icon">↔</span>بدهکار و بستانکار</button><button class="nav-link" data-target="loansSection"><span class="nav-icon">▣</span>وام و اقساط</button><button class="nav-link" data-target="assetsSection"><span class="nav-icon">◈</span>دارایی، بدهی و چک‌ها</button><button class="nav-link" data-target="goalsSection"><span class="nav-icon">◎</span>اهداف پس‌انداز</button><button class="nav-link" data-target="recurringSection"><span class="nav-icon">⟳</span>تراکنش‌های دوره‌ای</button><button class="nav-link" data-target="budgetsSection"><span class="nav-icon">◫</span>بودجه‌بندی</button><button class="nav-link" data-target="analyticsSection"><span class="nav-icon">▥</span>تحلیل مالی</button><button class="nav-link" data-target="reportsSection"><span class="nav-icon">▤</span>گزارش‌های مالی</button><button class="nav-link" data-target="accountingSection"><span class="nav-icon">▧</span>حسابداری دوبل</button><button class="nav-link" data-target="categoriesSection"><span class="nav-icon">▦</span>دسته‌بندی‌ها</button>
+ <div class="drawer-group-label">مدیریت پول</div>
+ <button class="nav-link" data-target="accountsSection"><span class="nav-icon">▣</span>حساب‌ها و صندوق‌ها</button><button class="nav-link" data-target="transfersSection"><span class="nav-icon">⇄</span>انتقال وجه</button><button class="nav-link" data-target="debtsSection"><span class="nav-icon">↔</span>بدهکار و بستانکار</button><button class="nav-link" data-target="loansSection"><span class="nav-icon">▣</span>وام و اقساط</button><button class="nav-link" data-target="assetsSection"><span class="nav-icon">◈</span>دارایی، بدهی و چک‌ها</button><div class="drawer-group-label">برنامه‌ریزی مالی</div>
+ <button class="nav-link" data-target="goalsSection"><span class="nav-icon">◎</span>اهداف پس‌انداز</button><button class="nav-link" data-target="recurringSection"><span class="nav-icon">⟳</span>تراکنش‌های دوره‌ای</button><button class="nav-link" data-target="budgetsSection"><span class="nav-icon">◫</span>بودجه‌بندی</button><div class="drawer-group-label">گزارش و ابزارها</div>
+ <button class="nav-link" data-target="analyticsSection"><span class="nav-icon">▥</span>تحلیل مالی</button><button class="nav-link" data-target="reportsSection"><span class="nav-icon">▤</span>گزارش‌های مالی</button><button class="nav-link" data-target="accountingSection"><span class="nav-icon">▧</span>حسابداری دوبل</button><button class="nav-link" data-target="categoriesSection"><span class="nav-icon">▦</span>دسته‌بندی‌ها</button>
  <button class="nav-link" data-target="remindersSection"><span class="nav-icon">◷</span>یادآوری پرداخت‌ها</button>
  <button class="nav-link" data-target="transactionsSection"><span class="nav-icon">≡</span>تاریخچه تراکنش‌ها</button>
  <button class="nav-link" data-target="backupSection"><span class="nav-icon">⇧</span>پشتیبان‌گیری</button>
