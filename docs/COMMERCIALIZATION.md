@@ -138,7 +138,7 @@ Every financial record must be scoped to a workspace. Never rely on a workspace 
 
 1. Keep production main stable; use feature branches and reviewed pull requests.
 2. Keep seller/legal readiness on a no-cost research track; do not apply for paid services or accept money until costs and eligibility are confirmed. See `SELLER_READINESS_IR.md`.
-3. Validate demand and willingness to pay without collecting payments (interviews, landing-page interest and clearly labelled non-binding plan tests).
+3. Use `docs/LAUNCH_VALIDATION_KIT.md` to validate demand with 10 interviews (5 individuals, 5 small businesses), sample data and non-binding interest only; no payment collection.
 4. Build backend identity, workspace and authorization foundation before cloud sync.
 5. Build subscription lifecycle and server-side entitlements with a mock payment adapter; keep live checkout disabled.
 6. After seller eligibility is confirmed, select a provider and implement its verified server-side checkout/webhook adapter.
