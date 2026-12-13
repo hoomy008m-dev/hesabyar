@@ -313,6 +313,17 @@ const transactionTotalsApi = new Function(
   moneyValueFn + ';' + sumTransactionAmountsFn + ';return {moneyValue,sumTransactionAmounts};'
 )();
 
+test('financial summaries: debt settlements are excluded from operating income and expense', () => {
+  const rows = [
+    { type: 'income', amount: 1000 },
+    { type: 'income', amount: 500, debtId: 7 },
+    { type: 'expense', amount: 300 },
+    { type: 'expense', amount: 200, debtId: 8 }
+  ];
+  assert.equal(transactionTotalsApi.sumTransactionAmounts(rows, 'income'), 1000);
+  assert.equal(transactionTotalsApi.sumTransactionAmounts(rows, 'expense'), 300);
+});
+
 test('financial summaries: string and malformed monetary values are normalized safely', () => {
   const rows = [
     { type: 'income', amount: '1000' },
