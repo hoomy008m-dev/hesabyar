@@ -494,7 +494,7 @@ test('account reconciliation matrix: generated transactions, transfers and loan 
         principal: String(900 + seed), startDate: '2026-12-02',
         payments: [{ number: 1, date: '2026-12-05', principal: String(100 + seed) }],
         prepayments: [{ afterNumber: 1, date: '2026-12-08', amount: String(50 + seed) }],
-        settlement: { date: '2026-12-12', principal: String(750 + seed) }
+        settlement: { date: '2026-12-12', principal: String(750 - seed) }
       },
       {
         id: seed * 10 + 2, account: 'bank', direction: 'lent',
