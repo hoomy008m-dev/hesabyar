@@ -68,7 +68,7 @@ function mount(){
  const run=()=>{try{const result=analyze(),s=result.snapshot,host=$('fiInsights');host.innerHTML=result.insights.map(x=>'<div class="fi-insight '+x.level+'"><b>'+esc(x.title)+'</b><span>'+esc(x.body)+'</span></div>').join('');$('fiForecast').innerHTML='<small>برآورد مانده ۳۰ روز آینده با فرض تکرار الگوی ۳۰ روز اخیر</small><strong>'+fmt(s.projection)+' تومان</strong><small>مانده فعلی '+fmt(s.cash)+' · میانگین درآمد روزانه '+fmt(s.dailyIncome)+' · میانگین هزینه روزانه '+fmt(s.dailyExpense)+'</small>';}catch(e){console.warn('Financial intelligence analysis failed',e);$('fiInsights').textContent='تحلیل در حال حاضر در دسترس نیست؛ اطلاعات مالی دست‌نخورده باقی مانده‌اند.'}};
  const ask=()=>{$('fiAnswer').textContent=answer($('fiQuestion').value)};
  $('fiAskButton').addEventListener('click',ask);$('fiQuestion').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});section.querySelectorAll('[data-fi-q]').forEach(b=>b.addEventListener('click',()=>{$('fiQuestion').value=b.dataset.fiQ;ask()}));
- run();window.HesabyarIntelligence={snapshot,analyze,answer,refresh:run};
+ run();window.HesabyarIntelligence={snapshot,analyze,answer,refresh:run};window.dispatchEvent(new Event('hesabyar:financial-intelligence-mounted'));
  const original=window.render;if(typeof original==='function'&&!window.__fiRenderWrapped){window.__fiRenderWrapped=true;window.render=function(){const r=original.apply(this,arguments);run();return r}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 }
