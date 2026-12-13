@@ -55,6 +55,20 @@ assert.ok(categoryMatch, 'function validCategoryName must exist');
 const categoryFn = categoryMatch[0];
 const loanApi = new Function('addMonth', 'todayIso', rateFn + ';' + installmentFn + ';' + scheduleFn + ';' + outstandingFn + ';return {loanRateMonthly,loanInstallment,loanSchedule,loanOutstanding};')(addMonth, () => '2026-12-13');
 const validCategoryName = new Function(categoryFn + ';return validCategoryName;')();
+const calendarSource = read('financial-calendar.js');
+const calendarValidator = calendarSource.match(/const valid=s=>[^;]+;/);
+assert.ok(calendarValidator, 'financial calendar ISO date validator must exist');
+const isValidCalendarDate = new Function('s', calendarValidator[0] + ';return valid(s);');
+
+test('financial calendar: rejects normalized impossible dates and accepts leap days', () => {
+  assert.equal(isValidCalendarDate('2024-02-29'), true);
+  assert.equal(isValidCalendarDate('2025-02-29'), false);
+  assert.equal(isValidCalendarDate('2026-02-31'), false);
+  assert.equal(isValidCalendarDate('2026-13-01'), false);
+  assert.equal(isValidCalendarDate('2026-04-00'), false);
+  assert.equal(isValidCalendarDate('26-04-12'), false);
+});
+
 
 function loan(overrides = {}) {
   return { id: 1, direction: 'borrowed', principal: 12000000, annualRate: 18, months: 12, startDate: '2026-01-31', interestMethod: 'reducing', payments: [], prepayments: [], ...overrides };
