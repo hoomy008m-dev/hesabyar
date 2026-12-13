@@ -1420,6 +1420,21 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
 @keyframes hy-chart-area-in{to{opacity:1}}
 @media(max-width:520px){.home-trend-chart{padding-top:5px}.home-trend-detail{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.home-trend-chart .trend-line,.home-trend-chart .trend-net-area{animation:none!important;opacity:1!important;stroke-dashoffset:0!important}}
+
+/* Hesabyar monthly dashboard insight v167 */
+.dashboard-period-insight{margin:0 0 16px;padding:16px;border:1px solid rgba(216,180,106,.17);border-radius:19px;background:radial-gradient(ellipse at 95% 0,rgba(216,180,106,.08),transparent 46%),linear-gradient(145deg,#172333,#111a26)}
+.period-insight-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.period-insight-head>div{display:grid;gap:3px}.period-insight-head strong{font-size:13px;color:#f3f5f8}.period-insight-head span{font-size:10px;color:#8fa1b7}
+.period-month{direction:ltr;white-space:nowrap;padding:6px 9px;border:1px solid rgba(216,180,106,.2);border-radius:9px;color:#e2bd72!important;background:rgba(216,180,106,.06)}
+.period-insight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.period-metric{min-width:0;padding:11px 10px;border:1px solid rgba(255,255,255,.055);border-radius:13px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.period-metric-label{font-size:10px;color:#aab8c9}
+.period-metric>strong{font-size:clamp(13px,2.4vw,18px);font-weight:800;direction:rtl;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.period-metric>strong small{font-size:9px;font-weight:500;color:#8fa1b7}
+.period-metric>span:last-child{font-size:9px;color:#91a2b7;line-height:1.6}
+.period-up{color:#48d6a0!important}.period-down{color:#ff9aa4!important}.period-neutral{color:#91a2b7!important}
+@media(max-width:520px){.dashboard-period-insight{padding:12px}.period-insight-grid{gap:6px}.period-metric{padding:9px 7px}.period-metric-label{font-size:9px}.period-metric>strong{font-size:12px}.period-month{font-size:9px}}
+@media(max-width:360px){.period-insight-grid{grid-template-columns:1fr}.period-metric{display:grid;grid-template-columns:1fr auto;align-items:center}.period-metric>span:last-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -1448,7 +1463,7 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
  <div class="brand-intro-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M17 13h-3a7 7 0 0 0-7 7v24a7 7 0 0 0 7 7h3M47 13h3a7 7 0 0 1 7 7v24a7 7 0 0 1-7 7h-3" stroke="#f1f4f8" stroke-width="4" stroke-linecap="round"/><path d="M20 48V35m12 13V27m12 21V19" stroke="#d8b46a" stroke-width="4" stroke-linecap="round"/><path d="m17 29 13-10 10 5 12-13m-7 0h7v7" stroke="#e9c982" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
  <div class="brand-intro-copy"><div class="dashboard-eyebrow">نمای کلی حساب‌یار</div><h1>وضعیت مالی تو، یک‌جا</h1><p>درآمد، هزینه و دارایی‌ها را سریع و شفاف دنبال کن.</p></div>
 </section>
-<div class="dashboard-custom-tools"><button type="button" class="smallbtn" id="dashboardCustomize" aria-expanded="false">تنظیم نمای داشبورد</button><div id="dashboardCustomizePanel" class="dashboard-custom-panel" hidden><strong>نمایش بخش‌ها</strong><label><input type="checkbox" data-dashboard-widget="income" checked> درآمد</label><label><input type="checkbox" data-dashboard-widget="expense" checked> هزینه</label><label><input type="checkbox" data-dashboard-widget="networth" checked> ارزش خالص دارایی</label><label><input type="checkbox" data-dashboard-widget="trend" checked> نمودار روند</label><label><input type="checkbox" data-dashboard-widget="recent" checked> تراکنش‌های اخیر</label></div></div><section class="cards dashboard-cards" id="dashboard" aria-label="خلاصه وضعیت مالی">
+<div class="dashboard-custom-tools"><button type="button" class="smallbtn" id="dashboardCustomize" aria-expanded="false">تنظیم نمای داشبورد</button><div id="dashboardCustomizePanel" class="dashboard-custom-panel" hidden><strong>نمایش بخش‌ها</strong><label><input type="checkbox" data-dashboard-widget="income" checked> درآمد</label><label><input type="checkbox" data-dashboard-widget="expense" checked> هزینه</label><label><input type="checkbox" data-dashboard-widget="networth" checked> ارزش خالص دارایی</label><label><input type="checkbox" data-dashboard-widget="trend" checked> نمودار روند</label><label><input type="checkbox" data-dashboard-widget="recent" checked> تراکنش‌های اخیر</label><label><input type="checkbox" data-dashboard-widget="period" checked> عملکرد ماهانه</label></div></div><section class="cards dashboard-cards" id="dashboard" aria-label="خلاصه وضعیت مالی">
  <article class="card wide balance-hero" aria-label="مانده کل حساب‌ها">
   <div class="balance-hero-top"><div class="k">مانده کل</div><span class="balance-hero-tag"><span class="balance-hero-dot"></span> موجودی حساب‌ها</span></div>
   <div class="v balance" id="balance">۰</div>
@@ -1458,6 +1473,7 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
  <article class="card summary-card expense-card"><div class="summary-card-top"><span class="k">مجموع هزینه</span><span class="summary-icon expense-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 6 6 4-4 6 8"/><path d="M14 17h6v-6"/></svg></span></div><div class="v expense" id="expense">۰</div><div class="summary-caption">هزینه‌های ثبت‌شده</div></article>
  <article class="card wide networth-card"><div class="networth-copy"><div class="k">ارزش خالص دارایی</div><div class="summary-caption">موجودی حساب‌ها + دارایی‌ها + مطالبات − بدهی‌ها</div></div><div class="networth-value"><span class="summary-icon networth-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M5 16V9m5 7V5m5 11v-4m5 4V7"/><path d="m4 7 6-4 5 3 5-4"/></svg></span><div class="v balance" id="netWorth">۰</div></div></article>
 </section>
+<section class="dashboard-period-insight panel" id="dashboardPeriodInsight" aria-label="مقایسه عملکرد مالی ماهانه" aria-live="polite"></section>
 <div id="homePanel">
  <section class="home-trend panel" aria-labelledby="homeTrendTitle">
  <div class="home-title-row"><div><h2 id="homeTrendTitle">روند مالی</h2><span class="hint">بالا و پایین شدن درآمد، هزینه و برآیند</span></div>
