@@ -115,8 +115,9 @@ test('accounting history: future-dated asset and liability values are excluded f
 
 test('accounting history: future-dated value is not posted early and sanitization is persisted', () => {
   const security = read('app-security.js');
+  const historyHelper = extractFunction(security, 'accountingEffectiveHistory');
   const helper = extractFunction(security, 'accountingCurrentValue');
-  const currentValue = new Function('todayIso', helper + ';return accountingCurrentValue;')(() => '2026-12-14');
+  const currentValue = new Function('todayIso', historyHelper + ';' + helper + ';return accountingCurrentValue;')(() => '2026-12-14');
   const history = [
     { date: '2026-12-01', value: 100 },
     { date: '2026-12-10', value: 150 },
