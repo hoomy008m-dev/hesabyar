@@ -81,8 +81,12 @@ function accountingEnsureAccount(sourceKey,name,type,rangeStart){
 function accountingCashCode(name){const base=name==='نقدی'?1001:(/بانک/.test(name)?1002:1010);return accountingEnsureAccount('cash:'+name,'نقد و بانک · '+name,'asset',base)}
 function accountingCategoryCode(type,category){const income=type==='income';return accountingEnsureAccount('category:'+(income?'income':'expense')+':'+category,(income?'درآمد · ':'هزینه · ')+category,income?'revenue':'expense',income?4200:5200)}
 function accountingSystemCode(key,name,type,base){return accountingEnsureAccount(key,name,type,base)}
+function accountingEffectiveHistory(history,asOf=todayIso()){
+ return (Array.isArray(history)?history:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.date<=asOf&&Number.isFinite(Number(x.value))).sort((a,b)=>a.date.localeCompare(b.date));
+}
 function syncAccountingSources(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
+ const asOf=todayIso();
  const generated=[];
  const add=(key,date,description,lines,reference)=>{
   const normalized=lines.filter(x=>Number(x.debit)>0||Number(x.credit)>0).map(x=>({accountCode:String(x.accountCode),debit:Math.round(Number(x.debit)||0),credit:Math.round(Number(x.credit)||0)}));
@@ -131,11 +135,12 @@ function syncAccountingSources(){
   if(!Array.isArray(a.history)||!a.history.length){a.history=[{date:a.createdAt,value:Number(a.value)||0,note:'ثبت اولیه'}];assetsChanged=true}
   a.history=a.history.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));
   if(!a.history.length){a.history=[{date:a.createdAt,value:Number(a.value)||0,note:'ثبت اولیه'}];assetsChanged=true}
-  let previous=Math.round(Number(a.history[0].value)||0);
-  if(previous>0)add('asset:'+a.id,a.history[0].date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:previous},{accountCode:equity,credit:previous}]);
-  a.history.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'افزایش ارزش دارایی · '+a.title,[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]);else if(delta<0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'کاهش ارزش دارایی · '+a.title,[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);previous=nextValue});
+  const effectiveHistory=accountingEffectiveHistory(a.history,asOf);if(!effectiveHistory.length)return;
+  let previous=Math.round(Number(effectiveHistory[0].value)||0);
+  if(previous>0)add('asset:'+a.id,effectiveHistory[0].date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:previous},{accountCode:equity,credit:previous}]);
+  effectiveHistory.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'افزایش ارزش دارایی · '+a.title,[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]);else if(delta<0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'کاهش ارزش دارایی · '+a.title,[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);previous=nextValue});
   const current=Math.round(Number(a.value)||0),delta=current-previous;
-  if(delta!==0){const date=todayIso();add('asset-current:'+a.id,date,'تعدیل ارزش دارایی · '+a.title,delta>0?[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]:[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);a.history.push({date,value:current,note:'تعدیل خودکار ارزش'});assetsChanged=true}
+  if(delta!==0){add('asset-current:'+a.id,asOf,'تعدیل ارزش دارایی · '+a.title,delta>0?[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]:[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);a.history.push({date:asOf,value:current,note:'تعدیل خودکار ارزش'});a.history.sort((x,y)=>x.date.localeCompare(y.date));assetsChanged=true}
  });
  if(assetsChanged)localStorage.setItem(ASSETKEY,JSON.stringify(assets));
  let liabilitiesChanged=false;
@@ -144,11 +149,12 @@ function syncAccountingSources(){
   if(!Array.isArray(l.history)||!l.history.length){l.history=[{date:l.createdAt,value:Number(l.value)||0,note:'ثبت اولیه'}];liabilitiesChanged=true}
   l.history=l.history.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));
   if(!l.history.length){l.history=[{date:l.createdAt,value:Number(l.value)||0,note:'ثبت اولیه'}];liabilitiesChanged=true}
-  let previous=Math.round(Number(l.history[0].value)||0);
-  if(previous>0)add('liability:'+l.id,l.history[0].date,'ثبت بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:previous},{accountCode:longLiability,credit:previous}]);
-  l.history.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('liability-adjust:'+esc(l.id)+':'+(index+1),h.date,'افزایش بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:delta},{accountCode:longLiability,credit:delta}]);else if(delta<0)add('liability-adjust:'+esc(l.id)+':'+(index+1),h.date,'کاهش بدهی بلندمدت · '+l.title,[{accountCode:longLiability,debit:-delta},{accountCode:equity,credit:-delta}]);previous=nextValue});
+  const effectiveHistory=accountingEffectiveHistory(l.history,asOf);if(!effectiveHistory.length)return;
+  let previous=Math.round(Number(effectiveHistory[0].value)||0);
+  if(previous>0)add('liability:'+l.id,effectiveHistory[0].date,'ثبت بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:previous},{accountCode:longLiability,credit:previous}]);
+  effectiveHistory.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('liability-adjust:'+esc(l.id)+':'+(index+1),h.date,'افزایش بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:delta},{accountCode:longLiability,credit:delta}]);else if(delta<0)add('liability-adjust:'+esc(l.id)+':'+(index+1),h.date,'کاهش بدهی بلندمدت · '+l.title,[{accountCode:longLiability,debit:-delta},{accountCode:equity,credit:-delta}]);previous=nextValue});
   const current=Math.round(Number(l.value)||0),delta=current-previous;
-  if(delta!==0){const date=todayIso();add('liability-current:'+l.id,date,'تعدیل مانده بدهی بلندمدت · '+l.title,delta>0?[{accountCode:equity,debit:delta},{accountCode:longLiability,credit:delta}]:[{accountCode:longLiability,debit:-delta},{accountCode:equity,credit:-delta}]);l.history.push({date,value:current,note:'تعدیل خودکار مانده'});liabilitiesChanged=true}
+  if(delta!==0){add('liability-current:'+l.id,asOf,'تعدیل مانده بدهی بلندمدت · '+l.title,delta>0?[{accountCode:equity,debit:delta},{accountCode:longLiability,credit:delta}]:[{accountCode:longLiability,debit:-delta},{accountCode:equity,credit:-delta}]);l.history.push({date:asOf,value:current,note:'تعدیل خودکار مانده'});l.history.sort((x,y)=>x.date.localeCompare(y.date));liabilitiesChanged=true}
  });
  if(liabilitiesChanged)localStorage.setItem(LIABILITYKEY,JSON.stringify(liabilities));
  if(openingDatesChanged)localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));
