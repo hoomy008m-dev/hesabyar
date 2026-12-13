@@ -62,7 +62,11 @@ test('transfer edit and delete keep account balances and persisted data consiste
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await page.locator('#menuToggle').click();
   await page.locator('#appDrawer [data-target="accountsSection"]').click();
-  await expect(page.locator('#accountList')).toContainText('200,000');
-  await expect(page.locator('#accountList')).toContainText('0');
+  const accountText = await page.locator('#accountList').innerText();
+  const normalizedAccountText = accountText
+    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٬,]/g, '');
+  expect(normalizedAccountText).toMatch(/نقدی\\s*200000تومان/);
+  expect(normalizedAccountText).toMatch(/حساب بانکی\\s*0تومان/);
   expect(pageErrors, 'transfer edit/delete must not cause runtime errors').toEqual([]);
 });
