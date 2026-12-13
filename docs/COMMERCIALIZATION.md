@@ -10,7 +10,7 @@ Hesabyar will be offered as one product with two customer workspaces:
 - **Personal**: one person's private finances, accounts, transactions, budgets, debts, loans, reports and encrypted backup.
 - **Business**: a business workspace with organization ownership, multiple members, roles, shared accounts/records, business reporting and an auditable activity history.
 
-Both customer groups can choose monthly or annual billing. Prices, currency, tax treatment and payment provider are intentionally undecided until the launch market and legal entity are confirmed.
+Both customer groups can choose monthly or annual billing. Launch market: Iran. Primary display currency: toman; payment integration amounts must be normalized to the gateway's required rial unit at the server boundary. Legal seller/entity, tax treatment and payment provider remain to be confirmed.
 
 ## Current baseline and constraints
 
@@ -24,9 +24,12 @@ Both customer groups can choose monthly or annual billing. Prices, currency, tax
 
 ### Gate 0 — Product and market decisions
 
-- [ ] Confirm first launch country/market and supported currency.
-- [ ] Confirm legal seller/entity and required tax/invoice rules.
-- [ ] Select payment provider that supports recurring monthly and annual billing in that market.
+- [x] Confirm first launch country/market: Iran.
+- [x] Set customer-facing currency convention: toman; store integer amounts with an explicit currency/unit and convert to rials only at the payment adapter boundary.
+- [ ] Confirm legal seller/entity, required tax/invoice rules and eligibility to obtain a payment gateway.
+- [ ] Evaluate Iranian payment providers for merchant onboarding, API reliability, refund/verification flow and recurring-payment capability.
+- [ ] Do not assume automatic card charging is available. If a provider does not offer a compliant recurring mandate, implement monthly/annual subscriptions with renewal reminders and a fresh user-authorized payment each cycle.
+- [ ] Confirm SMS provider and phone-number verification/recovery flow.
 - [ ] Define cancellation, refund, failed-payment grace period and data-retention policies.
 - [ ] Validate willingness to pay with individual users and small businesses before setting prices.
 
@@ -131,10 +134,12 @@ Every financial record must be scoped to a workspace. Never rely on a workspace 
 
 ## Decisions still required from product owner
 
-- First launch market/country:
-- Primary currency:
-- Legal seller / business entity:
-- Payment provider available to that seller:
-- Whether businesses need multiple staff accounts at launch:
-- Whether offline-first operation is mandatory:
-- Proposed prices (to be validated, not guessed):
+- First launch market/country: **Iran**.
+- Primary customer-facing currency: **Toman** (gateway adapters must handle rial conversion explicitly).
+- Legal seller / business entity: **Not yet confirmed**.
+- Payment provider available to that seller: **Not yet selected; verify eligibility and recurring-payment terms directly with providers**.
+- Subscription renewal: **Monthly and annual plans; automatic recurring debit is not assumed. Manual renewal is the safe fallback unless a compliant recurring mandate is confirmed**.
+- SMS provider: **Not yet selected**.
+- Whether businesses need multiple staff accounts at launch: **Not yet confirmed**.
+- Whether offline-first operation is mandatory: **Recommended, with safe sync/conflict handling**.
+- Proposed prices (to be validated, not guessed): **Not yet set**.
