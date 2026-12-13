@@ -265,7 +265,25 @@ function renderCategories(){const sel=$('category'),old=sel.value;sel.innerHTML=
 $('addCategory').onclick=async()=>{const name=await appPrompt('نام دسته‌بندی جدید:');if(!name||!name.trim())return;const clean=name.trim().slice(0,30);if(categories.includes(clean))return alert('این دسته‌بندی وجود دارد.');categories.push(clean);renderCategories()};
 $('removeCategory').onclick=async()=>{const name=await appPrompt('نام دقیق دسته‌بندی برای حذف را وارد کن:\n'+categories.join('، '));if(!name)return;if(items.some(x=>x.category===name.trim()))return alert('این دسته‌بندی در تراکنش‌های قبلی استفاده شده و برای حفظ سوابق قابل حذف نیست.');categories=categories.filter(x=>x!==name.trim());if(!categories.length)categories=[...DEFAULT_CATEGORIES];renderCategories()};
 renderCategories();renderAccounts();
-function save(){localStorage.setItem(KEY,JSON.stringify(items));if(typeof syncAccountingSources==='function')syncAccountingSources();render();renderSmartTxSuggestions();renderAccounts();renderStatement();renderBudgets();renderReport();renderDebts();renderLoans();if(typeof renderAccounting==='function')renderAccounting();if(typeof createInternalBackup==='function')createInternalBackup('ذخیره تراکنش')}
+let saveRefreshQueued=false;
+function queueSecondaryRefresh(){
+ if(saveRefreshQueued)return;
+ saveRefreshQueued=true;
+ const flush=()=>{
+  saveRefreshQueued=false;
+  const jobs=[renderAccounts,renderStatement,renderBudgets,renderReport,renderDebts,renderLoans,typeof renderAccounting==='function'?renderAccounting:null,typeof createInternalBackup==='function'?()=>createInternalBackup('ذخیره تراکنش'):null];
+  for(const job of jobs){if(typeof job!=='function')continue;try{job()}catch(error){console.warn('Hesabyar refresh task failed',error)}}
+ };
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(flush);else setTimeout(flush,0);
+}
+function save(){
+ let persisted=true;
+ try{localStorage.setItem(KEY,JSON.stringify(items))}catch(error){persisted=false;console.error('Hesabyar storage write failed',error)}
+ try{if(typeof syncAccountingSources==='function')syncAccountingSources()}catch(error){console.warn('Accounting source sync failed',error)}
+ try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
+ queueSecondaryRefresh();
+ if(!persisted)alert('ذخیره‌سازی مرورگر با مشکل روبه‌رو شد. فضای دستگاه را بررسی کن و فوراً از اطلاعات فعلی پشتیبان بگیر.');
+}
 function saveReminders(){localStorage.setItem(REMKEY,JSON.stringify(reminders));renderReminders()}
 function dateLabel(iso){return isoToJalali(iso)}
 function addMonth(iso,months=1,anchorDate=iso){const d=new Date(iso+'T12:00:00'),anchor=new Date(anchorDate+'T12:00:00'),day=anchor.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
