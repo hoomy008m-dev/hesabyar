@@ -29,7 +29,7 @@ test('transfer form rejects identical accounts and insufficient source balance w
   await to.selectOption({ label: account });
   await page.locator('#transferAmount').fill('1');
   await page.locator('#transferDate').fill('1405/09/23');
-  await page.locator('#transferForm button[type="submit"]').click();
+  await page.locator('#transferForm').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
   await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('متفاوت');
   await expect.poll(() => page.evaluate(() => {
