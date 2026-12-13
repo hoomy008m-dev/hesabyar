@@ -581,6 +581,15 @@ button:disabled{filter:saturate(.6)}
 .app-confirm-accept{background:linear-gradient(135deg,#efd49a,#d3aa5e);color:#171b22}
 @media(max-width:480px){.app-confirm-card{padding:20px}.app-confirm-actions{flex-direction:column-reverse}}
 
+
+/* Branded input dialog for editing and data entry */
+.app-input-card{gap:13px}
+.app-input-label{display:block;color:#c7d2df;font-size:12px;font-weight:700;line-height:1.9;white-space:pre-line}
+.app-input-control{display:block;width:100%;min-height:50px;padding:12px 14px;border:1px solid #53677f;border-radius:13px;background:#0d1724;color:#f3f6fa;font:inherit;font-size:16px;direction:rtl;text-align:right;outline:none}
+.app-input-control:focus{border-color:#e2bd72;box-shadow:0 0 0 3px rgba(226,189,114,.14)}
+.app-input-card .app-confirm-actions{margin-top:5px}
+@media(max-width:480px){.app-input-card .app-confirm-actions{flex-direction:column-reverse}.app-input-control{font-size:16px}}
+
 </style>
 </head>
 <body>
