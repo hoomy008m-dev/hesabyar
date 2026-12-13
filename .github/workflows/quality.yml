@@ -33,7 +33,7 @@ jobs:
       - name: Install browser test dependencies
         run: npm install
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run real-browser end-to-end tests
         run: npm run test:e2e
       - name: Upload browser diagnostics
