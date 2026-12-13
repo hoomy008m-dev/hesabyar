@@ -249,3 +249,59 @@ test('account balance: invalid legacy amount cannot poison the total with NaN', 
   ]});
   assert.equal(api.accountBalance('cash'), 250);
 });
+
+
+const statementFn = extractFunction(core, 'renderStatement');
+function renderStatementForTest(data = {}) {
+  const elements = {
+    statementAccount: { value: data.account || 'cash' },
+    statementMonth: { value: data.month || '' },
+    statementList: { innerHTML: '' }
+  };
+  const render = new Function(
+    '$','faDigits','todayIso','jalaliToIso','isoToJalali','esc','fmt',
+    'openingBalances','openingDates','loans','items','transfers',
+    statementFn + ';return renderStatement;'
+  )(
+    id => elements[id],
+    value => String(value),
+    () => '2026-12-13',
+    value => value.endsWith('/01') ? (value.startsWith('1405/09') ? '2026-12-01' : '2027-01-01') : null,
+    value => value,
+    value => String(value ?? ''),
+    value => String(value),
+    data.openingBalances || {}, data.openingDates || {}, data.loans || [],
+    data.items || [], data.transfers || []
+  );
+  render();
+  return elements.statementList.innerHTML;
+}
+
+test('account statement: string income, expense and transfer amounts stay numeric', () => {
+  const html = renderStatementForTest({
+    openingBalances: { cash: '500' }, openingDates: { cash: '2026-01-01' },
+    items: [
+      { id: 1, account: 'cash', type: 'income', amount: '1000', date: '2026-12-01' },
+      { id: 2, account: 'cash', type: 'expense', amount: '250', date: '2026-12-02' },
+      { id: 3, account: 'cash', type: 'income', amount: 'bad-data', date: '2026-12-03' }
+    ],
+    transfers: [{ id: 4, from: 'bank', to: 'cash', amount: '100', date: '2026-12-04' }]
+  });
+  assert.match(html, /مانده فعلی[\s\S]*?1350/);
+  assert.match(html, /مانده: 1350/);
+  assert.doesNotMatch(html, /NaN|1000500/);
+});
+
+test('account statement: monthly opening balance includes prior string-valued activity', () => {
+  const html = renderStatementForTest({
+    month: '1405/09',
+    openingBalances: { cash: '500' }, openingDates: { cash: '2026-01-01' },
+    items: [
+      { id: 1, account: 'cash', type: 'income', amount: '1000', date: '2026-11-25' },
+      { id: 2, account: 'cash', type: 'expense', amount: '250', date: '2026-12-02' }
+    ]
+  });
+  assert.match(html, /موجودی ابتدای ماه[\s\S]*?1500/);
+  assert.match(html, /مانده پایان دوره[\s\S]*?1250/);
+  assert.doesNotMatch(html, /NaN/);
+});
