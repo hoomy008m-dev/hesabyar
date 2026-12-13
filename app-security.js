@@ -300,17 +300,26 @@ function fsRender(){
  if(priorIssues.length)closeStatus+=' سال‌های نیازمند رسیدگی: '+priorIssues.join('، ')+'.';
  $('fsCloseStatus').textContent=closeStatus;
 }
+function fsClosingPreflight(range,asOf,existingClose,priorIssues,reconciliation,data){
+ if(!range)return 'بازه سال مالی معتبر نیست.';
+ if(range.to>asOf)return 'سال مالی هنوز به پایان نرسیده است.';
+ if(existingClose)return 'برای این سال سند بستن قبلاً ثبت شده است.';
+ if(priorIssues.length)return 'ابتدا سال‌های مالی قبل را ببند یا اصلاح کن: '+priorIssues.join('، ');
+ if(!reconciliation||reconciliation.trial.difference!==0||reconciliation.voucherIssues.length)return 'پیش از بستن سال، اسناد نامتوازن و اختلاف تراز آزمایشی را اصلاح کن.';
+ if(reconciliation.cash.length||reconciliation.openingIssues.length)return 'پیش از بستن سال، مغایرت صندوق و بانک و ایراد مانده‌های افتتاحیه را برطرف کن.';
+ if(!data||data.debit!==data.credit)return 'سند اختتامیه متوازن نیست؛ عملیات متوقف شد.';
+ if(!data.lines.length)return 'در این سال گردش درآمد یا هزینه‌ای برای بستن وجود ندارد.';
+ return '';
+}
 function fsCloseYear(){
- const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),range=fsYearRange(year);
+ const year=Number(faDigits($('fsFrom').value).split(/[\\/. -]/)[0]),range=fsYearRange(year);
  if(!range||jalaliToIso($('fsFrom').value)!==range.from||jalaliToIso($('fsTo').value)!==range.to)return alert('برای بستن سال، بازه را از ۱ فروردین تا آخر اسفند همان سال انتخاب کن.');
- if(range.to>todayIso())return alert('سال مالی هنوز به پایان نرسیده است.');
- if(fsExistingClose(year))return alert('برای این سال سند بستن قبلاً ثبت شده است.');
- const priorIssues=fsPriorYearIssues(year);if(priorIssues.length)return alert('ابتدا سال‌های مالی قبل را ببند یا اصلاح کن: '+priorIssues.join('، '));
- const data=fsClosingData(year);if(!data||data.debit!==data.credit)return alert('سند اختتامیه متوازن نیست؛ عملیات متوقف شد.');
- if(!data.lines.length)return alert('در این سال گردش درآمد یا هزینه‌ای برای بستن وجود ندارد.');
- const message='سال مالی '+year+' بسته شود؟\nجمع درآمد: '+fmt(data.revenue)+'\nجمع هزینه: '+fmt(data.expense)+'\n'+(data.profit>=0?'سود خالص: ':'زیان خالص: ')+fmt(Math.abs(data.profit))+' تومان\n\nاین عملیات یک سند اختتامیه متوازن ثبت می‌کند.';
+ const asOf=todayIso(),existing=fsExistingClose(year),priorIssues=fsPriorYearIssues(year),reconciliation=fsReconciliation(range.to),data=fsClosingData(year);
+ const issue=fsClosingPreflight(range,asOf,existing,priorIssues,reconciliation,data);
+ if(issue)return alert(issue);
+ const message='سال مالی '+year+' بسته شود؟\\nجمع درآمد: '+fmt(data.revenue)+'\\nجمع هزینه: '+fmt(data.expense)+'\\n'+(data.profit>=0?'سود خالص: ':'زیان خالص: ')+fmt(Math.abs(data.profit))+' تومان\\n\\nاین عملیات یک سند اختتامیه متوازن ثبت می‌کند.';
  if(!confirm(message))return;
- let id=Date.now();while(journalEntries.some(v=>Number(v.id)===id))id++;
+ const id=nextRecordId(journalEntries);
  journalEntries.push({id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines});
  localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries));renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
 }
