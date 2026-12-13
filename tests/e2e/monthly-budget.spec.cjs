@@ -26,13 +26,15 @@ test('monthly budget reflects current-month expenses and can be replaced and del
   await page.locator('#budgetAmount').fill('200000');
   await page.locator('#budgetForm button[type="submit"]').click();
   await expect(page.locator('#budgetList')).toContainText('مصرف');
-  await expect(page.locator('#budgetList')).toContainText('80000');
-  await expect(page.locator('#budgetList')).toContainText('200000');
+  const normalizeDigits = value => value.replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))).replace(/[٬,]/g, '');
+  const budgetText = () => page.locator('#budgetList').innerText().then(normalizeDigits);
+  await expect.poll(budgetText).toMatch(/80000/);
+  await expect.poll(budgetText).toMatch(/200000/);
 
   await page.locator('#budgetAmount').fill('300000');
   await page.locator('#budgetForm button[type="submit"]').click();
-  await expect(page.locator('#budgetList')).toContainText('300000');
-  await expect(page.locator('#budgetList')).not.toContainText('200000');
+  await expect.poll(budgetText).toMatch(/300000/);
+  await expect.poll(budgetText).not.toMatch(/200000/);
 
   await page.locator('#budgetList [data-budget]').click();
   await expect(page.locator('#budgetList')).toContainText('برای این ماه هنوز بودجه‌ای تعیین نشده');
