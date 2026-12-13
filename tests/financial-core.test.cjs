@@ -375,7 +375,7 @@ test('account reconciliation: balance and statement agree across transactions, d
   const expected = makeBalanceApi(data).accountBalance('cash');
   const html = renderStatementForTest(data);
   assert.equal(expected, 1675);
-  assert.match(html, new RegExp('مانده فعلی[\s\S]*?' + expected));
+  assert.match(html, new RegExp('مانده فعلی[\\s\\S]*?' + expected));
   assert.doesNotMatch(html, /NaN|Infinity/);
 });
 
