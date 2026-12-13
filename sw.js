@@ -1,11 +1,20 @@
 const CACHE_PREFIX='hesabyar-pwa-';
-const C='hesabyar-pwa-v102';
+const C='hesabyar-pwa-v103';
 const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png','./crypto-backup.js','./vault-bootstrap.js','./app-core.js','./app-security.js'];
 const SCOPE=new URL(self.registration.scope);
 const APP_INDEX=new URL('./index.html',SCOPE).href;
 const ASSETS=new Set(A.map(path=>new URL(path,SCOPE).href));
 self.addEventListener('install',event=>{
- event.waitUntil(caches.open(C).then(cache=>cache.addAll(A)).then(()=>self.skipWaiting()));
+ event.waitUntil((async()=>{
+  const cache=await caches.open(C);
+  await Promise.all(A.map(async path=>{
+   const url=new URL(path,SCOPE).href;
+   const response=await fetch(url,{cache:'reload'});
+   if(!response.ok)throw new Error('Precache failed: '+path+' ('+response.status+')');
+   await cache.put(url,response);
+  }));
+  await self.skipWaiting();
+ })());
 });
 self.addEventListener('message',event=>{
  if(event.data&&event.data.type==='SKIP_WAITING')self.skipWaiting();
@@ -21,7 +30,7 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==SCOPE.origin||!url.pathname.startsWith(SCOPE.pathname))return;
  if(request.mode==='navigate'){
-  event.respondWith(fetch(request).then(response=>{
+  event.respondWith(fetch(request,{cache:'no-store'}).then(response=>{
    if(response.ok){
     const copy=response.clone();
     caches.open(C).then(cache=>cache.put(APP_INDEX,copy)).catch(()=>{});
@@ -31,7 +40,7 @@ self.addEventListener('fetch',event=>{
   return;
  }
  if(!ASSETS.has(url.href))return;
- event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{
+ event.respondWith(caches.match(request).then(cached=>cached||fetch(request,{cache:'no-store'}).then(response=>{
   if(response.ok&&response.type==='basic'){
    const copy=response.clone();
    caches.open(C).then(cache=>cache.put(request,copy)).catch(()=>{});
