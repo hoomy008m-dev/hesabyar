@@ -154,6 +154,6 @@ test('failed storage write rolls back the entire encrypted restore to the exact 
 
   const after = await readState(page);
   expect(after).toEqual(before);
-  await expect(page.locator('#quickAdd')).toBeVisible();
+  await expect(page.locator('#hesabyarConfirmDialog')).toBeHidden();
   expect(errors).toEqual([]);
 });
