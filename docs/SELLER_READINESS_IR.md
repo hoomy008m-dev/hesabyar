@@ -67,6 +67,8 @@ The owner confirms having an individual tax file / tax account. This is self-rep
 
 The owner confirms having a verifiable address and postal code available for seller onboarding. This is self-reported; the payment provider must still accept the address evidence and confirm whether it must match a specific registered activity location.
 
+The owner confirms that no dedicated domain has been registered for Hesabyar yet. Domain selection and registration are therefore an outstanding launch task; do not assume a domain or eNAMAD approval exists.
+
 ## 6. Owner-provided readiness update
 
 The owner reports having both an Iranian mobile number and an Iranian bank account. This is self-reported and still needs provider-side verification that the mobile number and settlement account are registered to the same individual seller and meet current KYC requirements.
