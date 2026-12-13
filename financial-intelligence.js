@@ -80,6 +80,7 @@ function mount(){
  $('fiAskButton').addEventListener('click',ask);$('fiQuestion').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});section.querySelectorAll('[data-fi-q]').forEach(b=>b.addEventListener('click',()=>{$('fiQuestion').value=b.dataset.fiQ;ask()}));
  run();window.HesabyarIntelligence={snapshot,analyze,answer,refresh:run};window.dispatchEvent(new Event('hesabyar:financial-intelligence-mounted'));
  window.addEventListener('hesabyar:app-rendered',run);
+ window.addEventListener('hesabyar:goals-updated',run);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
