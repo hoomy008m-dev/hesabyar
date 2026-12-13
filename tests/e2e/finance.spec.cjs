@@ -211,3 +211,32 @@ test('encrypted backup rejects malformed cryptographic parameters before asking 
   expect(await page.evaluate(() => window.__promptCalls)).toBe(4);
   expect(pageErrors, 'malformed backup must not cause runtime errors').toEqual([]);
 });
+
+
+test('savings goals refresh the financial intelligence dashboard', async ({ page }) => {
+  await page.addInitScript(() => {
+    const startupPrompts = [
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Backup-2026!',
+      'Hesabyar-E2E-Backup-2026!'
+    ];
+    window.prompt = () => startupPrompts.shift() || 'Hesabyar-E2E-Backup-2026!';
+    window.confirm = () => true;
+    window.alert = () => {};
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await page.locator('#menuToggle').click();
+  await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'false');
+  await page.locator('#appDrawer [data-target="goalsSection"]').click();
+  await page.locator('#goalTitle').fill('E2E هدف سفر');
+  await page.locator('#goalTarget').fill('1000000');
+  await page.locator('#goalSaved').fill('250000');
+  await page.locator('#goalForm button[type="submit"]').click();
+  await expect(page.locator('#goalList')).toContainText('E2E هدف سفر');
+  await expect(page.locator('#fiGoals')).toContainText('E2E هدف سفر');
+  await expect(page.locator('#fiGoals')).toContainText('۲۵٪');
+  expect(await page.evaluate(() => window.HesabyarIntelligence.snapshot().goalSummary.remaining)).toBe(750000);
+});
