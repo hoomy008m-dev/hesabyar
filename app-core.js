@@ -326,6 +326,7 @@ function renderHomeTrend(){
 }
 document.querySelectorAll('[data-home-trend-range]').forEach(b=>b.addEventListener('click',()=>{homeTrendRange=b.dataset.homeTrendRange;homeTrendSelected=-1;renderHomeTrend()}));
 function render(){
+ applyDashboardPreferences();
  let inc=0,exp=0;
  for(const x of items){if(x.type==='income')inc+=x.amount;else if(x.type==='expense')exp+=x.amount}
  $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(accounts.reduce((sum,a)=>sum+accountBalance(a),0));
