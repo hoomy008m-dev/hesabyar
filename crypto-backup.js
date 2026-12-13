@@ -44,8 +44,31 @@
  }
  async function triggerExistingRestore(data){
   if(data&&data.storage&&typeof data.storage==='object'){
-   if(!confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'))return;
-   try{if(typeof createInternalBackup==='function')createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده');const preRestore=localStorage.getItem('hesabyar_internal_backups_v1');for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}for(const [k,v] of Object.entries(data.storage)){if(k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'&&typeof v==='string')localStorage.setItem(k,v)}if(preRestore!==null)localStorage.setItem('hesabyar_internal_backups_v1',preRestore);await window.HesabyarVault?.flush?.();alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload()}catch(e){alert('بازیابی کامل نشد: '+(e.message||''))}return;
+   const entries=Object.entries(data.storage);
+   if(!entries.length||entries.some(([k,v])=>typeof k!=='string'||!k.startsWith('hesabyar_')||k==='hesabyar_security_pin_v1'||typeof v!=='string'))throw Error('ساختار یکی از بخش‌های فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   const accepted=typeof appConfirm==='function'?await appConfirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
+   if(!accepted)return;
+   const before={};
+   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'){const v=localStorage.getItem(k);if(v!==null)before[k]=v}}
+   try{
+    if(typeof createInternalBackup==='function')createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده');
+    const preRestore=localStorage.getItem('hesabyar_internal_backups_v1');
+    for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
+    for(const [k,v] of entries)localStorage.setItem(k,v);
+    if(preRestore!==null)localStorage.setItem('hesabyar_internal_backups_v1',preRestore);
+    await window.HesabyarVault?.flush?.();
+    alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload();
+   }catch(e){
+    try{
+     for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
+     for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);
+     await window.HesabyarVault?.flush?.();
+     alert('بازیابی ناموفق بود؛ اطلاعات قبلی با موفقیت بازگردانده شد و تغییری باقی نماند. '+(e.message||''));
+    }catch(rollbackError){
+     alert('بازیابی و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. برنامه را نبند و فایل پشتیبان اصلی را نگه دار. خطای بازیابی: '+(e.message||'')+' · خطای بازگردانی: '+(rollbackError.message||''));
+    }
+   }
+   return;
   }
 
   const plain={app:'hesabyar',version:13,createdAt:data.createdAt};
