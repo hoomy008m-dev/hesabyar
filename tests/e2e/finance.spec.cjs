@@ -146,7 +146,7 @@ test('partial loan payment and debt over-settlement are guarded', async ({ page 
   await page.locator('#debtList [data-debt-pay]').click();
   await page.locator('#hesabyarInputDialog .app-input-control').fill('60000');
   await page.locator('#hesabyarInputDialog .app-input-accept').click();
-  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('حداکثر');
+  await expect(page.locator('#appToastRegion')).toContainText('حداکثر');
   await expect(page.locator('#debtList')).toContainText('تسویه‌شده: ۰');
   await expect(page.locator('#debtList')).toContainText('مانده: ۵۰٬۰۰۰');
 
@@ -204,7 +204,7 @@ test('encrypted backup rejects malformed cryptographic parameters before asking 
     mimeType: 'application/vnd.hesabyar.encrypted+json',
     buffer: Buffer.from(JSON.stringify(malformed))
   });
-  await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('طول داده');
+  await expect(page.locator('#appToastRegion')).toContainText('طول داده');
   // Malformed input must be rejected without requesting an additional password.
   expect(await page.evaluate(() => window.__promptCalls)).toBe(4);
   expect(pageErrors, 'malformed backup must not cause runtime errors').toEqual([]);
