@@ -446,7 +446,6 @@ function renderDashboardPeriodInsight(){
 function render(){
  applyDashboardPreferences();
  renderDashboardPeriodInsight();
- let inc=0,exp=0;
  const inc=sumTransactionAmounts(items,'income'),exp=sumTransactionAmounts(items,'expense');
  $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(accounts.reduce((sum,a)=>sum+accountBalance(a),0));
  renderAssets();
