@@ -21,7 +21,23 @@ let liabilities=[];try{liabilities=JSON.parse(localStorage.getItem(LIABILITYKEY)
 let checks=[];try{checks=JSON.parse(localStorage.getItem(CHECKKEY)||'[]');if(!Array.isArray(checks))checks=[]}catch(e){checks=[]}
 let goals=[];try{goals=JSON.parse(localStorage.getItem(GOALKEY)||'[]');if(!Array.isArray(goals))goals=[]}catch(e){goals=[]}
 let recurring=[];try{recurring=JSON.parse(localStorage.getItem(RECURKEY)||'[]');if(!Array.isArray(recurring))recurring=[]}catch(e){recurring=[]}
+
 const $=id=>document.getElementById(id);
+/* Replace blocking browser alerts with accessible, dismissible in-app notices. */
+(function(){
+ let region=null;
+ const ensureRegion=()=>{if(region&&region.isConnected)return region;region=document.getElementById('appToastRegion');if(!region){region=document.createElement('div');region.id='appToastRegion';region.setAttribute('role','region');region.setAttribute('aria-label','پیام‌های حساب‌یار');region.setAttribute('aria-live','assertive');document.body.appendChild(region)}return region};
+ window.alert=function(message){
+  const host=ensureRegion(),toast=document.createElement('div'),mark=document.createElement('span'),body=document.createElement('div'),close=document.createElement('button');
+  toast.className='app-toast';mark.className='app-toast-mark';mark.setAttribute('aria-hidden','true');
+  body.className='app-toast-message';body.textContent=String(message??'');
+  close.className='app-toast-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','بستن پیام');
+  const remove=()=>{if(toast.isConnected)toast.remove()};
+  close.addEventListener('click',remove);toast.append(mark,body,close);host.appendChild(toast);
+  while(host.children.length>4)host.firstElementChild.remove();
+  window.setTimeout(remove,5200);
+ };
+})();
 
 /* Persian numeric entry: live grouping for every monetary/quantity field. */
 const HesabyarNativeNumber=window.Number;
