@@ -97,6 +97,17 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await page.locator('#loanStart').fill(await page.locator('#date').inputValue());
   await page.locator('#loanAccount').selectOption('نقدی');
   await page.locator('#loanForm button[type="submit"]').click();
+  console.log('loan-submit-debug', await page.evaluate(() => ({
+    title: document.querySelector('#loanTitle').value,
+    principal: document.querySelector('#loanPrincipal').value,
+    rate: document.querySelector('#loanRate').value,
+    months: document.querySelector('#loanMonths').value,
+    start: document.querySelector('#loanStart').value,
+    account: document.querySelector('#loanAccount').value,
+    accountOptions: [...document.querySelector('#loanAccount').options].map(x => x.value),
+    toast: document.querySelector('#appToastRegion')?.innerText || '',
+    list: document.querySelector('#loanList')?.innerText || ''
+  })));
   await expect(page.locator('#loanList')).toContainText('E2E وام آزمایشی');
 
   // Explicitly flush encrypted storage before the browser context is closed.
