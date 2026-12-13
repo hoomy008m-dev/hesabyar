@@ -122,6 +122,17 @@ $('addAccount').onclick=async()=>{
  accounts.push(v);openingBalances[v]=opening;openingDates[v]=todayIso();localStorage.setItem(OPENKEY,JSON.stringify(openingBalances));localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));renderAccounts();
 };
 function currentMonth(){return todayJalali().slice(0,7)}
+const transactionMonthCache=new WeakMap();
+function transactionMonthKey(transaction){
+ if(!transaction||typeof transaction!=='object')return '';
+ const date=transaction.date;
+ const cached=transactionMonthCache.get(transaction);
+ if(cached&&cached.date===date)return cached.key;
+ const key=typeof date==='string'&&date.length>=10?isoToJalali(date).slice(0,7):'';
+ transactionMonthCache.set(transaction,{date,key});
+ return key;
+}
+
 function monthIsoPrefix(jm){const iso=jalaliToIso(jm+'/01');return iso?iso.slice(0,7):''}
 
 
@@ -135,7 +146,7 @@ $('recurringForm').addEventListener('submit',e=>{e.preventDefault();const title=
 
 function renderBudgets(){
  const month=$('reportMonth').value||currentMonth(),jalaliMonth=month.replace('-','/');
- const monthItems=items.filter(x=>isoToJalali(x.date).slice(0,7)===jalaliMonth&&x.type==='expense');
+ const monthItems=items.filter(x=>transactionMonthKey(x)===jalaliMonth&&x.type==='expense');
  const rows=budgets.filter(b=>b.month===month);
  $('budgetList').innerHTML=rows.length?rows.map(b=>{
   const used=monthItems.filter(x=>x.category===b.category).reduce((s,x)=>s+x.amount,0);
@@ -158,7 +169,7 @@ function jalaliMonthShift(year,month,offset){const n=year*12+month-1+offset;retu
 function renderAnalytics(){
  const todayKey=todayJalali().slice(0,7),todayParts=todayKey.split('/').map(Number),jy=todayParts[0],jm=todayParts[1],months=[],monthTotals=new Map(),cats={};
  for(let i=-5;i<=0;i++){const p=jalaliMonthShift(jy,jm,i),key=p.year+'/'+String(p.month).padStart(2,'0');monthTotals.set(key,{income:0,expense:0});months.push({key,label:String(p.month).padStart(2,'0'),income:0,expense:0,net:0})}
- for(const x of items){const key=isoToJalali(x.date).slice(0,7),bucket=monthTotals.get(key);if(bucket){if(x.type==='income')bucket.income+=Number(x.amount||0);else if(x.type==='expense')bucket.expense+=Number(x.amount||0)}if(key===todayKey&&x.type==='expense')cats[x.category]=(cats[x.category]||0)+Number(x.amount||0)}
+ for(const x of items){const key=transactionMonthKey(x),bucket=monthTotals.get(key);if(bucket){if(x.type==='income')bucket.income+=Number(x.amount||0);else if(x.type==='expense')bucket.expense+=Number(x.amount||0)}if(key===todayKey&&x.type==='expense')cats[x.category]=(cats[x.category]||0)+Number(x.amount||0)}
  months.forEach(m=>{const t=monthTotals.get(m.key);m.income=t.income;m.expense=t.expense;m.net=m.income-m.expense})
  const cur=months[5],prev=months[4],avg=months.slice(0,5).reduce((n,x)=>n+x.net,0)/5,cash=accounts.reduce((n,x)=>n+accountBalance(x),0),forecast=cash+avg*6,pct=(v,t)=>t>0?Math.round(v/t*100):0,margin=cur.income?cur.net/cur.income*100:0,costRate=cur.income?cur.expense/cur.income*100:0;
  $('analyticsSummary').innerHTML='<div class="metric"><small>برآیند ماه جاری</small><strong class="'+(cur.net>=0?'income':'expense')+'">'+(cur.net>=0?'+':'−')+fmt(Math.abs(cur.net))+'</strong><small>درآمد منهای هزینه</small></div><div class="metric"><small>حاشیه خالص</small><strong class="'+(margin>=0?'income':'expense')+'">'+fmt(margin)+'٪</strong><small>برآیند ÷ درآمد</small></div><div class="metric"><small>نسبت هزینه به درآمد</small><strong>'+fmt(costRate)+'٪</strong></div><div class="metric"><small>تغییر برآیند با ماه قبل</small><strong class="'+(cur.net-prev.net>=0?'income':'expense')+'">'+(cur.net>=prev.net?'+':'−')+fmt(Math.abs(cur.net-prev.net))+'</strong></div><div class="metric"><small>میانگین برآیند ۵ ماه قبل</small><strong class="'+(avg>=0?'income':'expense')+'">'+fmt(avg)+'</strong></div><div class="metric"><small>مانده برآوردی ۶ ماه بعد</small><strong class="'+(forecast>=0?'income':'expense')+'">'+fmt(forecast)+'</strong></div>';
@@ -182,7 +193,7 @@ $('exportTransfersReport').onclick=()=>{const f=$('reportFrom').value.trim(),t=$
 $('annualReportYear').addEventListener('change',renderAnnualReport);
 function renderAnnualReport(){
  const year=$('annualReportYear').value,el=$('annualReportContent');if(!year){el.innerHTML='<div class="empty">برای مشاهده گزارش سالانه، سال را انتخاب کن.</div>';return}
- const rows=items.filter(x=>(x.debtId===undefined||x.debtId===null)&&isoToJalali(x.date).slice(0,4)===year),income=rows.filter(x=>x.type==='income').reduce((n,x)=>n+Number(x.amount||0),0),expense=rows.filter(x=>x.type==='expense').reduce((n,x)=>n+Number(x.amount||0),0),net=income-expense,total=income+expense,pct=(v,t)=>t>0?Math.round(v/t*100):0,months=Array.from({length:12},(_,i)=>{const key=year+'/'+String(i+1).padStart(2,'0'),r=rows.filter(x=>isoToJalali(x.date).slice(0,7)===key),inc=r.filter(x=>x.type==='income').reduce((n,x)=>n+Number(x.amount||0),0),exp=r.filter(x=>x.type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);return {key,inc,exp,net:inc-exp,count:r.length}}),cats={};rows.forEach(x=>{const k=x.category||'بدون دسته‌بندی';cats[k]=(cats[k]||0)+(x.type==='income'?Number(x.amount||0):-Number(x.amount||0))});const max=Math.max(1,...months.flatMap(m=>[m.inc,m.exp]));
+ const rows=items.filter(x=>(x.debtId===undefined||x.debtId===null)&&isoToJalali(x.date).slice(0,4)===year),income=rows.filter(x=>x.type==='income').reduce((n,x)=>n+Number(x.amount||0),0),expense=rows.filter(x=>x.type==='expense').reduce((n,x)=>n+Number(x.amount||0),0),net=income-expense,total=income+expense,pct=(v,t)=>t>0?Math.round(v/t*100):0,months=Array.from({length:12},(_,i)=>{const key=year+'/'+String(i+1).padStart(2,'0'),r=rows.filter(x=>transactionMonthKey(x)===key),inc=r.filter(x=>x.type==='income').reduce((n,x)=>n+Number(x.amount||0),0),exp=r.filter(x=>x.type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);return {key,inc,exp,net:inc-exp,count:r.length}}),cats={};rows.forEach(x=>{const k=x.category||'بدون دسته‌بندی';cats[k]=(cats[k]||0)+(x.type==='income'?Number(x.amount||0):-Number(x.amount||0))});const max=Math.max(1,...months.flatMap(m=>[m.inc,m.exp]));
  el.innerHTML='<div class="metric-grid"><div class="metric"><small>درآمد سال · '+pct(income,total)+'٪</small><strong class="income">'+fmt(income)+'</strong></div><div class="metric"><small>هزینه سال · '+pct(expense,total)+'٪</small><strong class="expense">'+fmt(expense)+'</strong></div><div class="metric"><small>برآیند سال</small><strong class="'+(net>=0?'income':'expense')+'">'+(net>=0?'+':'−')+fmt(Math.abs(net))+'</strong><small>حاشیه خالص '+fmt(income?net/income*100:0)+'٪</small></div><div class="metric"><small>تعداد تراکنش</small><strong>'+fmt(rows.length)+'</strong></div></div><h4>نمودار عملکرد ماهانه</h4><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end">'+months.map(m=>'<div style="text-align:center;min-width:0"><div style="height:100px;display:flex;align-items:end;justify-content:center;gap:3px;border-bottom:1px solid #334258"><span title="درآمد '+fmt(m.inc)+'" style="width:44%;height:'+Math.max(m.inc?2:0,m.inc/max*100)+'%;background:#48d6a0"></span><span title="هزینه '+fmt(m.exp)+'" style="width:44%;height:'+Math.max(m.exp?2:0,m.exp/max*100)+'%;background:#ff7180"></span></div><div class="tx-meta">'+m.key.split('/')[1]+'</div><small style="color:'+(m.net>=0?'#48d6a0':'#ff7180')+'">'+(m.net>=0?'+':'−')+fmt(Math.abs(m.net))+'</small></div>').join('')+'</div><h4>ترکیب درآمد و هزینه سال</h4><div style="height:14px;display:flex;overflow:hidden;border-radius:20px;background:#263244"><span style="width:'+pct(income,total)+'%;background:#48d6a0"></span><span style="width:'+pct(expense,total)+'%;background:#ff7180"></span></div><div class="tx-meta">درآمد '+pct(income,total)+'٪ · هزینه '+pct(expense,total)+'٪</div><h4>عملکرد ماهانه و برآیند</h4>'+months.map(m=>'<div class="tx"><div style="width:100%"><div>'+m.key.split('/')[1]+'</div><div class="tx-meta">درآمد '+fmt(m.inc)+' · هزینه '+fmt(m.exp)+' · '+fmt(m.count)+' تراکنش · سهم '+pct(m.inc+m.exp,total)+'٪</div><div class="progress"><span style="width:'+pct(m.inc+m.exp,total)+'%"></span></div></div><b class="'+(m.net>=0?'income':'expense')+'">'+(m.net>=0?'+':'−')+fmt(Math.abs(m.net))+'</b></div>').join('')+'<h4>برآیند بر اساس دسته‌بندی</h4>'+Object.entries(cats).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).map(([k,v])=>'<div class="tx"><span>'+esc(k)+'</span><b class="'+(v>=0?'income':'expense')+'">'+(v>=0?'+':'−')+fmt(Math.abs(v))+'</b></div>').join('');
 }
 
@@ -329,7 +340,7 @@ function renderHomeTrend(){
  if(homeTrendRange==='6m'){
   const parts=todayJalali().split('/').map(Number),totals=new Map(),labels=[];
   for(let i=-5;i<=0;i++){const p=jalaliMonthShift(parts[0],parts[1],i),key=p.year+'/'+String(p.month).padStart(2,'0');totals.set(key,{income:0,expense:0});labels.push({key,label:String(p.month).padStart(2,'0')+'/'+String(p.year).slice(-2)})}
-  items.forEach(x=>{if(!x.date||!Number.isFinite(Number(x.amount)))return;const key=isoToJalali(x.date).slice(0,7),t=totals.get(key);if(t){if(x.type==='income')t.income+=Number(x.amount);else if(x.type==='expense')t.expense+=Number(x.amount)}});
+  items.forEach(x=>{if(!x.date||!Number.isFinite(Number(x.amount)))return;const key=transactionMonthKey(x),t=totals.get(key);if(t){if(x.type==='income')t.income+=Number(x.amount);else if(x.type==='expense')t.expense+=Number(x.amount)}});
   points=labels.map(x=>{const t=totals.get(x.key);return {...t,net:t.income-t.expense,label:x.label,full:x.key}});
  }else{
   const days=Number(homeTrendRange),start=new Date(now);start.setHours(12,0,0,0);start.setDate(start.getDate()-(days-1));
