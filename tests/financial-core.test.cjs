@@ -10,7 +10,7 @@ const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 const core = read('app-core.js');
 
 function extractFunction(source, name) {
-  const marker = new RegExp('function\\s+' + name + '\\s*\\(');
+  const marker = new RegExp('function\s+' + name + '\s*\(');
   const match = marker.exec(source);
   assert.ok(match, 'function ' + name + ' must exist');
   const start = match.index;
@@ -18,11 +18,11 @@ function extractFunction(source, name) {
   let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
   for (let i = open; i < source.length; i++) {
     const ch = source[i], next = source[i + 1];
-    if (lineComment) { if (ch === '\\n') lineComment = false; continue; }
+    if (lineComment) { if (ch === '\n') lineComment = false; continue; }
     if (blockComment) { if (ch === '*' && next === '/') { blockComment = false; i++; } continue; }
     if (quote) {
       if (escaped) { escaped = false; continue; }
-      if (ch === '\\\\') { escaped = true; continue; }
+      if (ch === '\\') { escaped = true; continue; }
       if (ch === quote) quote = null;
       continue;
     }
@@ -144,21 +144,21 @@ test('application JavaScript files parse without syntax errors', () => {
 
 test('HTML has unique IDs, balanced CSS and reduced-motion support', () => {
   const html = read('index.html');
-  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'duplicate HTML IDs found');
-  const styles = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style>/gi)].map(match => match[1]);
+  const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(match => match[1]);
   assert.ok(styles.length > 0, 'inline CSS must exist');
   for (const css of styles) {
     let depth = 0;
     for (const char of css) { if (char === '{') depth++; if (char === '}') depth--; assert.ok(depth >= 0, 'CSS closes before opening'); }
     assert.equal(depth, 0, 'unbalanced CSS braces');
   }
-  assert.match(html, /prefers-reduced-motion\\s*:\\s*reduce/i);
+  assert.match(html, /prefers-reduced-motion\s*:\s*reduce/i);
 });
 
 test('service worker cache version is explicit and includes every app runtime module', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const C=['"]hesabyar-pwa-v\\d+['"]/);
+  assert.match(sw, /const C=['"]hesabyar-pwa-v\d+['"]/);
   for (const file of ['app-core.js', 'app-security.js', 'crypto-backup.js', 'vault-bootstrap.js', 'enhancements.js', 'financial-intelligence.js', 'financial-calendar.js']) {
     assert.ok(sw.includes('./' + file), 'service worker precache missing ' + file);
   }
