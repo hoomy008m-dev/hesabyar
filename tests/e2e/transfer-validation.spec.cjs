@@ -2,7 +2,6 @@ const { test, expect } = require('@playwright/test');
 
 test('transfer form rejects identical accounts and insufficient source balance without saving', async ({ page }) => {
   const pageErrors = [];
-  let lastDialogMessage = '';
   await page.addInitScript(() => {
     const startupPrompts = [
       'Hesabyar-E2E-Vault-2026!',
@@ -14,7 +13,6 @@ test('transfer form rejects identical accounts and insufficient source balance w
     window.confirm = () => true;
   });
   page.on('pageerror', error => pageErrors.push(error.message));
-  page.on('dialog', async dialog => { lastDialogMessage = dialog.message(); await dialog.accept(); });
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
@@ -32,7 +30,7 @@ test('transfer form rejects identical accounts and insufficient source balance w
   await page.locator('#transferDate').fill('1405/09/23');
   await page.locator('#transferForm').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
-  await expect.poll(() => lastDialogMessage).toContain('متفاوت');
+  await expect(page.locator('#appToastRegion .app-toast-message').last()).toContainText('متفاوت');
   await expect.poll(() => page.evaluate(() => {
     return JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]').length;
   })).toBe(0);
@@ -41,7 +39,7 @@ test('transfer form rejects identical accounts and insufficient source balance w
   await to.selectOption({ label: otherAccount });
   await page.locator('#transferForm').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 
-  await expect.poll(() => lastDialogMessage).toContain('موجودی');
+  await expect(page.locator('#appToastRegion .app-toast-message').last()).toContainText('موجودی');
   await expect.poll(() => page.evaluate(() => {
     return JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]').length;
   })).toBe(0);
