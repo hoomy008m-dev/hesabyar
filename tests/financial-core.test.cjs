@@ -85,14 +85,14 @@ test('financial core: loan payment and prepayment identities are collision-safe 
     { now: () => 1700000000000 }
   );
   assert.equal(allocate(), 1700000000005);
-  assert.match(core, /l\\.payments\\.push\\(\\{id:nextFinancialRecordId\\(\\),number:row\\.number/);
-  assert.match(core, /l\\.prepayments\\.push\\(\\{id:nextFinancialRecordId\\(\\),date:todayIso\\(\\)/);
-  assert.match(core, /items\\.push\\(\\{id:nextFinancialRecordId\\(\\),type:'expense'/);
-  assert.match(core, /items\\.push\\(\\{id:nextFinancialRecordId\\(\\),type:'income'/);
+  assert.ok(core.includes('l.payments.push({id:nextFinancialRecordId(),number:row.number'));
+  assert.ok(core.includes('l.prepayments.push({id:nextFinancialRecordId(),date:todayIso()'));
+  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'expense'"));
+  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'income'"));
   const accounting = read('app-security.js');
-  assert.match(accounting, /loan-payment:'\\+esc\\(l\\.id\\)\\+':'\\+esc\\(p\\.id==null\\?index:p\\.id\\)/);
+  assert.ok(accounting.includes("loan-payment:'+esc(l.id)+':'+esc(p.id==null?index:p.id)"));
 });
- 
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
