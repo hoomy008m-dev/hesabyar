@@ -233,7 +233,7 @@ test('savings goals refresh the financial intelligence dashboard', async ({ page
   await page.locator('#appDrawer [data-target="goalsSection"]').click();
   await page.locator('#goalTitle').fill('E2E هدف سفر');
   await page.locator('#goalTarget').fill('10000000');
-  await page.locator('#goalSaved').fill('2500000');
+  await page.locator('#goalSaved').fill('250000');
   const goalFormState = await page.locator('#goalForm').evaluate(form => ({
     valid: form.checkValidity(),
     fields: [...form.querySelectorAll('input')].map(input => ({id: input.id, value: input.value, valid: input.checkValidity(), message: input.validationMessage}))
