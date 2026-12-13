@@ -1456,6 +1456,37 @@ button,.card,.panel{-webkit-tap-highlight-color:transparent}
 @media(max-width:430px){.dashboard-intro.brand-intro{grid-template-columns:48px minmax(0,1fr);gap:11px;padding:14px 13px;border-radius:16px}.brand-intro-mark{width:48px;height:48px;border-radius:13px}.brand-intro-mark svg{width:41px;height:41px}.brand-intro .currency-chip{grid-column:2;justify-self:start;margin-top:-3px}.brand-intro h1{font-size:17px}.brand-intro p{font-size:10.5px}}
 @media(prefers-reduced-motion:no-preference){.brand-intro-mark{transition:border-color .2s ease,transform .2s ease}.brand-intro:hover .brand-intro-mark{border-color:rgba(216,180,106,.7);transform:translateY(-1px)}}
 
+
+/* UX/performance hardening: consistent touch targets, responsive fields and calm motion */
+:root{--tap-highlight:transparent}
+html,body{max-width:100%;overflow-x:hidden}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+input,select,textarea{font-size:16px;min-width:0}
+input[type=checkbox],input[type=radio]{accent-color:var(--gold)}
+.tx>div:first-child,.tx-right{min-width:0}
+.tx-title,.tx-meta{overflow-wrap:anywhere}
+.tx>div:first-child>div:last-child{display:flex;flex-wrap:wrap;gap:4px}
+.smallbtn{min-height:34px;padding:7px 9px;border-radius:9px}
+.panel,.card{contain:layout style}
+.section{content-visibility:auto;contain-intrinsic-size:auto 360px}
+.drawer{overscroll-behavior:contain}
+.drawer-backdrop{touch-action:pan-y}
+button:disabled{opacity:.48;cursor:not-allowed;transform:none}
+@media(max-width:600px){
+ .wrap{width:100%;min-width:0}
+ .cards,.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .card,.panel{min-width:0}
+ .tx{align-items:flex-start}
+ .tx-right{max-width:45%;white-space:normal;overflow-wrap:anywhere}
+ .amount{white-space:normal;overflow-wrap:anywhere}
+ .actions button{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
 </style>
 
 </body></html>
