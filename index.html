@@ -1049,13 +1049,13 @@ body{
  <div class="panel">
  <form id="txForm">
   <div class="field"><label for="type">نوع تراکنش</label><select id="type"><option value="expense">هزینه</option><option value="income">درآمد</option></select></div>
-  <div class="field full"><div id="smartTxSuggestions" aria-live="polite"></div></div>
   <div class="field full"><label>مبلغ‌های سریع</label><div class="amount-shortcuts"><button type="button" data-amount-shortcut="100000">۱۰۰ هزار</button><button type="button" data-amount-shortcut="250000">۲۵۰ هزار</button><button type="button" data-amount-shortcut="500000">۵۰۰ هزار</button><button type="button" data-amount-shortcut="1000000">۱ میلیون</button></div></div><div class="field"><label for="amount">مبلغ (تومان)</label><input id="amount" type="text" data-number-format autocomplete="off" min="1" inputmode="numeric" placeholder="مثلاً ۲۵۰۰۰۰" required></div>
   <div class="field full"><label style="display:flex;align-items:center;gap:9px"><input id="splitToggle" type="checkbox" style="width:auto"> ثبت به‌صورت چندبخشی</label></div>
   <div class="field full" id="splitPanel" hidden><div class="hint">مبلغ کل را بین دسته‌بندی‌ها تقسیم کن. جمع بخش‌ها باید دقیقاً برابر مبلغ کل باشد.</div><div id="splitRows"></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="smallbtn" type="button" id="addSplitRow">＋ افزودن بخش</button><strong id="splitSum">جمع بخش‌ها: ۰ تومان</strong></div></div>
   <div class="field"><label for="category">دسته‌بندی</label><select id="category"></select></div><div class="field"><label for="account">حساب / محل پرداخت</label><select id="account"></select></div>
   <div class="field"><label for="date">تاریخ شمسی</label><input id="date" type="text" inputmode="numeric" placeholder="۱۴۰۵/۰۹/۲۱" maxlength="10" required></div>
   <div class="field full"><label for="note">شرح (اختیاری)</label><input id="note" maxlength="80" placeholder="مثلاً خرید روزانه"></div>
+  <div class="field full"><div id="smartTxSuggestions" aria-live="polite"></div></div>
   <div class="field full"><button class="primary" type="submit">＋ ثبت تراکنش</button></div>
  </form>
  </div>
