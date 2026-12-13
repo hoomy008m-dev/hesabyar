@@ -8,7 +8,9 @@ const vm = require('node:vm');
 const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
 const refreshDebt = core.match(/function refreshLinkedDebt\(d\)\{[^\n]+\}/)?.[0];
 const removeTx = core.match(/window\.removeTx=async id=>\{[^\n]+\};/)?.[0];
-const editTx = core.match(/window\.editTx=async id=>\{[^\n]+\};/)?.[0];
+const editStart = core.indexOf('window.editTx=async id=>{');
+const editEnd = core.indexOf('\nwindow.removeTx=', editStart);
+const editTx = editStart >= 0 && editEnd > editStart ? core.slice(editStart, editEnd).trim() : null;
 
 assert.ok(refreshDebt, 'refreshLinkedDebt must exist');
 assert.ok(removeTx, 'removeTx must exist');
