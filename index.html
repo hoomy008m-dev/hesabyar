@@ -410,6 +410,109 @@ button:disabled{filter:saturate(.6)}
  .dashboard-intro p{font-size:10px}
  .home-trend-legend{gap:9px;font-size:10px}
 }
+
+/* Internal pages visual system — phase 2 */
+.menu-page{min-width:0}
+.menu-page>.heading{margin:4px 1px 14px;min-height:34px}
+.menu-page>.heading h2{font-size:17px;letter-spacing:-.25px}
+.menu-page>.heading .hint{font-size:10px;color:#8fa2b8}
+.menu-page>.panel{overflow:hidden}
+.menu-page .panel>.hint:first-child{padding:2px 2px 12px;line-height:1.9;color:#9eafc2}
+.menu-page .panel>.heading{margin-top:19px;padding-top:15px;border-top:1px solid rgba(135,157,184,.14)}
+.menu-page .panel>.heading:first-child{margin-top:0;padding-top:0;border-top:0}
+.menu-page form{align-items:start;gap:14px}
+.menu-page .field{min-width:0}
+.menu-page .field.full{grid-column:1/-1}
+.menu-page .field>label{display:flex;align-items:center;gap:7px;min-height:18px;color:#b5c3d3;font-size:11px;font-weight:700}
+.menu-page input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.menu-page select,.menu-page textarea{
+ width:100%;min-width:0;min-height:47px;padding:12px 13px;
+ border:1px solid #304158;border-radius:13px;
+ background:linear-gradient(180deg,#101b29,#0d1723);
+ color:#f1f5fa;font-size:14px;line-height:1.45;
+ box-shadow:inset 0 1px 2px rgba(0,0,0,.13);
+}
+.menu-page textarea{min-height:88px;resize:vertical}
+.menu-page input:focus,.menu-page select:focus,.menu-page textarea:focus{
+ border-color:rgba(226,189,114,.82);background:#111e2d;
+ box-shadow:0 0 0 3px rgba(226,189,114,.09);outline:none
+}
+.menu-page input[type=checkbox],.menu-page input[type=radio]{
+ accent-color:#e2bd72;min-width:19px;min-height:19px;width:19px;height:19px;
+}
+.menu-page .actions{display:flex;align-items:stretch;gap:9px;margin-top:15px}
+.menu-page .actions button{flex:1 1 150px;min-height:46px;padding:10px 13px;border-radius:13px;font-size:12px}
+.menu-page form .field.full>button{width:100%;min-height:49px}
+.menu-page .primary{background:linear-gradient(135deg,#f0d496,#d1a75e);color:#171b22}
+.menu-page .secondary{background:linear-gradient(145deg,#1d2c40,#172437);border:1px solid #354a63;color:#e3ebf5}
+.menu-page .danger{border-color:rgba(255,120,133,.25);background:rgba(111,39,52,.16);color:#ff929c}
+.menu-page .filters,.menu-page .report-filter-grid{gap:10px}
+.menu-page .filters>*{min-width:0;flex:1}
+.menu-page .metric-grid{margin-top:14px}
+.menu-page .metric{padding:14px;border-radius:15px}
+.menu-page .metric small{display:block;color:#9bacc0;line-height:1.7}
+.menu-page .metric strong{font-size:clamp(16px,2.2vw,20px)}
+.menu-page [id$="List"],.menu-page [id$="Rows"],.menu-page [id$="Rows"]{
+ min-width:0;overflow-wrap:anywhere
+}
+.menu-page .tx{padding:14px 4px;gap:10px}
+.menu-page .tx-title{font-size:13px;line-height:1.65}
+.menu-page .tx-meta{font-size:10px;line-height:1.8}
+.menu-page .amount{font-size:13px;font-variant-numeric:tabular-nums}
+.menu-page table{width:100%;font-size:12px}
+.menu-page th,.menu-page td{padding:10px 9px;border-bottom:1px solid rgba(135,157,184,.14);white-space:nowrap}
+.menu-page th{color:#aebdd0;font-weight:750;background:#172538}
+.menu-page tr:last-child td{border-bottom:0}
+.menu-page .empty{padding:28px 10px;border:1px dashed rgba(135,157,184,.2);border-radius:14px;margin-top:10px}
+.menu-page .hint,.menu-page .security-note{line-height:1.9}
+.menu-page .security-note{margin-top:14px;padding:13px 14px;border:1px solid rgba(226,189,114,.16);border-radius:13px;background:rgba(226,189,114,.045);color:#aebdd0;font-size:11px}
+.menu-page .progress{height:8px;overflow:hidden;border-radius:99px;background:#29394d}
+.menu-page .progress span{border-radius:99px}
+.menu-page .account-chip{border:1px solid rgba(226,189,114,.18);border-radius:999px;padding:5px 9px}
+.menu-page .journal-line{padding:7px 0;border-bottom:1px solid rgba(135,157,184,.12)}
+.menu-page .journal-line:last-child{border-bottom:0}
+.menu-page .journal-line input,.menu-page .journal-line select{min-height:40px;padding:8px 9px;font-size:12px}
+.menu-page .smallbtn{min-height:36px;border:1px solid rgba(135,157,184,.15);border-radius:10px;background:rgba(255,255,255,.025)}
+.menu-page .smallbtn:active{background:rgba(226,189,114,.1)}
+.menu-page [hidden]{display:none!important}
+#reportsSection .report-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#reportsSection .report-filter-grid .field{min-width:0}
+#reportsSection .report-filter-grid input,#reportsSection .report-filter-grid select{min-width:0}
+#backupSection .actions{flex-wrap:wrap}
+#backupSection .actions button{min-width:0}
+#categoriesSection #categoryList{display:flex;flex-wrap:wrap;gap:8px;line-height:1.5!important}
+#categoriesSection #categoryList>*{max-width:100%}
+@media(min-width:701px){
+ .menu-page>.panel{padding:21px}
+ .menu-page form{column-gap:16px;row-gap:15px}
+ .menu-page .field.full>button{max-width:360px}
+ #reportsSection .report-filter-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:700px){
+ .menu-page>.heading{margin-bottom:11px}
+ .menu-page>.heading h2{font-size:15px}
+ .menu-page>.panel{padding:14px;border-radius:17px}
+ .menu-page form{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ .menu-page .field{gap:7px}
+ .menu-page .field>label{font-size:10px;line-height:1.6}
+ .menu-page input:not([type=checkbox]):not([type=radio]):not([type=file]),
+ .menu-page select,.menu-page textarea{min-height:45px;padding:10px 11px;font-size:13px;border-radius:11px}
+ .menu-page .actions{gap:7px}
+ .menu-page .actions button{flex:1 1 calc(50% - 7px);min-height:44px;padding:9px 10px;font-size:11px}
+ .menu-page .metric{padding:11px}
+ .menu-page .tx{padding:12px 2px}
+ #reportsSection .report-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #backupSection .actions{display:grid;grid-template-columns:1fr}
+ #backupSection .actions button{width:100%}
+}
+@media(max-width:370px){
+ .menu-page>.panel{padding:12px}
+ .menu-page form{gap:9px}
+ .menu-page .field>label{font-size:9px}
+ .menu-page input:not([type=checkbox]):not([type=radio]):not([type=file]),
+ .menu-page select{font-size:12px;padding:9px}
+ #reportsSection .report-filter-grid{gap:8px}
+}
 </style>
 </head>
 <body>
