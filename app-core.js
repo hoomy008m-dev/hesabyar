@@ -840,6 +840,7 @@ $('checkForm').addEventListener('submit',async e=>{e.preventDefault();const numb
 
 function renderStatement(){
  const account=$('statementAccount').value,month=faDigits($('statementMonth').value.trim()).replace('-','/'),events=[];
+ const money=value=>{const n=Number(value??0);return Number.isFinite(n)?n:0};
  if(!account){$('statementList').innerHTML='<div class="empty">ابتدا یک حساب انتخاب کن.</div>';return}
  let monthStart='',asOf=todayIso();
  if(month){
@@ -849,11 +850,11 @@ function renderStatement(){
   if(!monthStart||!nextStart){$('statementList').innerHTML='<div class="empty">ماه انتخاب‌شده معتبر نیست.</div>';return}
   const last=new Date(nextStart+'T12:00:00');last.setDate(last.getDate()-1);const monthEnd=last.toISOString().slice(0,10);asOf=monthEnd<todayIso()?monthEnd:todayIso();
  }
- const opening=Number(openingBalances[account]||0);
+ const opening=money(openingBalances[account]);
  const openingDate=openingDates[account]||'0000-00-00';if(openingDate<=asOf)events.push({date:openingDate,id:0,label:'موجودی اول دوره',amount:opening,kind:'opening',note:''});
- loans.forEach(l=>{if(l.account!==account)return;const sign=l.direction==='borrowed'?1:-1;if(l.startDate<=asOf)events.push({date:l.startDate,id:Number(l.id)+0.01,label:l.direction==='borrowed'?'دریافت اصل وام':'پرداخت اصل وام',amount:sign*l.principal,kind:'loan',note:l.title});(l.payments||[]).filter(p=>p.date<=asOf).forEach(p=>events.push({date:p.date,id:Number(l.id)+Number(p.number)/1000,label:l.direction==='borrowed'?'بازپرداخت اصل وام':'دریافت اصل طلب',amount:-sign*p.principal,kind:'loan',note:l.title+' · قسط '+p.number}));(l.prepayments||[]).filter(p=>p.date<=asOf).forEach(p=>events.push({date:p.date,id:Number(l.id)+Number(p.afterNumber||0)/1000+0.5,label:l.direction==='borrowed'?'پرداخت اضافه اصل وام':'افزایش اصل طلب',amount:-sign*p.amount,kind:'loan',note:l.title+' · پرداخت اضافه اصل'}));if(l.settlement&&l.settlement.date<=asOf)events.push({date:l.settlement.date,id:Number(l.id)+0.9,label:'تسویه زودتر از موعد',amount:-sign*l.settlement.principal,kind:'loan',note:l.title})});
- items.filter(x=>(x.account||'نقدی')===account&&x.date<=asOf).forEach(x=>events.push({date:x.date,id:x.id,label:x.type==='income'?'درآمد':'هزینه',amount:x.type==='income'?x.amount:-x.amount,kind:'tx',note:x.note||x.category}));
- transfers.filter(t=>t.date<=asOf).forEach(t=>{if(t.from===account)events.push({date:t.date,id:t.id+0.1,label:'انتقال به '+t.to,amount:-t.amount,kind:'transfer',note:t.note||''});if(t.to===account)events.push({date:t.date,id:t.id+0.2,label:'انتقال از '+t.from,amount:t.amount,kind:'transfer',note:t.note||''})});
+ loans.forEach(l=>{if(l.account!==account)return;const sign=l.direction==='borrowed'?1:-1;if(l.startDate<=asOf)events.push({date:l.startDate,id:Number(l.id)+0.01,label:l.direction==='borrowed'?'دریافت اصل وام':'پرداخت اصل وام',amount:sign*money(l.principal),kind:'loan',note:l.title});(l.payments||[]).filter(p=>p.date<=asOf).forEach(p=>events.push({date:p.date,id:Number(l.id)+Number(p.number)/1000,label:l.direction==='borrowed'?'بازپرداخت اصل وام':'دریافت اصل طلب',amount:-sign*money(p.principal),kind:'loan',note:l.title+' · قسط '+p.number}));(l.prepayments||[]).filter(p=>p.date<=asOf).forEach(p=>events.push({date:p.date,id:Number(l.id)+Number(p.afterNumber||0)/1000+0.5,label:l.direction==='borrowed'?'پرداخت اضافه اصل وام':'افزایش اصل طلب',amount:-sign*money(p.amount),kind:'loan',note:l.title+' · پرداخت اضافه اصل'}));if(l.settlement&&l.settlement.date<=asOf)events.push({date:l.settlement.date,id:Number(l.id)+0.9,label:'تسویه زودتر از موعد',amount:-sign*money(l.settlement.principal),kind:'loan',note:l.title})});
+ items.filter(x=>(x.account||'نقدی')===account&&x.date<=asOf).forEach(x=>events.push({date:x.date,id:x.id,label:x.type==='income'?'درآمد':'هزینه',amount:(x.type==='income'?1:-1)*money(x.amount),kind:'tx',note:x.note||x.category}));
+ transfers.filter(t=>t.date<=asOf).forEach(t=>{const amount=money(t.amount);if(t.from===account)events.push({date:t.date,id:t.id+0.1,label:'انتقال به '+t.to,amount:-amount,kind:'transfer',note:t.note||''});if(t.to===account)events.push({date:t.date,id:t.id+0.2,label:'انتقال از '+t.from,amount,kind:'transfer',note:t.note||''})});
  events.sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
  let running=0;events.forEach(e=>{running+=e.amount;e.balance=running});
  const periodOpening=month?events.filter(e=>e.date<monthStart).reduce((sum,e)=>sum+e.amount,0):(openingDate<=asOf?opening:0);
