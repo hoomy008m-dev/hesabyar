@@ -96,7 +96,7 @@ document.addEventListener('focusin',event=>{if(event.target.matches('input[data-
 
 
 function loanCashForAccount(a,asOf=todayIso()){return loans.reduce((sum,l)=>{if(l.account!==a||!l.startDate||l.startDate>asOf)return sum;const sign=l.direction==='borrowed'?1:-1;sum+=sign*Number(l.principal||0);(l.payments||[]).filter(p=>p.date<=asOf).forEach(p=>{sum+=-sign*Number(p.principal||0)});(l.prepayments||[]).filter(p=>p.date<=asOf).forEach(p=>{sum+=-sign*Number(p.amount||0)});if(l.settlement&&l.settlement.date<=asOf)sum+=-sign*Number(l.settlement.principal||0);return sum},0)}
-function accountBalance(a,asOf=todayIso()){const base=(openingDates[a]||'0000-01-01')<=asOf?Number(openingBalances[a]||0):0;const tx=items.filter(x=>(x.account||'نقدی')===a&&x.date<=asOf).reduce((s,x)=>s+(x.type==='income'?x.amount:-x.amount),0);const tr=transfers.filter(x=>x.date<=asOf).reduce((s,x)=>s+(x.to===a?x.amount:0)-(x.from===a?x.amount:0),0);return base+tx+tr+loanCashForAccount(a,asOf)}
+function accountBalance(a,asOf=todayIso()){const money=v=>{const n=Number(v??0);return Number.isFinite(n)?n:0};const base=(openingDates[a]||'0000-01-01')<=asOf?money(openingBalances[a]):0;const tx=items.filter(x=>(x.account||'نقدی')===a&&x.date<=asOf).reduce((s,x)=>s+(x.type==='income'?1:-1)*money(x.amount),0);const tr=transfers.filter(x=>x.date<=asOf).reduce((s,x)=>s+(x.to===a?money(x.amount):0)-(x.from===a?money(x.amount):0),0);return base+tx+tr+loanCashForAccount(a,asOf)}
 function renderAccounts(){
  const sel=$('account'),old=sel.value;
  sel.innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');
