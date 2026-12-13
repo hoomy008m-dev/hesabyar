@@ -354,6 +354,13 @@ function renderHomeTrend(){
  show(homeTrendSelected>=0&&homeTrendSelected<points.length?homeTrendSelected:points.length-1);
 }
 document.querySelectorAll('[data-home-trend-range]').forEach(b=>b.addEventListener('click',()=>{homeTrendRange=b.dataset.homeTrendRange;homeTrendSelected=-1;renderHomeTrend()}));
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-detail-tx],[data-edit-tx],[data-remove-tx]');
+ if(!button)return;
+ if(button.hasAttribute('data-detail-tx'))showTransactionDetail(Number(button.dataset.detailTx));
+ else if(button.hasAttribute('data-edit-tx'))window.editTx(Number(button.dataset.editTx));
+ else if(button.hasAttribute('data-remove-tx'))window.removeTx(Number(button.dataset.removeTx));
+});
 function render(){
  applyDashboardPreferences();
  let inc=0,exp=0;
@@ -370,12 +377,7 @@ function render(){
  const registrationRows=sortedItems.slice(0,20);if($('registrationTxList'))$('registrationTxList').innerHTML=registrationRows.length?registrationRows.map(txHtml).join(''):empty;
  const recent=sortedItems.slice(0,5);
  $('recentList').innerHTML=recent.length?recent.map(txHtml).join(''):empty;
- ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-detail-tx]').forEach(b=>b.addEventListener('click',()=>showTransactionDetail(Number(b.dataset.detailTx)))));
- if($('registrationTxList'))$('registrationTxList').querySelectorAll('[data-detail-tx]').forEach(b=>b.addEventListener('click',()=>showTransactionDetail(Number(b.dataset.detailTx))));
- ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx)))));
- if($('registrationTxList'))$('registrationTxList').querySelectorAll('[data-edit-tx]').forEach(b=>b.addEventListener('click',()=>window.editTx(Number(b.dataset.editTx))));
- ['list','recentList'].forEach(id=>$(id).querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx)))));
- if($('registrationTxList'))$('registrationTxList').querySelectorAll('[data-remove-tx]').forEach(b=>b.addEventListener('click',()=>window.removeTx(Number(b.dataset.removeTx))));
+
  renderAnalytics();renderHomeTrend();
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -412,7 +414,14 @@ if(records.some(r=>items.some(x=>x.type===r.type&&x.amount===r.amount&&x.categor
 items.push(...records);resetTransactionForm();save()});
 function resetTransactionForm(){editingTransactionId=null;$('txForm').reset();$('date').value=todayJalali();$('splitToggle').checked=false;$('splitPanel').hidden=true;$('splitRows').innerHTML='';$('category').closest('.field').hidden=false;$('amount').readOnly=false;$('amount').value='';$('note').value='';$('txForm').querySelector('button[type="submit"]').textContent='＋ ثبت تراکنش';$('txForm').querySelector('[data-cancel-tx-edit]')?.remove();const h=$('addTransaction').querySelector('.heading h2');if(h)h.textContent='ثبت تراکنش جدید';renderSmartTxSuggestions()}
 function cancelTransactionEdit(){resetTransactionForm();showPage('transactionsSection')}
-$('search').addEventListener('input',render);$('filter').addEventListener('change',render);
+let searchRenderFrame=0;
+$('search').addEventListener('input',()=>{
+ if(searchRenderFrame)return;
+ const run=()=>{searchRenderFrame=0;render()};
+ if(typeof requestAnimationFrame==='function')searchRenderFrame=requestAnimationFrame(run);
+ else setTimeout(run,0);
+});
+$('filter').addEventListener('change',render);
 async function download(name,content,type){if(/\.csv$/i.test(name)&&!await appConfirm('این فایل CSV بدون رمزگذاری ذخیره می‌شود و ممکن است شامل اطلاعات مالی باشد. فقط در محل امن نگهش دار. ادامه می‌دهی؟'))return;let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('backup').onclick=null;
 $('csv').onclick=()=>{const lines=[['بخش','نوع / عنوان','مبلغ یا اصل (تومان)','مانده (تومان)','تاریخ','حساب','وضعیت','شرح']];
