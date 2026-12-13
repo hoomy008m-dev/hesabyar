@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
+const security = fs.readFileSync(path.join(__dirname, '..', 'app-security.js'), 'utf8');
 const match = core.match(/function nextRecordId\\(rows,count=1\\)\\{[\\s\\S]*?\\n\\}/);
 assert.ok(match, 'nextRecordId must exist in the application core');
 
@@ -45,8 +46,10 @@ test('all financial record creation paths use the shared collision-safe allocato
     /liabilities\\.push\\(\\{id:nextRecordId\\(liabilities\\)/,
     /journalEntries\\.push\\(\\{id:nextRecordId\\(journalEntries\\)/
   ];
-  for (const pattern of paths) {
+  for (const pattern of paths.slice(0, -1)) {
     assert.match(core, pattern, 'missing collision-safe creation path: ' + pattern);
   }
+  assert.match(security, paths.at(-1), 'manual journal entries must use the shared collision-safe allocator');
   assert.doesNotMatch(core, /id:Date\\.now\\(\\)/, 'no record ID may be a raw millisecond timestamp');
+  assert.doesNotMatch(security, /id:Date\\.now\\(\\)/, 'no journal record ID may be a raw millisecond timestamp');
 });
