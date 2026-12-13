@@ -344,7 +344,7 @@ test('encrypted backup rejects authenticated payloads with invalid stored JSON w
     mimeType: 'application/vnd.hesabyar.encrypted+json',
     buffer: Buffer.from(JSON.stringify(envelope))
   });
-  await expect(page.locator('#appToastRegion')).toContainText('JSON');
+  await expect(page.locator('#appToastRegion')).toContainText('خراب است');
   expect(await page.evaluate(() => localStorage.getItem('hesabyar_transactions_v1'))).toBe(before);
   expect(pageErrors, 'invalid encrypted payload must not replace data or throw').toEqual([]);
 });
