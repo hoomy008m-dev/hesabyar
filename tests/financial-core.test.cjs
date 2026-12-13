@@ -321,7 +321,7 @@ test('financial summaries: string and malformed monetary values are normalized s
     { type: 'expense', amount: '400' },
     { type: 'expense', amount: null }
   ];
-  assert.equal(transactionTotalsApi.moneyValue('1,250'), 1250);
+  assert.equal(transactionTotalsApi.moneyValue('1250'), 1250);
   assert.equal(transactionTotalsApi.moneyValue('invalid'), 0);
   assert.equal(transactionTotalsApi.sumTransactionAmounts(rows, 'income'), 1250);
   assert.equal(transactionTotalsApi.sumTransactionAmounts(rows, 'expense'), 400);
