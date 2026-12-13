@@ -333,10 +333,18 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   const annual = extractFunction(core, 'renderAnnualReport');
   const analytics = extractFunction(core, 'renderAnalytics');
   const budgets = extractFunction(core, 'renderBudgets');
+  const period = extractFunction(core, 'renderDashboardPeriodInsight');
+  const integrated = extractFunction(core, 'renderIntegratedFinanceReport');
+  const accountCards = extractFunction(core, 'renderAccounts');
   assert.match(dashboard, /sumTransactionAmounts\(items,'income'\)/);
   assert.match(dashboard, /sumTransactionAmounts\(items,'expense'\)/);
   assert.match(reports, /moneyValue\(x\.amount\)/);
   assert.match(annual, /moneyValue\(x\.amount\)/);
   assert.match(analytics, /moneyValue\(x\.amount\)/);
   assert.match(budgets, /moneyValue\(x\.amount\)/);
+  assert.match(period, /moneyValue\(tx\.amount\)/);
+  assert.match(integrated, /moneyValue\(x\.value\)/);
+  assert.match(integrated, /moneyValue\(x\.amount\)/);
+  assert.match(integrated, /moneyValue\(x\.paid\)/);
+  assert.match(accountCards, /opening=moneyValue\(openingBalances\[a\]\)/);
 });
