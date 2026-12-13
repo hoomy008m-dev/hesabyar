@@ -56,7 +56,7 @@ const categoryFn = categoryMatch[0];
 const loanApi = new Function('addMonth', 'todayIso', rateFn + ';' + installmentFn + ';' + scheduleFn + ';' + outstandingFn + ';return {loanRateMonthly,loanInstallment,loanSchedule,loanOutstanding};')(addMonth, () => '2026-12-13');
 const validCategoryName = new Function(categoryFn + ';return validCategoryName;')();
 const calendarSource = read('financial-calendar.js');
-const calendarValidator = calendarSource.match(/const valid=s=>[^;]+;/);
+const calendarValidator = calendarSource.match(/const valid=s=>\\{[^\\n]+\\};/);
 assert.ok(calendarValidator, 'financial calendar ISO date validator must exist');
 const isValidCalendarDate = new Function('s', calendarValidator[0] + ';return valid(s);');
 
