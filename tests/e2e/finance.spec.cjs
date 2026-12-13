@@ -104,6 +104,8 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await expect(page.locator('#loanList')).not.toBeEmpty({ timeout: 45000 });
+  await expect(page.locator('#menuToggle')).toBeVisible();
   await page.locator('#menuToggle').click();
   await page.locator('#appDrawer [data-target="transactionsSection"]').click();
   await expect(page.locator('#list')).toContainText('E2E تراکنش چندبخشی');
