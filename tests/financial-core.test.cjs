@@ -433,3 +433,30 @@ test('account opening date: balances and statements exclude earlier activity but
   assert.match(html, /انتقال به bank/);
   assert.doesNotMatch(html, /NaN|Infinity/);
 });
+
+test('account date boundary: future transactions, transfers and loan starts do not affect current or monthly statements', () => {
+  const data = {
+    account: 'cash', month: '1405/09',
+    openingBalances: { cash: '1000' }, openingDates: { cash: '2026-12-01' },
+    items: [
+      { id: 1, account: 'cash', type: 'income', amount: '250', date: '2026-12-13' },
+      { id: 2, account: 'cash', type: 'income', amount: '999', date: '2026-12-14' }
+    ],
+    transfers: [
+      { id: 3, from: 'bank', to: 'cash', amount: '100', date: '2026-12-13' },
+      { id: 4, from: 'bank', to: 'cash', amount: '500', date: '2026-12-14' }
+    ],
+    loans: [
+      { id: 5, account: 'cash', direction: 'borrowed', principal: '200', startDate: '2026-12-13', payments: [], prepayments: [], settlement: null },
+      { id: 6, account: 'cash', direction: 'borrowed', principal: '700', startDate: '2026-12-14', payments: [], prepayments: [], settlement: null }
+    ]
+  };
+  const expected = 1550;
+  assert.equal(makeBalanceApi(data).accountBalance('cash'), expected);
+  const html = renderStatementForTest(data);
+  assert.match(html, /مانده پایان دوره[\\s\\S]*?1550/);
+  assert.match(html, /درآمد[\\s\\S]*?250/);
+  assert.match(html, /دریافت اصل وام/);
+  assert.match(html, /انتقال از bank/);
+  assert.doesNotMatch(html, /999|500|700|2026-12-14|NaN|Infinity/);
+});
