@@ -136,9 +136,9 @@ test('category validation rejects empty, numeric-only and overlong names', () =>
 });
 
 test('net worth trend renderer and encrypted daily history key are present', () => {
-  assert.match(core, /function renderNetWorthTrend\\(\\)/);
-  assert.match(core, /NET_WORTH_HISTORY_KEY='hesabyar_networth_history_v1'/);
-  assert.match(core, /localStorage\\.setItem\\(NET_WORTH_HISTORY_KEY/);
+  assert.ok(core.includes('function renderNetWorthTrend()'));
+  assert.ok(core.includes("NET_WORTH_HISTORY_KEY='hesabyar_networth_history_v1'"));
+  assert.ok(core.includes('localStorage.setItem(NET_WORTH_HISTORY_KEY'));
 });
 
 test('application JavaScript files parse without syntax errors', () => {
