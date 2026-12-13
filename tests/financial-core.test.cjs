@@ -128,8 +128,8 @@ test('accounting history: future-dated value is not posted early and sanitizatio
   const sync = extractFunction(security, 'syncAccountingSources');
   assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,asOf)'));
   assert.ok(sync.includes('accountingCurrentValue(l.value,l.history,asOf)'));
-  assert.match(sync, /JSON\\.stringify\\(a\\.history\\)!==oldHistory\\)assetsChanged=true/);
-  assert.match(sync, /JSON\\.stringify\\(l\\.history\\)!==oldHistory\\)liabilitiesChanged=true/);
+  assert.ok(sync.includes('if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;'));
+  assert.ok(sync.includes('if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;'));
 });
 
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
