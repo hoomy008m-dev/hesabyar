@@ -61,6 +61,8 @@ Live payments must remain disabled until all are true:
 | Renewal method | Fresh customer-authorized payment unless recurring mandate is confirmed |
 | Prices | Not set; validate with customer research |
 
+The owner confirms that they are currently resident in Iran. This is self-reported; practical onboarding and KYC still depend on the selected provider's current rules.
+
 ## 6. Owner-provided readiness update
 
 The owner reports having both an Iranian mobile number and an Iranian bank account. This is self-reported and still needs provider-side verification that the mobile number and settlement account are registered to the same individual seller and meet current KYC requirements.
