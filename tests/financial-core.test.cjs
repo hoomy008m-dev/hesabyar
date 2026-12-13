@@ -198,3 +198,54 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats([]), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
+
+const balanceFunctions = extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
+function makeBalanceApi(data) {
+  return new Function('items','transfers','loans','openingBalances','openingDates','todayIso',
+    balanceFunctions + ';return {accountBalance,loanCashForAccount};')(
+      data.items || [], data.transfers || [], data.loans || [],
+      data.openingBalances || {}, data.openingDates || {}, () => '2026-12-13'
+    );
+}
+
+test('account balance: string amounts are added numerically, not concatenated', () => {
+  const api = makeBalanceApi({
+    openingBalances: { cash: '500' }, openingDates: { cash: '2026-01-01' },
+    items: [
+      { account: 'cash', type: 'income', amount: '1000', date: '2026-12-01' },
+      { account: 'cash', type: 'expense', amount: '250', date: '2026-12-02' }
+    ]
+  });
+  assert.equal(api.accountBalance('cash'), 1250);
+});
+
+test('account balance: transfers affect only source and destination and ignore future entries', () => {
+  const api = makeBalanceApi({
+    openingBalances: { cash: 1000, bank: 200 }, openingDates: { cash: '2026-01-01', bank: '2026-01-01' },
+    transfers: [
+      { from: 'cash', to: 'bank', amount: '300', date: '2026-12-01' },
+      { from: 'cash', to: 'bank', amount: 900, date: '2026-12-20' }
+    ]
+  });
+  assert.equal(api.accountBalance('cash'), 700);
+  assert.equal(api.accountBalance('bank'), 500);
+});
+
+test('account balance: loan principal and repayments are counted once with correct direction', () => {
+  const api = makeBalanceApi({ loans: [
+    { account: 'cash', direction: 'borrowed', principal: '1000', startDate: '2026-12-01',
+      payments: [{ date: '2026-12-05', principal: '200' }], prepayments: [], settlement: null },
+    { account: 'bank', direction: 'lent', principal: 500, startDate: '2026-12-01',
+      payments: [{ date: '2026-12-05', principal: 100 }], prepayments: [], settlement: null }
+  ]});
+  assert.equal(api.accountBalance('cash'), 800);
+  assert.equal(api.accountBalance('bank'), -400);
+});
+
+test('account balance: invalid legacy amount cannot poison the total with NaN', () => {
+  const api = makeBalanceApi({ items: [
+    { account: 'cash', type: 'income', amount: 'not-a-number', date: '2026-12-01' },
+    { account: 'cash', type: 'income', amount: '250', date: '2026-12-02' }
+  ]});
+  assert.equal(api.accountBalance('cash'), 250);
+});
