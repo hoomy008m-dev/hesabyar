@@ -240,7 +240,7 @@ function fsCloseIsConsistent(year){
 }
 function fsNextIso(date){const p=date.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2]+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fsValidIsoDate(date){
- if(typeof date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return false;
+ if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
  const [year,month,day]=date.split('-').map(Number),parsed=new Date(Date.UTC(year,month-1,day));
  return parsed.getUTCFullYear()===year&&parsed.getUTCMonth()===month-1&&parsed.getUTCDate()===day;
 }
