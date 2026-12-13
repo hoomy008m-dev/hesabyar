@@ -121,7 +121,14 @@ test('partial loan payment and debt over-settlement are guarded', async ({ page 
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
-    window.prompt = () => 'Hesabyar-E2E-Vault-2026!';
+    // First launch provisions a vault password and a DIFFERENT backup password.
+    const startupPrompts = [
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Backup-2026!',
+      'Hesabyar-E2E-Backup-2026!'
+    ];
+    window.prompt = () => startupPrompts.shift() || 'Hesabyar-E2E-Vault-2026!';
     window.confirm = () => true;
     window.alert = message => { window.__lastAlert = String(message); };
   });
@@ -168,8 +175,18 @@ test('encrypted backup rejects malformed cryptographic parameters before asking 
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
+    // Count prompts, but satisfy the first-run vault + separate backup setup.
+    const startupPrompts = [
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Vault-2026!',
+      'Hesabyar-E2E-Backup-2026!',
+      'Hesabyar-E2E-Backup-2026!'
+    ];
     window.__promptCalls = 0;
-    window.prompt = () => { window.__promptCalls++; return 'Hesabyar-E2E-Backup-2026!'; };
+    window.prompt = () => {
+      window.__promptCalls++;
+      return startupPrompts.shift() || 'Hesabyar-E2E-Backup-2026!';
+    };
     window.confirm = () => true;
     window.alert = message => { window.__lastAlert = String(message); };
   });
@@ -188,6 +205,7 @@ test('encrypted backup rejects malformed cryptographic parameters before asking 
     buffer: Buffer.from(JSON.stringify(malformed))
   });
   await expect.poll(() => page.evaluate(() => window.__lastAlert || '')).toContain('طول داده');
-  expect(await page.evaluate(() => window.__promptCalls)).toBe(0);
+  // Malformed input must be rejected without requesting an additional password.
+  expect(await page.evaluate(() => window.__promptCalls)).toBe(4);
   expect(pageErrors, 'malformed backup must not cause runtime errors').toEqual([]);
 });
