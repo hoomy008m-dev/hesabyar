@@ -63,6 +63,8 @@ Live payments must remain disabled until all are true:
 
 The owner confirms that they are currently resident in Iran. This is self-reported; practical onboarding and KYC still depend on the selected provider's current rules.
 
+The owner confirms having an individual tax file / tax account. This is self-reported; activity classification, filing status and obligations for software subscriptions still need confirmation with the tax portal or a qualified Iranian tax adviser.
+
 ## 6. Owner-provided readiness update
 
 The owner reports having both an Iranian mobile number and an Iranian bank account. This is self-reported and still needs provider-side verification that the mobile number and settlement account are registered to the same individual seller and meet current KYC requirements.
