@@ -1,7 +1,7 @@
 # Seller and payment readiness — Iran
 
 Status: **blocked for live payments**  
-Current owner decision: no registered business/seller file and no merchant acceptance are available yet. This is a planning checklist, not legal or tax advice.
+Current owner decision: start as an individual seller in the owner's own name; no registered business/seller file and no merchant acceptance are available yet. Eligibility is not yet verified. This is a planning checklist, not legal or tax advice.
 
 ## 1. What this means today
 
@@ -14,9 +14,9 @@ Current owner decision: no registered business/seller file and no merchant accep
 
 Complete these in order, confirming the current requirements with the relevant official authority and the chosen payment provider:
 
-1. **Choose the seller of record.** Decide whether sales will be made by an eligible individual/sole proprietor or a registered legal entity. Consider liability, co-founders/partners, invoicing, support obligations and future business customers before choosing. Do not assume incorporation is always mandatory or that an individual is automatically eligible.
-2. **Confirm tax and invoicing obligations.** Ask a qualified Iranian accountant/tax adviser which registrations, tax records, invoice format and reporting duties apply to this seller and this digital subscription product.
-3. **Prepare identity and banking evidence.** Confirm the provider's current KYC requirements and whether the settlement bank account must be held in the seller's own name. Never use another person's identity or bank account as a workaround.
+1. **Seller route selected: individual in the owner's own name.** Do not create a company solely as an assumed prerequisite. First verify that the owner's identity, tax status, bank account, business address and activity qualify for an individual e-commerce acceptance. If any provider or authority requires a legal entity for this exact activity, pause and reassess rather than borrowing another person's identity or bank account.
+2. **Confirm tax and invoicing obligations.** Review/create the owner's individual income-tax business file through the official tax portal and ask a qualified Iranian accountant/tax adviser which registrations, tax records, invoice format and reporting duties apply to this digital subscription product. The required tax activity classification must match the actual software subscription activity.
+3. **Prepare identity and banking evidence.** Check the provider's current KYC list for the individual seller: identity verification, mobile number ownership, bank account/IBAN in the seller's own name, address/postal code and any required business permit. Confirm each item directly with the provider. Never use another person's identity or bank account as a workaround.
 4. **Check online-business requirements.** Ask the provider and relevant official portals whether an e-commerce trust mark (نماد اعتماد), tax-system registration or other authorization is required for this exact sales channel and seller type. Record the answer and source; requirements can vary and change.
 5. **Compare payment providers.** Only shortlist providers for which the chosen seller is eligible. Obtain written confirmation of onboarding documents, fees, settlement timing, refund/dispute handling, API/webhook documentation, sandbox access, and whether recurring mandates are actually supported.
 6. **Complete provider onboarding.** Keep credentials in server-side secrets only. Never put merchant secrets in browser JavaScript, the static PWA bundle, GitHub Pages or the repository.
@@ -54,7 +54,7 @@ Live payments must remain disabled until all are true:
 | Launch market | Iran |
 | Customer groups | Individuals and businesses |
 | Billing periods | Monthly and annual |
-| Seller/business registration | Not available yet |
+| Seller route | Individual in owner's own name (selected; eligibility pending) |\n| Seller/business registration | Not available yet |
 | Merchant acceptance | Not available yet |
 | Payment provider | Not selected |
 | Live payment | Blocked |
