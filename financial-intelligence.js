@@ -16,7 +16,7 @@ function goalStats(source){
  return {rows,target,saved,remaining:Math.max(0,target-saved),percent:target?Math.min(100,Math.round(saved/target*100)):0,completed:rows.filter(g=>g.complete).length};
 }
 function snapshot(){
- let storedGoals=[];try{const rawGoals=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(rawGoals))storedGoals=rawGoals}catch(e){}const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
+ const storedGoals=typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[];const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
  const tx=(Array.isArray(items)?items:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))&&Number.isSafeInteger(Number(x.amount))&&Number(x.amount)>0&&x.debtId==null);
  const inRange=(x,a,b)=>x.date>=a&&x.date<=b;
  const sum=(arr,type)=>arr.filter(x=>x.type===type).reduce((s,x)=>s+Number(x.amount),0);
