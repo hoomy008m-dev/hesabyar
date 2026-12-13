@@ -135,6 +135,12 @@ test('category validation rejects empty, numeric-only and overlong names', () =>
   assert.equal(validCategoryName('الف'.repeat(31)), false);
 });
 
+test('net worth trend renderer and encrypted daily history key are present', () => {
+  assert.match(core, /function renderNetWorthTrend\\(\\)/);
+  assert.match(core, /NET_WORTH_HISTORY_KEY='hesabyar_networth_history_v1'/);
+  assert.match(core, /localStorage\\.setItem\\(NET_WORTH_HISTORY_KEY/);
+});
+
 test('application JavaScript files parse without syntax errors', () => {
   const files = fs.readdirSync(root).filter(name => name.endsWith('.js'));
   assert.ok(files.length >= 5);
