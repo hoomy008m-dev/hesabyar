@@ -531,7 +531,7 @@ test('monthly statement boundaries: December closes before January activity and 
     ],
     transfers: [
       { id: 3, from: 'bank', to: 'cash', amount: '100', date: '2026-12-31' },
-      { id: 4, from: 'bank', to: 'cash', amount: '200', date: '2027-01-01' }
+      { id: 4, from: 'bank', to: 'cash', amount: '444', date: '2027-01-01' }
     ],
     loans: [{
       id: 5, account: 'cash', direction: 'borrowed', principal: '400',
