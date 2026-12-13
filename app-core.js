@@ -357,7 +357,7 @@ let homeTrendRange='30',homeTrendSelected=-1;
 const DASH_PREF_KEY='hesabyar_dashboard_view_v1';
 function applyDashboardPreferences(){
  let prefs={};try{prefs=JSON.parse(localStorage.getItem(DASH_PREF_KEY)||'{}')||{}}catch(e){}
- const nodes={income:document.querySelector('.income-card'),expense:document.querySelector('.expense-card'),networth:document.querySelector('.networth-card'),trend:document.querySelector('.home-trend'),recent:document.querySelector('.home-recent')};
+ const nodes={income:document.querySelector('.income-card'),expense:document.querySelector('.expense-card'),networth:document.querySelector('.networth-card'),trend:document.querySelector('.home-trend'),recent:document.querySelector('.home-recent'),period:document.querySelector('.dashboard-period-insight')};
  Object.entries(nodes).forEach(([key,node])=>{if(node)node.hidden=prefs[key]===false});
  document.querySelectorAll('[data-dashboard-widget]').forEach(input=>input.checked=prefs[input.dataset.dashboardWidget]!==false);
 }
@@ -411,8 +411,38 @@ document.addEventListener('click',event=>{
  else if(button.hasAttribute('data-edit-tx'))window.editTx(Number(button.dataset.editTx));
  else if(button.hasAttribute('data-remove-tx'))window.removeTx(Number(button.dataset.removeTx));
 });
+function renderDashboardPeriodInsight(){
+ const host=$('dashboardPeriodInsight');if(!host)return;
+ const parts=todayJalali().slice(0,7).split('/').map(Number);
+ const currentKey=parts[0]+'/'+String(parts[1]).padStart(2,'0');
+ const previous=jalaliMonthShift(parts[0],parts[1],-1);
+ const previousKey=previous.year+'/'+String(previous.month).padStart(2,'0');
+ const totals={[currentKey]:{income:0,expense:0},[previousKey]:{income:0,expense:0}};
+ for(const tx of items){
+  const key=transactionMonthKey(tx),bucket=totals[key];
+  if(!bucket||!Number.isFinite(Number(tx.amount)))continue;
+  if(tx.type==='income')bucket.income+=Number(tx.amount);
+  else if(tx.type==='expense')bucket.expense+=Number(tx.amount);
+ }
+ const current=totals[currentKey],prior=totals[previousKey],net=current.income-current.expense;
+ const compare=(value,base)=>{
+  if(base===0)return value===0?'<span class="period-neutral">بدون تغییر</span>':'<span class="period-neutral">شروع ثبت</span>';
+  const pct=Math.round((value-base)/Math.abs(base)*100);
+  const cls=pct>0?'period-up':pct<0?'period-down':'period-neutral';
+  const sign=pct>0?'+':'';
+  return '<span class="'+cls+'">'+sign+fmt(pct)+'٪ نسبت به ماه قبل</span>';
+ };
+ const money=v=>fmt(Math.round(v))+' <small>تومان</small>';
+ host.innerHTML='<div class="period-insight-head"><div><strong>عملکرد این ماه</strong><span>مقایسه با ماه قبل</span></div><span class="period-month">'+esc(currentKey.replace('/',' / '))+'</span></div>'+
+  '<div class="period-insight-grid">'+
+  '<div class="period-metric"><span class="period-metric-label">درآمد این ماه</span><strong class="income">'+money(current.income)+'</strong>'+compare(current.income,prior.income)+'</div>'+
+  '<div class="period-metric"><span class="period-metric-label">هزینه این ماه</span><strong class="expense">'+money(current.expense)+'</strong>'+compare(current.expense,prior.expense)+'</div>'+
+  '<div class="period-metric period-net"><span class="period-metric-label">برآیند این ماه</span><strong class="'+(net>=0?'income':'expense')+'">'+(net>0?'+':'')+money(net)+'</strong><span class="period-neutral">درآمد منهای هزینه</span></div>'+
+  '</div>';
+}
 function render(){
  applyDashboardPreferences();
+ renderDashboardPeriodInsight();
  let inc=0,exp=0;
  for(const x of items){if(x.type==='income')inc+=x.amount;else if(x.type==='expense')exp+=x.amount}
  $('income').textContent=fmt(inc);$('expense').textContent=fmt(exp);$('balance').textContent=fmt(accounts.reduce((sum,a)=>sum+accountBalance(a),0));
