@@ -93,6 +93,26 @@ test('financial core: loan payment and prepayment identities are collision-safe 
   assert.ok(accounting.includes("loan-payment:'+esc(l.id)+':'+esc(p.id==null?index:p.id)"));
 });
 
+test('accounting history: future-dated asset and liability values are excluded from current-period journal generation', () => {
+  const security = read('app-security.js');
+  const helper = extractFunction(security, 'accountingEffectiveHistory');
+  const effective = new Function('todayIso', helper + ';return accountingEffectiveHistory;')(() => '2026-12-14');
+  const history = [
+    { date: '2026-12-01', value: 100 },
+    { date: '2027-01-01', value: 250 },
+    { date: '2026-12-10', value: 150 }
+  ];
+  assert.deepEqual(effective(history, '2026-12-14'), [
+    { date: '2026-12-01', value: 100 },
+    { date: '2026-12-10', value: 150 }
+  ]);
+  assert.deepEqual(effective([{ date: '2027-01-01', value: 250 }], '2026-12-14'), []);
+  const sync = extractFunction(security, 'syncAccountingSources');
+  assert.ok(sync.includes('accountingEffectiveHistory(a.history,asOf)'));
+  assert.ok(sync.includes('accountingEffectiveHistory(l.history,asOf)'));
+  assert.ok(sync.includes('const asOf=todayIso()'));
+});
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
