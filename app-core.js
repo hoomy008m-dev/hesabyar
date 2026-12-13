@@ -438,58 +438,75 @@ if(!next.accounts.length||!next.accounts.every(x=>typeof x==='string'&&x.trim())
 $('clear').onclick=()=>{if(confirm('همه تراکنش‌ها برای همیشه از این مرورگر حذف شوند؟')){items=[];save()}};
 $('updateApp').onclick=async()=>{
  const b=$('updateApp');if(b.disabled)return;
- b.disabled=true;b.setAttribute('aria-busy','true');b.textContent='در حال بررسی…';
- let reloading=false,controllerChanged=false,reg=null,timeoutId=null;
+ const original='↻ بروزرسانی';let reloading=false,controllerChanged=false,reg=null;
+ const setStatus=s=>{b.textContent=s};
  const onControllerChange=()=>{controllerChanged=true};
+ const waitForWorker=worker=>new Promise((resolve,reject)=>{
+  if(!worker)return resolve();
+  if(['installed','activated'].includes(worker.state))return resolve();
+  if(worker.state==='redundant')return reject(new Error('نصب نسخه جدید ناموفق شد؛ فایل‌های برنامه کامل دریافت نشدند.'));
+  const timer=setTimeout(()=>{worker.removeEventListener('statechange',changed);reject(new Error('زمان دریافت نسخه جدید بیش از حد طول کشید.'))},45000);
+  const changed=()=>{if(['installed','activated'].includes(worker.state)){clearTimeout(timer);worker.removeEventListener('statechange',changed);resolve()}else if(worker.state==='redundant'){clearTimeout(timer);worker.removeEventListener('statechange',changed);reject(new Error('مرورگر نصب نسخه جدید را رد کرد.'))}};
+  worker.addEventListener('statechange',changed);
+ });
  const waitForController=()=>new Promise(resolve=>{
   if(controllerChanged)return resolve(true);
-  const done=value=>{if(timeoutId)clearTimeout(timeoutId);navigator.serviceWorker.removeEventListener('controllerchange',onControllerChange);resolve(value)};
-  timeoutId=setTimeout(()=>done(false),12000);
-  navigator.serviceWorker.addEventListener('controllerchange',()=>done(true),{once:true});
+  const done=value=>{clearTimeout(timer);navigator.serviceWorker.removeEventListener('controllerchange',changed);resolve(value)};
+  const changed=()=>{controllerChanged=true;done(true)};
+  const timer=setTimeout(()=>done(false),25000);
+  navigator.serviceWorker.addEventListener('controllerchange',changed);
  });
  try{
-  if(!('serviceWorker'in navigator)){alert('به‌روزرسانی خودکار در این مرورگر پشتیبانی نمی‌شود.');return}
+  b.disabled=true;b.setAttribute('aria-busy','true');setStatus('در حال بررسی…');
+  if(!('serviceWorker'in navigator))throw new Error('این مرورگر از بروزرسانی خودکار پشتیبانی نمی‌کند.');
   navigator.serviceWorker.addEventListener('controllerchange',onControllerChange);
   const hadController=!!navigator.serviceWorker.controller;
-  reg=await navigator.serviceWorker.getRegistration('./');
-  if(!reg){
-   await navigator.serviceWorker.register('./sw.js');
-   await navigator.serviceWorker.ready;
-   alert('سرویس برنامه با موفقیت فعال شد. از این پس بررسی نسخه‌های جدید انجام می‌شود.');
-   return;
-  }
-  if(reg.waiting){
-   reg.waiting.postMessage({type:'SKIP_WAITING'});
-   if(hadController&&await waitForController()){reloading=true;location.reload();return}
-   alert('نسخه جدید نصب شد. برای اعمال کامل، یک‌بار صفحه را تازه‌سازی کن.');
-   return;
-  }
-  let installing=reg.installing;
-  const onFound=()=>{installing=reg.installing};
-  reg.addEventListener('updatefound',onFound,{once:true});
+  setStatus('در حال اتصال…');
+  reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+  await navigator.serviceWorker.ready;
+  setStatus('در حال بررسی نسخه…');
+  let candidate=reg.installing||reg.waiting;
+  let found=false;
+  const onFound=()=>{found=true;candidate=reg.installing||reg.waiting};
+  reg.addEventListener('updatefound',onFound);
   try{await reg.update()}finally{reg.removeEventListener('updatefound',onFound)}
-  installing=installing||reg.installing;
-  if(installing){
-   await new Promise(resolve=>{
-    if(['installed','activated','redundant'].includes(installing.state))return resolve();
-    const timer=setTimeout(resolve,20000);
-    const onState=()=>{if(['installed','activated','redundant'].includes(installing.state)){clearTimeout(timer);installing.removeEventListener('statechange',onState);resolve()}};
-    installing.addEventListener('statechange',onState);
-   });
+  candidate=reg.installing||reg.waiting||candidate;
+  if(candidate&&candidate.state==='redundant')candidate=null;
+  if(candidate){
+   setStatus('در حال دریافت نسخه جدید…');
+   await waitForWorker(candidate);
   }
+  candidate=reg.waiting||reg.installing||candidate;
   if(reg.waiting){
+   setStatus('در حال فعال‌سازی نسخه جدید…');
    reg.waiting.postMessage({type:'SKIP_WAITING'});
-   if(hadController&&await waitForController()){reloading=true;location.reload();return}
-   alert('نسخه جدید نصب شد. برای اعمال کامل، یک‌بار صفحه را تازه‌سازی کن.');
+  }
+  if(candidate&&candidate.state==='installed'&&reg.waiting){
+   setStatus('در حال فعال‌سازی نسخه جدید…');
+   reg.waiting.postMessage({type:'SKIP_WAITING'});
+  }
+  if(candidate||found||controllerChanged){
+   if(hadController){
+    setStatus('در حال نهایی‌سازی…');
+    const changed=await waitForController();
+    if(!changed&&candidate&&candidate.state!=='activated')throw new Error('نسخه دریافت شد اما فعال‌سازی آن تأیید نشد. صفحه را نبند و دوباره تلاش کن.');
+    if(candidate&&candidate.state==='activated'||controllerChanged){reloading=true;setStatus('نسخه جدید فعال شد؛ در حال بارگذاری…');location.reload();return}
+   }else if(candidate&&candidate.state==='activated'){
+    reloading=true;setStatus('نسخه آماده شد؛ در حال بارگذاری…');location.reload();return;
+   }
+   if(reg.active&&reg.active.state==='activated'&&(candidate?.state==='activated'||controllerChanged)){
+    reloading=true;location.reload();return;
+   }
+   alert('نسخه جدید دریافت شد. برای تکمیل، صفحه را یک‌بار تازه‌سازی کن.');
    return;
   }
-  if(controllerChanged&&hadController){reloading=true;location.reload();return}
-  alert('برنامه بررسی شد؛ در حال حاضر نسخه جدیدی موجود نیست.');
- }catch(e){alert('بررسی به‌روزرسانی ناموفق بود. اتصال اینترنت را بررسی کن.')}
- finally{
-  if(timeoutId)clearTimeout(timeoutId);
+  setStatus('نسخه به‌روز است');
+  alert('بررسی کامل شد؛ نسخه جدیدی برای دریافت وجود ندارد.');
+ }catch(e){
+  alert('بروزرسانی انجام نشد: '+(e&&e.message?e.message:'خطای ارتباط با سرور. اتصال اینترنت را بررسی کن.'));
+ }finally{
   navigator.serviceWorker?.removeEventListener('controllerchange',onControllerChange);
-  if(!reloading){b.disabled=false;b.removeAttribute('aria-busy');b.textContent='↻ بروزرسانی'}
+  if(!reloading){b.disabled=false;b.removeAttribute('aria-busy');setStatus(original)}
  }
 };
 
