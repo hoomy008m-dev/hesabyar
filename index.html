@@ -1001,10 +1001,11 @@ body{
  <button class="nav-link" data-target="backupSection"><span class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></span>پشتیبان‌گیری</button>
  <div class="drawer-foot">حساب‌یار · مدیریت مالی شخصی<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
-<div class="dashboard-intro" aria-label="معرفی داشبورد">
- <div><div class="dashboard-eyebrow"><span class="dashboard-live-dot"></span> نمای کلی حساب‌یار</div><h1>وضعیت مالی تو، یک‌جا</h1><p>درآمد، هزینه و دارایی‌ها را سریع و شفاف دنبال کن.</p></div>
+<section class="dashboard-intro brand-intro" aria-label="معرفی داشبورد">
+ <div class="brand-intro-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M17 13h-3a7 7 0 0 0-7 7v24a7 7 0 0 0 7 7h3M47 13h3a7 7 0 0 1 7 7v24a7 7 0 0 1-7 7h-3" stroke="#f1f4f8" stroke-width="4" stroke-linecap="round"/><path d="M20 48V35m12 13V27m12 21V19" stroke="#d8b46a" stroke-width="4" stroke-linecap="round"/><path d="m17 29 13-10 10 5 12-13m-7 0h7v7" stroke="#e9c982" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <div class="brand-intro-copy"><div class="dashboard-eyebrow">نمای کلی حساب‌یار</div><h1>وضعیت مالی تو، یک‌جا</h1><p>درآمد، هزینه و دارایی‌ها را سریع و شفاف دنبال کن.</p></div>
  <span class="currency-chip">مبالغ به تومان</span>
-</div>
+</section>
 <div class="dashboard-custom-tools"><button type="button" class="smallbtn" id="dashboardCustomize" aria-expanded="false">تنظیم نمای داشبورد</button><div id="dashboardCustomizePanel" class="dashboard-custom-panel" hidden><strong>نمایش بخش‌ها</strong><label><input type="checkbox" data-dashboard-widget="income" checked> درآمد</label><label><input type="checkbox" data-dashboard-widget="expense" checked> هزینه</label><label><input type="checkbox" data-dashboard-widget="networth" checked> ارزش خالص دارایی</label><label><input type="checkbox" data-dashboard-widget="trend" checked> نمودار روند</label><label><input type="checkbox" data-dashboard-widget="recent" checked> تراکنش‌های اخیر</label></div></div><section class="cards dashboard-cards" id="dashboard" aria-label="خلاصه وضعیت مالی">
  <article class="card wide balance-hero" aria-label="مانده کل حساب‌ها">
   <div class="balance-hero-top"><div class="k">مانده کل</div><span class="balance-hero-tag"><span class="balance-hero-dot"></span> موجودی حساب‌ها</span></div>
@@ -1424,6 +1425,20 @@ button,.card,.panel{-webkit-tap-highlight-color:transparent}
  #dashboard .card{transition:none}
  #dashboard .card:hover{transform:none}
 }
+
+
+/* Brand intro — aligned with the Hesabyar app icon */
+.dashboard-intro.brand-intro{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:15px;position:relative;overflow:hidden;padding:17px 18px;margin:0 0 18px;border:1px solid rgba(216,180,106,.24);border-radius:19px;background:linear-gradient(112deg,rgba(23,36,53,.92),rgba(10,16,25,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 10px 28px rgba(0,0,0,.14)}
+.dashboard-intro.brand-intro:before{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:linear-gradient(180deg,transparent,#d8b46a,transparent);opacity:.8}
+.brand-intro-mark{width:58px;height:58px;display:grid;place-items:center;border:1px solid rgba(216,180,106,.42);border-radius:16px;background:linear-gradient(145deg,#1b2a3e,#090e17);box-shadow:0 5px 16px rgba(0,0,0,.22),inset 0 0 0 3px rgba(255,255,255,.018)}
+.brand-intro-mark svg{width:48px;height:48px}
+.brand-intro-copy{min-width:0}
+.brand-intro .dashboard-eyebrow{display:flex;align-items:center;gap:0;margin:0 0 5px;color:#d8b46a;font-size:11px;font-weight:700;letter-spacing:.15px}
+.brand-intro h1{margin:0;color:#f3f5f8;font-size:clamp(17px,4.2vw,21px);line-height:1.55;font-weight:800;letter-spacing:-.25px}
+.brand-intro p{margin:3px 0 0;color:rgba(222,229,238,.68);font-size:11.5px;line-height:1.8}
+.brand-intro .currency-chip{align-self:start;margin:1px 0 0;padding:5px 9px;border:1px solid rgba(216,180,106,.2);border-radius:9px;background:rgba(216,180,106,.055);color:#d8c49c;font-size:10px;white-space:nowrap}
+@media(max-width:430px){.dashboard-intro.brand-intro{grid-template-columns:48px minmax(0,1fr);gap:11px;padding:14px 13px;border-radius:16px}.brand-intro-mark{width:48px;height:48px;border-radius:13px}.brand-intro-mark svg{width:41px;height:41px}.brand-intro .currency-chip{grid-column:2;justify-self:start;margin-top:-3px}.brand-intro h1{font-size:17px}.brand-intro p{font-size:10.5px}}
+@media(prefers-reduced-motion:no-preference){.brand-intro-mark{transition:border-color .2s ease,transform .2s ease}.brand-intro:hover .brand-intro-mark{border-color:rgba(216,180,106,.7);transform:translateY(-1px)}}
 
 </style>
 
