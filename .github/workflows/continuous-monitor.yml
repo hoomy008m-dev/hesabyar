@@ -1,0 +1,61 @@
+name: Hesabyar Continuous Monitor
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hesabyar-continuous-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Daily full regression and production health
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Check JavaScript syntax
+        run: npm run test:syntax
+      - name: Run financial and application regression suite
+        run: npm test
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: Run desktop and mobile browser scenarios
+        run: npm run test:e2e
+      - name: Check deployed production app and critical assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://hoomy008m-dev.github.io/hesabyar"
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 "$BASE/" -o /tmp/hesabyar-index.html
+          grep -q 'حساب‌یار' /tmp/hesabyar-index.html
+          for asset in app-core.js app-security.js crypto-backup.js vault-bootstrap.js sw.js manifest.webmanifest; do
+            code="$(curl --silent --show-error --location --output /dev/null --write-out '%{http_code}' "$BASE/$asset")"
+            test "$code" = "200" || { echo "Asset check failed: $asset returned HTTP $code"; exit 1; }
+            echo "OK $asset HTTP $code"
+          done
+          echo "Production homepage and critical assets are reachable."
+      - name: Upload full test report and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hesabyar-daily-monitor-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 30
