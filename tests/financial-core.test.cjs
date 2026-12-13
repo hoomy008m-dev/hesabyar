@@ -664,3 +664,16 @@ test('year close: closing voucher IDs use the shared collision-safe allocator', 
   assert.match(closePreflightSource, /const id=nextRecordId\(journalEntries\);/);
   assert.doesNotMatch(closePreflightSource, /let id=Date\.now\(\);while\(journalEntries\.some/);
 });
+
+const validIsoDateFn = extractFunction(read('app-security.js'), 'fsValidIsoDate');
+const validIsoDate = new Function('Date', validIsoDateFn + ';return fsValidIsoDate;')(Date);
+
+test('accounting reconciliation: opening dates validate as calendar dates independent of local timezone', () => {
+  assert.equal(validIsoDate('2026-12-14'), true);
+  assert.equal(validIsoDate('2024-02-29'), true);
+  assert.equal(validIsoDate('2025-02-29'), false);
+  assert.equal(validIsoDate('2026-02-31'), false);
+  assert.equal(validIsoDate('2026-13-01'), false);
+  assert.equal(validIsoDate('2026-2-01'), false);
+  assert.equal(validIsoDate(''), false);
+});
