@@ -246,7 +246,7 @@ function showPage(id){
   if(active)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
  });
  $('mobileMore')?.classList.toggle('active',!['dashboard','addTransaction','reportsSection'].includes(id));
- window.scrollTo({top:0,behavior:'smooth'});
+ const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;if(window.scrollY>0)window.scrollTo({top:0,behavior:reduceMotion?'auto':'smooth'});
  closeDrawer(false);
  menuToggle.focus({preventScroll:true});
 }
