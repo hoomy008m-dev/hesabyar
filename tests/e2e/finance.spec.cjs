@@ -35,14 +35,15 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   await expect(page.locator('#txForm button[type="submit"]')).toContainText('ذخیره تغییرات');
   await page.locator('#note').fill('E2E درآمد ویرایش‌شده');
   await page.locator('#txForm button[type="submit"]').click();
-  await expect(page.locator('#registrationTxList')).toContainText('E2E درآمد ویرایش‌شده');
-  await page.locator('#registrationTxList [data-remove-tx]').first().click();
+  await expect(page.locator('#list')).toContainText('E2E درآمد ویرایش‌شده');
+  await page.locator('#list [data-remove-tx]').first().click();
   await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible();
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
-  await expect(page.locator('#registrationTxList')).not.toContainText('E2E درآمد ویرایش‌شده');
+  await expect(page.locator('#list')).not.toContainText('E2E درآمد ویرایش‌شده');
 
   // Replenish the cash account so the transfer scenario has a real available balance.
-  await page.locator('#quickAdd').click();
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="addTransaction"]').click();
   await page.locator('#type').selectOption('income');
   await page.locator('#amount').fill('1000000');
   await page.locator('#note').fill('E2E موجودی انتقال');
