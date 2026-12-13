@@ -187,7 +187,7 @@ test('financial intelligence: savings goals report accurate progress and ignore 
   assert.equal(result.rows.length, 2);
   assert.equal(result.target, 1500000);
   assert.equal(result.saved, 850000);
-  assert.equal(result.remaining, 750000);
+  assert.equal(result.remaining, 650000);
   assert.equal(result.percent, 57);
   assert.equal(result.completed, 1);
   assert.equal(result.rows[1].percent, 100);
