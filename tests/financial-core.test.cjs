@@ -378,3 +378,27 @@ test('account reconciliation: balance and statement agree across transactions, d
   assert.match(html, new RegExp('مانده فعلی[\\s\\S]*?' + expected));
   assert.doesNotMatch(html, /NaN|Infinity/);
 });
+
+
+test('loan settlement: later-dated payments and prepayments cannot change a closed loan balance', () => {
+  const data = {
+    account: 'cash',
+    loans: [{
+      id: 77, account: 'cash', direction: 'borrowed', principal: '1000', startDate: '2026-12-01',
+      payments: [
+        { date: '2026-12-03', number: 1, principal: '200' },
+        { date: '2026-12-12', number: 2, principal: '50' }
+      ],
+      prepayments: [
+        { date: '2026-12-05', afterNumber: 1, amount: '100' },
+        { date: '2026-12-13', afterNumber: 2, amount: '25' }
+      ],
+      settlement: { date: '2026-12-10', principal: '700' }
+    }]
+  };
+  assert.equal(makeBalanceApi(data).accountBalance('cash'), 0);
+  const html = renderStatementForTest(data);
+  assert.match(html, /مانده فعلی[\\s\\S]*?0/);
+  assert.doesNotMatch(html, /قسط 2|پرداخت اضافه اصل/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+});
