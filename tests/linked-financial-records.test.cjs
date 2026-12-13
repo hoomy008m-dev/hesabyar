@@ -32,7 +32,7 @@ function makeHarness({ items, debts }) {
   };
   vm.runInNewContext(refreshDebt + '\n' + removeTx + '\n' + editTx, context);
   return {
-    window, items, debts, alerts, persisted,
+    window, get items() { return context.items; }, debts, alerts, persisted,
     get saveCalls() { return saveCalls; },
     get confirmCalls() { return confirmCalls; }
   };
