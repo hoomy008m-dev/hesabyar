@@ -989,10 +989,12 @@ test('financial integrity audit rejects missing, unsafe and duplicate journal vo
     { sourceKey: 'tx:3' },
     { id: Number.MAX_SAFE_INTEGER + 1, sourceKey: 'tx:4' },
     { id: null, sourceKey: 'tx:5' },
-    { id: '', sourceKey: 'tx:6' }
+    { id: '', sourceKey: 'tx:6' },
+    { id: -7, description: 'سند دستی با شناسه رزروشده' }
   ]);
   assert.equal(issues.filter(x => x.includes('شناسه سند حسابداری نامعتبر')).length, 4);
   assert.equal(issues.filter(x => x.includes('شناسه سند حسابداری تکراری')).length, 1);
+  assert.ok(issues.some(x => x.includes('شناسه سند دستی باید مثبت باشد')));
 });
 
 test('financial integrity audit accepts unique loan subrecords and unique generated vouchers', () => {
