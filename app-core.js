@@ -815,7 +815,8 @@ function loanSchedule(l,asOf=todayIso()){
  }
  for(let i=1;i<=l.months&&balance>0;i++){
   const extra=prepaymentTotals.get(i-1)||0;
-  balance=Math.max(0,balance-extra);
+  if(!Number.isSafeInteger(extra)||extra<0||extra>balance)return [];
+  balance-=extra;
   if(balance<=0)break;
   const date=addMonth(l.startDate,i,l.startDate),remainingPeriods=l.months-i+1;
   const recast=firstPrepaymentAfter<i||hasUnpaidPartialPayment,flat=l.interestMethod==='flat';
@@ -834,8 +835,8 @@ function loanSchedule(l,asOf=todayIso()){
   const paidAmount=safeIntegerSum(pays.map(p=>Number(p.amount||0)));
   const paidPrincipal=safeIntegerSum(pays.map(p=>Number(p.principal||0)));
   const paidInterest=safeIntegerSum(pays.map(p=>Number(p.interest||0)));
-  if(paidAmount===null||paidPrincipal===null||paidInterest===null)return [];
-  const appliedPrincipal=paidAmount>0?Math.min(principal,Math.max(0,paidPrincipal)):principal;
+  if(paidAmount===null||paidPrincipal===null||paidInterest===null||paidPrincipal>principal||paidInterest>interest||paidAmount>total||paidAmount!==paidPrincipal+paidInterest)return [];
+  const appliedPrincipal=paidAmount>0?paidPrincipal:principal;
   const paid=paidAmount>=total;
   rows.push({number:i,date,opening:balance,interest,principal,total,paidAmount,paidPrincipal,paidInterest,extraPrincipal:extra,appliedPrincipal,remainingDue:Math.max(0,total-paidAmount),closing:Math.max(0,balance-appliedPrincipal),paid});
   if(paidAmount>0&&!paid)hasUnpaidPartialPayment=true;
