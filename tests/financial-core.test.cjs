@@ -455,6 +455,8 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   const reports = extractFunction(core, 'renderReport');
   const annual = extractFunction(core, 'renderAnnualReport');
   const analytics = extractFunction(core, 'renderAnalytics');
+  const homeTrend = extractFunction(core, 'renderHomeTrend');
+  const periodInsight = extractFunction(core, 'renderDashboardPeriodInsight');
   const budgets = extractFunction(core, 'renderBudgets');
   const period = extractFunction(core, 'renderDashboardPeriodInsight');
   const integrated = extractFunction(core, 'renderIntegratedFinanceReport');
@@ -470,6 +472,11 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   assert.match(analytics, /catTotal=safeIntegerSum/);
   assert.match(analytics, /analyticsTotalsInvalid/);
   assert.match(analytics, /safeIntegerSum\(\[cur\.income,cur\.expense\]\)/);
+  assert.match(homeTrend, /safeIntegerSum\(\[t\.income,amount\]\)/);
+  assert.match(homeTrend, /safeSignedIntegerSum\(\[t\.income,-t\.expense\]\)/);
+  assert.match(homeTrend, /points\.some\(p=>p\.net===null\)/);
+  assert.match(periodInsight, /safeIntegerSum\(\[bucket\.income,moneyValue\(tx\.amount\)\]\)/);
+  assert.match(periodInsight, /safeSignedIntegerSum\(\[current\.income,-current\.expense\]\)/);
   const splitSum = extractFunction(core, 'updateSplitSum');
   assert.match(splitSum, /safeIntegerSum\(vals\)/);
   const smartSuggestions = extractFunction(core, 'renderSmartTxSuggestions');
