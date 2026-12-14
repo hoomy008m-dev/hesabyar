@@ -484,6 +484,7 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   const debtRenderer = extractFunction(core, 'renderDebts');
   assert.match(smartSuggestions, /safeIntegerSum\(g\.rows\.map/);
   assert.match(goalAdjust, /safeSignedIntegerSum\(\[Number\(g\.saved\),sign\*amount\]\)/);
+  assert.match(goalAdjust, /if\(nextSaved===null\|\|nextSaved<0\)/);
   assert.match(debtRenderer, /nextPaid=linkedTotal===null\?null:safeIntegerSum\(\[basePaid,linkedTotal\]\)/);
   assert.match(debtRenderer, /if\(nextPaid===null\|\|nextPaid>d\.amount\)return alert/);
   assert.match(budgets, /moneyValue\(x\.amount\)/);
