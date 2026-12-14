@@ -140,7 +140,7 @@ $('addAccount').onclick=async()=>{
  const v=n.trim().slice(0,35);
  if(accounts.includes(v))return alert('این حساب از قبل وجود دارد.');
  const raw=await appPrompt('موجودی اولیه حساب به تومان (اگر بدهکار است عدد منفی وارد کن):','0');if(raw===null)return;const opening=Number(faDigits(raw).replace(/,/g,''));if(!Number.isSafeInteger(opening))return alert('مبلغ باید عدد صحیح باشد.');
- accounts.push(v);openingBalances[v]=opening;openingDates[v]=todayIso();localStorage.setItem(OPENKEY,JSON.stringify(openingBalances));localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));renderAccounts();
+ accounts.push(v);openingBalances[v]=opening;openingDates[v]=todayIso();localStorage.setItem(OPENKEY,JSON.stringify(openingBalances));localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));if(typeof syncAccountingSources==='function')syncAccountingSources();renderAccounts();
 };
 function currentMonth(){return todayJalali().slice(0,7)}
 const transactionMonthCache=new WeakMap();
