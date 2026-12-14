@@ -94,7 +94,7 @@ test('deleting a debt-linked settlement without basePaid preserves only remainin
   await h.window.removeTx(10);
 
   assert.equal(h.debts[0].paid, 150);
-  assert.deepEqual(JSON.parse(h.persisted.debts), h.debts);
+  assert.deepEqual(JSON.parse(h.persisted.debts), JSON.parse(JSON.stringify(h.debts)));
 });
 
 const checkLinkGuardStart = core.indexOf('function checkHasLinkedTransactions');
