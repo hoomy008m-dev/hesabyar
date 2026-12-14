@@ -75,7 +75,7 @@ npm run test:e2e
 1. یک پروژه Supabase بساز و Email Auth را فعال کن.
 2. migrationها را به‌ترتیب اجرا کن: `supabase/migrations/202612140001_secure_user_accounts.sql` و سپس `supabase/migrations/202612150001_workspace_invitations.sql`.
 3. URL پروژه و کلید عمومی `anon` یا `publishable` را در `cloud-config.js` قرار بده. هرگز `service_role` یا کلید محرمانه را در مرورگر یا GitHub قرار نده.
-4. آدرس سایت را در Supabase Auth → URL Configuration به‌عنوان Site URL و Redirect URL مجاز ثبت کن.
+4. ریشه دامنه را در Supabase Auth → URL Configuration به‌عنوان Site URL و آدرس کامل `https://your-domain/account.html` را در Redirect URLs مجاز ثبت کن.
 5. برای دعوت عضو، لینک ساخته‌شده را به‌صورت دستی برای همان ایمیل بفرست؛ ارسال ایمیل خودکار هنوز پیکربندی نشده است.
 
 نقش‌ها شامل مالک، مدیر، ویرایشگر و فقط‌مشاهده هستند. مالک و مدیر می‌توانند نام فضای فعال را تغییر دهند؛ حذف فضا از رابط کاربری عمداً ارائه نشده تا از حذف ناخواسته داده‌ها جلوگیری شود. مالک اصلی قابل حذف یا تنزل نیست؛ مدیر نمی‌تواند مدیر دیگری ایجاد یا مدیریت کند. دعوت‌نامه‌ها پس از ۷ روز منقضی می‌شوند و فقط حسابی با ایمیل مقصد می‌تواند آن‌ها را بپذیرد.
