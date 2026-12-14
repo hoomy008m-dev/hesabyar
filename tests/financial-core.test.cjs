@@ -825,6 +825,7 @@ test('safe financial aggregation: signed sums reject unsafe inputs and precision
   assert.equal(sum([1.5]), null);
   assert.equal(sum([NaN]), null);
   assert.equal(sum([Infinity]), null);
+  assert.equal(sum([null]), null);
   assert.equal(sum([]), 0);
 });
 
