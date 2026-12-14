@@ -39,7 +39,8 @@ create table if not exists public.encrypted_vaults (
     and envelope->>'version' = '1'
     and jsonb_typeof(envelope) = 'object'
     and jsonb_typeof(envelope->'iterations') = 'number'
-    and (envelope->>'iterations')::integer between 200000 and 1000000
+    and (envelope->>'iterations')::numeric between 200000 and 1000000
+    and trunc((envelope->>'iterations')::numeric) = (envelope->>'iterations')::numeric
     and envelope->>'algorithm' = 'AES-256-GCM'
     and envelope->>'kdf' = 'PBKDF2-SHA-256'
     and jsonb_typeof(envelope->'ciphertext') = 'string'
