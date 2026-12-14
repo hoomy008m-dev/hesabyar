@@ -122,6 +122,15 @@ test('automatic sync pauses while offline, stops after sign-out and keeps worksp
  assert.doesNotMatch(js,/function startAutomaticSync\(\)\{\s*if\(autoSyncTimer\)clearInterval\(autoSyncTimer\);\s*autoSyncBaseline=null;/);
 });
 
+test('automatic sync pauses when local and remote vaults already differ at startup',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes("autoSyncNeedsReview=false"));
+ assert.ok(js.includes("if(localMark!==remoteMark){autoSyncNeedsReview=true;"));
+ assert.ok(js.includes("if(autoSyncNeedsReview){"));
+ assert.ok(js.includes("ابتدا با ارسال یا دریافت دستی نسخه نهایی را انتخاب کن"));
+ assert.ok(js.includes("autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope)"));
+});
+
 test('automatic sync bootstraps a missing remote vault without overwriting existing cloud data',()=>{
  const js=read('account.js');
  assert.ok(js.includes("if(!autoSyncBaseline||autoSyncBaseline.workspace!==id)"));
