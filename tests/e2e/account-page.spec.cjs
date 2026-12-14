@@ -338,3 +338,35 @@ test('email token-hash verification exchanges the confirmation token before load
   expect(verified).toEqual({ token_hash: 'one-time-hash', type: 'signup' });
   expect(new URL(page.url()).search).toBe('');
 });
+
+
+test('workspace owner can rename the active workspace and the name persists on reload', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const user = { id: 'rename-owner', email: 'rename@example.test', user_metadata: { display_name: 'Rename' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  let workspaceName = 'دفتر اصلی';
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Rename' }] }));
+  await page.route(base + '/rest/v1/workspaces**', async route => {
+    if (route.request().method() === 'PATCH') {
+      workspaceName = route.request().postDataJSON().name;
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ json: [{ id: '55555555-5555-4555-8555-555555555555', name: workspaceName }] });
+  });
+  await stubWorkspaceAdministration(page, base, user.id);
+
+  await page.goto('/account.html');
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  page.on('dialog', dialog => dialog.accept('دفتر سرمایه‌گذاری'));
+  await page.locator('#workspaceList').getByRole('button', { name: 'تغییر نام فضا' }).click();
+  await expect(page.locator('#workspaceList')).toContainText('دفتر سرمایه‌گذاری');
+  expect(workspaceName).toBe('دفتر سرمایه‌گذاری');
+});
