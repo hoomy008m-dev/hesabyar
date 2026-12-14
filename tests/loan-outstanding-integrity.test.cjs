@@ -118,3 +118,21 @@ test('opening balance cutoff excludes loan history before the opening date', () 
     prepayments: [], settlement: null }];
   assert.equal(loanCash(loans, '2026-12-14', '2026-12-10'), -200);
 });
+
+test('loan cash balance includes interest paid on borrowed-loan installments', () => {
+  const loans = [{ account: 'Main', direction: 'borrowed', principal: 1000, startDate: '2026-12-01',
+    payments: [{ date: '2026-12-03', principal: 100, interest: 25, amount: 125 }], prepayments: [] }];
+  assert.equal(loanCash(loans, '2026-12-14', '0000-01-01'), 875);
+});
+
+test('loan cash balance includes interest received on lent-loan installments', () => {
+  const loans = [{ account: 'Main', direction: 'lent', principal: 1000, startDate: '2026-12-01',
+    payments: [{ date: '2026-12-03', principal: 100, interest: 25, amount: 125 }], prepayments: [] }];
+  assert.equal(loanCash(loans, '2026-12-14', '0000-01-01'), -875);
+});
+
+test('loan cash balance rejects inconsistent installment cash totals', () => {
+  const loans = [{ account: 'Main', direction: 'borrowed', principal: 1000, startDate: '2026-12-01',
+    payments: [{ date: '2026-12-03', principal: 100, interest: 25, amount: 120 }], prepayments: [] }];
+  assert.equal(loanCash(loans, '2026-12-14', '0000-01-01'), null);
+});
