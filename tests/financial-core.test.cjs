@@ -307,7 +307,7 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
 
-const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
+const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
   return new Function('items','transfers','loans','openingBalances','openingDates','todayIso',
     balanceFunctions + ';return {accountBalance,loanCashForAccount};')(
@@ -417,8 +417,9 @@ test('account statement: monthly opening balance includes prior string-valued ac
 
 const moneyValueFn = extractFunction(core, 'moneyValue');
 const sumTransactionAmountsFn = extractFunction(core, 'sumTransactionAmounts');
+const safeSignedIntegerSumFn = extractFunction(core, 'safeSignedIntegerSum');
 const transactionTotalsApi = new Function(
-  moneyValueFn + ';' + sumTransactionAmountsFn + ';return {moneyValue,sumTransactionAmounts};'
+  moneyValueFn + ';' + safeSignedIntegerSumFn + ';' + sumTransactionAmountsFn + ';return {moneyValue,sumTransactionAmounts};'
 )();
 
 test('financial summaries: debt settlements are excluded from operating income and expense', () => {
@@ -813,4 +814,49 @@ test('account ledger balances refuse unsafe per-account totals', () => {
   assert.equal(balances[0].debit, null);
   assert.equal(balances[0].credit, 0);
   assert.match(source, /prior===null\?null:journalSignedTotal/);
+});
+
+
+test('safe financial aggregation: signed sums reject unsafe inputs and precision overflow', () => {
+  const helper = extractFunction(core, 'safeSignedIntegerSum');
+  const sum = new Function(helper + ';return safeSignedIntegerSum;')();
+  assert.equal(sum([100, -40, 25]), 85);
+  assert.equal(sum([Number.MAX_SAFE_INTEGER, 1]), null);
+  assert.equal(sum([Number.MAX_SAFE_INTEGER, -1]), Number.MAX_SAFE_INTEGER - 1);
+  assert.equal(sum([1.5]), null);
+  assert.equal(sum([NaN]), null);
+  assert.equal(sum([Infinity]), null);
+  assert.equal(sum([null]), null);
+  assert.equal(sum([]), 0);
+});
+
+test('account balances use checked signed aggregation across transactions, transfers and loans', () => {
+  const sumFn = extractFunction(core, 'safeSignedIntegerSum');
+  const loanFn = extractFunction(core, 'loanCashForAccount');
+  const balanceFn = extractFunction(core, 'accountBalance');
+  const moneyFn = extractFunction(core, 'moneyValue');
+  const api = new Function('items','transfers','loans','openingDates','openingBalances','todayIso',
+    moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return {loanCashForAccount,accountBalance};')(
+      [{account:'cash',date:'2026-01-02',type:'income',amount:80},{account:'cash',date:'2026-01-03',type:'expense',amount:20}],
+      [{from:'cash',to:'bank',date:'2026-01-04',amount:15}],
+      [{account:'cash',direction:'borrowed',startDate:'2026-01-01',principal:100,payments:[{date:'2026-01-05',principal:10}],prepayments:[]}],
+      {cash:'2026-01-01'}, {cash:50}, ()=>'2026-01-10'
+    );
+  assert.equal(api.accountBalance('cash','2026-01-10'), 185);
+  const overflow = new Function('items','transfers','loans','openingDates','openingBalances','todayIso',
+    moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return accountBalance;')(
+      [{account:'cash',date:'2026-01-02',type:'income',amount:Number.MAX_SAFE_INTEGER},{account:'cash',date:'2026-01-03',type:'income',amount:1}],
+      [], [], {cash:'2026-01-01'}, {cash:0}, ()=>'2026-01-10'
+    );
+  assert.equal(overflow('cash','2026-01-10'), null);
+});
+
+test('net worth returns null rather than a false total when any checked component overflows', () => {
+  const helper = extractFunction(core, 'safeSignedIntegerSum');
+  const fn = extractFunction(core, 'calculateNetWorth');
+  const calculate = new Function('accounts','accountBalance','assets','liabilities','debts','loans','todayIso',
+    helper+';'+fn+';return calculateNetWorth;')(
+      ['cash'], () => Number.MAX_SAFE_INTEGER + 1, [], [], [], [], ()=>'2026-12-14'
+    );
+  assert.equal(calculate(), null);
 });
