@@ -42,7 +42,7 @@ const css=`
 @media(max-width:390px){#financialCalendarSection .cal-day{min-height:47px;font-size:11px}#financialCalendarSection .cal-summary{gap:5px}#financialCalendarSection .cal-stat{padding:9px 7px}}
 `;
 function events(){
- const out=[],add=(date,type,title,amount,target,meta='')=>{if(valid(date))out.push({date,type,title:String(title||type),amount:Math.max(0,Number(amount)||0),target,meta})};
+ const out=[],add=(date,type,title,amount,target,meta='')=>{const value=amount===undefined||amount===null||amount===''?0:Number(amount);if(valid(date)&&Number.isSafeInteger(value)&&value>=0)out.push({date,type,title:String(title||type),amount:value,target,meta})};
  (Array.isArray(window.reminders)?window.reminders:reminders||[]).forEach(x=>add(x.date,'reminder',x.title,x.amount,'remindersSection',x.time||'یادآوری'));
  (Array.isArray(window.checks)?window.checks:checks||[]).filter(x=>x.status==='pending').forEach(x=>add(x.date,'check',(x.direction==='received'?'وصول چک ':'پرداخت چک ')+(x.person||'')+(x.number?' · '+x.number:''),x.amount,'assetsSection','چک در انتظار'));
  (Array.isArray(window.debts)?window.debts:debts||[]).filter(x=>Number(x.amount)>Number(x.paid||0)&&x.due).forEach(x=>add(x.due,'debt',(x.type==='receivable'?'دریافت از ':'پرداخت به ')+(x.person||'طرف حساب'),Number(x.amount)-Number(x.paid||0),'debtsSection','مانده طلب/بدهی'));
