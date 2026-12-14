@@ -619,10 +619,10 @@ $('csvImportFile').onchange=async e=>{
   imported.forEach(x=>{const k=signature(x);if(seen.has(k))duplicate++;else{seen.add(k);fresh.push(x)}});
   if(!fresh.length)return alert('تمام '+fmt(imported.length)+' ردیف واردشده تکراری هستند؛ داده‌ای اضافه نشد.');
   if(!await appConfirm('پیش‌نمایش ورود اطلاعات\\nتراکنش شناسایی‌شده: '+fmt(imported.length)+'\\nتراکنش جدید: '+fmt(fresh.length)+'\\nتکراری: '+fmt(duplicate)+'\\n\\nاطلاعات جدید به حساب‌یار اضافه شوند؟'))return;
-  const ids=new Set(items.map(x=>Number(x.id)));let id=Date.now();
-  fresh.forEach(x=>{while(ids.has(id))id++;x.id=id++;ids.add(x.id);items.push(x);if(!categories.includes(x.category))categories.push(x.category);if(!accounts.includes(x.account))accounts.push(x.account)});
-  localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(CATKEY,JSON.stringify(categories));localStorage.setItem(ACCKEY,JSON.stringify(accounts));
-  renderCategories();renderAccounts();save();alert(fmt(fresh.length)+' تراکنش اضافه شد. '+(duplicate?fmt(duplicate)+' مورد تکراری نادیده گرفته شد.':''));
+  const ids=new Set(items.map(x=>Number(x.id)));let id=Date.now();const nextItems=[...items],nextCategories=[...categories],nextAccounts=[...accounts];
+  fresh.forEach(x=>{while(ids.has(id))id++;x.id=id++;ids.add(x.id);nextItems.push(x);if(!nextCategories.includes(x.category))nextCategories.push(x.category);if(!nextAccounts.includes(x.account))nextAccounts.push(x.account)});
+  try{persistJsonBatch([[KEY,nextItems],[CATKEY,nextCategories],[ACCKEY,nextAccounts]])}catch(storageError){throw Error('ذخیره گروهی تراکنش‌ها، دسته‌بندی‌ها و حساب‌ها ناموفق بود؛ هیچ بخشی از اطلاعات تغییر نکرد.')}
+  items=nextItems;categories=nextCategories;accounts=nextAccounts;save();renderCategories();renderAccounts();alert(fmt(fresh.length)+' تراکنش اضافه شد. '+(duplicate?fmt(duplicate)+' مورد تکراری نادیده گرفته شد.':''));
  }catch(err){alert('ورود فایل انجام نشد: '+err.message)}finally{e.target.value=''}
 };
 function financialRecordIntegrityIssues(loanRows,journalRows){
