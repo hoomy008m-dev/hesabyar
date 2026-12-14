@@ -991,3 +991,17 @@ test('financial integrity audit accepts unique loan subrecords and unique genera
     { sourceKey: 'loan-payment:1:21' }
   ]), []);
 });
+
+test('generated accounting voucher IDs stay isolated from manually allocated positive IDs', () => {
+  const source = read('app-security.js');
+  const idFactory = extractFunction(source, 'accountingGeneratedVoucherId');
+  const makeId = new Function(idFactory + ';return accountingGeneratedVoucherId;')();
+  const generated = Array.from({ length: 5000 }, (_, index) => makeId(index));
+  assert.equal(new Set(generated).size, generated.length);
+  assert.ok(generated.every(id => Number.isSafeInteger(id) && id < 0));
+  assert.equal(makeId(-1), null);
+  assert.equal(makeId(1.5), null);
+  const sync = extractFunction(source, 'syncAccountingSources');
+  assert.match(sync, /id:accountingGeneratedVoucherId\(generated\.length\)/);
+  assert.equal(sync.includes('8000000000000000+generated.length'), false);
+});
