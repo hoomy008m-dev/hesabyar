@@ -80,7 +80,7 @@ async function readState(page) {
 test('wrong password leaves all existing financial data unchanged', async ({ page }) => {
   const errors = await start(page, 'Definitely-Wrong-Password-2026!');
   const before = await page.evaluate(() => {
-    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7001, type: 'income', amount: 125000, note: 'داده اصلی' }]));
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7001, type: 'income', amount: 125000, date: '2026-12-14', category: 'حقوق و درآمد', account: 'نقدی', note: 'داده اصلی' }]));
     localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته اصلی']));
     return {
       transactions: localStorage.getItem('hesabyar_transactions_v1'),
