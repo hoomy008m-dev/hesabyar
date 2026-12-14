@@ -78,6 +78,12 @@ test('workspace invitations use hashed expiring tokens and guarded role manageme
  for(const fragment of ['id="inviteForm"','id="memberList"','id="invitationList"','id="copyInvite"'])assert.ok(html.includes(fragment),fragment);
 });
 
+test('background cloud sync only uploads local-only changes and stops on conflicts',()=>{
+ const js=read('account.js'),html=read('account.html');
+ for(const fragment of ['automaticSyncTick','setInterval(automaticSyncTick,10000)','localChanged&&remoteChanged','تعارض نسخه','revision=eq.','document.hidden','visibilitychange'])assert.ok(js.includes(fragment),fragment);
+ assert.match(html,/id="syncStatus"/);
+});
+
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
