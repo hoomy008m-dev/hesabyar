@@ -28,7 +28,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   }));
   await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
   await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Owner' }] }));
-  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: 'workspace-1', name: 'فضای مالی من' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: '11111111-1111-4111-8111-111111111111', name: 'فضای مالی من' }] }));
   await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
     const request = route.request();
     if (request.method() === 'GET') return route.fulfill({ json: remote ? [remote] : [] });
@@ -63,7 +63,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction('vault', 'readwrite');
-      tx.objectStore('vault').put(env, 'workspace:workspace-1');
+      tx.objectStore('vault').put(env, 'workspace:11111111-1111-4111-8111-111111111111');
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -73,7 +73,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   await page.locator('#cloudUpload').click();
   await expect(page.locator('#accountStatus')).toContainText('با موفقیت در فضای ابری ذخیره شد');
   expect(uploadedBody.envelope).toEqual(envelope);
-  expect(uploadedBody.workspace_id).toBe('workspace-1');
+  expect(uploadedBody.workspace_id).toBe('11111111-1111-4111-8111-111111111111');
 
   const changedEnvelope = { ...envelope, ciphertext: 'AQEBAQEBAQEBAQEBAQEBAQ==' };
   await page.evaluate(async env => {
@@ -84,7 +84,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction('vault', 'readwrite');
-      tx.objectStore('vault').put(env, 'workspace:workspace-1');
+      tx.objectStore('vault').put(env, 'workspace:11111111-1111-4111-8111-111111111111');
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -97,7 +97,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   expect(revision).toBe(2);
 
   const downloaded = { ...envelope, ciphertext: 'AQEBAQEBAQEBAQEBAQEBAQ==' };
-  remote = { workspace_id: 'workspace-1', envelope: downloaded, revision, updated_at: new Date().toISOString() };
+  remote = { workspace_id: '11111111-1111-4111-8111-111111111111', envelope: downloaded, revision, updated_at: new Date().toISOString() };
   await page.locator('#cloudDownload').click();
   await expect(page.locator('#accountStatus')).toContainText('دریافت شد');
   const stored = await page.evaluate(async () => {
@@ -108,7 +108,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
     });
     const value = await new Promise((resolve, reject) => {
       const tx = db.transaction('vault', 'readonly');
-      const req = tx.objectStore('vault').get('workspace:workspace-1');
+      const req = tx.objectStore('vault').get('workspace:11111111-1111-4111-8111-111111111111');
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
       tx.oncomplete = () => db.close();
@@ -122,7 +122,7 @@ test('user can create and select an isolated financial workspace', async ({ page
   const base = 'https://demo.supabase.co';
   const user = { id: 'user-2', email: 'multi@example.test', user_metadata: { display_name: 'Multi' } };
   const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
-  let workspaces = [{ id: 'workspace-a', name: 'فضای مالی من' }];
+  let workspaces = [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'فضای مالی من' }];
   await page.route('**/cloud-config.js', route => route.fulfill({
     contentType: 'application/javascript',
     body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
@@ -131,8 +131,8 @@ test('user can create and select an isolated financial workspace', async ({ page
   await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Multi' }] }));
   await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: workspaces }));
   await page.route(base + '/rest/v1/rpc/create_hesabyar_workspace', async route => {
-    workspaces.push({ id: 'workspace-b', name: route.request().postDataJSON().workspace_name });
-    await route.fulfill({ json: 'workspace-b' });
+    workspaces.push({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: route.request().postDataJSON().workspace_name });
+    await route.fulfill({ json: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
   });
   await page.goto('/account.html');
   await page.locator('#loginEmail').fill(user.email);
@@ -152,8 +152,8 @@ test('cloud upload reads only the selected workspace local vault', async ({ page
   const user = { id: 'user-isolation', email: 'isolation@example.test', user_metadata: { display_name: 'Isolation' } };
   const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
   const workspaces = [
-    { id: 'workspace-a', name: 'دفتر اول' },
-    { id: 'workspace-b', name: 'دفتر دوم' }
+    { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'دفتر اول' },
+    { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'دفتر دوم' }
   ];
   let uploaded = null;
   await page.route('**/cloud-config.js', route => route.fulfill({
@@ -192,8 +192,8 @@ test('cloud upload reads only the selected workspace local vault', async ({ page
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction('vault', 'readwrite');
-      tx.objectStore('vault').put(values.a, 'workspace:workspace-a');
-      tx.objectStore('vault').put(values.b, 'workspace:workspace-b');
+      tx.objectStore('vault').put(values.a, 'workspace:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+      tx.objectStore('vault').put(values.b, 'workspace:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -202,6 +202,6 @@ test('cloud upload reads only the selected workspace local vault', async ({ page
 
   await page.locator('#cloudUpload').click();
   await expect(page.locator('#accountStatus')).toContainText('با موفقیت در فضای ابری ذخیره شد');
-  expect(uploaded.workspace_id).toBe('workspace-b');
+  expect(uploaded.workspace_id).toBe('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
   expect(uploaded.envelope).toEqual(envelopes.b);
 });
