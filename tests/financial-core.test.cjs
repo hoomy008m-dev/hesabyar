@@ -355,12 +355,12 @@ test('account balance: loan principal and repayments are counted once with corre
   assert.equal(api.accountBalance('bank'), -400);
 });
 
-test('account balance: invalid legacy amount cannot poison the total with NaN', () => {
+test('account balance: invalid legacy amount fails closed instead of poisoning the total', () => {
   const api = makeBalanceApi({ items: [
     { account: 'cash', type: 'income', amount: 'not-a-number', date: '2026-12-01' },
     { account: 'cash', type: 'income', amount: '250', date: '2026-12-02' }
   ]});
-  assert.equal(api.accountBalance('cash'), 250);
+  assert.equal(api.accountBalance('cash'), null);
 });
 
 
