@@ -110,7 +110,7 @@
    const title=document.createElement('strong');title.textContent=member.user_id===readSession().user.id?'حساب شما':('شناسه عضو: '+member.user_id.slice(0,8)+'…');
    const meta=document.createElement('small');meta.textContent='نقش: '+(roleLabels[member.role]||member.role);
    item.append(title,meta);
-   if(member.user_id!==readSession().user.id&&member.role!=='owner'){
+   if(member.user_id!==readSession().user.id&&member.role!=='owner'&&!(role==='admin'&&member.role==='admin')){
     const select=document.createElement('select');
     ['admin','editor','viewer'].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=roleLabels[value];option.selected=value===member.role;if(role==='admin'&&value==='admin')option.disabled=true;select.append(option)});
     select.addEventListener('change',async()=>{try{await request('/rest/v1/rpc/set_hesabyar_member_role',{method:'POST',token:current(),body:{target_workspace:id,target_user:member.user_id,new_role:select.value}});message('نقش عضو تغییر کرد.');await loadWorkspaceMembers(id,role)}catch(err){message(err.message,true);await loadWorkspaceMembers(id,role)}});
