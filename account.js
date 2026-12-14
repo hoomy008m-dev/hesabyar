@@ -26,8 +26,9 @@
   return data;
  }
  const current=()=>readSession()?.access_token||'';
- const activeWorkspaceKey='hesabyar_active_workspace_v1';
+ const activeWorkspaceKey='hesabyar_active_workspace_v1', accountUserKey='hesabyar_account_user_v1';
  const activeWorkspace=()=>sessionStorage.getItem(activeWorkspaceKey)||'';
+ const workspaceVaultKey=id=>'workspace:'+id;
  function switchTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==tab)}
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
  $('signUpForm').addEventListener('submit',async e=>{
@@ -62,7 +63,7 @@
   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('vault'))req.result.createObjectStore('vault')};
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('بازکردن مخزن محلی ناموفق بود.'));
  });
- async function vaultRead(key='primary'){
+ async function vaultRead(key){
   const db=await vaultDatabase();return new Promise((resolve,reject)=>{
    const tx=db.transaction('vault','readonly'),req=tx.objectStore('vault').get(key);
    req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('خواندن مخزن محلی ناموفق بود.'));
@@ -95,9 +96,9 @@
  $('cloudUpload').addEventListener('click',async()=>{
   const button=$('cloudUpload');button.disabled=true;
   try{
-   const envelope=await vaultRead();
-   if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده‌ای روی این دستگاه پیدا نشد یا ساختار آن معتبر نیست. ابتدا برنامه اصلی را باز و قفل امن را باز کن.');
-   const id=await workspaceId(),remote=await remoteVault(id);
+   const id=await workspaceId(),envelope=await vaultRead(workspaceVaultKey(id));
+   if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده این فضای مالی روی دستگاه پیدا نشد. ابتدا همین فضای مالی را در برنامه اصلی باز کن تا مخزن مستقل آن ساخته یا منتقل شود.');
+   const remote=await remoteVault(id);
    if(remote&&JSON.stringify(remote.envelope)===JSON.stringify(envelope)){message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
    if(!remote){
     await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:readSession().user.id}});
@@ -116,15 +117,16 @@
    if(!remote)throw Error('هنوز نسخه‌ای در فضای ابری این حساب وجود ندارد.');
    if(!validEnvelope(remote.envelope))throw Error('ساختار نسخه ابری معتبر نیست؛ مخزن این دستگاه تغییری نکرد.');
    if(!confirm('نسخه ابری با revision '+remote.revision+' روی این دستگاه جایگزین شود؟ نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود.'))return;
-   const local=await vaultRead();
-   if(local)await vaultWrite('pre-cloud-restore-'+Date.now(),local);
-   await vaultWrite('primary',remote.envelope);
+   const local=await vaultRead(workspaceVaultKey(id));
+   if(local)await vaultWrite('pre-cloud-restore:'+id+':'+Date.now(),local);
+   await vaultWrite(workspaceVaultKey(id),remote.envelope);
    message('نسخه رمزگذاری‌شده دریافت شد. برای بازکردن آن، برنامه اصلی را دوباره بارگذاری و گذرواژه مخزن را وارد کن.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  async function loadAccount(){
   const s=readSession();if(!s?.access_token||!s.user?.id){renderSignedOut();return}
   try{
+   sessionStorage.setItem(accountUserKey,s.user.id);
    const rows=await request('/rest/v1/profiles?select=display_name&id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
    const workspaces=await request('/rest/v1/workspaces?select=id,name,created_at&order=created_at.asc',{token:s.access_token});
@@ -134,7 +136,7 @@
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
   }catch(err){saveSession(null);renderSignedOut();message(err.message,true)}
  }
- function renderSignedOut(){$('authPanel').hidden=false;$('profilePanel').hidden=true}
+ function renderSignedOut(){sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
  if(!configured())message('برای فعال شدن حساب واقعی، ابتدا URL و کلید عمومی Supabase را در cloud-config.js تنظیم کن.',true);
  loadAccount();
 })();
