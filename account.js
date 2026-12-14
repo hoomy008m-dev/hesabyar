@@ -189,8 +189,9 @@
      }catch(error){
       const latest=await remoteVault(id);
       if(!latest)throw error;
-      autoSyncBaseline={workspace:id,local:localMark,remote:fingerprint(latest.envelope),revision:latest.revision};
-      $('syncStatus').textContent='نسخه ابری هم‌زمان ایجاد شد؛ برای اطمینان، نسخه‌ها را دستی بررسی کن.';
+      const latestMark=fingerprint(latest.envelope);autoSyncNeedsReview=localMark!==latestMark;
+      autoSyncBaseline={workspace:id,local:localMark,remote:latestMark,revision:latest.revision};
+      $('syncStatus').textContent=autoSyncNeedsReview?'دو دستگاه هم‌زمان نسخه‌های متفاوت ساخته‌اند؛ برای جلوگیری از بازنویسی، نسخه موردنظر را دستی انتخاب کن.':'نسخه ابری هم‌زمان ایجاد شد و با نسخه محلی یکسان است.';
      }
      return;
     }
@@ -217,8 +218,9 @@
     }catch(error){
      const latest=await remoteVault(id);
      if(!latest)throw error;
-     autoSyncBaseline={workspace:id,local:autoSyncBaseline.local,remote:fingerprint(latest.envelope),revision:latest.revision};
-     $('syncStatus').textContent='فضای ابری هم‌زمان ایجاد شد؛ تعارض احتمالی شناسایی شد. همگام‌سازی خودکار متوقف شد.';
+     const latestMark=fingerprint(latest.envelope);autoSyncNeedsReview=localMark!==latestMark;
+     autoSyncBaseline={workspace:id,local:localMark,remote:latestMark,revision:latest.revision};
+     $('syncStatus').textContent=autoSyncNeedsReview?'نسخه محلی و ابری هم‌زمان ایجاد شده‌اند و متفاوت‌اند؛ نسخه موردنظر را دستی انتخاب کن.':'فضای ابری هم‌زمان ایجاد شد و نسخه‌ها یکسان‌اند.';
     }
     return;
    }
