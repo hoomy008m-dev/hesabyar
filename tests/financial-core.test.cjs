@@ -132,6 +132,42 @@ test('accounting history: future-dated value is not posted early and sanitizatio
   assert.ok(sync.includes('if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;'));
 });
 
+test('financial core: future-dated principal prepayments do not alter the current loan schedule', () => {
+  const l = loan({
+    principal: 12000000,
+    annualRate: 0,
+    months: 12,
+    prepayments: [{ id: 2, date: '2027-01-15', amount: 3000000, afterNumber: 0 }]
+  });
+  const current = loanApi.loanSchedule(l, '2026-12-14');
+  const afterPaymentDate = loanApi.loanSchedule(l, '2027-01-15');
+  assert.equal(current[0].opening, 12000000);
+  assert.equal(current[0].extraPrincipal, 0);
+  assert.equal(afterPaymentDate[0].opening, 9000000);
+  assert.equal(afterPaymentDate[0].extraPrincipal, 3000000);
+});
+
+test('financial calendar: loan schedule uses the calendar end date as its effective cutoff', () => {
+  const calendar = core.slice(core.indexOf('function renderFinanceCalendar()'), core.indexOf('function renderAssets()', core.indexOf('function renderFinanceCalendar()')));
+  assert.ok(calendar.includes('const schedule=loanSchedule(l,endIso)'), 'calendar must use its end date as the loan schedule cutoff');
+  assert.ok(!calendar.includes('const schedule=loanSchedule(l);'), 'calendar must not use the current-date default cutoff');
+});
+
+test('financial core: future-dated installment payments do not alter an earlier schedule', () => {
+  const l = loan({
+    principal: 12000000,
+    annualRate: 0,
+    months: 12,
+    payments: [{ id: 3, number: 1, date: '2027-01-15', principal: 1000000, interest: 0, amount: 1000000 }]
+  });
+  const current = loanApi.loanSchedule(l, '2026-12-14');
+  const afterPaymentDate = loanApi.loanSchedule(l, '2027-01-15');
+  assert.equal(current[0].paidAmount, 0);
+  assert.equal(current[0].paid, false);
+  assert.equal(afterPaymentDate[0].paidAmount, 1000000);
+  assert.equal(afterPaymentDate[0].paid, true);
+});
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
@@ -667,6 +703,13 @@ test('year close: closing voucher IDs use the shared collision-safe allocator', 
 
 const validIsoDateFn = extractFunction(read('app-security.js'), 'fsValidIsoDate');
 const validIsoDate = new Function('Date', validIsoDateFn + ';return fsValidIsoDate;')(Date);
+
+test('accounting reconciliation: opening date checks use the timezone-independent validator', () => {
+  const reconciliation = extractFunction(read('app-security.js'), 'fsReconciliation');
+  assert.ok(reconciliation.includes('if(!fsValidIsoDate(date))'));
+  assert.ok(!reconciliation.includes("new Date(date+'T00:00:00')"));
+  assert.ok(reconciliation.includes('if(!accounts.includes(name))'), 'opening account existence validation must remain active');
+});
 
 test('accounting reconciliation: opening dates validate as calendar dates independent of local timezone', () => {
   assert.equal(validIsoDate('2026-12-14'), true);
