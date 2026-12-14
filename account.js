@@ -26,6 +26,8 @@
   return data;
  }
  const current=()=>readSession()?.access_token||'';
+ const activeWorkspaceKey='hesabyar_active_workspace_v1';
+ const activeWorkspace=()=>sessionStorage.getItem(activeWorkspaceKey)||'';
  function switchTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==tab)}
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
  $('signUpForm').addEventListener('submit',async e=>{
@@ -79,14 +81,17 @@
   try{return atob(e.salt).length===16&&atob(e.iv).length===12&&atob(e.ciphertext).length>=16&&atob(e.ciphertext).length<=50*1024*1024}catch{return false}
  }
  async function workspaceId(){
-  const rows=await request('/rest/v1/workspaces?select=id&order=created_at.asc&limit=1',{token:current()});
+  const rows=await request('/rest/v1/workspaces?select=id&order=created_at.asc',{token:current()});
   if(!rows.length)throw Error('فضای مالی برای این حساب پیدا نشد.');
-  return rows[0].id;
+  const selected=rows.find(w=>w.id===activeWorkspace());
+  if(!selected){sessionStorage.setItem(activeWorkspaceKey,rows[0].id);return rows[0].id}
+  return selected.id;
  }
  async function remoteVault(id){
   const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
   return rows[0]||null;
  }
+ $('createWorkspace').addEventListener('click',async()=>{const button=$('createWorkspace');button.disabled=true;try{const name=prompt('نام فضای مالی جدید را وارد کن:');if(name===null)return;if(!name.trim()||name.trim().length>100)throw Error('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.');const result=await request('/rest/v1/rpc/create_hesabyar_workspace',{method:'POST',token:current(),body:{workspace_name:name.trim()}});const id=typeof result==='string'?result:result?.create_hesabyar_workspace;if(!id)throw Error('فضای جدید ایجاد شد اما شناسه آن دریافت نشد؛ صفحه را تازه‌سازی کن.');sessionStorage.setItem(activeWorkspaceKey,id);await loadAccount();message('فضای مالی جدید ساخته و فعال شد.')}catch(err){message(err.message,true)}finally{button.disabled=false}});
  $('cloudUpload').addEventListener('click',async()=>{
   const button=$('cloudUpload');button.disabled=true;
   try{
@@ -124,7 +129,8 @@
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
    const workspaces=await request('/rest/v1/workspaces?select=id,name,created_at&order=created_at.asc',{token:s.access_token});
    $('workspaceList').replaceChildren();
-   workspaces.forEach(w=>{const el=document.createElement('div');el.className='workspace';const title=document.createElement('strong');title.textContent=w.name;const meta=document.createElement('small');meta.textContent='فضای مالی مستقل';el.append(title,meta);$('workspaceList').append(el)});
+   if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
+   workspaces.forEach(w=>{const el=document.createElement('div');el.className='workspace'+(w.id===activeWorkspace()?' selected':'');const title=document.createElement('strong');title.textContent=w.name;const meta=document.createElement('small');meta.textContent=w.id===activeWorkspace()?'فضای مالی فعال':'فضای مالی مستقل';const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=w.id===activeWorkspace()?'فعال':'انتخاب این فضا';choose.disabled=w.id===activeWorkspace();choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});el.append(title,meta,choose);$('workspaceList').append(el)});
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
   }catch(err){saveSession(null);renderSignedOut();message(err.message,true)}
  }
