@@ -1027,7 +1027,7 @@ test('generated accounting voucher IDs stay isolated from manually allocated pos
   assert.ok(generated.every(id => Number.isSafeInteger(id) && id < 0));
   assert.equal(makeId(-1), null);
   assert.equal(makeId(1.5), null);
-  const sync = extractFunction(source, 'syncAccountingSources');
+  const sync = extractFunction(source, 'syncAccountingSourcesInternal');
   assert.match(sync, /id:accountingGeneratedVoucherId\(generated\.length\)/);
   assert.equal(sync.includes('8000000000000000+generated.length'), false);
 });
