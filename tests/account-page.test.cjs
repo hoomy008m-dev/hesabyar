@@ -80,6 +80,11 @@ test('account database enforces workspace isolation and encrypted-only vault pay
  assert.match(hardening,/length\(envelope->>'salt'\) = 24/i);
  assert.match(hardening,/length\(envelope->>'iv'\) = 16/i);
  assert.match(hardening,/mod\(length\(envelope->>'ciphertext'\),4\) = 0/i);
+ const revisionGuard=read('supabase/migrations/202612150003_guard_vault_revision.sql');
+ assert.match(revisionGuard,/new\.revision is distinct from old\.revision \+ 1/i);
+ assert.match(revisionGuard,/new\.workspace_id is distinct from old\.workspace_id/i);
+ assert.match(revisionGuard,/revoke insert, update on public\.encrypted_vaults from authenticated/i);
+ assert.match(revisionGuard,/grant update \(envelope, revision, updated_by, updated_at\)/i);
 });
 
 
