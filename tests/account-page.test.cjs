@@ -145,6 +145,7 @@ test('workspace invitation RPCs enforce least privilege and one-time acceptance'
  assert.match(sql,/inv\.expires_at<=now\(\)/i);
  assert.match(sql,/inv\.accepted_at is not null/i);
  assert.match(sql,/inv\.revoked_at is not null/i);
+ assert.match(sql,/create unique index if not exists workspace_invitations_one_pending_email_idx/i);
  assert.match(sql,/invite_role is null or invite_role not in/i);
  assert.match(sql,/new_role is null or new_role not in/i);
  assert.match(sql,/actor_role='admin' and exists\(select 1 from public\.workspace_invitations where id=target_invitation and role='admin'\)/i);
