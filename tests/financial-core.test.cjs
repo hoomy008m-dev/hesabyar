@@ -704,6 +704,12 @@ test('year close: closing voucher IDs use the shared collision-safe allocator', 
 const validIsoDateFn = extractFunction(read('app-security.js'), 'fsValidIsoDate');
 const validIsoDate = new Function('Date', validIsoDateFn + ';return fsValidIsoDate;')(Date);
 
+test('accounting reconciliation: opening date checks use the timezone-independent validator', () => {
+  const reconciliation = extractFunction(read('app-security.js'), 'fsReconciliation');
+  assert.ok(reconciliation.includes('if(!fsValidIsoDate(date))'));
+  assert.ok(!reconciliation.includes("new Date(date+'T00:00:00')"));
+});
+
 test('accounting reconciliation: opening dates validate as calendar dates independent of local timezone', () => {
   assert.equal(validIsoDate('2026-12-14'), true);
   assert.equal(validIsoDate('2024-02-29'), true);
