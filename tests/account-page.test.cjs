@@ -68,8 +68,8 @@ test('account client refreshes expired access tokens without exposing privileged
 test('account database enforces workspace isolation and encrypted-only vault payloads',()=>{
  const sql=read('supabase/migrations/202612140001_secure_user_accounts.sql');
  for(const fragment of ['enable row level security','public.is_workspace_member(id)','public.has_workspace_role(workspace_id','AES-256-GCM','hesabyar-vault','references auth.users(id)'])assert.ok(sql.includes(fragment),fragment);
- assert.match(sql,/constraint encrypted_vault_envelope_format check \\(\\s*\\(/i);
- assert.match(sql,/\\) is true\\s*\\)/i);
+ assert.match(sql,/constraint encrypted_vault_envelope_format check \(\s*\(/i);
+ assert.match(sql,/\) is true\s*\)/i);
  assert.match(sql,/trunc\(\(envelope->>'iterations'\)::numeric\)/i);
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
  assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles/i);
