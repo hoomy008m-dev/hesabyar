@@ -749,3 +749,25 @@ test('net worth snapshot uses the app local date and updates the same day instea
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.at(-1), { date: '2026-12-14', value: 1300 });
 });
+
+
+const journalSource = read('app-security.js');
+const journalTotalFn = extractFunction(journalSource, 'journalTotal');
+const journalTotal = new Function(journalTotalFn + ';return journalTotal;')();
+
+test('manual journal totals reject unsafe integer overflow instead of accepting rounded false balance', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(journalTotal([{ debit: '100' }, { debit: '250' }], 'debit'), 350);
+  assert.equal(journalTotal([{ credit: 0 }, { credit: '0' }], 'credit'), 0);
+  assert.equal(journalTotal([{ debit: max }], 'debit'), max);
+  assert.equal(journalTotal([{ debit: max }, { debit: 1 }], 'debit'), null);
+  assert.equal(journalTotal([{ credit: max }, { credit: 2 }], 'credit'), null);
+  assert.equal(journalTotal([{ debit: '9007199254740992' }], 'debit'), null);
+  assert.equal(journalTotal([{ debit: '-1' }], 'debit'), null);
+  assert.equal(journalTotal([{ debit: 'not-a-number' }], 'debit'), null);
+});
+
+test('manual journal UI and submission both use safe aggregate validation', () => {
+  assert.match(journalSource, /function updateJournalTotals\(\)[\s\S]*?journalTotal\(rows,'debit'\)[\s\S]*?journalTotal\(rows,'credit'\)/);
+  assert.match(journalSource, /const d=journalTotal\(lines,'debit'\),c=journalTotal\(lines,'credit'\);if\(d===null\|\|c===null\)/);
+});
