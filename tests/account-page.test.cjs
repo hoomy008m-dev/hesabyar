@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 
 test('account page provides real sign-up, sign-in, password recovery and sign-out controls',()=>{
  const html=read('account.html'),js=read('account.js');
- for(const id of ['signUpForm','signInForm','resetForm','profileForm','signOut','workspaceList'])assert.match(html,new RegExp('id="'+id+'"'));
+ for(const id of ['signUpForm','signInForm','resetForm','profileForm','signOut','workspaceList','createWorkspace'])assert.match(html,new RegExp('id="'+id+'"'));
  for(const endpoint of ['/auth/v1/signup','/auth/v1/token?grant_type=password','/auth/v1/recover','/auth/v1/logout','/rest/v1/profiles','/rest/v1/workspaces'])assert.ok(js.includes(endpoint),endpoint);
  assert.match(html,/connect-src[^"]*https:\/\/\*\.supabase\.co/);
 });
