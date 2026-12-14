@@ -47,4 +47,8 @@ test('account database enforces workspace isolation and encrypted-only vault pay
 });
 
 
-test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{ const js=read('vault-bootstrap.js'),account=read('account.js'); assert.match(js,/function currentVaultKey\\(\\).*?workspace:/s); assert.match(js,/function currentDeviceKey\\(\\).*?device-key:/s); assert.match(js,/migrateLegacyVaultToWorkspace/); assert.match(js,/store\\.put\\(moved,target\\)/); assert.match(js,/store\\.delete\\('primary'\\)/); assert.match(account,/sessionStorage\\.setItem\\(accountUserKey,s\\.user\\.id\\)/); assert.match(account,/vaultRead\\(workspaceVaultKey\\(id\\)\\)/); assert.match(account,/vaultWrite\\(workspaceVaultKey\\(id\\),remote\\.envelope\\)/); assert.match(account,/sessionStorage\\.removeItem\\(accountUserKey\\)/); });
+test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
+ const js=read('vault-bootstrap.js'),account=read('account.js');
+ for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
+ for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
+});
