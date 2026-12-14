@@ -362,16 +362,35 @@ function queueSecondaryRefresh(){
 }
 function persistJsonBatch(entries){const before=entries.map(([key])=>localStorage.getItem(key));try{entries.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));return true}catch(error){for(let i=entries.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(entries[i][0]);else localStorage.setItem(entries[i][0],before[i])}catch(rollbackError){console.error('Financial storage rollback failed',rollbackError)}}throw error}}
 function save(){
- let persisted=true,accountingSynced=true;
+ let persisted=true;
  const previous=localStorage.getItem(KEY);
- try{localStorage.setItem(KEY,JSON.stringify(items))}catch(error){persisted=false;console.error('Hesabyar storage write failed',error);try{items=previous===null?[]:JSON.parse(previous)}catch(rollbackError){console.error('Transaction memory rollback failed',rollbackError)}}
- if(persisted){try{if(typeof syncAccountingSources==='function')syncAccountingSources()}catch(error){accountingSynced=false;console.error('Accounting source sync failed',error)}}
+ try{
+  localStorage.setItem(KEY,JSON.stringify(items));
+  if(typeof syncAccountingSources==='function')syncAccountingSources();
+ }catch(error){
+  persisted=false;console.error('Hesabyar transaction/accounting commit failed',error);
+  try{
+   if(previous===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previous);
+   items=previous===null?[]:JSON.parse(previous);
+  }catch(rollbackError){
+   console.error('Transaction rollback failed',rollbackError);
+   alert('ثبت تراکنش و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
+  }
+ }
  try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
  queueSecondaryRefresh();
- if(!persisted)alert('ذخیره‌سازی تراکنش انجام نشد؛ تغییرات تراکنش به وضعیت ذخیره‌شده قبلی برگشت و دفتر حسابداری به‌روزرسانی نشد. فضای دستگاه را بررسی کن و از نسخه پشتیبان استفاده کن.');
- else if(!accountingSynced)alert('تراکنش ذخیره شد، اما همگام‌سازی دفتر حسابداری کامل نشد. تا رفع خطا، گزارش‌های حسابداری را مبنای تصمیم قرار نده.');
+ if(!persisted)alert('ثبت تراکنش یا همگام‌سازی دفتر حسابداری ناموفق بود؛ عملیات به وضعیت ذخیره‌شده قبلی بازگردانده شد. گزارش‌ها را تا رفع خطا مبنای تصمیم قرار نده.');
 }
-function saveReminders(){localStorage.setItem(REMKEY,JSON.stringify(reminders));renderReminders()}
+function saveReminders(){
+ const previous=localStorage.getItem(REMKEY);
+ try{localStorage.setItem(REMKEY,JSON.stringify(reminders))}
+ catch(error){
+  console.error('Reminder persistence failed',error);
+  try{reminders=previous===null?[]:JSON.parse(previous)}catch(rollbackError){console.error('Reminder rollback failed',rollbackError)}
+  alert('ذخیره یادآوری انجام نشد؛ فهرست به آخرین وضعیت ذخیره‌شده بازگشت.');
+ }
+ renderReminders();
+}
 function dateLabel(iso){return isoToJalali(iso)}
 function addMonth(iso,months=1,anchorDate=iso){const d=new Date(iso+'T12:00:00'),anchor=new Date(anchorDate+'T12:00:00'),day=anchor.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function renderReminders(){
