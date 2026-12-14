@@ -73,6 +73,9 @@ test('account database enforces workspace isolation and encrypted-only vault pay
  assert.match(sql,/trunc\(\(envelope->>'iterations'\)::numeric\)/i);
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
  assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles/i);
+ const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
+ assert.match(hardening,/drop constraint if exists encrypted_vault_envelope_format/i);
+ assert.match(hardening,/add constraint encrypted_vault_envelope_format check \([\s\S]*\) is true/i);
 });
 
 
