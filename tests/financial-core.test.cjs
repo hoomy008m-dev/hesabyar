@@ -860,10 +860,11 @@ test('safe financial aggregation: signed sums reject unsafe inputs and precision
 test('account balances use checked signed aggregation across transactions, transfers and loans', () => {
   const sumFn = extractFunction(core, 'safeSignedIntegerSum');
   const loanFn = extractFunction(core, 'loanCashForAccount');
+  const outstandingFn = extractFunction(core, 'loanOutstanding');
   const balanceFn = extractFunction(core, 'accountBalance');
   const moneyFn = extractFunction(core, 'moneyValue');
   const api = new Function('items','transfers','loans','openingDates','openingBalances','todayIso','accounts',
-    moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return {loanCashForAccount,accountBalance};')(
+    moneyFn+';'+sumFn+';'+outstandingFn+';'+loanFn+';'+balanceFn+';return {loanCashForAccount,accountBalance};')(
       [{account:'cash',date:'2026-01-02',type:'income',amount:80},{account:'cash',date:'2026-01-03',type:'expense',amount:20}],
       [{from:'cash',to:'bank',date:'2026-01-04',amount:15}],
       [{account:'cash',direction:'borrowed',startDate:'2026-01-01',principal:100,payments:[{date:'2026-01-05',principal:10}],prepayments:[]}],
@@ -871,7 +872,7 @@ test('account balances use checked signed aggregation across transactions, trans
     );
   assert.equal(api.accountBalance('cash','2026-01-10'), 185);
   const overflow = new Function('items','transfers','loans','openingDates','openingBalances','todayIso','accounts',
-    moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return accountBalance;')(
+    moneyFn+';'+sumFn+';'+outstandingFn+';'+loanFn+';'+balanceFn+';return accountBalance;')(
       [{account:'cash',date:'2026-01-02',type:'income',amount:Number.MAX_SAFE_INTEGER},{account:'cash',date:'2026-01-03',type:'income',amount:1}],
       [], [], {cash:'2026-01-01'}, {cash:0}, ()=>'2026-01-10', ['cash']
     );
