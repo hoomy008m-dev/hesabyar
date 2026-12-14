@@ -84,6 +84,14 @@ test('background cloud sync only uploads local-only changes and stops on conflic
  assert.match(html,/id="syncStatus"/);
 });
 
+test('automatic sync bootstraps a missing remote vault without overwriting existing cloud data',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes("if(!autoSyncBaseline||autoSyncBaseline.workspace!==id)"));
+ assert.ok(js.includes("if(!remote){"));
+ assert.ok(js.includes("اولین نسخه این فضا به‌طور خودکار در ابر ذخیره شد."));
+ assert.ok(js.includes("برای نگهداری نسخه دستگاه"));
+});
+
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
