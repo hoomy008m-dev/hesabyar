@@ -464,6 +464,16 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   assert.match(reports, /moneyValue\(x\.amount\)/);
   assert.match(annual, /moneyValue\(x\.amount\)/);
   assert.match(analytics, /moneyValue\(x\.amount\)/);
+  assert.match(analytics, /safeIntegerSum\(\[bucket\.income,moneyValue\(x\.amount\)\]\)/);
+  assert.match(analytics, /safeIntegerSum\(\[bucket\.expense,moneyValue\(x\.amount\)\]\)/);
+  assert.match(analytics, /avgTotal=safeSignedIntegerSum/);
+  assert.match(analytics, /catTotal=safeIntegerSum/);
+  assert.match(analytics, /analyticsTotalsInvalid/);
+  assert.match(analytics, /safeIntegerSum\(\[cur\.income,cur\.expense\]\)/);
+  const splitSum = extractFunction(core, 'updateSplitSum');
+  assert.match(splitSum, /safeIntegerSum\(vals\)/);
+  const smartSuggestions = extractFunction(core, 'renderSmartTxSuggestions');
+  assert.match(smartSuggestions, /safeIntegerSum\(g\.rows\.map/);
   assert.match(budgets, /moneyValue\(x\.amount\)/);
   assert.match(period, /moneyValue\(tx\.amount\)/);
   assert.match(integrated, /moneyValue\(x\.value\)/);
