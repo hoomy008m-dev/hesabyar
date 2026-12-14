@@ -153,7 +153,7 @@
  let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null;
  const fingerprint=value=>value?JSON.stringify(value):'';
  async function automaticSyncTick(){
-  if(autoSyncBusy||document.hidden||!readSession()?.access_token||!configured())return;
+  if(!autoSyncTimer||autoSyncBusy||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
   autoSyncBusy=true;
   try{
    const id=await workspaceId(),role=await activeRole(id);
@@ -161,6 +161,7 @@
    const local=await vaultRead(workspaceVaultKey(id));
    if(!validEnvelope(local))return;
    const remote=await remoteVault(id),localMark=fingerprint(local),remoteMark=fingerprint(remote?.envelope);
+   if(!autoSyncTimer||!readSession()?.access_token)return;
    if(!autoSyncBaseline||autoSyncBaseline.workspace!==id){
     autoSyncBaseline={workspace:id,local:localMark,remote:remoteMark,revision:remote?.revision||0};
     if(!remote){
@@ -214,11 +215,15 @@
   }catch(error){$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
   finally{autoSyncBusy=false}
  }
+ function stopAutomaticSync(){
+  if(autoSyncTimer)clearInterval(autoSyncTimer);
+  autoSyncTimer=null;
+  autoSyncBaseline=null;
+ }
  function startAutomaticSync(){
   if(autoSyncTimer)clearInterval(autoSyncTimer);
-  autoSyncBaseline=null;
-  automaticSyncTick();
   autoSyncTimer=setInterval(automaticSyncTick,10000);
+  automaticSyncTick();
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)automaticSyncTick()});
  window.addEventListener('online',automaticSyncTick);
@@ -277,7 +282,7 @@
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true)}
  }
- function renderSignedOut(){sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
+ function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
  if(!configured())message('برای فعال شدن حساب واقعی، ابتدا URL و کلید عمومی Supabase را در cloud-config.js تنظیم کن.',true);
  loadAccount();
 })();
