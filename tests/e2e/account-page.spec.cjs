@@ -340,6 +340,34 @@ test('email token-hash verification exchanges the confirmation token before load
 });
 
 
+test('signup verification preserves and accepts a pending invitation from the same browser session', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const workspaceId = '88888888-8888-4888-8888-888888888888';
+  const user = { id: 'new-invite-user', email: 'new-member@example.test', user_metadata: { display_name: 'New member' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  let acceptedToken = null;
+  await page.addInitScript(() => sessionStorage.setItem('hesabyar_pending_invitation_v1', 'signup-invite-token'));
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/verify', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/rpc/accept_hesabyar_invitation', async route => {
+    acceptedToken = route.request().postDataJSON().invitation_token;
+    return route.fulfill({ json: workspaceId });
+  });
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'New member' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: workspaceId, name: 'فضای دعوت‌شده پس از ثبت‌نام' }] }));
+  await stubWorkspaceAdministration(page, base, user.id);
+
+  await page.goto('/account.html?token_hash=verified-signup-token&type=signup');
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  await expect(page.locator('#workspaceList')).toContainText('فضای دعوت‌شده پس از ثبت‌نام');
+  expect(acceptedToken).toBe('signup-invite-token');
+  expect(new URL(page.url()).hash).toBe('');
+  expect(await page.evaluate(() => sessionStorage.getItem('hesabyar_pending_invitation_v1'))).toBeNull();
+});
+
 test('workspace owner can rename the active workspace and the name persists on reload', async ({ page }) => {
   const base = 'https://demo.supabase.co';
   const user = { id: 'rename-owner', email: 'rename@example.test', user_metadata: { display_name: 'Rename' } };
