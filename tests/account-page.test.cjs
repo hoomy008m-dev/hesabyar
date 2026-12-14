@@ -130,6 +130,27 @@ test('automatic sync bootstraps a missing remote vault without overwriting exist
  assert.ok(js.includes("برای نگهداری نسخه دستگاه"));
 });
 
+test('workspace invitation RPCs enforce least privilege and one-time acceptance',()=>{
+ const sql=read('supabase/migrations/202612150001_workspace_invitations.sql');
+ assert.match(sql,/for update/i);
+ assert.match(sql,/inv\.expires_at<=now\(\)/i);
+ assert.match(sql,/inv\.accepted_at is not null/i);
+ assert.match(sql,/inv\.revoked_at is not null/i);
+ assert.match(sql,/actor_role='admin' and target_role not in \('editor','viewer'\)/i);
+ assert.match(sql,/actor_role='admin' and new_role not in \('editor','viewer'\)/i);
+ assert.match(sql,/actor_role='admin' and exists\(select 1 from public\.workspace_invitations where id=target_invitation and role='admin'\)/i);
+ assert.match(sql,/revoke all on function public\.accept_hesabyar_invitation\(text\) from public/i);
+ assert.match(sql,/grant execute on function public\.accept_hesabyar_invitation\(text\) to authenticated/i);
+ assert.match(sql,/where id=target_invitation and accepted_at is null and revoked_at is null/i);
+});
+test('workspace membership cannot be changed through direct client table writes',()=>{
+ const sql=read('supabase/migrations/202612140001_secure_user_accounts.sql');
+ assert.match(sql,/grant select on public\.workspace_members to authenticated/i);
+ assert.doesNotMatch(sql,/grant[^;]*insert[^;]*public\.workspace_members/is);
+ assert.doesNotMatch(sql,/grant[^;]*delete[^;]*public\.workspace_members/is);
+ assert.match(sql,/create policy "membership_read_self_or_admin"/i);
+});
+
 test('invitation tokens are placed in URL fragments and removed after acceptance',()=>{
  const js=read('account.js');
  assert.ok(js.includes("url.hash='invite='+encodeURIComponent(invitation.invitation_token)"));
