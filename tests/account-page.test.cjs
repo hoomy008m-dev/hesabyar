@@ -18,6 +18,12 @@ test('administrator invitation controls cannot create or revoke administrator in
  assert.ok(js.includes("adminInviteOption.disabled=role==='admin'"));
  assert.ok(js.includes("if(!(role==='admin'&&inv.role==='admin'))"));
 });
+test('signup verification redirects to the account page and expired invitations are not shown as pending',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes("/auth/v1/signup?redirect_to="));
+ assert.ok(js.includes("expires_at=gt.'+encodeURIComponent(new Date().toISOString())"));
+});
+
 test('password recovery supports redirect callbacks and setting a new password',()=>{
  const html=read('account.html'),js=read('account.js');
  assert.ok(html.includes('id="recoveryPanel"'));
