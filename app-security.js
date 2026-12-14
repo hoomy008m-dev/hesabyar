@@ -334,8 +334,8 @@ function fsCloseYear(){
  const message='سال مالی '+year+' بسته شود؟\nجمع درآمد: '+fmt(data.revenue)+'\nجمع هزینه: '+fmt(data.expense)+'\n'+(data.profit>=0?'سود خالص: ':'زیان خالص: ')+fmt(Math.abs(data.profit))+' تومان\n\nاین عملیات یک سند اختتامیه متوازن ثبت می‌کند.';
  if(!confirm(message))return;
  const id=nextRecordId(journalEntries);
- journalEntries.push({id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines});
- localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries));renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
+ const next=[...journalEntries,{id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines}];
+ try{localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}catch(error){return alert('ثبت سند اختتامیه ذخیره نشد؛ سال مالی همچنان باز است.')}renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
 }
 function fsReopenYear(){
  const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),v=fsExistingClose(year);if(!v)return alert('برای این سال سند اختتامیه‌ای پیدا نشد.');
