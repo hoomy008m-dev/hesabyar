@@ -46,15 +46,15 @@ test('transaction IDs are allocated after asynchronous duplicate confirmation', 
 
 test('all financial record creation paths use the shared collision-safe allocator', () => {
   for (const fragment of [
-    'items.push({id:nextRecordId(items)',
-    'transfers.push({id:nextRecordId(transfers)',
-    'debts.push({id:nextRecordId(debts)',
-    'loans.push({id:loanId',
-    'checks.push({id:nextRecordId(checks)',
-    'assets.push({id:nextRecordId(assets)',
-    'liabilities.push({id:nextRecordId(liabilities)'
+    'records[0].id=nextRecordId(items)',
+    'id:nextRecordId(transfers)',
+    'id:nextRecordId(debts)',
+    'const loanId=nextRecordId(loans)',
+    'id:nextRecordId(checks)',
+    'id:nextRecordId(assets)',
+    'id:nextRecordId(liabilities)'
   ]) assert.ok(core.includes(fragment), 'missing collision-safe creation path: ' + fragment);
-  assert.ok(security.includes('journalEntries.push({id:nextRecordId(journalEntries)'), 'manual journal entries must use the shared allocator');
+  assert.ok(security.includes('const id=nextRecordId(journalEntries)'), 'manual journal entries must use the shared allocator');
   assert.ok(security.includes('list.unshift({id:nextRecordId(list)'), 'internal backup entries must use the shared allocator');
   assert.equal(core.includes('id:loanId+0.5'), false, 'loan fee transaction IDs must use the shared allocator');
   assert.equal(core.includes('id:Date.now()'), false, 'no record ID may be a raw millisecond timestamp');

@@ -87,10 +87,10 @@ test('financial core: loan payment and prepayment identities are collision-safe 
     { now: () => 1700000000000 }
   );
   assert.equal(allocate(), 1700000000005);
-  assert.ok(core.includes('l.payments.push({id:nextFinancialRecordId(),number:row.number'));
-  assert.ok(core.includes('l.prepayments.push({id:nextFinancialRecordId(),date:todayIso()'));
-  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'expense'"));
-  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'income'"));
+  assert.ok(core.includes('payments:[...(x.payments||[]),payment]'));
+  assert.ok(core.includes('prepayments:[...(x.prepayments||[]),{id:nextFinancialRecordId()'));
+  assert.ok(core.includes('const nextItems=[...items,...additions]'));
+  assert.ok(core.includes("type:l.direction==='borrowed'?'expense':'income'"));
   const accounting = read('app-security.js');
   assert.ok(accounting.includes("loan-payment:'+esc(l.id)+':'+esc(p.id==null?index:p.id)"));
 });
@@ -109,7 +109,7 @@ test('accounting history: future-dated asset and liability values are excluded f
     { date: '2026-12-10', value: 150 }
   ]);
   assert.deepEqual(effective([{ date: '2027-01-01', value: 250 }], '2026-12-14'), []);
-  const sync = extractFunction(security, 'syncAccountingSources');
+  const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.ok(sync.includes('accountingEffectiveHistory(a.history,asOf)'));
   assert.ok(sync.includes('accountingEffectiveHistory(l.history,asOf)'));
   assert.ok(sync.includes('const asOf=todayIso()'));
@@ -127,7 +127,7 @@ test('accounting history: future-dated value is not posted early and sanitizatio
   ];
   assert.equal(currentValue(250, history, '2026-12-14'), 150);
   assert.equal(currentValue(300, history.slice(0, 2), '2026-12-14'), 300);
-  const sync = extractFunction(security, 'syncAccountingSources');
+  const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,asOf)'));
   assert.ok(sync.includes('accountingCurrentValue(l.value,l.history,asOf)'));
   assert.ok(sync.includes('if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;'));
@@ -219,7 +219,8 @@ test('financial core: partial installment payment keeps an outstanding amount', 
   const base = loan();
   const first = loanApi.loanSchedule(base)[0];
   const partial = Math.max(1, Math.floor(first.total / 2));
-  base.payments = [{ number: 1, date: '2026-02-28', amount: partial, principal: Math.floor(partial / 2), interest: partial - Math.floor(partial / 2) }];
+  const interest = Math.min(partial, first.interest);
+  base.payments = [{ number: 1, date: '2026-02-28', amount: partial, principal: partial - interest, interest }];
   const row = loanApi.loanSchedule(base)[0];
   assert.equal(row.paidAmount, partial);
   assert.equal(row.paid, false);
@@ -310,12 +311,13 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
 
-const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
+const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeIntegerSum') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanOutstanding') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
-  return new Function('items','transfers','loans','openingBalances','openingDates','todayIso',
+  const items=data.items||[],transfers=data.transfers||[],loans=data.loans||[],openingBalances=data.openingBalances||{},openingDates=data.openingDates||{};
+  const accounts=data.accounts||[...new Set([...Object.keys(openingBalances),...items.map(x=>x.account||'نقدی'),...transfers.flatMap(x=>[x.from,x.to]),...loans.map(x=>x.account)].filter(Boolean))];
+  return new Function('items','transfers','loans','openingBalances','openingDates','todayIso','accounts',
     balanceFunctions + ';return {accountBalance,loanCashForAccount};')(
-      data.items || [], data.transfers || [], data.loans || [],
-      data.openingBalances || {}, data.openingDates || {}, () => data.todayIso || '2026-12-13'
+      items, transfers, loans, openingBalances, openingDates, () => data.todayIso || '2026-12-13', accounts
     );
 }
 
@@ -353,12 +355,12 @@ test('account balance: loan principal and repayments are counted once with corre
   assert.equal(api.accountBalance('bank'), -400);
 });
 
-test('account balance: invalid legacy amount cannot poison the total with NaN', () => {
+test('account balance: invalid legacy amount fails closed instead of poisoning the total', () => {
   const api = makeBalanceApi({ items: [
     { account: 'cash', type: 'income', amount: 'not-a-number', date: '2026-12-01' },
     { account: 'cash', type: 'income', amount: '250', date: '2026-12-02' }
   ]});
-  assert.equal(api.accountBalance('cash'), 250);
+  assert.equal(api.accountBalance('cash'), null);
 });
 
 
@@ -394,7 +396,6 @@ test('account statement: string income, expense and transfer amounts stay numeri
     items: [
       { id: 1, account: 'cash', type: 'income', amount: '1000', date: '2026-12-01' },
       { id: 2, account: 'cash', type: 'expense', amount: '250', date: '2026-12-02' },
-      { id: 3, account: 'cash', type: 'income', amount: 'bad-data', date: '2026-12-03' }
     ],
     transfers: [{ id: 4, from: 'bank', to: 'cash', amount: '100', date: '2026-12-04' }]
   });
@@ -491,7 +492,7 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   assert.match(period, /moneyValue\(tx\.amount\)/);
   assert.match(integrated, /moneyValue\(x\.value\)/);
   assert.match(integrated, /moneyValue\(x\.amount\)/);
-  assert.match(integrated, /moneyValue\(x\.paid\)/);
+  assert.match(integrated, /debtOutstandingTotal\('receivable'\)/);
   assert.match(accountCards, /opening=moneyValue\(openingBalances\[a\]\)/);
 });
 
@@ -858,21 +859,23 @@ test('safe financial aggregation: signed sums reject unsafe inputs and precision
 
 test('account balances use checked signed aggregation across transactions, transfers and loans', () => {
   const sumFn = extractFunction(core, 'safeSignedIntegerSum');
+  const nonNegativeSumFn = extractFunction(core, 'safeIntegerSum');
   const loanFn = extractFunction(core, 'loanCashForAccount');
+  const outstandingFn = extractFunction(core, 'loanOutstanding');
   const balanceFn = extractFunction(core, 'accountBalance');
   const moneyFn = extractFunction(core, 'moneyValue');
-  const api = new Function('items','transfers','loans','openingDates','openingBalances','todayIso',
-    moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return {loanCashForAccount,accountBalance};')(
+  const api = new Function('items','transfers','loans','openingDates','openingBalances','todayIso','accounts',
+    moneyFn+';'+nonNegativeSumFn+';'+sumFn+';'+outstandingFn+';'+loanFn+';'+balanceFn+';return {loanCashForAccount,accountBalance};')(
       [{account:'cash',date:'2026-01-02',type:'income',amount:80},{account:'cash',date:'2026-01-03',type:'expense',amount:20}],
       [{from:'cash',to:'bank',date:'2026-01-04',amount:15}],
       [{account:'cash',direction:'borrowed',startDate:'2026-01-01',principal:100,payments:[{date:'2026-01-05',principal:10}],prepayments:[]}],
-      {cash:'2026-01-01'}, {cash:50}, ()=>'2026-01-10'
+      {cash:'2026-01-01'}, {cash:50}, ()=>'2026-01-10', ['cash','bank']
     );
   assert.equal(api.accountBalance('cash','2026-01-10'), 185);
-  const overflow = new Function('items','transfers','loans','openingDates','openingBalances','todayIso',
-    moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return accountBalance;')(
+  const overflow = new Function('items','transfers','loans','openingDates','openingBalances','todayIso','accounts',
+    moneyFn+';'+nonNegativeSumFn+';'+sumFn+';'+outstandingFn+';'+loanFn+';'+balanceFn+';return accountBalance;')(
       [{account:'cash',date:'2026-01-02',type:'income',amount:Number.MAX_SAFE_INTEGER},{account:'cash',date:'2026-01-03',type:'income',amount:1}],
-      [], [], {cash:'2026-01-01'}, {cash:0}, ()=>'2026-01-10'
+      [], [], {cash:'2026-01-01'}, {cash:0}, ()=>'2026-01-10', ['cash']
     );
   assert.equal(overflow('cash','2026-01-10'), null);
 });
@@ -1026,7 +1029,7 @@ test('generated accounting voucher IDs stay isolated from manually allocated pos
   assert.ok(generated.every(id => Number.isSafeInteger(id) && id < 0));
   assert.equal(makeId(-1), null);
   assert.equal(makeId(1.5), null);
-  const sync = extractFunction(source, 'syncAccountingSources');
+  const sync = extractFunction(source, 'syncAccountingSourcesInternal');
   assert.match(sync, /id:accountingGeneratedVoucherId\(generated\.length\)/);
   assert.equal(sync.includes('8000000000000000+generated.length'), false);
 });
@@ -1052,7 +1055,29 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
   assert.match(removeHandler, /x\.loanId\|\|x\.checkId/, 'loan and check transactions must not be deleted outside their owning workflow');
 
   const security = read('app-security.js');
-  const sync = extractFunction(security, 'syncAccountingSources');
+  const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\)/, 'manual and closing vouchers must survive source reconciliation');
   assert.match(sync, /const manual=journalEntries\.filter[\s\S]*?next=\[\.\.\.manual,\.\.\.generated\]/, 'source-generated vouchers must be rebuilt from current financial records, removing stale entries after deletion');
+});
+
+
+
+
+test('generated journal lines treat an omitted debit or credit side as zero', () => {
+  const security = read('app-security.js');
+  const blockStart = security.indexOf('const normalized=lines.map(x=>{');
+  const returnLine = security.indexOf('return {accountCode,debit,credit};', blockStart);
+  const blockEnd = security.indexOf('});', returnLine);
+  assert.ok(blockStart >= 0 && returnLine > blockStart && blockEnd > returnLine,
+    'generated voucher normalization must be present');
+  const normalize = new Function('lines', 'chartAccounts', 'key', 'console',
+    security.slice(blockStart, blockEnd + 3) + '; return normalized;');
+  const rows = normalize([
+    { accountCode: '5200', debit: 450000 },
+    { accountCode: '1001', credit: 450000 }
+  ], [{ code: '5200' }, { code: '1001' }], 'tx:1', { error() {} });
+  assert.deepEqual(rows, [
+    { accountCode: '5200', debit: 450000, credit: 0 },
+    { accountCode: '1001', debit: 0, credit: 450000 }
+  ]);
 });

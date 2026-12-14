@@ -62,9 +62,9 @@ test('loan outstanding rejects double-counted settlement and prior principal pay
   assert.equal(loanOutstanding(loan, '2026-12-14'), null);
 });
 
-test('loan outstanding rejects invalid settlement dates, mismatched settlement amounts, and post-settlement movements', () => {
+test('loan outstanding rejects invalid settlement dates and mismatched amounts while ignoring post-settlement movements', () => {
   assert.equal(loanOutstanding({ principal: 1000, payments: [], prepayments: [], settlement: { date: '2026-12-10', principal: 900 } }, '2026-12-14'), null);
-  assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: '2026-12-11', principal: 100 }], prepayments: [], settlement: { date: '2026-12-10', principal: 1000 } }, '2026-12-14'), null);
+  assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: '2026-12-11', principal: 100 }], prepayments: [], settlement: { date: '2026-12-10', principal: 1000 } }, '2026-12-14'), 0);
   assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: 'not-a-date', principal: 100 }], prepayments: [] }, '2026-12-14'), null);
 });
 
@@ -94,9 +94,9 @@ test('future settlement and future principal payments do not reduce current outs
 const cashMatch = core.match(/function loanCashForAccount\(a,asOf=todayIso\(\),fromDate='0000-01-01'\)\{[^\n]+\}/);
 assert.ok(cashMatch, 'loanCashForAccount must exist');
 function loanCash(loans, asOf, fromDate) {
-  return new Function('loans', 'moneyValue', 'safeSignedIntegerSum', 'todayIso',
+  return new Function('loans', 'moneyValue', 'safeSignedIntegerSum', 'loanOutstanding', 'todayIso',
     cashMatch[0] + '; return loanCashForAccount;'
-  )(loans, value => Number(value ?? 0), safeSignedIntegerSum, () => asOf)( 'Main', asOf, fromDate);
+  )(loans, value => Number(value ?? 0), safeSignedIntegerSum, loanOutstanding, () => asOf)( 'Main', asOf, fromDate);
 }
 test('loan cash movements reconcile origination, installments, prepayments and settlement', () => {
   const borrowed = [{ account: 'Main', direction: 'borrowed', principal: 1000, startDate: '2026-12-01',

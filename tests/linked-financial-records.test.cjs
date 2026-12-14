@@ -7,7 +7,9 @@ const vm = require('node:vm');
 
 const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
 const refreshDebt = core.match(/function refreshLinkedDebt\(d(?:,sourceItems=items)?\)\{[^\n]+\}/)?.[0];
-const removeTx = core.match(/window\.removeTx=async id=>\{[^\n]+\};/)?.[0];
+const removeStart = core.indexOf('window.removeTx=async id=>{');
+const removeEnd = core.indexOf('\nfunction addSplitRow()', removeStart);
+const removeTx = removeStart >= 0 && removeEnd > removeStart ? core.slice(removeStart, removeEnd).trim() : null;
 const editStart = core.indexOf('window.editTx=async id=>{');
 const editEnd = core.indexOf('\nwindow.removeTx=', editStart);
 const editTx = editStart >= 0 && editEnd > editStart ? core.slice(editStart, editEnd).trim() : null;
@@ -23,7 +25,7 @@ function makeHarness({ items, debts }) {
   let confirmCalls = 0;
   const window = {};
   const context = {
-    window, items, debts, KEY: 'items', DEBTKEY: 'debts',
+    window, items, debts, removingTransactionIds: new Set(), KEY: 'items', DEBTKEY: 'debts',
     moneyValue: value => Number(value) || 0,
     persistJsonBatch: entries => { entries.forEach(([key, value]) => { persisted[key] = JSON.stringify(value); }); return true; },
     appConfirm: async () => { confirmCalls++; return true; },
@@ -55,9 +57,9 @@ test('deleting a debt settlement recalculates paid amount from remaining linked 
 
   assert.equal(h.items.some(item => item.id === 1), false);
   assert.equal(h.items.some(item => item.id === 2), true);
-  assert.equal(debts[0].paid, 400, 'basePaid 100 plus remaining linked settlement 300');
-  assert.equal(debts[1].paid, 900, 'unrelated debt must remain unchanged');
-  assert.deepEqual(JSON.parse(h.persisted.debts), debts);
+  assert.equal(h.debts[0].paid, 400, 'basePaid 100 plus remaining linked settlement 300');
+  assert.equal(h.debts[1].paid, 900, 'unrelated debt must remain unchanged');
+  assert.deepEqual(JSON.parse(h.persisted.debts), JSON.parse(JSON.stringify(h.debts)));
   assert.equal(h.saveCalls, 1);
   assert.equal(h.confirmCalls, 1);
   assert.deepEqual(h.alerts, []);
@@ -76,7 +78,7 @@ test('unsafe linked debt totals abort deletion without mutating either record se
 
   assert.equal(h.items.length, 3, 'no transaction may be removed when recalculation is unsafe');
   assert.equal(h.items.some(item => item.id === 21), true, 'requested transaction must remain');
-  assert.equal(debts[0].paid, 123, 'debt paid amount must remain unchanged');
+  assert.equal(h.debts[0].paid, 123, 'debt paid amount must remain unchanged');
   assert.equal(h.persisted.debts, undefined, 'debt storage must not be written');
   assert.equal(h.saveCalls, 0, 'transactions must not be saved');
   assert.equal(h.alerts.length, 1);
@@ -93,8 +95,8 @@ test('deleting a debt-linked settlement without basePaid preserves only remainin
 
   await h.window.removeTx(10);
 
-  assert.equal(debts[0].paid, 150);
-  assert.deepEqual(JSON.parse(h.persisted.debts), debts);
+  assert.equal(h.debts[0].paid, 150);
+  assert.deepEqual(JSON.parse(h.persisted.debts), JSON.parse(JSON.stringify(h.debts)));
 });
 
 const checkLinkGuardStart = core.indexOf('function checkHasLinkedTransactions');
