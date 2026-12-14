@@ -720,3 +720,32 @@ test('accounting reconciliation: opening dates validate as calendar dates indepe
   assert.equal(validIsoDate('2026-2-01'), false);
   assert.equal(validIsoDate(''), false);
 });
+
+const snapshotSource = read('app-security.js');
+const snapshotFn = extractFunction(snapshotSource, 'captureNetWorthSnapshot');
+test('net worth snapshot uses the app local date and updates the same day instead of creating a UTC-day duplicate', () => {
+  const values = new Map([['hesabyar_networth_history_v1', JSON.stringify([
+    { date: '2026-12-13', value: 900 },
+    { date: '2026-12-14', value: 1000 }
+  ])]]);
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); }
+  };
+  let netWorth = 1250;
+  const capture = new Function('calculateNetWorth', 'todayIso', 'localStorage', 'NETWORTH_HISTORY_KEY',
+    snapshotFn + ';return captureNetWorthSnapshot;')(
+      () => netWorth, () => '2026-12-14', storage, 'hesabyar_networth_history_v1'
+    );
+  capture();
+  let rows = JSON.parse(values.get('hesabyar_networth_history_v1'));
+  assert.deepEqual(rows, [
+    { date: '2026-12-13', value: 900 },
+    { date: '2026-12-14', value: 1250 }
+  ]);
+  netWorth = 1300;
+  capture();
+  rows = JSON.parse(values.get('hesabyar_networth_history_v1'));
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.at(-1), { date: '2026-12-14', value: 1300 });
+});
