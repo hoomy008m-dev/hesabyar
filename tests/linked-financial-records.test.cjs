@@ -76,8 +76,10 @@ test('deleting a debt-linked settlement without basePaid preserves only remainin
   assert.deepEqual(JSON.parse(h.persisted.debts), debts);
 });
 
-const checkLinkGuardSource = core.match(/function checkHasLinkedTransactions\\(checkId,transactions=items\\)\\{[^\\n]+\\}/)?.[0];
-assert.ok(checkLinkGuardSource, 'checkHasLinkedTransactions must exist');
+const checkLinkGuardStart = core.indexOf('function checkHasLinkedTransactions');
+const checkLinkGuardEnd = core.indexOf('\\n', checkLinkGuardStart);
+const checkLinkGuardSource = core.slice(checkLinkGuardStart, checkLinkGuardEnd);
+assert.ok(checkLinkGuardStart >= 0 && checkLinkGuardEnd > checkLinkGuardStart, 'checkHasLinkedTransactions must exist');
 const checkHasLinkedTransactions = new Function('items', checkLinkGuardSource + ';return checkHasLinkedTransactions;')([]);
 
 test('bounced checks with accounting entries remain protected from deletion', () => {
@@ -85,7 +87,7 @@ test('bounced checks with accounting entries remain protected from deletion', ()
   assert.equal(checkHasLinkedTransactions(7, [{ checkId: 7 }]), true);
   assert.equal(checkHasLinkedTransactions(7, [{ reversalOfCheckId: 7 }]), true);
   assert.equal(checkHasLinkedTransactions(8, [{ checkId: 7 }, { reversalOfCheckId: 7 }]), false);
-  assert.match(core, /if\\(checkHasLinkedTransactions\\(x\\.id\\)\\)return alert/);
+  assert.ok(core.includes('if(checkHasLinkedTransactions(x.id))return alert('));
 });
 
 test('loan- and check-linked transactions cannot be deleted or edited through ordinary transaction actions', async () => {
