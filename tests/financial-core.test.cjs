@@ -979,6 +979,20 @@ test('financial integrity audit detects duplicate auto-generated accounting sour
   assert.deepEqual(issues, ['سند خودکار تکراری برای مرجع مالی: loan-payment:4:9']);
 });
 
+test('financial integrity audit rejects missing, unsafe and duplicate journal voucher IDs', () => {
+  const source = read('app-core.js');
+  const fn = extractFunction(source, 'financialRecordIntegrityIssues');
+  const audit = new Function(fn + ';return financialRecordIntegrityIssues;')();
+  const issues = audit([], [
+    { id: -1, sourceKey: 'tx:1' },
+    { id: -1, sourceKey: 'tx:2' },
+    { sourceKey: 'tx:3' },
+    { id: Number.MAX_SAFE_INTEGER + 1, sourceKey: 'tx:4' }
+  ]);
+  assert.equal(issues.filter(x => x.includes('شناسه سند حسابداری نامعتبر')).length, 2);
+  assert.equal(issues.filter(x => x.includes('شناسه سند حسابداری تکراری')).length, 1);
+});
+
 test('financial integrity audit accepts unique loan subrecords and unique generated vouchers', () => {
   const source = read('app-core.js');
   const fn = extractFunction(source, 'financialRecordIntegrityIssues');
