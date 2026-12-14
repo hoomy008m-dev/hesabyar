@@ -987,9 +987,11 @@ test('financial integrity audit rejects missing, unsafe and duplicate journal vo
     { id: -1, sourceKey: 'tx:1' },
     { id: -1, sourceKey: 'tx:2' },
     { sourceKey: 'tx:3' },
-    { id: Number.MAX_SAFE_INTEGER + 1, sourceKey: 'tx:4' }
+    { id: Number.MAX_SAFE_INTEGER + 1, sourceKey: 'tx:4' },
+    { id: null, sourceKey: 'tx:5' },
+    { id: '', sourceKey: 'tx:6' }
   ]);
-  assert.equal(issues.filter(x => x.includes('شناسه سند حسابداری نامعتبر')).length, 2);
+  assert.equal(issues.filter(x => x.includes('شناسه سند حسابداری نامعتبر')).length, 4);
   assert.equal(issues.filter(x => x.includes('شناسه سند حسابداری تکراری')).length, 1);
 });
 
