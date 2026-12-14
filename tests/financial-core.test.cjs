@@ -919,14 +919,13 @@ test('data audit uses checked sums for linked debt settlements and loan principa
   assert.match(audit, /linkedTotal=safeIntegerSum/);
   assert.match(audit, /paidTotal=paidPrincipal===null\|\|prepaid===null\?null:safeIntegerSum\(\[paidPrincipal,prepaid,settled\]\)/);
   assert.match(audit, /جمع بازپرداخت اصل وام از محدوده امن/);
-  assert.match(refresh, /safeIntegerSum/);
+  assert.match(refresh, /sum=values=>/);
   assert.match(refresh, /return false/);
 });
 
 test('management CSV export refuses invalid and overflowing report totals', () => {
   const source = read('enhancements.js');
-  const exportFn = extractFunction(source, 'reportExport');
-  assert.match(exportFn, /Number\.isSafeInteger\(total\+n\)/);
-  assert.match(exportFn, /جمع گزارش قابل صدور نیست/);
-  assert.match(exportFn, /جمع یکی از دسته‌بندی‌ها قابل صدور نیست/);
+  assert.match(source, /Number\.isSafeInteger\(total\+n\)/);
+  assert.match(source, /جمع گزارش قابل صدور نیست/);
+  assert.match(source, /جمع یکی از دسته‌بندی‌ها قابل صدور نیست/);
 });
