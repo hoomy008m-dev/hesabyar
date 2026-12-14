@@ -72,9 +72,7 @@ test('account database enforces workspace isolation and encrypted-only vault pay
  assert.match(sql,/\) is true\s*\)/i);
  assert.match(sql,/trunc\(\(envelope->>'iterations'\)::numeric\)/i);
  assert.equal(sql.split('create or replace function public.has_workspace_role').length-1,1,'base migration must not contain duplicated function blocks');
- assert.ok(sql.includes("envelope->>'salt' ~ '^[A-Za-z0-9+/]{22}==$'"),'salt base64 validation must be complete');
- assert.ok(sql.includes("envelope->>'iv' ~ '^[A-Za-z0-9+/]{16}$'"),'IV base64 validation must be complete');
- assert.ok(sql.includes("envelope->>'ciphertext' ~ '^[A-Za-z0-9+/]+={0,2}$'"),'ciphertext base64 validation must be complete');
+ assert.ok(sql.includes("envelope->>'salt' ~ '^[A-Za-z0-9+/]{22}==
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
  assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles/i);
  const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
@@ -200,8 +198,8 @@ test('local encrypted vault and device key are scoped to the authenticated works
  for(const fragment of ['activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();','await vaultSet(env,activeVaultKey||currentVaultKey())',"window.addEventListener('pageshow',event=>{if(event.persisted)"])assert.ok(js.includes(fragment),fragment);
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
-/i);
- assert.match(sql,/envelope->>'iv' ~ '\^\[A-Za-z0-9\+\/\]\{16\}\
+"),'salt base64 validation must be complete');
+ assert.ok(sql.includes("envelope->>'iv' ~ '^[A-Za-z0-9+/]{16}
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
  assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles/i);
  const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
@@ -327,8 +325,8 @@ test('local encrypted vault and device key are scoped to the authenticated works
  for(const fragment of ['activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();','await vaultSet(env,activeVaultKey||currentVaultKey())',"window.addEventListener('pageshow',event=>{if(event.persisted)"])assert.ok(js.includes(fragment),fragment);
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
-/i);
- assert.match(sql,/envelope->>'ciphertext' ~ '\^\[A-Za-z0-9\+\/\]\+\=\{0,2\}\
+"),'IV base64 validation must be complete');
+ assert.ok(sql.includes("envelope->>'ciphertext' ~ '^[A-Za-z0-9+/]+={0,2}
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
  assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles/i);
  const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
@@ -454,7 +452,7 @@ test('local encrypted vault and device key are scoped to the authenticated works
  for(const fragment of ['activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();','await vaultSet(env,activeVaultKey||currentVaultKey())',"window.addEventListener('pageshow',event=>{if(event.persisted)"])assert.ok(js.includes(fragment),fragment);
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
-/i);
+"),'ciphertext base64 validation must be complete');
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
  assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles/i);
  const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
