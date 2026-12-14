@@ -1,5 +1,16 @@
 const { test, expect } = require('@playwright/test');
 
+async function stubWorkspaceAdministration(page, base, userId) {
+  await page.route(base + '/rest/v1/workspace_members**', async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('select') === 'role') {
+      return route.fulfill({ json: [{ role: 'owner' }] });
+    }
+    return route.fulfill({ json: [{ user_id: userId, role: 'owner', created_at: '2026-01-01T00:00:00.000Z' }] });
+  });
+  await page.route(base + '/rest/v1/workspace_invitations**', route => route.fulfill({ json: [] }));
+}
+
 test('account page exposes registration, login and graceful unconfigured state', async ({ page }) => {
   await page.goto('/account.html');
   await expect(page).toHaveTitle(/حساب کاربری/);
@@ -28,6 +39,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   }));
   await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
   await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Owner' }] }));
+  await stubWorkspaceAdministration(page, base, user.id);
   await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: '11111111-1111-4111-8111-111111111111', name: 'فضای مالی من' }] }));
   await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
     const request = route.request();
@@ -129,6 +141,7 @@ test('user can create and select an isolated financial workspace', async ({ page
   }));
   await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
   await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Multi' }] }));
+  await stubWorkspaceAdministration(page, base, user.id);
   await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: workspaces }));
   await page.route(base + '/rest/v1/rpc/create_hesabyar_workspace', async route => {
     workspaces.push({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: route.request().postDataJSON().workspace_name });
@@ -162,6 +175,7 @@ test('cloud upload reads only the selected workspace local vault', async ({ page
   }));
   await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
   await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Isolation' }] }));
+  await stubWorkspaceAdministration(page, base, user.id);
   await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: workspaces }));
   await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
     if (route.request().method() === 'GET') return route.fulfill({ json: [] });
