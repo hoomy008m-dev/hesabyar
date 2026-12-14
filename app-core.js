@@ -43,7 +43,7 @@ function nextFinancialRecordId(count=1){
 
 
 /* Promise-based branded text-entry dialog replacing native await appPrompt(). */
-function appPrompt(message,defaultValue='',options={}){
+function appPromptNow(message,defaultValue='',options={}){
  return new Promise(resolve=>{
   let dialog=document.getElementById('hesabyarInputDialog');
   if(!dialog){
@@ -62,7 +62,7 @@ function appPrompt(message,defaultValue='',options={}){
 }
 
 /* Promise-based, accessible confirmation dialog (replaces blocking native confirms). */
-function appConfirm(message,options={}){
+function appConfirmNow(message,options={}){
  return new Promise(resolve=>{
   let dialog=document.getElementById('hesabyarConfirmDialog');
   if(!dialog){
@@ -78,6 +78,11 @@ function appConfirm(message,options={}){
   dialog.showModal();yes.focus();
  });
 }
+
+let appDialogQueue=Promise.resolve();
+function enqueueAppDialog(task){const pending=appDialogQueue.then(task,task);appDialogQueue=pending.then(()=>undefined,()=>undefined);return pending}
+function appPrompt(...args){return enqueueAppDialog(()=>appPromptNow(...args))}
+function appConfirm(...args){return enqueueAppDialog(()=>appConfirmNow(...args))}
 
 /* Replace blocking browser alerts with accessible, dismissible in-app notices. */
 (function(){
