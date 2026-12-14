@@ -97,6 +97,11 @@ function accountingGeneratedVoucherId(index){return Number.isSafeInteger(index)&
 function syncAccountingSourcesInternal(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
  const asOf=todayIso();
+ const validDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
+ if(!Array.isArray(items)||items.some(t=>!t||!['income','expense'].includes(t.type)||!Number.isSafeInteger(Number(t.amount))||Number(t.amount)<=0||!validDate(t.date)))throw Error('تراکنش نامعتبر در اطلاعات پایه وجود دارد؛ ابتدا تاریخ، نوع و مبلغ تراکنش را اصلاح کن.');
+ if(!Array.isArray(transfers)||transfers.some(t=>!t||!t.from||!t.to||t.from===t.to||!Number.isSafeInteger(Number(t.amount))||Number(t.amount)<=0||!validDate(t.date)))throw Error('انتقال وجه نامعتبر در اطلاعات پایه وجود دارد؛ همگام‌سازی دفتر کل متوقف شد.');
+ if(!openingBalances||typeof openingBalances!=='object'||Array.isArray(openingBalances)||Object.values(openingBalances).some(v=>!Number.isSafeInteger(Number(v))))throw Error('یکی از مانده‌های افتتاحیه عدد صحیح امن نیست؛ همگام‌سازی متوقف شد.');
+ if(!Array.isArray(debts)||debts.some(d=>!d||!['receivable','payable'].includes(d.type)||!Number.isSafeInteger(Number(d.amount))||Number(d.amount)<=0||!Number.isSafeInteger(Number(d.paid||0))||Number(d.paid||0)<0||Number(d.paid||0)>Number(d.amount)))throw Error('پرونده طلب یا بدهی نامعتبر است؛ مبلغ اصل و پرداخت‌شده را اصلاح کن.');
  const generated=[];
  const add=(key,date,description,lines,reference)=>{
   if(typeof key!=='string'||!key||typeof date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00'))||!Array.isArray(lines)||lines.length<2)throw Error('ساخت سند خودکار نامعتبر است: '+String(key||'بدون شناسه'));
