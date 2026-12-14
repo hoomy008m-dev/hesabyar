@@ -851,6 +851,14 @@ test('account balances use checked signed aggregation across transactions, trans
   assert.equal(overflow('cash','2026-01-10'), null);
 });
 
+test('loan outstanding refuses unsafe payment and prepayment aggregates', () => {
+  const fn = extractFunction(core, 'loanOutstanding');
+  const sum = values => { let total=0; for (const value of values) { if (!Number.isSafeInteger(value) || !Number.isSafeInteger(total+value)) return null; total+=value; } return total; };
+  const outstanding = new Function('safeSignedIntegerSum', fn + ';return loanOutstanding;')(sum);
+  assert.equal(outstanding({principal:100,payments:[{date:'2026-01-01',principal:Number.MAX_SAFE_INTEGER},{date:'2026-01-02',principal:1}],prepayments:[]},'2026-12-14'), null);
+  assert.equal(outstanding({principal:100,payments:[{date:'2026-01-01',principal:20}],prepayments:[{date:'2026-01-02',amount:10}]},'2026-12-14'), 70);
+});
+
 test('net worth returns null rather than a false total when any checked component overflows', () => {
   const helper = extractFunction(core, 'safeSignedIntegerSum');
   const fn = extractFunction(core, 'calculateNetWorth');
