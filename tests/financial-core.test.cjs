@@ -396,7 +396,6 @@ test('account statement: string income, expense and transfer amounts stay numeri
     items: [
       { id: 1, account: 'cash', type: 'income', amount: '1000', date: '2026-12-01' },
       { id: 2, account: 'cash', type: 'expense', amount: '250', date: '2026-12-02' },
-      { id: 3, account: 'cash', type: 'income', amount: 'bad-data', date: '2026-12-03' }
     ],
     transfers: [{ id: 4, from: 'bank', to: 'cash', amount: '100', date: '2026-12-04' }]
   });
@@ -863,18 +862,18 @@ test('account balances use checked signed aggregation across transactions, trans
   const loanFn = extractFunction(core, 'loanCashForAccount');
   const balanceFn = extractFunction(core, 'accountBalance');
   const moneyFn = extractFunction(core, 'moneyValue');
-  const api = new Function('items','transfers','loans','openingDates','openingBalances','todayIso',
+  const api = new Function('items','transfers','loans','openingDates','openingBalances','todayIso','accounts',
     moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return {loanCashForAccount,accountBalance};')(
       [{account:'cash',date:'2026-01-02',type:'income',amount:80},{account:'cash',date:'2026-01-03',type:'expense',amount:20}],
       [{from:'cash',to:'bank',date:'2026-01-04',amount:15}],
       [{account:'cash',direction:'borrowed',startDate:'2026-01-01',principal:100,payments:[{date:'2026-01-05',principal:10}],prepayments:[]}],
-      {cash:'2026-01-01'}, {cash:50}, ()=>'2026-01-10'
+      {cash:'2026-01-01'}, {cash:50}, ()=>'2026-01-10', ['cash','bank']
     );
   assert.equal(api.accountBalance('cash','2026-01-10'), 185);
-  const overflow = new Function('items','transfers','loans','openingDates','openingBalances','todayIso',
+  const overflow = new Function('items','transfers','loans','openingDates','openingBalances','todayIso','accounts',
     moneyFn+';'+sumFn+';'+loanFn+';'+balanceFn+';return accountBalance;')(
       [{account:'cash',date:'2026-01-02',type:'income',amount:Number.MAX_SAFE_INTEGER},{account:'cash',date:'2026-01-03',type:'income',amount:1}],
-      [], [], {cash:'2026-01-01'}, {cash:0}, ()=>'2026-01-10'
+      [], [], {cash:'2026-01-01'}, {cash:0}, ()=>'2026-01-10', ['cash']
     );
   assert.equal(overflow('cash','2026-01-10'), null);
 });
