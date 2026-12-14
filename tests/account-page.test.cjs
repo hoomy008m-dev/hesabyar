@@ -63,6 +63,14 @@ test('temporary account API failures do not erase the authenticated session',()=
  assert.match(js,/saveSession\(null\);renderSignedOut\(\)/);
 });
 
+test('workspace role is displayed and viewers cannot upload cloud vault changes',()=>{
+ const js=read('account.js'),html=read('account.html');
+ assert.ok(js.includes('/rest/v1/workspace_members?select=role'));
+ assert.ok(js.includes("if(role==='viewer')throw Error"));
+ assert.ok(js.includes("$('cloudUpload').disabled=role==='viewer'"));
+ assert.match(html,/id="activeRole"/);
+});
+
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
