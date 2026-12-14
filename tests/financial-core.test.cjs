@@ -132,6 +132,21 @@ test('accounting history: future-dated value is not posted early and sanitizatio
   assert.ok(sync.includes('if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;'));
 });
 
+test('financial core: future-dated principal prepayments do not alter the current loan schedule', () => {
+  const l = loan({
+    principal: 12000000,
+    annualRate: 0,
+    months: 12,
+    prepayments: [{ id: 2, date: '2027-01-15', amount: 3000000, afterNumber: 0 }]
+  });
+  const current = loanApi.loanSchedule(l, '2026-12-14');
+  const afterPaymentDate = loanApi.loanSchedule(l, '2027-01-15');
+  assert.equal(current[0].opening, 12000000);
+  assert.equal(current[0].extraPrincipal, 0);
+  assert.equal(afterPaymentDate[0].opening, 9000000);
+  assert.equal(afterPaymentDate[0].extraPrincipal, 3000000);
+});
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
