@@ -84,8 +84,9 @@ function accountingEnsureAccount(sourceKey,name,type,rangeStart){
 function accountingCashCode(name){const base=name==='نقدی'?1001:(/بانک/.test(name)?1002:1010);return accountingEnsureAccount('cash:'+name,'نقد و بانک · '+name,'asset',base)}
 function accountingCategoryCode(type,category){const income=type==='income';return accountingEnsureAccount('category:'+(income?'income':'expense')+':'+category,(income?'درآمد · ':'هزینه · ')+category,income?'revenue':'expense',income?4200:5200)}
 function accountingSystemCode(key,name,type,base){return accountingEnsureAccount(key,name,type,base)}
+function accountingValidIsoDate(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T12:00:00');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value}
 function accountingEffectiveHistory(history,asOf=todayIso()){
- return (Array.isArray(history)?history:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.date<=asOf&&Number.isFinite(Number(x.value))).sort((a,b)=>a.date.localeCompare(b.date));
+ return (Array.isArray(history)?history:[]).filter(x=>x&&accountingValidIsoDate(x.date)&&x.date<=asOf&&Number.isFinite(Number(x.value))).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function accountingCurrentValue(currentValue,history,asOf=todayIso()){
  const rows=Array.isArray(history)?history:[];
@@ -110,7 +111,7 @@ function syncAccountingSourcesInternal(){
 
  const generated=[];
  const add=(key,date,description,lines,reference)=>{
-  if(typeof key!=='string'||!key||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00'))||!Array.isArray(lines)||lines.length<2)throw Error('ساخت سند خودکار نامعتبر است: '+String(key||'بدون شناسه'));
+  if(typeof key!=='string'||!key||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!accountingValidIsoDate(date)||!Array.isArray(lines)||lines.length<2)throw Error('ساخت سند خودکار نامعتبر است: '+String(key||'بدون شناسه'));
   const normalized=lines.map(x=>{
    const debit= x&&x.debit!==undefined ? Number(x.debit) : 0;
    const credit= x&&x.credit!==undefined ? Number(x.credit) : 0;
@@ -163,9 +164,9 @@ function syncAccountingSourcesInternal(){
  });
  let assetsChanged=false;
  (assets||[]).forEach(a=>{
-  if(!a.createdAt){a.createdAt=(a.history&&a.history[0]&&a.history[0].date)||todayIso();assetsChanged=true}
+  if(!a.createdAt){a.createdAt=(a.history&&a.history[0]&&accountingValidIsoDate(a.history[0].date)?a.history[0].date:asOf);assetsChanged=true}
   if(!Array.isArray(a.history)||!a.history.length){a.history=[{date:a.createdAt,value:Number(a.value)||0,note:'ثبت اولیه'}];assetsChanged=true}
-  const oldHistory=JSON.stringify(a.history);a.history=a.history.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;
+  const oldHistory=JSON.stringify(a.history);a.history=a.history.filter(x=>x&&accountingValidIsoDate(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;
   if(!a.history.length){a.history=[{date:a.createdAt,value:Number(a.value)||0,note:'ثبت اولیه'}];assetsChanged=true}
   const effectiveHistory=accountingEffectiveHistory(a.history,asOf);if(!effectiveHistory.length)return;
   let previous=Math.round(Number(effectiveHistory[0].value)||0);
