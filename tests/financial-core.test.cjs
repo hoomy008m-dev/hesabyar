@@ -771,3 +771,30 @@ test('manual journal UI and submission both use safe aggregate validation', () =
   assert.match(journalSource, /function updateJournalTotals\(\)[\s\S]*?journalTotal\(rows,'debit'\)[\s\S]*?journalTotal\(rows,'credit'\)/);
   assert.match(journalSource, /const d=journalTotal\(lines,'debit'\),c=journalTotal\(lines,'credit'\);if\(d===null\|\|c===null\)/);
 });
+
+
+const safeIntegerSumFn = extractFunction(read('app-core.js'), 'safeIntegerSum');
+const safeIntegerSum = new Function(safeIntegerSumFn + ';return safeIntegerSum;')();
+test('backup restore and data audit reject unsafe voucher aggregates', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(safeIntegerSum([100, 250]), 350);
+  assert.equal(safeIntegerSum([max]), max);
+  assert.equal(safeIntegerSum([max, 1]), null);
+  assert.equal(safeIntegerSum(['9007199254740992']), null);
+  assert.equal(safeIntegerSum([-1]), null);
+  assert.equal(safeIntegerSum([NaN]), null);
+  const source = read('app-core.js');
+  assert.match(source, /safeIntegerSum\(v\.lines\.map\(l=>Number\(l\.debit\)\)\)!==null/);
+  assert.match(source, /d===null\|\|cr===null\|\|d!==cr/);
+});
+
+test('manual journal signed running balances reject integer overflow', () => {
+  const source = read('app-security.js');
+  const fn = extractFunction(source, 'journalSignedTotal');
+  const total = new Function(fn + ';return journalSignedTotal;')();
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(total([100, -40, 10]), 70);
+  assert.equal(total([max, 1]), null);
+  assert.equal(total([-max, -1]), null);
+  assert.equal(total([1.5]), null);
+});
