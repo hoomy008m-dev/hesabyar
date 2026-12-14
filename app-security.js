@@ -360,7 +360,7 @@ function fsCloseYear(){
  try{localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}catch(error){return alert('ثبت سند اختتامیه ذخیره نشد؛ سال مالی همچنان باز است.')}renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
 }
 function fsReopenYear(){
- const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),v=fsExistingClose(year);if(!v)return alert('برای این سال سند اختتامیه‌ای پیدا نشد.');
+ const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),v=fsExistingClose(year);if(!v)return alert('برای این سال سند اختتامیه‌ای پیدا نشد.');const laterCloses=journalEntries.filter(x=>String(x.sourceKey||'').startsWith('closing:')&&Number(String(x.sourceKey).split(':')[1])>year);if(laterCloses.length)return alert('برای حفظ پیوستگی سال‌های مالی، ابتدا سال‌های بعد را به ترتیب معکوس بازگشایی کن: '+laterCloses.map(x=>String(x.sourceKey).split(':')[1]).sort((a,b)=>Number(b)-Number(a)).join('، '));
  if(!confirm('سند اختتامیه سال '+year+' حذف و سال بازگشایی شود؟ این کار فقط سند بستن را حذف می‌کند و اسناد اصلی را تغییر نمی‌دهد.'))return;
  const next=journalEntries.filter(x=>x!==v);try{localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}catch(error){return alert('بازگشایی ذخیره نشد؛ سند اختتامیه حفظ شد.')}renderAccounting();alert('سال مالی بازگشایی شد.');
 }
