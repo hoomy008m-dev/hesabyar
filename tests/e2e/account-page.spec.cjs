@@ -334,7 +334,7 @@ test('email token-hash verification exchanges the confirmation token before load
 
   await page.goto('/account.html?token_hash=one-time-hash&type=signup');
   await expect(page.locator('#profilePanel')).toBeVisible();
-  await expect(page.locator('#accountStatus')).toContainText('تأیید حساب با موفقیت انجام شد');
+  await expect(page.locator('#accountStatus')).toContainText('ایمیل حساب تأیید شد و وارد حساب شدی');
   expect(verified).toEqual({ token_hash: 'one-time-hash', type: 'signup' });
   expect(new URL(page.url()).search).toBe('');
 });
