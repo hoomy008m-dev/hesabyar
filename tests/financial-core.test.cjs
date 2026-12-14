@@ -883,10 +883,10 @@ test('annual report and financial summaries use checked aggregation and never fo
   assert.match(annual, /safeIntegerSum/);
   assert.match(annual, /invalidAggregate/);
   assert.match(integrated, /safeIntegerSum/);
-  assert.match(integrated, /safeMoneyDisplay\\(transferTotal\\)/);
+  assert.ok(integrated.includes('safeMoneyDisplay(transferTotal)'));
   assert.match(integrated, /safeSignedIntegerSum/);
   assert.match(debts, /safeIntegerSum/);
-  assert.match(debts, /safeMoneyDisplay\\(rec\\)/);
+  assert.ok(debts.includes('safeMoneyDisplay(rec)'));
   assert.match(assets, /safeIntegerSum/);
-  assert.match(assets, /safeMoneyDisplay\\(receivableTotal\\)/);
+  assert.ok(assets.includes('safeMoneyDisplay(receivableTotal)'));
 });
