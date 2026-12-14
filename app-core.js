@@ -638,7 +638,7 @@ function financialRecordIntegrityIssues(loanRows,journalRows){
   }
  });
  (Array.isArray(journalRows)?journalRows:[]).forEach((voucher,index)=>{
-  if(!voucher||!Number.isSafeInteger(Number(voucher.id)))issues.push('شناسه سند حسابداری نامعتبر در ردیف '+(index+1));
+  if(!voucher||voucher.id===undefined||voucher.id===null||String(voucher.id).trim()===''||!Number.isSafeInteger(Number(voucher.id)))issues.push('شناسه سند حسابداری نامعتبر در ردیف '+(index+1));
   else{const id=String(Number(voucher.id));if(journalIds.has(id))issues.push('شناسه سند حسابداری تکراری: '+id);journalIds.add(id)}
   if(!voucher||voucher.sourceKey===undefined||voucher.sourceKey===null||voucher.sourceKey==='')return;
   const key=String(voucher.sourceKey);
