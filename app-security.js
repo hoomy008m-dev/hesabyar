@@ -92,6 +92,7 @@ function accountingCurrentValue(currentValue,history,asOf=todayIso()){
  const effective=accountingEffectiveHistory(rows,asOf);
  return hasFuture&&effective.length?Math.round(Number(effective[effective.length-1].value)||0):Math.round(Number(currentValue)||0);
 }
+function accountingGeneratedVoucherId(index){return Number.isSafeInteger(index)&&index>=0?-(index+1):null}
 function syncAccountingSources(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
  const asOf=todayIso();
@@ -101,7 +102,7 @@ function syncAccountingSources(){
   if(normalized.length<2||normalized.some(x=>!chartAccounts.some(a=>a.code===x.accountCode)||x.debit<0||x.credit<0||(x.debit>0&&x.credit>0)))return;
   const debit=journalTotal(normalized,'debit'),credit=journalTotal(normalized,'credit');
   if(debit===null||credit===null||debit<=0||debit!==credit)return;
-  generated.push({id:8000000000000000+generated.length,date,description,reference:reference||'',sourceKey:key,lines:normalized});
+  generated.push({id:accountingGeneratedVoucherId(generated.length),date,description,reference:reference||'',sourceKey:key,lines:normalized});
  };
  const cash=name=>accountingCashCode(name||'نقدی');
  const equity=accountingSystemCode('system:equity','سرمایه و مانده افتتاحیه','equity',3001);
