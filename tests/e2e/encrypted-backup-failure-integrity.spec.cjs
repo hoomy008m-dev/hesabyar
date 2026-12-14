@@ -103,7 +103,7 @@ test('wrong password leaves all existing financial data unchanged', async ({ pag
 test('malformed JSON inside an authenticated backup is rejected before replacement', async ({ page }) => {
   const errors = await start(page);
   const before = await page.evaluate(() => {
-    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7101, type: 'expense', amount: 45000, note: 'تراکنش محفوظ' }]));
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7101, type: 'expense', amount: 45000, date: '2026-12-10', category: 'هزینه متفرقه', account: 'نقدی', note: 'تراکنش محفوظ' }]));
     localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته محفوظ']));
     return {
       transactions: localStorage.getItem('hesabyar_transactions_v1'),
