@@ -3,6 +3,7 @@
  const cfg=window.HESABYAR_CLOUD_CONFIG||{};
  const $=id=>document.getElementById(id);
  const status=$('accountStatus');
+ let recoveryMode=false;
  const sessionKey='hesabyar_cloud_session_v1';
  const readSession=()=>{try{return JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{return null}};
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
@@ -46,8 +47,17 @@
  });
  $('resetForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
-  try{await request('/auth/v1/recover',{method:'POST',body:{email:$('resetEmail').value.trim()}});message('اگر این ایمیل ثبت شده باشد، لینک بازیابی ارسال می‌شود.')}
+  try{await request('/auth/v1/recover?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('resetEmail').value.trim()}});message('اگر این ایمیل ثبت شده باشد، لینک بازیابی ارسال می‌شود.')}
   catch(err){message(err.message,true)}finally{button.disabled=false}
+ });
+ $('recoveryForm').addEventListener('submit',async e=>{
+  e.preventDefault();const button=e.submitter;button.disabled=true;
+  try{
+   if(!current())throw Error('نشست بازیابی معتبر نیست؛ دوباره از لینک ایمیل وارد شو.');
+   await request('/auth/v1/user',{method:'PUT',token:current(),body:{password:$('newPassword').value}});
+   recoveryMode=false;$('recoveryPanel').hidden=true;$('newPassword').value='';
+   await loadAccount();message('گذرواژه جدید با موفقیت ذخیره شد.');
+  }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('profileForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
@@ -283,6 +293,25 @@
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true)}
  }
  function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
+ async function handleAuthRedirect(){
+  const params=new URLSearchParams(window.location.hash.slice(1));
+  const access=params.get('access_token'),refresh=params.get('refresh_token'),type=params.get('type');
+  if(!access)return false;
+  try{
+   const user=await request('/auth/v1/user',{token:access});
+   saveSession({access_token:access,refresh_token:refresh||'',user});
+   history.replaceState({},'',window.location.pathname+window.location.search);
+   if(type==='recovery'){
+    recoveryMode=true;$('authPanel').hidden=true;$('profilePanel').hidden=true;$('recoveryPanel').hidden=false;
+    message('لینک بازیابی تأیید شد؛ گذرواژه جدید را وارد کن.');
+   }else{
+    await loadAccount();
+    message(type==='signup'?'ایمیل حساب تأیید شد و وارد حساب شدی.':'ورود حساب تأیید شد.');
+   }
+   return true;
+  }catch(err){message('لینک ورود یا بازیابی معتبر نیست یا منقضی شده است: '+err.message,true);return false}
+ }
  if(!configured())message('برای فعال شدن حساب واقعی، ابتدا URL و کلید عمومی Supabase را در cloud-config.js تنظیم کن.',true);
- loadAccount();
+ handleAuthRedirect().then(handled=>{if(!handled)loadAccount()});
+
 })();
