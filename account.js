@@ -173,7 +173,6 @@
    }
    if(remoteChanged&&!localChanged){
     $('syncStatus').textContent='نسخه جدیدتری در ابر موجود است؛ برای جلوگیری از جایگزینی ناخواسته، دریافت را دستی انجام بده.';
-    autoSyncBaseline={...autoSyncBaseline,remote:remoteMark,revision:remote?.revision||0};
     return;
    }
    if(!localChanged)return;
