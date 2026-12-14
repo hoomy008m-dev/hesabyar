@@ -266,6 +266,7 @@ function fsReconciliation(asOf){
   const date=openingDates[name];
   if(!Number.isSafeInteger(Number(value)))openingIssues.push('مبلغ افتتاحیه حساب '+name+' عدد صحیح نیست.');
   if(!fsValidIsoDate(date))openingIssues.push('تاریخ افتتاحیه حساب '+name+' معتبر نیست.');
+  if(!accounts.includes(name))openingIssues.push('حساب افتتاحیه '+name+' در فهرست حساب‌ها وجود ندارد.');
  });
  return {trial:{debit:Math.round(trial.debit),credit:Math.round(trial.credit),difference:Math.round(trial.debit-trial.credit)},voucherIssues,cash,openingIssues};
 }
