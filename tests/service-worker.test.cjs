@@ -78,5 +78,5 @@ test('service worker returns a network error when no offline shell exists', asyn
 });
 
 test('service worker uses a new cache namespace for the updated app shell', () => {
-  assert.match(source, /const C=['"]hesabyar-pwa-v193['"]/);
+  assert.match(source, /const C=['"]hesabyar-pwa-v194['"]/);
 });
