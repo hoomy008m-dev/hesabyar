@@ -213,13 +213,13 @@ test('workspace RPCs use a locked search path and least-privilege execute grants
    const match=sql.match(new RegExp('create or replace function public\\.'+name+'\\b[\\s\\S]*?\\$\\$;','i'));
    assert.ok(match,'missing RPC/function definition: '+name);
    assert.match(match[0],/security definer/i,name+' must execute with controlled privileges');
-   assert.match(match[0],/set search_path\\s*=\\s*''/i,name+' must use an empty search_path');
+   assert.match(match[0],/set search_path\s*=\s*''/i,name+' must use an empty search_path');
    assert.match(sql,new RegExp('revoke all on function public\\.'+name+'\\s*\\(','i'),'PUBLIC execute must be revoked for '+name);
    assert.match(sql,new RegExp('grant execute on function public\\.'+name+'\\s*\\([^;]*\\) to authenticated','i'),'only authenticated users should receive execute for '+name);
   }
  }
  const invitations=read('supabase/migrations/202612150001_workspace_invitations.sql');
- assert.match(invitations,/revoke all on public\\.workspace_invitations from anon, authenticated/i);
- assert.match(invitations,/grant select on public\\.workspace_invitations to authenticated/i);
- assert.doesNotMatch(invitations,/grant[^;]*(?:insert|update|delete)[^;]*public\\.workspace_invitations/is);
+ assert.match(invitations,/revoke all on public\.workspace_invitations from anon, authenticated/i);
+ assert.match(invitations,/grant select on public\.workspace_invitations to authenticated/i);
+ assert.doesNotMatch(invitations,/grant[^;]*(?:insert|update|delete)[^;]*public\.workspace_invitations/is);
 });
