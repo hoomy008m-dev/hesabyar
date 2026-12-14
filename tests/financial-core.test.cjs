@@ -917,7 +917,7 @@ test('data audit uses checked sums for linked debt settlements and loan principa
   const audit = extractFunction(source, 'runDataAudit');
   const refresh = extractFunction(source, 'refreshLinkedDebt');
   assert.match(audit, /linkedTotal=safeIntegerSum/);
-  assert.match(audit, /paidTotal=safeIntegerSum/);
+  assert.match(audit, /paidTotal=paidPrincipal===null\|\|prepaid===null\?null:safeIntegerSum\(\[paidPrincipal,prepaid,settled\]\)/);
   assert.match(audit, /جمع بازپرداخت اصل وام از محدوده امن/);
   assert.match(refresh, /safeIntegerSum/);
   assert.match(refresh, /return false/);
