@@ -953,17 +953,17 @@ test('management CSV export refuses invalid and overflowing report totals', () =
   assert.match(source, /جمع یکی از دسته‌بندی‌ها قابل صدور نیست/);
 });
 
-test('financial integrity audit detects duplicate nested loan IDs and installment numbers', () => {
+test('financial integrity audit allows multiple partial payments for one installment and rejects duplicate nested loan IDs', () => {
   const source = read('app-core.js');
   const fn = extractFunction(source, 'financialRecordIntegrityIssues');
   const audit = new Function(fn + ';return financialRecordIntegrityIssues;')();
   const issues = audit([
-    { title: 'وام اول', payments: [{ id: 10, number: 1 }, { id: 11, number: 1 }], prepayments: [{ id: 10 }] },
+    { title: 'وام اول', payments: [{ id: 10, number: 1 }, { id: 12, number: 1 }], prepayments: [{ id: 10 }] },
     { title: 'وام دوم', payments: [{ id: 11, number: 2 }], prepayments: [] }
   ], []);
   assert.equal(issues.filter(x => x.includes('شناسه تکراری')).length, 2);
-  assert.equal(issues.filter(x => x.includes('شماره قسط تکراری')).length, 1);
-  assert.ok(issues.some(x => x.includes('وام اول')));
+  assert.equal(issues.filter(x => x.includes('شماره قسط تکراری')).length, 0);
+  assert.ok(issues.every(x => !x.includes('شماره قسط تکراری')));
 });
 
 test('financial integrity audit detects duplicate auto-generated accounting source keys', () => {
