@@ -223,5 +223,4 @@ grant update (name, updated_at) on public.workspaces to authenticated;
 grant select on public.workspace_members to authenticated;
 grant select, insert, update on public.encrypted_vaults to authenticated;
 
-revoke all on public.profiles, public.workspaces, public.workspace_members,
-  public.encrypted_vaults from anon;
+revoke all on public.profiles, public.workspaces, public.workspace_members, public.encrypted_vaults from anon;
