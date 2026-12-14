@@ -296,7 +296,29 @@
    if(role==='admin'&&$('inviteRole').value==='admin')$('inviteRole').value='editor';
    if(workspaces.length)await loadWorkspaceMembers(activeWorkspace(),role);
    startAutomaticSync();
-   workspaces.forEach(w=>{const el=document.createElement('div');el.className='workspace'+(w.id===activeWorkspace()?' selected':'');const title=document.createElement('strong');title.textContent=w.name;const meta=document.createElement('small');meta.textContent=w.id===activeWorkspace()?'فضای مالی فعال':'فضای مالی مستقل';const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=w.id===activeWorkspace()?'فعال':'انتخاب این فضا';choose.disabled=w.id===activeWorkspace();choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});el.append(title,meta,choose);$('workspaceList').append(el)});
+   workspaces.forEach(w=>{
+    const active=w.id===activeWorkspace(),el=document.createElement('div');el.className='workspace'+(active?' selected':'');
+    const title=document.createElement('strong');title.textContent=w.name;
+    const meta=document.createElement('small');meta.textContent=active?'فضای مالی فعال':'فضای مالی مستقل';
+    const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=active?'فعال':'انتخاب این فضا';choose.disabled=active;
+    choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});
+    el.append(title,meta,choose);
+    if(active&&(role==='owner'||role==='admin')){
+     const rename=document.createElement('button');rename.type='button';rename.className='secondary';rename.textContent='تغییر نام فضا';
+     rename.addEventListener('click',async()=>{
+      const name=prompt('نام جدید فضای مالی را وارد کن:',w.name);
+      if(name===null)return;
+      if(!name.trim()||name.trim().length>100){message('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.',true);return}
+      rename.disabled=true;
+      try{
+       await request('/rest/v1/workspaces?id=eq.'+encodeURIComponent(w.id),{method:'PATCH',token:current(),headers:{Prefer:'return=minimal'},body:{name:name.trim(),updated_at:new Date().toISOString()}});
+       await loadAccount();message('نام فضای مالی تغییر کرد.');
+      }catch(err){message(err.message,true)}finally{rename.disabled=false}
+     });
+     el.append(rename);
+    }
+    $('workspaceList').append(el);
+   });
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true)}
  }
