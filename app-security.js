@@ -112,8 +112,15 @@ function syncAccountingSourcesInternal(){
  const add=(key,date,description,lines,reference)=>{
   if(typeof key!=='string'||!key||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00'))||!Array.isArray(lines)||lines.length<2)throw Error('ساخت سند خودکار نامعتبر است: '+String(key||'بدون شناسه'));
   const normalized=lines.map(x=>{
-   const debit=Number(x&&x.debit),credit=Number(x&&x.credit),accountCode=String(x&&x.accountCode);
-   const accountExists=chartAccounts.some(a=>String(a.code)===accountCode);if(!accountExists||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0)===(credit>0)){const detail={accountCode,debit,credit,accountExists,knownCodes:chartAccounts.map(a=>String(a.code))};console.error('Hesabyar invalid generated journal line',key,detail);throw Error('ردیف نامعتبر در سند خودکار '+key+'؛ کد حساب: '+accountCode+'، بدهکار: '+debit+'، بستانکار: '+credit+'، حساب موجود: '+accountExists+'.')}
+   const debit= x&&x.debit!==undefined ? Number(x.debit) : 0;
+   const credit= x&&x.credit!==undefined ? Number(x.credit) : 0;
+   const accountCode=String(x&&x.accountCode);
+   const accountExists=chartAccounts.some(a=>String(a.code)===accountCode);
+   if(!accountExists||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0)===(credit>0)){
+    const detail={accountCode,debit,credit,accountExists,knownCodes:chartAccounts.map(a=>String(a.code))};
+    console.error('Hesabyar invalid generated journal line',key,detail);
+    throw Error('ردیف نامعتبر در سند خودکار '+key+'؛ حساب یا مبلغ نیازمند اصلاح است.');
+   }
    return {accountCode,debit,credit};
   });
   const debit=journalTotal(normalized,'debit'),credit=journalTotal(normalized,'credit');
