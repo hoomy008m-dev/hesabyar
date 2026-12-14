@@ -34,7 +34,7 @@
  $('signUpForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
   try{
-   const data=await request('/auth/v1/signup',{method:'POST',body:{email:$('signupEmail').value.trim(),password:$('signupPassword').value, data:{display_name:$('signupName').value.trim()}}});
+   const data=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('signupEmail').value.trim(),password:$('signupPassword').value, data:{display_name:$('signupName').value.trim()}}});
    if(data.access_token){saveSession(data);await loadAccount();message('حساب ساخته شد و وارد شدی.')}
    else message('حساب ساخته شد. ایمیل تأیید را باز کن؛ سپس وارد حساب شو.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
@@ -111,7 +111,7 @@
   if(!manager)return;
   const [members,invitations]=await Promise.all([
    request('/rest/v1/workspace_members?select=user_id,role,created_at&workspace_id=eq.'+encodeURIComponent(id)+'&order=created_at.asc',{token:current()}),
-   request('/rest/v1/workspace_invitations?select=id,email,role,expires_at,accepted_at,revoked_at&workspace_id=eq.'+encodeURIComponent(id)+'&accepted_at=is.null&revoked_at=is.null&order=created_at.desc',{token:current()})
+   request('/rest/v1/workspace_invitations?select=id,email,role,expires_at,accepted_at,revoked_at&workspace_id=eq.'+encodeURIComponent(id)+'&accepted_at=is.null&revoked_at=is.null&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&order=created_at.desc',{token:current()})
   ]);
   $('memberList').replaceChildren();
   members.forEach(member=>{
