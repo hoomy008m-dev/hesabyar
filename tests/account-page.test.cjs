@@ -13,6 +13,11 @@ test('account page provides real sign-up, sign-in, password recovery and sign-ou
  assert.match(html,/connect-src[^"]*https:\/\/\*\.supabase\.co/);
 });
 
+test('administrator invitation controls cannot create or revoke administrator invitations',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes("adminInviteOption.disabled=role==='admin'"));
+ assert.ok(js.includes("if(!(role==='admin'&&inv.role==='admin'))"));
+});
 test('password recovery supports redirect callbacks and setting a new password',()=>{
  const html=read('account.html'),js=read('account.js');
  assert.ok(html.includes('id="recoveryPanel"'));
