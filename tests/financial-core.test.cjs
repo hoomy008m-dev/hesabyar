@@ -1081,3 +1081,22 @@ test('generated journal lines treat an omitted debit or credit side as zero', ()
     { accountCode: '1001', debit: 0, credit: 450000 }
   ]);
 });
+
+const accountingSecuritySource = read('app-security.js');
+const accountingDateValidator = extractFunction(accountingSecuritySource, 'accountingValidIsoDate');
+const accountingHistoryFilter = extractFunction(accountingSecuritySource, 'accountingEffectiveHistory');
+const validAccountingDate = new Function(accountingDateValidator + ';return accountingValidIsoDate;')();
+const filterAccountingHistory = new Function('todayIso', accountingDateValidator + ';' + accountingHistoryFilter + ';return accountingEffectiveHistory;')(() => '2026-12-14');
+
+test('accounting history rejects impossible ISO dates instead of normalizing them into another period', () => {
+  assert.equal(validAccountingDate('2026-02-28'), true);
+  assert.equal(validAccountingDate('2024-02-29'), true);
+  assert.equal(validAccountingDate('2026-02-31'), false);
+  assert.equal(validAccountingDate('2026-13-01'), false);
+  assert.deepEqual(filterAccountingHistory([
+    { date: '2026-02-28', value: 100 },
+    { date: '2026-02-31', value: 200 },
+    { date: '2026-13-01', value: 300 },
+    { date: '2027-01-01', value: 400 }
+  ], '2026-12-14'), [{ date: '2026-02-28', value: 100 }]);
+});
