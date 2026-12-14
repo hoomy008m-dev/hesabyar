@@ -71,8 +71,10 @@ test('account database enforces workspace isolation and encrypted-only vault pay
  assert.match(sql,/constraint encrypted_vault_envelope_format check \(\s*\(/i);
  assert.match(sql,/\) is true\s*\)/i);
  assert.match(sql,/trunc\(\(envelope->>'iterations'\)::numeric\)/i);
- assert.equal((sql.match(/create or replace function public\\.has_workspace_role/g)||[]).length,1,'base migration must not contain duplicated function blocks');
- assert.match(sql,/envelope->>'salt' ~ '\^\[A-Za-z0-9\+\/\]\{22\}==\
+ assert.equal(sql.split('create or replace function public.has_workspace_role').length-1,1,'base migration must not contain duplicated function blocks');
+ assert.ok(sql.includes("envelope->>'salt' ~ '^[A-Za-z0-9+/]{22}==$'"),'salt base64 validation must be complete');
+ assert.ok(sql.includes("envelope->>'iv' ~ '^[A-Za-z0-9+/]{16}$'"),'IV base64 validation must be complete');
+ assert.ok(sql.includes("envelope->>'ciphertext' ~ '^[A-Za-z0-9+/]+={0,2}$'"),'ciphertext base64 validation must be complete');
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
  assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles/i);
  const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
