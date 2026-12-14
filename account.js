@@ -26,7 +26,7 @@
   return data;
  }
  const current=()=>readSession()?.access_token||'';
- const activeWorkspaceKey='hesabyar_active_workspace_v1', accountUserKey='hesabyar_account_user_v1';
+ const activeWorkspaceKey='hesabyar_active_workspace_v1', accountUserKey='hesabyar_account_user_v1', pendingInvitationKey='hesabyar_pending_invitation_v1';
  const activeWorkspace=()=>sessionStorage.getItem(activeWorkspaceKey)||'';
  const workspaceVaultKey=id=>'workspace:'+id;
  function switchTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==tab)}
@@ -34,6 +34,8 @@
  $('signUpForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
   try{
+   const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
+   if(pendingInvite)sessionStorage.setItem(pendingInvitationKey,pendingInvite);
    const data=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('signupEmail').value.trim(),password:$('signupPassword').value, data:{display_name:$('signupName').value.trim()}}});
    if(data.access_token){saveSession(data);await loadAccount();message('حساب ساخته شد و وارد شدی.')}
    else message('حساب ساخته شد. ایمیل تأیید را باز کن؛ سپس وارد حساب شو.');
@@ -285,7 +287,7 @@
   try{
    sessionStorage.setItem(accountUserKey,s.user.id);
    const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
-   if(pendingInvite){const accepted=await request('/rest/v1/rpc/accept_hesabyar_invitation',{method:'POST',token:s.access_token,body:{invitation_token:pendingInvite}});inviteUrl.searchParams.delete('invite');inviteUrl.hash='';history.replaceState({},'',inviteUrl.toString());if(accepted)sessionStorage.setItem(activeWorkspaceKey,typeof accepted==='string'?accepted:accepted.accept_hesabyar_invitation);message('دعوت‌نامه پذیرفته شد و فضای مالی به حساب تو اضافه شد.');}
+   if(pendingInvite){const accepted=await request('/rest/v1/rpc/accept_hesabyar_invitation',{method:'POST',token:s.access_token,body:{invitation_token:pendingInvite}});inviteUrl.searchParams.delete('invite');inviteUrl.hash='';history.replaceState({},'',inviteUrl.toString());if(accepted)sessionStorage.setItem(activeWorkspaceKey,typeof accepted==='string'?accepted:accepted.accept_hesabyar_invitation);sessionStorage.removeItem(pendingInvitationKey);message('دعوت‌نامه پذیرفته شد و فضای مالی به حساب تو اضافه شد.');}
 
    const rows=await request('/rest/v1/profiles?select=display_name&id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
@@ -348,6 +350,8 @@
     $('authPanel').hidden=true;$('profilePanel').hidden=true;$('recoveryPanel').hidden=false;
     message('لینک بازیابی تأیید شد؛ گذرواژه جدید را وارد کن.');
    }else{
+    const pendingInvite=type==='signup'?sessionStorage.getItem(pendingInvitationKey):null;
+    if(pendingInvite)history.replaceState({},'',window.location.pathname+'#invite='+encodeURIComponent(pendingInvite));
     await loadAccount();
     message(type==='signup'?'ایمیل حساب تأیید شد و وارد حساب شدی.':'تأیید حساب با موفقیت انجام شد.');
    }
