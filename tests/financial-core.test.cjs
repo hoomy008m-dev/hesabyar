@@ -872,3 +872,21 @@ test('net worth returns null rather than a false total when any checked componen
     );
   assert.equal(calculate(), null);
 });
+
+
+test('annual report and financial summaries use checked aggregation and never format overflow as zero', () => {
+  const source = read('app-core.js');
+  const annual = extractFunction(source, 'renderAnnualReport');
+  const integrated = extractFunction(source, 'renderIntegratedFinanceReport');
+  const debts = extractFunction(source, 'renderDebts');
+  const assets = extractFunction(source, 'renderAssets');
+  assert.match(annual, /safeIntegerSum/);
+  assert.match(annual, /invalidAggregate/);
+  assert.match(integrated, /safeIntegerSum/);
+  assert.match(integrated, /safeMoneyDisplay\\(transferTotal\\)/);
+  assert.match(integrated, /safeSignedIntegerSum/);
+  assert.match(debts, /safeIntegerSum/);
+  assert.match(debts, /safeMoneyDisplay\\(rec\\)/);
+  assert.match(assets, /safeIntegerSum/);
+  assert.match(assets, /safeMoneyDisplay\\(receivableTotal\\)/);
+});
