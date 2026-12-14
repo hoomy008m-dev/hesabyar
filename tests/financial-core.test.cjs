@@ -50,10 +50,12 @@ const rateFn = extractFunction(core, 'loanRateMonthly');
 const installmentFn = extractFunction(core, 'loanInstallment');
 const scheduleFn = extractFunction(core, 'loanSchedule');
 const outstandingFn = extractFunction(core, 'loanOutstanding');
+const loanSafeIntegerSumFn = extractFunction(core, 'safeIntegerSum');
+const loanSafeSignedIntegerSumFn = extractFunction(core, 'safeSignedIntegerSum');
 const categoryMatch = core.match(/function validCategoryName\(value\)\{[^\n]+\}/);
 assert.ok(categoryMatch, 'function validCategoryName must exist');
 const categoryFn = categoryMatch[0];
-const loanApi = new Function('addMonth', 'todayIso', rateFn + ';' + installmentFn + ';' + scheduleFn + ';' + outstandingFn + ';return {loanRateMonthly,loanInstallment,loanSchedule,loanOutstanding};')(addMonth, () => '2026-12-13');
+const loanApi = new Function('addMonth', 'todayIso', loanSafeIntegerSumFn + ';' + loanSafeSignedIntegerSumFn + ';' + rateFn + ';' + installmentFn + ';' + scheduleFn + ';' + outstandingFn + ';return {loanRateMonthly,loanInstallment,loanSchedule,loanOutstanding};')(addMonth, () => '2026-12-13');
 const validCategoryName = new Function(categoryFn + ';return validCategoryName;')();
 const calendarSource = read('financial-calendar.js');
 const calendarValidatorStart = calendarSource.indexOf('const valid=s=>');
@@ -283,7 +285,8 @@ test('service worker cache version is explicit and includes every app runtime mo
 
 const intelligence = read('financial-intelligence.js');
 const goalStatsFn = extractFunction(intelligence, 'goalStats');
-const goalStats = new Function(goalStatsFn + ';return goalStats;')();
+const goalSafeSumFn = extractFunction(intelligence, 'safeSum');
+const goalStats = new Function(goalSafeSumFn + ';' + goalStatsFn + ';return goalStats;')();
 
 test('financial intelligence: savings goals report accurate progress and ignore malformed rows', () => {
   const result = goalStats([
@@ -369,7 +372,7 @@ function renderStatementForTest(data = {}) {
   const render = new Function(
     '$','faDigits','todayIso','jalaliToIso','isoToJalali','esc','fmt',
     'openingBalances','openingDates','loans','items','transfers',
-    statementFn + ';return renderStatement;'
+    safeSignedIntegerSumFn + ';' + statementFn + ';return renderStatement;'
   )(
     id => elements[id],
     value => String(value),
@@ -849,6 +852,15 @@ test('account balances use checked signed aggregation across transactions, trans
       [], [], {cash:'2026-01-01'}, {cash:0}, ()=>'2026-01-10'
     );
   assert.equal(overflow('cash','2026-01-10'), null);
+});
+
+test('loan outstanding refuses unsafe payment and prepayment aggregates', () => {
+  const fn = extractFunction(core, 'loanOutstanding');
+  const helper = extractFunction(core, 'safeIntegerSum');
+  const sum = values => { let total=0; for (const value of values) { if (!Number.isSafeInteger(value) || !Number.isSafeInteger(total+value)) return null; total+=value; } return total; };
+  const outstanding = new Function('safeIntegerSum','safeSignedIntegerSum', helper + ';' + fn + ';return loanOutstanding;')(sum,sum);
+  assert.equal(outstanding({principal:100,payments:[{date:'2026-01-01',principal:Number.MAX_SAFE_INTEGER},{date:'2026-01-02',principal:1}],prepayments:[]},'2026-12-14'), null);
+  assert.equal(outstanding({principal:100,payments:[{date:'2026-01-01',principal:20}],prepayments:[{date:'2026-01-02',amount:10}]},'2026-12-14'), 70);
 });
 
 test('net worth returns null rather than a false total when any checked component overflows', () => {
