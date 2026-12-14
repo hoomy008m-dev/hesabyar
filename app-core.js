@@ -652,7 +652,7 @@ function runDataAudit(){
  const issues=[],warn=[],counts={transactions:items.length,transfers:transfers.length,debts:debts.length,loans:loans.length,assets:assets.length,liabilities:liabilities.length,checks:checks.length,goals:goals.length,recurring:recurring.length,budgets:budgets.length,reminders:reminders.length,chartAccounts:chartAccounts.length,journals:journalEntries.length};
  const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00'))&&new Date(v+'T12:00:00').toISOString().slice(0,10)===v;
  const money=(v,min=0)=>v!==null&&v!==''&&Number.isSafeInteger(Number(v))&&Number(v)>=min;
- const idCheck=(list,label)=>{const seen=new Set();list.forEach((x,i)=>{if(!x||typeof x!=='object'){issues.push(label+' نامعتبر در ردیف '+(i+1));return}if(x.id!==undefined&&x.id!==null){const id=String(x.id);if(seen.has(id))issues.push('شناسه تکراری '+label+': '+id);seen.add(id)}})};
+ const idCheck=(list,label)=>{const seen=new Set();list.forEach((x,i)=>{if(!x||typeof x!=='object'){issues.push(label+' نامعتبر در ردیف '+(i+1));return}if(x.id===undefined||x.id===null||String(x.id).trim()===''||!Number.isSafeInteger(Number(x.id))){issues.push('شناسه مفقود یا نامعتبر '+label+' در ردیف '+(i+1));return}const id=String(Number(x.id));if(seen.has(id))issues.push('شناسه تکراری '+label+': '+id);seen.add(id)})};
  const accountSet=new Set(accounts),categorySet=new Set(categories);
  if(!accounts.length)issues.push('هیچ حسابی تعریف نشده است.');
  if(accounts.some(a=>typeof a!=='string'||!a.trim())||accountSet.size!==accounts.length)issues.push('نام حساب خالی یا تکراری وجود دارد.');
