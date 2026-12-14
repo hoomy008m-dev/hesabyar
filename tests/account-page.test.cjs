@@ -84,6 +84,16 @@ test('background cloud sync only uploads local-only changes and stops on conflic
  assert.match(html,/id="syncStatus"/);
 });
 
+test('automatic sync pauses while offline, stops after sign-out and keeps workspace baselines',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes("!navigator.onLine"));
+ assert.ok(js.includes("function stopAutomaticSync()"));
+ assert.ok(js.includes("autoSyncTimer=null;"));
+ assert.ok(js.includes("function renderSignedOut(){stopAutomaticSync();"));
+ assert.ok(js.includes("autoSyncTimer=setInterval(automaticSyncTick,10000);"));
+ assert.doesNotMatch(js,/function startAutomaticSync\(\)\{\s*if\(autoSyncTimer\)clearInterval\(autoSyncTimer\);\s*autoSyncBaseline=null;/);
+});
+
 test('automatic sync bootstraps a missing remote vault without overwriting existing cloud data',()=>{
  const js=read('account.js');
  assert.ok(js.includes("if(!autoSyncBaseline||autoSyncBaseline.workspace!==id)"));
