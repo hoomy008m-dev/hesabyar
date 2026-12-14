@@ -16,8 +16,19 @@ module.exports = defineConfig({
     serviceWorkers: 'block'
   },
   projects: [
-    { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'chromium-mobile', use: { ...devices['iPhone 13'], browserName: 'chromium' } }
+    // Run functional flows once on desktop; the dedicated responsive scenario
+    // below owns the mobile viewport checks and avoids duplicating slow vault
+    // setup / encrypted-storage work for every finance test.
+    {
+      name: 'chromium-desktop',
+      grepInvert: /mobile layout:/i,
+      use: { ...devices['Desktop Chrome'] }
+    },
+    {
+      name: 'chromium-mobile',
+      grep: /mobile layout:/i,
+      use: { ...devices['iPhone 13'], browserName: 'chromium' }
+    }
   ],
   webServer: {
     command: 'node tests/server.cjs',
