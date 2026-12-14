@@ -43,11 +43,13 @@ const css=`
 `;
 function events(){
  const out=[],add=(date,type,title,amount,target,meta='')=>{const value=amount===undefined||amount===null||amount===''?0:Number(amount);if(valid(date)&&Number.isSafeInteger(value)&&value>=0)out.push({date,type,title:String(title||type),amount:value,target,meta})};
- (Array.isArray(window.reminders)?window.reminders:reminders||[]).forEach(x=>add(x.date,'reminder',x.title,x.amount,'remindersSection',x.time||'یادآوری'));
- (Array.isArray(window.checks)?window.checks:checks||[]).filter(x=>x.status==='pending').forEach(x=>add(x.date,'check',(x.direction==='received'?'وصول چک ':'پرداخت چک ')+(x.person||'')+(x.number?' · '+x.number:''),x.amount,'assetsSection','چک در انتظار'));
- (Array.isArray(window.debts)?window.debts:debts||[]).filter(x=>Number(x.amount)>Number(x.paid||0)&&x.due).forEach(x=>add(x.due,'debt',(x.type==='receivable'?'دریافت از ':'پرداخت به ')+(x.person||'طرف حساب'),Number(x.amount)-Number(x.paid||0),'debtsSection','مانده طلب/بدهی'));
- (Array.isArray(window.loans)?window.loans:loans||[]).forEach(l=>{if(l.settlement||!valid(l.startDate)||typeof window.loanSchedule!=='function'&&typeof loanSchedule!=='function')return;const schedule=(window.loanSchedule||loanSchedule)(l);schedule.filter(p=>!p.paid&&p.remainingDue>0).forEach(p=>add(p.date,'loan',(l.direction==='borrowed'?'قسط وام دریافتی · ':'قسط وام پرداختی · ')+(l.title||''),p.remainingDue,'loansSection','قسط '+fa(p.number)))});
- (Array.isArray(window.recurring)?window.recurring:recurring||[]).filter(x=>x.active).forEach(x=>add(x.nextDate,'recurring',(x.type==='income'?'درآمد دوره‌ای · ':'هزینه دوره‌ای · ')+(x.title||''),x.amount,'recurringSection','موعد بعدی'));
+ const rows=key=>Array.isArray(window[key])?window[key]:[];
+ rows('reminders').forEach(x=>add(x.date,'reminder',x.title,x.amount,'remindersSection',x.time||'یادآوری'));
+ rows('checks').filter(x=>x&&x.status==='pending').forEach(x=>add(x.date,'check',(x.direction==='received'?'وصول چک ':'پرداخت چک ')+(x.person||'')+(x.number?' · '+x.number:''),x.amount,'assetsSection','چک در انتظار'));
+ rows('debts').filter(x=>x&&Number.isSafeInteger(Number(x.amount))&&Number.isSafeInteger(Number(x.paid||0))&&Number(x.amount)>Number(x.paid||0)&&x.due).forEach(x=>add(x.due,'debt',(x.type==='receivable'?'دریافت از ':'پرداخت به ')+(x.person||'طرف حساب'),Number(x.amount)-Number(x.paid||0),'debtsSection','مانده طلب/بدهی'));
+ const scheduleFn=window.loanSchedule;
+ rows('loans').forEach(l=>{if(!l||l.settlement||!valid(l.startDate)||typeof scheduleFn!=='function')return;const schedule=scheduleFn(l);if(!Array.isArray(schedule))return;schedule.filter(p=>p&&!p.paid&&Number.isSafeInteger(p.remainingDue)&&p.remainingDue>0).forEach(p=>add(p.date,'loan',(l.direction==='borrowed'?'قسط وام دریافتی · ':'قسط وام پرداختی · ')+(l.title||''),p.remainingDue,'loansSection','قسط '+fa(p.number)))});
+ rows('recurring').filter(x=>x&&x.active).forEach(x=>add(x.nextDate,'recurring',(x.type==='income'?'درآمد دوره‌ای · ':'هزینه دوره‌ای · ')+(x.title||''),x.amount,'recurringSection','موعد بعدی'));
  return out.sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type));
 }
 function init(){
