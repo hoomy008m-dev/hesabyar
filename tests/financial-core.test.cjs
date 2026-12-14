@@ -890,3 +890,13 @@ test('annual report and financial summaries use checked aggregation and never fo
   assert.match(assets, /safeIntegerSum/);
   assert.ok(assets.includes('safeMoneyDisplay(receivableTotal)'));
 });
+
+
+test('safe nonnegative aggregation rejects null and missing components instead of coercing them to zero', () => {
+  const fn = extractFunction(read('app-core.js'), 'safeIntegerSum');
+  const sum = new Function(fn + ';return safeIntegerSum;')();
+  assert.equal(sum([100, null]), null);
+  assert.equal(sum([100, undefined]), null);
+  assert.equal(sum([100, '']), null);
+  assert.equal(sum([0, '0']), 0);
+});
