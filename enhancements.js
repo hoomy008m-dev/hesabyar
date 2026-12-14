@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>typeof window.fmt==='function'?window.fmt(n):new Intl.NumberFormat('fa-IR').format(Math.round(Number(n)||0));
 const today=()=>typeof window.todayIso==='function'?window.todayIso():new Date().toISOString().slice(0,10);
-const money=n=>Number.isSafeInteger(Number(n))?Number(n):null;
+const money=n=>n!==null&&n!==undefined&&!(typeof n==='string'&&!n.trim())&&Number.isSafeInteger(Number(n))?Number(n):null;
 const parseAmount=s=>{const raw=digits(s).replace(/[٬,\s]/g,'');if(!raw)return null;if(!/^\d+$/.test(raw))return NaN;const n=Number(raw);return Number.isSafeInteger(n)?n:NaN};
 const digits=s=>String(s??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const safeSum=values=>{let total=0;for(const value of values){if(value===null||value===undefined||!Number.isSafeInteger(Number(value))||!Number.isSafeInteger(total+Number(value)))return null;total+=Number(value)}return total};
