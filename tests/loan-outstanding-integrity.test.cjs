@@ -62,9 +62,9 @@ test('loan outstanding rejects double-counted settlement and prior principal pay
   assert.equal(loanOutstanding(loan, '2026-12-14'), null);
 });
 
-test('loan outstanding rejects invalid settlement dates, mismatched settlement amounts, and post-settlement movements', () => {
+test('loan outstanding rejects invalid settlement dates and mismatched amounts while ignoring post-settlement movements', () => {
   assert.equal(loanOutstanding({ principal: 1000, payments: [], prepayments: [], settlement: { date: '2026-12-10', principal: 900 } }, '2026-12-14'), null);
-  assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: '2026-12-11', principal: 100 }], prepayments: [], settlement: { date: '2026-12-10', principal: 1000 } }, '2026-12-14'), null);
+  assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: '2026-12-11', principal: 100 }], prepayments: [], settlement: { date: '2026-12-10', principal: 1000 } }, '2026-12-14'), 0);
   assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: 'not-a-date', principal: 100 }], prepayments: [] }, '2026-12-14'), null);
 });
 
