@@ -20,6 +20,11 @@ test('administrator invitation controls cannot create or revoke administrator in
 });
 test('signup verification redirects to the account page and expired invitations are not shown as pending',()=>{
  const js=read('account.js');
+ assert.ok(js.includes("pendingInvitationKey='hesabyar_pending_invitation_v1'"));
+ assert.ok(js.includes("if(pendingInvite)sessionStorage.setItem(pendingInvitationKey,pendingInvite)"));
+ assert.ok(js.includes("type==='signup'?sessionStorage.getItem(pendingInvitationKey):null"));
+ assert.ok(js.includes("if(loaded)message(type==='signup'"));
+ const js=read('account.js');
  assert.ok(js.includes("/auth/v1/signup?redirect_to="));
  assert.ok(js.includes("expires_at=gt.'+encodeURIComponent(new Date().toISOString())"));
 });
