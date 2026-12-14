@@ -56,7 +56,7 @@ begin
  where i.token_hash=encode(extensions.digest(coalesce(invitation_token,''),'sha256'),'hex')
  for update;
  if not found or inv.revoked_at is not null or inv.accepted_at is not null or inv.expires_at<=now() then raise exception 'دعوت‌نامه نامعتبر، منقضی یا قبلاً استفاده شده است'; end if;
- if caller_email='' or caller_email<>lower(inv.email) then raise exception 'برای پذیرش دعوت باید با همان ایمیل وارد شوی'; end if;
+ if caller_email='' or caller_email<>lower(inv.email) or not exists(select 1 from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null and lower(u.email)=caller_email) then raise exception 'برای پذیرش دعوت باید با همان ایمیل تأییدشده وارد شوی'; end if;
  insert into public.workspace_members(workspace_id,user_id,role) values(inv.workspace_id,auth.uid(),inv.role)
  on conflict(workspace_id,user_id) do nothing;
  if not found then raise exception 'عضویت از قبل وجود دارد'; end if;
