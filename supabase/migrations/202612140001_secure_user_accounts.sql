@@ -27,7 +27,7 @@ create table if not exists public.workspace_members (
   primary key (workspace_id, user_id)
 );
 
--- Only the encrypted envelope is stored remotely. Plaintext financial records
+-- Only encrypted envelopes are stored remotely; plaintext financial records
 -- and the user's vault password/key never leave the browser.
 create table if not exists public.encrypted_vaults (
   workspace_id uuid primary key references public.workspaces(id) on delete cascade,
@@ -52,7 +52,19 @@ create table if not exists public.encrypted_vaults (
       end
       and jsonb_typeof(envelope->'salt') = 'string'
       and length(envelope->>'salt') = 24
-      and envelope->>'salt' ~ '^[A-Za-z0-9+/]{22}==
+      and envelope->>'salt' ~ '^[A-Za-z0-9+/]{22}==$'
+      and jsonb_typeof(envelope->'iv') = 'string'
+      and length(envelope->>'iv') = 16
+      and envelope->>'iv' ~ '^[A-Za-z0-9+/]{16}$'
+      and jsonb_typeof(envelope->'ciphertext') = 'string'
+      and length(envelope->>'ciphertext') between 24 and 69905068
+      and mod(length(envelope->>'ciphertext'),4) = 0
+      and envelope->>'ciphertext' ~ '^[A-Za-z0-9+/]+={0,2}$'
+    ) is true
+  )
+);
+
+create index if not exists workspace_members_user_id_idx
   on public.workspace_members(user_id);
 create index if not exists workspaces_created_by_idx
   on public.workspaces(created_by);
@@ -213,4 +225,3 @@ grant select, insert, update on public.encrypted_vaults to authenticated;
 
 revoke all on public.profiles, public.workspaces, public.workspace_members,
   public.encrypted_vaults from anon;
-
