@@ -1021,3 +1021,25 @@ test('generated accounting voucher IDs stay isolated from manually allocated pos
   assert.match(sync, /id:accountingGeneratedVoucherId\(generated\.length\)/);
   assert.equal(sync.includes('8000000000000000+generated.length'), false);
 });
+
+test('transaction lifecycle: edits and deletions reconcile generated journal vouchers through the shared save path', () => {
+  const save = extractFunction(core, 'save');
+  assert.match(save, /syncAccountingSources\(\)/, 'every transaction save must regenerate source-linked vouchers');
+  assert.match(save, /localStorage\.setItem\(KEY,JSON\.stringify\(items\)\)/, 'transactions must persist before journal reconciliation');
+
+  const editStart = core.indexOf('window.editTx=async id=>');
+  const removeStart = core.indexOf('window.removeTx=async id=>', editStart);
+  const splitStart = core.indexOf('function addSplitRow()', removeStart);
+  assert.ok(editStart >= 0 && removeStart > editStart && splitStart > removeStart, 'transaction edit and removal handlers must exist');
+  const editHandler = core.slice(editStart, removeStart);
+  const removeHandler = core.slice(removeStart, splitStart);
+  assert.match(editHandler, /save\(\)/, 'successful edits must use the shared save path');
+  assert.match(removeHandler, /save\(\)/, 'successful deletions must use the shared save path');
+  assert.match(editHandler, /x\.loanId\|\|x\.debtId\|\|x\.checkId/, 'linked financial transactions must not be edited outside their owning workflow');
+  assert.match(removeHandler, /x\.loanId\|\|x\.checkId/, 'loan and check transactions must not be deleted outside their owning workflow');
+
+  const security = read('app-security.js');
+  const sync = extractFunction(security, 'syncAccountingSources');
+  assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\)/, 'manual and closing vouchers must survive source reconciliation');
+  assert.match(sync, /const manual=journalEntries\.filter[\s\S]*?next=\[\.\.\.manual,\.\.\.generated\]/, 'source-generated vouchers must be rebuilt from current financial records, removing stale entries after deletion');
+});
