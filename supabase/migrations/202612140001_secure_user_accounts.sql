@@ -38,6 +38,7 @@ create table if not exists public.encrypted_vaults (
     (envelope->>'format' = 'hesabyar-vault'
     and envelope->>'version' = '1'
     and jsonb_typeof(envelope) = 'object'
+    and jsonb_object_length(envelope) = 8
     and jsonb_typeof(envelope->'iterations') = 'number'
     and (envelope->>'iterations')::numeric between 200000 and 1000000
     and trunc((envelope->>'iterations')::numeric) = (envelope->>'iterations')::numeric
