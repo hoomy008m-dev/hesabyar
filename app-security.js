@@ -77,7 +77,7 @@ function journalBalances(){const map={};chartAccounts.forEach(a=>map[a.code]={ac
 function accountingEnsureAccount(sourceKey,name,type,rangeStart){
  let found=chartAccounts.find(a=>a.sourceKey===sourceKey);
  if(found){if(found.name!==name||found.type!==type){found.name=name;found.type=type}return found.code}
- const preferred=chartAccounts.find(a=>String(a.code)===String(rangeStart)&&a.type===type&&!a.sourceKey);if(preferred){preferred.name=name;preferred.sourceKey=sourceKey;return preferred.code}
+ const preferred=chartAccounts.find(a=>String(a.code)===String(rangeStart)&&a.type===type&&!a.sourceKey),defaultNames={'cash:نقدی':'صندوق نقدی','system:equity':'سرمایه','system:receivable':'حساب‌های دریافتنی','system:payable':'حساب‌های پرداختنی','system:loan-payable':'تسهیلات و وام','system:fixed-assets':'دارایی ثابت'};if(preferred&&(preferred.name===name||preferred.name===defaultNames[sourceKey]||(String(rangeStart)==='1002'&&preferred.name==='بانک'&&String(sourceKey).startsWith('cash:')))){preferred.name=name;preferred.sourceKey=sourceKey;return preferred.code}
  const codeSet=new Set(chartAccounts.map(a=>String(a.code)));let code=rangeStart;while(codeSet.has(String(code)))code++;
  chartAccounts.push({code:String(code),name,type,sourceKey});return String(code)
 }
