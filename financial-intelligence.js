@@ -40,7 +40,7 @@ function snapshot(){
 }
 function pctChange(now,before){if(!before)return now?null:0;return (now-before)/Math.abs(before)*100}
 function analyze(){
- const s=snapshot(),insights=[];
+ const s=snapshot(),insights=[];if(s.error)return {snapshot:s,insights:[{level:'warn',title:'تحلیل مالی قابل تأیید نیست',body:s.error}]};
  if(!s.current.length)insights.push({level:'info',title:'هنوز داده کافی برای تحلیل نیست',body:'برای تحلیل روند، چند تراکنش درآمد و هزینه ثبت کن. هیچ داده‌ای ساخته یا حدس زده نمی‌شود.'});
  else{
   if(s.net<0)insights.push({level:'warn',title:'برآیند ۳۰ روز اخیر منفی است',body:'هزینه‌ها '+fmt(Math.abs(s.net))+' تومان بیشتر از درآمدها بوده‌اند.'});
@@ -57,7 +57,7 @@ function analyze(){
  return {snapshot:s,insights};
 }
 function answer(question){
- const q=String(question||'').trim().toLocaleLowerCase('fa'),s=snapshot();
+ const q=String(question||'').trim().toLocaleLowerCase('fa'),s=snapshot();if(s.error)return s.error;
  if(!q)return 'سؤالت را بنویس؛ مثلاً «هزینه این ماه چقدر بوده؟»';
  if(/راهنما|چه سوال|چی می.?تونی|کمک/.test(q))return 'می‌توانی درباره درآمد، هزینه، برآیند ۳۰ روز اخیر، مانده حساب‌ها، بیشترین دسته هزینه، پیش‌بینی ۳۰ روز آینده، سررسیدها و اهداف پس‌انداز سؤال کنی.';
  if(/هدف|پس.?انداز|پس انداز/.test(q)){const g=s.goalSummary;if(!g.rows.length)return 'هنوز هدف پس‌اندازی با مبلغ معتبر ثبت نشده است.';return 'در مجموع '+fmt(g.rows.length)+' هدف پس‌انداز داری. '+fmt(g.completed)+' هدف تکمیل شده، '+fmt(g.saved)+' تومان ذخیره شده و '+fmt(g.remaining)+' تومان تا تکمیل همه اهداف باقی مانده است. پیشرفت کلی: '+fmt(g.percent)+'٪.';}
