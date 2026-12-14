@@ -19,7 +19,40 @@ alter table public.encrypted_vaults
       and jsonb_typeof(envelope->'ciphertext') = 'string'
       and jsonb_typeof(envelope->'salt') = 'string'
       and jsonb_typeof(envelope->'iv') = 'string'
-      and length(envelope->>'salt') between 20 and 24
+      and length(envelope->>'salt') = 24
+    and envelope->>'salt' ~ '^[A-Za-z0-9+/]{22}==      and length(envelope->>'iv') = 16
+    and envelope->>'iv' ~ '^[A-Za-z0-9+/]{16}      and length(envelope->>'ciphertext') between 24 and 69905068
+    and mod(length(envelope->>'ciphertext'),4) = 0
+    and envelope->>'ciphertext' ~ '^[A-Za-z0-9+/]+={0,2}
+    ) is true
+  );
+
+      and length(envelope->>'iv') between 16 and 20
+      and length(envelope->>'ciphertext') between 24 and 69905068
+    ) is true
+  );
+
+      and length(envelope->>'ciphertext') between 24 and 69905068
+    ) is true
+  );
+
+      and length(envelope->>'iv') between 16 and 20
+      and length(envelope->>'ciphertext') between 24 and 69905068
+    ) is true
+  );
+
+    ) is true
+  );
+
+      and length(envelope->>'iv') between 16 and 20
+      and length(envelope->>'ciphertext') between 24 and 69905068
+    ) is true
+  );
+
+      and length(envelope->>'ciphertext') between 24 and 69905068
+    ) is true
+  );
+
       and length(envelope->>'iv') between 16 and 20
       and length(envelope->>'ciphertext') between 24 and 69905068
     ) is true
