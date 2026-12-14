@@ -23,8 +23,9 @@ function makeHarness({ items, debts }) {
   let confirmCalls = 0;
   const window = {};
   const context = {
-    window, items, debts, DEBTKEY: 'debts',
+    window, items, debts, KEY: 'items', DEBTKEY: 'debts',
     moneyValue: value => Number(value) || 0,
+    persistJsonBatch: entries => { entries.forEach(([key, value]) => { persisted[key] = JSON.stringify(value); }); return true; },
     appConfirm: async () => { confirmCalls++; return true; },
     alert: message => alerts.push(String(message)),
     save: () => { saveCalls++; },
@@ -32,7 +33,7 @@ function makeHarness({ items, debts }) {
   };
   vm.runInNewContext(refreshDebt + '\n' + removeTx + '\n' + editTx, context);
   return {
-    window, get items() { return context.items; }, debts, alerts, persisted,
+    window, get items() { return context.items; }, get debts() { return context.debts; }, alerts, persisted,
     get saveCalls() { return saveCalls; },
     get confirmCalls() { return confirmCalls; }
   };
