@@ -971,10 +971,10 @@ test('financial integrity audit detects duplicate auto-generated accounting sour
   const fn = extractFunction(source, 'financialRecordIntegrityIssues');
   const audit = new Function(fn + ';return financialRecordIntegrityIssues;')();
   const issues = audit([], [
-    { sourceKey: 'loan-payment:4:9' },
-    { sourceKey: 'loan-payment:4:9' },
-    { description: 'سند دستی' },
-    { sourceKey: 'transfer:3' }
+    { id: 101, sourceKey: 'loan-payment:4:9' },
+    { id: 102, sourceKey: 'loan-payment:4:9' },
+    { id: 103, description: 'سند دستی' },
+    { id: 104, sourceKey: 'transfer:3' }
   ]);
   assert.deepEqual(issues, ['سند خودکار تکراری برای مرجع مالی: loan-payment:4:9']);
 });
@@ -1000,9 +1000,9 @@ test('financial integrity audit accepts unique loan subrecords and unique genera
   assert.deepEqual(audit([
     { payments: [{ id: 20, number: 1 }, { id: 21, number: 2 }], prepayments: [{ id: 22 }] }
   ], [
-    { sourceKey: 'loan-open:1' },
-    { sourceKey: 'loan-payment:1:20' },
-    { sourceKey: 'loan-payment:1:21' }
+    { id: -1, sourceKey: 'loan-open:1' },
+    { id: -2, sourceKey: 'loan-payment:1:20' },
+    { id: -3, sourceKey: 'loan-payment:1:21' }
   ]), []);
 });
 
