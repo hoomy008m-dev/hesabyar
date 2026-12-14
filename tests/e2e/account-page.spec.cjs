@@ -219,3 +219,67 @@ test('cloud upload reads only the selected workspace local vault', async ({ page
   expect(uploaded.workspace_id).toBe('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
   expect(uploaded.envelope).toEqual(envelopes.b);
 });
+
+
+test('owner can create a seven-day invitation without exposing its token in the URL query', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const user = { id: 'invite-owner', email: 'owner-invite@example.test', user_metadata: { display_name: 'Owner' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Owner' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: '11111111-1111-4111-8111-111111111111', name: 'فضای مالی من' }] }));
+  await stubWorkspaceAdministration(page, base, user.id);
+  await page.route(base + '/rest/v1/rpc/create_hesabyar_invitation', route => route.fulfill({
+    json: [{ invitation_id: 'inv-1', invitation_token: 'secret-one-time-token', invitation_email: 'member@example.test', invitation_expires_at: '2026-12-22T00:00:00.000Z' }]
+  }));
+
+  await page.goto('/account.html');
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  await page.locator('#inviteEmail').fill('member@example.test');
+  await page.locator('#inviteButton').click();
+  await expect(page.locator('#inviteResult')).toBeVisible();
+  await expect(page.locator('#inviteLink')).toContainText('#invite=secret-one-time-token');
+  expect(new URL(page.url()).search).toBe('');
+  expect(new URL(page.url()).hash).toContain('secret-one-time-token');
+});
+
+test('invitee accepts an invitation using the matching account and the token is removed from the address', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const workspaceId = '22222222-2222-4222-8222-222222222222';
+  const user = { id: 'invite-member', email: 'member@example.test', user_metadata: { display_name: 'Member' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  let acceptedToken = null;
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/rpc/accept_hesabyar_invitation', async route => {
+    acceptedToken = route.request().postDataJSON().invitation_token;
+    await route.fulfill({ json: workspaceId });
+  });
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Member' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: workspaceId, name: 'فضای دعوت‌شده' }] }));
+  await page.route(base + '/rest/v1/workspace_members**', async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('select') === 'role') return route.fulfill({ json: [{ role: 'editor' }] });
+    return route.fulfill({ json: [{ user_id: user.id, role: 'editor', created_at: '2026-01-01T00:00:00.000Z' }] });
+  });
+
+  await page.goto('/account.html#invite=secret-one-time-token');
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  await expect(page.locator('#accountStatus')).toContainText('دعوت‌نامه پذیرفته شد');
+  expect(acceptedToken).toBe('secret-one-time-token');
+  expect(new URL(page.url()).hash).toBe('');
+  await expect(page.locator('#workspaceList')).toContainText('فضای دعوت‌شده');
+});
