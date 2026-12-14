@@ -7,7 +7,9 @@ const vm = require('node:vm');
 
 const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
 const refreshDebt = core.match(/function refreshLinkedDebt\(d(?:,sourceItems=items)?\)\{[^\n]+\}/)?.[0];
-const removeTx = core.match(/window\.removeTx=async id=>\{[^\n]+\};/)?.[0];
+const removeStart = core.indexOf('window.removeTx=async id=>{');
+const removeEnd = core.indexOf('\nfunction addSplitRow()', removeStart);
+const removeTx = removeStart >= 0 && removeEnd > removeStart ? core.slice(removeStart, removeEnd).trim() : null;
 const editStart = core.indexOf('window.editTx=async id=>{');
 const editEnd = core.indexOf('\nwindow.removeTx=', editStart);
 const editTx = editStart >= 0 && editEnd > editStart ? core.slice(editStart, editEnd).trim() : null;
@@ -23,7 +25,7 @@ function makeHarness({ items, debts }) {
   let confirmCalls = 0;
   const window = {};
   const context = {
-    window, items, debts, KEY: 'items', DEBTKEY: 'debts',
+    window, items, debts, removingTransactionIds: new Set(), KEY: 'items', DEBTKEY: 'debts',
     moneyValue: value => Number(value) || 0,
     persistJsonBatch: entries => { entries.forEach(([key, value]) => { persisted[key] = JSON.stringify(value); }); return true; },
     appConfirm: async () => { confirmCalls++; return true; },
