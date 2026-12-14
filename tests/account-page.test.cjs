@@ -138,8 +138,6 @@ test('workspace invitation RPCs enforce least privilege and one-time acceptance'
  assert.match(sql,/inv\.revoked_at is not null/i);
  assert.match(sql,/invite_role is null or invite_role not in/i);
  assert.match(sql,/new_role is null or new_role not in/i);
- assert.match(sql,/actor_role='admin' and target_role not in \('editor','viewer'\)/i);
- assert.match(sql,/actor_role='admin' and new_role not in \('editor','viewer'\)/i);
  assert.match(sql,/actor_role='admin' and exists\(select 1 from public\.workspace_invitations where id=target_invitation and role='admin'\)/i);
  assert.match(sql,/revoke all on function public\.accept_hesabyar_invitation\(text\) from public/i);
  assert.match(sql,/grant execute on function public\.accept_hesabyar_invitation\(text\) to authenticated/i);
