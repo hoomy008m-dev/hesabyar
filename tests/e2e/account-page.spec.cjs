@@ -370,3 +370,102 @@ test('workspace owner can rename the active workspace and the name persists on r
   await expect(page.locator('#workspaceList')).toContainText('دفتر سرمایه‌گذاری');
   expect(workspaceName).toBe('دفتر سرمایه‌گذاری');
 });
+
+
+test('automatic sync bootstraps a local vault, uploads local-only edits and stops on conflicts', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const workspaceId = '66666666-6666-4666-8666-666666666666';
+  const user = { id: 'auto-sync-user', email: 'sync@example.test', user_metadata: { display_name: 'Sync' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  const envelope = { format: 'hesabyar-vault', version: 1, algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256', iterations: 310000, salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iv: 'AAAAAAAAAAAAAAAA', ciphertext: 'AAAAAAAAAAAAAAAAAAAAAA==' };
+  let remote = null;
+  let patchCount = 0;
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Sync' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: workspaceId, name: 'دفتر همگام‌سازی' }] }));
+  await stubWorkspaceAdministration(page, base, user.id);
+  await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fulfill({ json: remote ? [remote] : [] });
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON();
+      remote = { ...body, revision: 1, updated_at: new Date().toISOString() };
+      return route.fulfill({ status: 201, body: '' });
+    }
+    if (request.method() === 'PATCH') {
+      patchCount++;
+      const body = request.postDataJSON();
+      if (!remote || !request.url().includes('revision=eq.' + remote.revision)) return route.fulfill({ json: [] });
+      remote = { ...remote, ...body };
+      return route.fulfill({ json: [remote] });
+    }
+    return route.fulfill({ status: 405, body: 'method not allowed' });
+  });
+
+  await page.goto('/account.html');
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  await page.evaluate(async ({ key, value }) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('vault');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readwrite');
+      tx.objectStore('vault').put(value, key);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, { key: 'workspace:' + workspaceId, value: envelope });
+
+  await expect.poll(() => remote?.revision || 0, { timeout: 20000 }).toBe(1);
+  expect(remote.envelope).toEqual(envelope);
+  const localEdit = { ...envelope, ciphertext: 'AQEBAQEBAQEBAQEBAQEBAQ==' };
+  await page.evaluate(async ({ key, value }) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readwrite');
+      tx.objectStore('vault').put(value, key);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, { key: 'workspace:' + workspaceId, value: localEdit });
+  await expect.poll(() => remote?.revision || 0, { timeout: 20000 }).toBe(2);
+  expect(remote.envelope).toEqual(localEdit);
+  expect(patchCount).toBe(1);
+
+  remote = { ...remote, envelope: { ...localEdit, ciphertext: 'AgICAgICAgICAgICAgICAg==' }, revision: 3 };
+  await expect(page.locator('#syncStatus')).toContainText('نسخه جدیدتری در ابر موجود است', { timeout: 20000 });
+  expect(patchCount).toBe(1);
+  const concurrentEdit = { ...localEdit, ciphertext: 'AwMDAwMDAwMDAwMDAwMDAw==' };
+  await page.evaluate(async ({ key, value }) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readwrite');
+      tx.objectStore('vault').put(value, key);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, { key: 'workspace:' + workspaceId, value: concurrentEdit });
+  await expect(page.locator('#syncStatus')).toContainText('تعارض نسخه', { timeout: 20000 });
+  expect(patchCount).toBe(1);
+});
