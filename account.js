@@ -3,7 +3,6 @@
  const cfg=window.HESABYAR_CLOUD_CONFIG||{};
  const $=id=>document.getElementById(id);
  const status=$('accountStatus');
- let recoveryMode=false;
  const sessionKey='hesabyar_cloud_session_v1';
  const readSession=()=>{try{return JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{return null}};
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
@@ -55,7 +54,7 @@
   try{
    if(!current())throw Error('نشست بازیابی معتبر نیست؛ دوباره از لینک ایمیل وارد شو.');
    await request('/auth/v1/user',{method:'PUT',token:current(),body:{password:$('newPassword').value}});
-   recoveryMode=false;$('recoveryPanel').hidden=true;$('newPassword').value='';
+   $('recoveryPanel').hidden=true;$('newPassword').value='';
    await loadAccount();message('گذرواژه جدید با موفقیت ذخیره شد.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
@@ -320,7 +319,7 @@
    }
    saveSession(session);
    if(type==='recovery'){
-    recoveryMode=true;$('authPanel').hidden=true;$('profilePanel').hidden=true;$('recoveryPanel').hidden=false;
+    $('authPanel').hidden=true;$('profilePanel').hidden=true;$('recoveryPanel').hidden=false;
     message('لینک بازیابی تأیید شد؛ گذرواژه جدید را وارد کن.');
    }else{
     await loadAccount();
