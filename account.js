@@ -163,7 +163,7 @@
  });
 
 
- let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null;
+ let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
  const fingerprint=value=>value?JSON.stringify(value):'';
  async function automaticSyncTick(){
   if(!autoSyncTimer||autoSyncBusy||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
@@ -176,6 +176,7 @@
    const remote=await remoteVault(id),localMark=fingerprint(local),remoteMark=fingerprint(remote?.envelope);
    if(!autoSyncTimer||!readSession()?.access_token)return;
    if(!autoSyncBaseline||autoSyncBaseline.workspace!==id){
+    autoSyncNeedsReview=false;
     autoSyncBaseline={workspace:id,local:localMark,remote:remoteMark,revision:remote?.revision||0};
     if(!remote){
      try{
@@ -190,9 +191,11 @@
      }
      return;
     }
-    $('syncStatus').textContent='نسخه دستگاه و ابر شناسایی شدند؛ پایش تغییرات فعال است.';
+    if(localMark!==remoteMark){autoSyncNeedsReview=true;$('syncStatus').textContent='نسخه محلی و ابری از قبل متفاوت‌اند. برای جلوگیری از بازنویسی ناخواسته، همگام‌سازی خودکار تا انتخاب نسخه موردنظر متوقف شد.';return;}
+    $('syncStatus').textContent='نسخه دستگاه و ابر یکسان‌اند؛ پایش تغییرات فعال است.';
     return;
    }
+   if(autoSyncNeedsReview){$('syncStatus').textContent='نسخه محلی و ابری متفاوت‌اند؛ ابتدا با ارسال یا دریافت دستی نسخه نهایی را انتخاب کن.';return;}
    const localChanged=localMark!==autoSyncBaseline.local,remoteChanged=remoteMark!==autoSyncBaseline.remote;
    if(localChanged&&remoteChanged){
     $('syncStatus').textContent='تعارض نسخه: هر دو نسخه تغییر کرده‌اند. برای نگهداری نسخه دستگاه «ارسال به ابر» و برای نگهداری نسخه ابری «دریافت از ابر» را انتخاب کن؛ پیش از دریافت، پشتیبان محلی ساخته می‌شود.';
@@ -232,6 +235,7 @@
   if(autoSyncTimer)clearInterval(autoSyncTimer);
   autoSyncTimer=null;
   autoSyncBaseline=null;
+  autoSyncNeedsReview=false;
  }
  function startAutomaticSync(){
   if(autoSyncTimer)clearInterval(autoSyncTimer);
@@ -251,15 +255,15 @@
    const id=await workspaceId(),role=await activeRole(id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));
    if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده این فضای مالی روی دستگاه پیدا نشد. ابتدا همین فضای مالی را در برنامه اصلی باز کن تا مخزن مستقل آن ساخته یا منتقل شود.');
    const remote=await remoteVault(id);
-   if(remote&&JSON.stringify(remote.envelope)===JSON.stringify(envelope)){message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
+   if(remote&&JSON.stringify(remote.envelope)===JSON.stringify(envelope)){autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:remote.revision};message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
    if(!remote){
     await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:readSession().user.id}});
-    autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:1};message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
+    autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:1};message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
    }
    if(!confirm('نسخه ابری با revision '+remote.revision+' جایگزین نسخه فعلی این دستگاه شود؟ نسخه فعلی ابر بازنویسی خواهد شد.'))return;
    const updated=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(remote.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope,revision:Number(remote.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
    if(!updated.length)throw Error('نسخه ابری هم‌زمان تغییر کرده است؛ برای جلوگیری از حذف تغییرات، دوباره نسخه را بررسی کن.');
-   autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:Number(remote.revision)+1};message('نسخه رمزگذاری‌شده با موفقیت به‌روزرسانی شد.');
+   autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:Number(remote.revision)+1};message('نسخه رمزگذاری‌شده با موفقیت به‌روزرسانی شد.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('cloudDownload').addEventListener('click',async()=>{
@@ -272,7 +276,7 @@
    const local=await vaultRead(workspaceVaultKey(id));
    if(local)await vaultWrite('pre-cloud-restore:'+id+':'+Date.now(),local);
    await vaultWrite(workspaceVaultKey(id),remote.envelope);
-   autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope),remote:fingerprint(remote.envelope),revision:remote.revision};
+   autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope),remote:fingerprint(remote.envelope),revision:remote.revision};
    message('نسخه رمزگذاری‌شده دریافت شد. برای بازکردن آن، برنامه اصلی را دوباره بارگذاری و گذرواژه مخزن را وارد کن.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
