@@ -77,7 +77,7 @@ test('future settlement and future principal payments do not reduce current outs
   assert.equal(loanOutstanding(loan, '2026-12-14'), 50000);
 });
 
-const cashMatch = core.match(/function loanCashForAccount\\(a,asOf=todayIso\\(\\),fromDate='0000-01-01'\\)\\{[^\\n]+\\}/);
+const cashMatch = core.match(/function loanCashForAccount\(a,asOf=todayIso\(\),fromDate='0000-01-01'\)\{[^\n]+\}/);
 assert.ok(cashMatch, 'loanCashForAccount must exist');
 function loanCash(loans, asOf, fromDate) {
   return new Function('loans', 'moneyValue', 'safeSignedIntegerSum', 'todayIso',
