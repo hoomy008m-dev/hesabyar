@@ -48,6 +48,13 @@ test('account database enforces workspace isolation and encrypted-only vault pay
 });
 
 
+test('temporary account API failures do not erase the authenticated session',()=>{
+ const js=read('account.js');
+ assert.match(js,/اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است/);
+ assert.doesNotMatch(js,/catch\(err\)\{saveSession\(null\);renderSignedOut\(\)/);
+ assert.match(js,/saveSession\(null\);renderSignedOut\(\)/);
+});
+
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
