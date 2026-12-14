@@ -77,7 +77,7 @@ test('deleting a debt-linked settlement without basePaid preserves only remainin
 });
 
 const checkLinkGuardStart = core.indexOf('function checkHasLinkedTransactions');
-const checkLinkGuardEnd = core.indexOf('\\n', checkLinkGuardStart);
+const checkLinkGuardEnd = core.indexOf('}', checkLinkGuardStart) + 1;
 const checkLinkGuardSource = core.slice(checkLinkGuardStart, checkLinkGuardEnd);
 assert.ok(checkLinkGuardStart >= 0 && checkLinkGuardEnd > checkLinkGuardStart, 'checkHasLinkedTransactions must exist');
 const checkHasLinkedTransactions = new Function('items', checkLinkGuardSource + ';return checkHasLinkedTransactions;')([]);
