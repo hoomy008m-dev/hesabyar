@@ -354,7 +354,7 @@ test('workspace owner can rename the active workspace and the name persists on r
   await page.route(base + '/rest/v1/workspaces**', async route => {
     if (route.request().method() === 'PATCH') {
       workspaceName = route.request().postDataJSON().name;
-      return route.fulfill({ status: 204, body: '' });
+      return route.fulfill({ status: 204 });
     }
     return route.fulfill({ json: [{ id: '55555555-5555-4555-8555-555555555555', name: workspaceName }] });
   });
