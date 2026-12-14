@@ -92,6 +92,13 @@ test('automatic sync bootstraps a missing remote vault without overwriting exist
  assert.ok(js.includes("برای نگهداری نسخه دستگاه"));
 });
 
+test('invitation tokens are placed in URL fragments and removed after acceptance',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes("url.hash='invite='+encodeURIComponent(invitation.invitation_token)"));
+ assert.ok(js.includes("inviteUrl.hash.startsWith('#invite=')"));
+ assert.ok(js.includes("inviteUrl.hash='';history.replaceState"));
+});
+
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
