@@ -163,12 +163,25 @@
    const remote=await remoteVault(id),localMark=fingerprint(local),remoteMark=fingerprint(remote?.envelope);
    if(!autoSyncBaseline||autoSyncBaseline.workspace!==id){
     autoSyncBaseline={workspace:id,local:localMark,remote:remoteMark,revision:remote?.revision||0};
-    $('syncStatus').textContent='همگام‌سازی خودکار آماده است.';
+    if(!remote){
+     try{
+      await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope:local,revision:1,updated_by:readSession().user.id}});
+      autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:1};
+      $('syncStatus').textContent='اولین نسخه این فضا به‌طور خودکار در ابر ذخیره شد.';
+     }catch(error){
+      const latest=await remoteVault(id);
+      if(!latest)throw error;
+      autoSyncBaseline={workspace:id,local:localMark,remote:fingerprint(latest.envelope),revision:latest.revision};
+      $('syncStatus').textContent='نسخه ابری هم‌زمان ایجاد شد؛ برای اطمینان، نسخه‌ها را دستی بررسی کن.';
+     }
+     return;
+    }
+    $('syncStatus').textContent='نسخه دستگاه و ابر شناسایی شدند؛ پایش تغییرات فعال است.';
     return;
    }
    const localChanged=localMark!==autoSyncBaseline.local,remoteChanged=remoteMark!==autoSyncBaseline.remote;
    if(localChanged&&remoteChanged){
-    $('syncStatus').textContent='تعارض نسخه: تغییرات دستگاه و ابر هم‌زمان تغییر کرده‌اند؛ همگام‌سازی متوقف شد. ابتدا نسخه‌ها را بررسی کن.';
+    $('syncStatus').textContent='تعارض نسخه: هر دو نسخه تغییر کرده‌اند. برای نگهداری نسخه دستگاه «ارسال به ابر» و برای نگهداری نسخه ابری «دریافت از ابر» را انتخاب کن؛ پیش از دریافت، پشتیبان محلی ساخته می‌شود.';
     return;
    }
    if(remoteChanged&&!localChanged){
