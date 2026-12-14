@@ -76,3 +76,31 @@ test('future settlement and future principal payments do not reduce current outs
   };
   assert.equal(loanOutstanding(loan, '2026-12-14'), 50000);
 });
+
+const cashMatch = core.match(/function loanCashForAccount\\(a,asOf=todayIso\\(\\),fromDate='0000-01-01'\\)\\{[^\\n]+\\}/);
+assert.ok(cashMatch, 'loanCashForAccount must exist');
+function loanCash(loans, asOf, fromDate) {
+  return new Function('loans', 'moneyValue', 'safeSignedIntegerSum', 'todayIso',
+    cashMatch[0] + '; return loanCashForAccount;'
+  )(loans, value => Number(value ?? 0), safeSignedIntegerSum, () => asOf)( 'Main', asOf, fromDate);
+}
+test('loan cash movements reconcile origination, installments, prepayments and settlement', () => {
+  const borrowed = [{ account: 'Main', direction: 'borrowed', principal: 1000, startDate: '2026-12-01',
+    payments: [{ date: '2026-12-03', principal: 100 }],
+    prepayments: [{ date: '2026-12-04', amount: 50 }],
+    settlement: { date: '2026-12-10', principal: 850 } }];
+  assert.equal(loanCash(borrowed, '2026-12-05', '0000-01-01'), 850);
+  assert.equal(loanCash(borrowed, '2026-12-14', '0000-01-01'), 0);
+  const lent = [{ account: 'Main', direction: 'lent', principal: 1000, startDate: '2026-12-01',
+    payments: [{ date: '2026-12-03', principal: 100 }],
+    prepayments: [{ date: '2026-12-04', amount: 50 }],
+    settlement: { date: '2026-12-10', principal: 850 } }];
+  assert.equal(loanCash(lent, '2026-12-05', '0000-01-01'), -850);
+  assert.equal(loanCash(lent, '2026-12-14', '0000-01-01'), 0);
+});
+test('opening balance cutoff excludes loan history before the opening date', () => {
+  const loans = [{ account: 'Main', direction: 'borrowed', principal: 1000, startDate: '2026-12-01',
+    payments: [{ date: '2026-12-05', principal: 100 }, { date: '2026-12-12', principal: 200 }],
+    prepayments: [], settlement: null }];
+  assert.equal(loanCash(loans, '2026-12-14', '2026-12-10'), -200);
+});
