@@ -22,7 +22,7 @@
 2. در SQL Editor ابتدا `supabase/migrations/202612140001_secure_user_accounts.sql` و سپس `supabase/migrations/202612150001_workspace_invitations.sql` را به‌ترتیب اجرا کن.
 3. آدرس پروژه و کلید عمومی `anon/publishable` را برای تنظیمات سمت مرورگر آماده کن.
 4. کلید `service_role` را هرگز در مرورگر، مخزن Git یا فایل تنظیمات عمومی قرار نده.
-5. دامنهٔ برنامه را در Authentication → URL Configuration به‌عنوان Site URL و Redirect URL مجاز ثبت کن.
+5. ریشه دامنه را در Authentication → URL Configuration به‌عنوان Site URL ثبت کن و مسیر کامل `https://your-domain/account.html` را نیز در Redirect URLs مجاز قرار بده تا لینک تأیید ایمیل و بازیابی گذرواژه به صفحه حساب برگردد.
 6. فعال‌سازی ایمیل تأیید و محدودیت نرخ درخواست‌های ورود/ثبت‌نام را در تنظیمات Auth بررسی کن.
 
 ## قرارداد داده
