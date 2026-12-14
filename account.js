@@ -136,9 +136,13 @@
    const item=document.createElement('div');item.className='workspace';
    const title=document.createElement('strong');title.textContent=inv.email;
    const meta=document.createElement('small');meta.textContent='نقش: '+(roleLabels[inv.role]||inv.role)+' · انقضا: '+new Date(inv.expires_at).toLocaleDateString('fa-IR');
-   const revoke=document.createElement('button');revoke.type='button';revoke.className='secondary';revoke.textContent='لغو دعوت';
-   revoke.addEventListener('click',async()=>{try{await request('/rest/v1/rpc/revoke_hesabyar_invitation',{method:'POST',token:current(),body:{target_invitation:inv.id}});message('دعوت‌نامه لغو شد.');await loadWorkspaceMembers(id,role)}catch(err){message(err.message,true)}});
-   item.append(title,meta,revoke);$('invitationList').append(item);
+   item.append(title,meta);
+   if(!(role==='admin'&&inv.role==='admin')){
+    const revoke=document.createElement('button');revoke.type='button';revoke.className='secondary';revoke.textContent='لغو دعوت';
+    revoke.addEventListener('click',async()=>{try{await request('/rest/v1/rpc/revoke_hesabyar_invitation',{method:'POST',token:current(),body:{target_invitation:inv.id}});message('دعوت‌نامه لغو شد.');await loadWorkspaceMembers(id,role)}catch(err){message(err.message,true)}});
+    item.append(revoke);
+   }
+   $('invitationList').append(item);
   });
  }
  $('inviteForm').addEventListener('submit',async event=>{
@@ -285,7 +289,12 @@
    const workspaces=await request('/rest/v1/workspaces?select=id,name,created_at&order=created_at.asc',{token:s.access_token});
    $('workspaceList').replaceChildren();
    if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
-   const role=workspaces.length?await activeRole(activeWorkspace()):null;$('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';$('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
+   const role=workspaces.length?await activeRole(activeWorkspace()):null;
+   $('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';
+   $('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
+   const adminInviteOption=$('inviteRole').querySelector('option[value="admin"]');
+   if(adminInviteOption)adminInviteOption.disabled=role==='admin';
+   if(role==='admin'&&$('inviteRole').value==='admin')$('inviteRole').value='editor';
    if(workspaces.length)await loadWorkspaceMembers(activeWorkspace(),role);
    startAutomaticSync();
    workspaces.forEach(w=>{const el=document.createElement('div');el.className='workspace'+(w.id===activeWorkspace()?' selected':'');const title=document.createElement('strong');title.textContent=w.name;const meta=document.createElement('small');meta.textContent=w.id===activeWorkspace()?'فضای مالی فعال':'فضای مالی مستقل';const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=w.id===activeWorkspace()?'فعال':'انتخاب این فضا';choose.disabled=w.id===activeWorkspace();choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});el.append(title,meta,choose);$('workspaceList').append(el)});
