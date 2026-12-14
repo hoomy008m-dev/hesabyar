@@ -872,3 +872,31 @@ test('net worth returns null rather than a false total when any checked componen
     );
   assert.equal(calculate(), null);
 });
+
+
+test('annual report and financial summaries use checked aggregation and never format overflow as zero', () => {
+  const source = read('app-core.js');
+  const annual = extractFunction(source, 'renderAnnualReport');
+  const integrated = extractFunction(source, 'renderIntegratedFinanceReport');
+  const debts = extractFunction(source, 'renderDebts');
+  const assets = extractFunction(source, 'renderAssets');
+  assert.match(annual, /safeIntegerSum/);
+  assert.match(annual, /invalidAggregate/);
+  assert.match(integrated, /safeIntegerSum/);
+  assert.ok(integrated.includes('safeMoneyDisplay(transferTotal)'));
+  assert.match(integrated, /safeSignedIntegerSum/);
+  assert.match(debts, /safeIntegerSum/);
+  assert.ok(debts.includes('safeMoneyDisplay(rec)'));
+  assert.match(assets, /safeIntegerSum/);
+  assert.ok(assets.includes('safeMoneyDisplay(receivableTotal)'));
+});
+
+
+test('safe nonnegative aggregation rejects null and missing components instead of coercing them to zero', () => {
+  const fn = extractFunction(read('app-core.js'), 'safeIntegerSum');
+  const sum = new Function(fn + ';return safeIntegerSum;')();
+  assert.equal(sum([100, null]), null);
+  assert.equal(sum([100, undefined]), null);
+  assert.equal(sum([100, '']), null);
+  assert.equal(sum([0, '0']), 0);
+});
