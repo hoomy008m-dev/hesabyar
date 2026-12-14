@@ -93,7 +93,7 @@ function accountingCurrentValue(currentValue,history,asOf=todayIso()){
  return hasFuture&&effective.length?Math.round(Number(effective[effective.length-1].value)||0):Math.round(Number(currentValue)||0);
 }
 function accountingGeneratedVoucherId(index){return Number.isSafeInteger(index)&&index>=0?-(index+1):null}
-function syncAccountingSources(){
+function syncAccountingSourcesInternal(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
  const asOf=todayIso();
  const generated=[];
@@ -172,6 +172,23 @@ function syncAccountingSources(){
  if(JSON.stringify(next)!==JSON.stringify(journalEntries)){localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}
  if(JSON.stringify(chartAccounts)!==localStorage.getItem(CHARTKEY))localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));
 }
+
+function syncAccountingSources(){
+ const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+ const state={chartAccounts:clone(chartAccounts),journalEntries:clone(journalEntries),assets:clone(assets),liabilities:clone(liabilities),debts:clone(debts),openingDates:clone(openingDates)};
+ const keys=[CHARTKEY,JOURNALKEY,ASSETKEY,LIABILITYKEY,DEBTKEY,OPEN_DATE_KEY],before=keys.map(key=>localStorage.getItem(key));
+ try{return syncAccountingSourcesInternal()}catch(error){
+  if(state.chartAccounts!==undefined)chartAccounts=state.chartAccounts;
+  if(state.journalEntries!==undefined)journalEntries=state.journalEntries;
+  if(state.assets!==undefined)assets=state.assets;
+  if(state.liabilities!==undefined)liabilities=state.liabilities;
+  if(state.debts!==undefined)debts=state.debts;
+  if(state.openingDates!==undefined)openingDates=state.openingDates;
+  for(let i=keys.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(keys[i]);else localStorage.setItem(keys[i],before[i])}catch(rollbackError){console.error('Accounting reconciliation rollback failed',rollbackError)}}
+  throw error;
+ }
+}
+
 
 
 function fsYearRange(year){
