@@ -7,7 +7,7 @@ alter table public.encrypted_vaults
   add constraint encrypted_vault_envelope_format check (
     (
       jsonb_typeof(envelope) = 'object'
-      and jsonb_object_length(envelope) = 8
+      and case when jsonb_typeof(envelope) = 'object' then jsonb_object_length(envelope) = 8 else false end
       and envelope->>'format' = 'hesabyar-vault'
       and envelope->>'version' = '1'
       and envelope->>'algorithm' = 'AES-256-GCM'
