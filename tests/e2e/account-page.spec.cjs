@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 test('account page exposes registration, login and graceful unconfigured state', async ({ page }) => {
   await page.goto('/account.html');
   await expect(page).toHaveTitle(/حساب کاربری/);
-  await expect(page.locator('#accountStatus')).toContainText('پیکربندی نشده');
+  await expect(page.locator('#accountStatus')).toContainText('کلید عمومی Supabase');
   await expect(page.locator('#signInForm')).toBeVisible();
   await page.locator('[data-tab="signup"]').click();
   await expect(page.locator('#signUpForm')).toBeVisible();
@@ -22,9 +22,10 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   let revision = 0;
   let uploadedBody = null;
 
-  await page.addInitScript(() => {
-    window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };
-  });
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
   await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
   await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Owner' }] }));
   await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: 'workspace-1', name: 'فضای مالی من' }] }));
