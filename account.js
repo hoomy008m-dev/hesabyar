@@ -149,6 +149,67 @@
   try{await navigator.clipboard.writeText(value);message('لینک دعوت کپی شد.')}catch(_){prompt('لینک دعوت را کپی کن:',value)}
  });
 
+
+ let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null;
+ const fingerprint=value=>value?JSON.stringify(value):'';
+ async function automaticSyncTick(){
+  if(autoSyncBusy||document.hidden||!readSession()?.access_token||!configured())return;
+  autoSyncBusy=true;
+  try{
+   const id=await workspaceId(),role=await activeRole(id);
+   if(role==='viewer')return;
+   const local=await vaultRead(workspaceVaultKey(id));
+   if(!validEnvelope(local))return;
+   const remote=await remoteVault(id),localMark=fingerprint(local),remoteMark=fingerprint(remote?.envelope);
+   if(!autoSyncBaseline||autoSyncBaseline.workspace!==id){
+    autoSyncBaseline={workspace:id,local:localMark,remote:remoteMark,revision:remote?.revision||0};
+    $('syncStatus').textContent='همگام‌سازی خودکار آماده است.';
+    return;
+   }
+   const localChanged=localMark!==autoSyncBaseline.local,remoteChanged=remoteMark!==autoSyncBaseline.remote;
+   if(localChanged&&remoteChanged){
+    $('syncStatus').textContent='تعارض نسخه: تغییرات دستگاه و ابر هم‌زمان تغییر کرده‌اند؛ همگام‌سازی متوقف شد. ابتدا نسخه‌ها را بررسی کن.';
+    return;
+   }
+   if(remoteChanged&&!localChanged){
+    $('syncStatus').textContent='نسخه جدیدتری در ابر موجود است؛ برای جلوگیری از جایگزینی ناخواسته، دریافت را دستی انجام بده.';
+    autoSyncBaseline={...autoSyncBaseline,remote:remoteMark,revision:remote?.revision||0};
+    return;
+   }
+   if(!localChanged)return;
+   if(!remote){
+    try{
+     await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope:local,revision:1,updated_by:readSession().user.id}});
+     autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:1};
+     $('syncStatus').textContent='نسخه محلی به‌طور خودکار در ابر ذخیره شد.';
+    }catch(error){
+     const latest=await remoteVault(id);
+     if(!latest)throw error;
+     autoSyncBaseline={workspace:id,local:autoSyncBaseline.local,remote:fingerprint(latest.envelope),revision:latest.revision};
+     $('syncStatus').textContent='فضای ابری هم‌زمان ایجاد شد؛ تعارض احتمالی شناسایی شد. همگام‌سازی خودکار متوقف شد.';
+    }
+    return;
+   }
+   const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
+   if(!result.length){
+    const latest=await remoteVault(id);
+    autoSyncBaseline={workspace:id,local:autoSyncBaseline.local,remote:fingerprint(latest?.envelope),revision:latest?.revision||0};
+    $('syncStatus').textContent='تعارض نسخه شناسایی شد؛ نسخه ابری تغییر کرده و ارسال خودکار متوقف شد.';
+    return;
+   }
+   autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:Number(autoSyncBaseline.revision)+1};
+   $('syncStatus').textContent='تغییرات به‌طور خودکار همگام‌سازی شد.';
+  }catch(error){$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
+  finally{autoSyncBusy=false}
+ }
+ function startAutomaticSync(){
+  if(autoSyncTimer)clearInterval(autoSyncTimer);
+  autoSyncBaseline=null;
+  automaticSyncTick();
+  autoSyncTimer=setInterval(automaticSyncTick,10000);
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)automaticSyncTick()});
+ window.addEventListener('online',automaticSyncTick);
  async function remoteVault(id){
   const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
   return rows[0]||null;
@@ -198,6 +259,7 @@
    if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
    const role=workspaces.length?await activeRole(activeWorkspace()):null;$('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';$('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
    if(workspaces.length)await loadWorkspaceMembers(activeWorkspace(),role);
+   startAutomaticSync();
    workspaces.forEach(w=>{const el=document.createElement('div');el.className='workspace'+(w.id===activeWorkspace()?' selected':'');const title=document.createElement('strong');title.textContent=w.name;const meta=document.createElement('small');meta.textContent=w.id===activeWorkspace()?'فضای مالی فعال':'فضای مالی مستقل';const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=w.id===activeWorkspace()?'فعال':'انتخاب این فضا';choose.disabled=w.id===activeWorkspace();choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});el.append(title,meta,choose);$('workspaceList').append(el)});
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true)}
