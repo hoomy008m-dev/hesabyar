@@ -73,7 +73,7 @@ npm run test:e2e
 برای فعال‌سازی حساب کاربری و فضای ابری:
 
 1. یک پروژه Supabase بساز و Email Auth را فعال کن.
-2. migrationها را به‌ترتیب اجرا کن: `supabase/migrations/202612140001_secure_user_accounts.sql` سپس `supabase/migrations/202612150001_workspace_invitations.sql` و در پایان `supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql`.
+2. migrationها را به‌ترتیب اجرا کن: `supabase/migrations/202612140001_secure_user_accounts.sql` سپس `supabase/migrations/202612150001_workspace_invitations.sql` و در پایان `supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql` و در پایان `supabase/migrations/202612150003_guard_vault_revision.sql`.
 3. URL پروژه و کلید عمومی `anon` یا `publishable` را در `cloud-config.js` قرار بده. هرگز `service_role` یا کلید محرمانه را در مرورگر یا GitHub قرار نده.
 4. ریشه دامنه را در Supabase Auth → URL Configuration به‌عنوان Site URL و آدرس کامل `https://your-domain/account.html` را در Redirect URLs مجاز ثبت کن.
 5. برای دعوت عضو، لینک ساخته‌شده را به‌صورت دستی برای همان ایمیل بفرست؛ ارسال ایمیل خودکار هنوز پیکربندی نشده است.
