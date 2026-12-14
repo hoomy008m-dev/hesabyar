@@ -958,7 +958,7 @@ test('financial integrity audit allows multiple partial payments for one install
   const fn = extractFunction(source, 'financialRecordIntegrityIssues');
   const audit = new Function(fn + ';return financialRecordIntegrityIssues;')();
   const issues = audit([
-    { title: 'وام اول', payments: [{ id: 10, number: 1 }, { id: 12, number: 1 }], prepayments: [{ id: 10 }] },
+    { title: 'وام اول', payments: [{ id: 10, number: 1 }, { id: 11, number: 1 }], prepayments: [{ id: 10 }] },
     { title: 'وام دوم', payments: [{ id: 11, number: 2 }], prepayments: [] }
   ], []);
   assert.equal(issues.filter(x => x.includes('شناسه تکراری')).length, 2);
