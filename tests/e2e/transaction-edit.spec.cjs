@@ -37,7 +37,7 @@ test('editing a transaction updates its amount, account balance and persisted re
   await page.locator('#amount').fill('250000');
   await page.locator('#category').selectOption({ label: 'سایر' });
   await page.locator('#account').selectOption({ label: 'حساب بانکی' });
-  await page.locator('#date').fill('1405/09/22');
+  await page.locator('#date').fill('1405/09/23');
   await page.locator('#note').fill('E2E ویرایش‌شده و منتقل‌شده');
   await page.locator('#txForm button[type="submit"]').click();
 
@@ -46,7 +46,7 @@ test('editing a transaction updates its amount, account balance and persisted re
     const rows = JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]');
     const tx = rows.find(x => x.note === 'E2E ویرایش‌شده و منتقل‌شده');
     return tx && { amount: tx.amount, account: tx.account, type: tx.type, category: tx.category, date: tx.date };
-  })).toEqual({ amount: 250000, account: 'حساب بانکی', type: 'expense', category: 'سایر', date: '2026-12-13' });
+  })).toEqual({ amount: 250000, account: 'حساب بانکی', type: 'expense', category: 'سایر', date: '2026-12-14' });
   await expect.poll(() => page.evaluate(() => {
     const digits = value => String(value).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
     const parse = value => { const raw = digits(value).replace(/[٬,،\\s\\u200e\\u200f]/g, ''); const negative = /[-−]/.test(raw); const n = Number(raw.replace(/[-−]/g, '')); return negative ? -n : n; };
@@ -67,7 +67,7 @@ test('editing a transaction updates its amount, account balance and persisted re
     const rows = JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]');
     const tx = rows.find(x => x.note === 'E2E ویرایش‌شده و منتقل‌شده');
     return tx && { amount: tx.amount, account: tx.account, type: tx.type, category: tx.category, date: tx.date };
-  })).toEqual({ amount: 250000, account: 'حساب بانکی', type: 'expense', category: 'سایر', date: '2026-12-13' });
+  })).toEqual({ amount: 250000, account: 'حساب بانکی', type: 'expense', category: 'سایر', date: '2026-12-14' });
 
   await page.locator('#list [data-edit-tx]').first().click();
   await page.locator('#amount').fill('999999');
