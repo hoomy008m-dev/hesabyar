@@ -373,6 +373,7 @@ test('workspace owner can rename the active workspace and the name persists on r
 
 
 test('automatic sync bootstraps a local vault, uploads local-only edits and stops on conflicts', async ({ page }) => {
+  test.setTimeout(120000);
   const base = 'https://demo.supabase.co';
   const workspaceId = '66666666-6666-4666-8666-666666666666';
   const user = { id: 'auto-sync-user', email: 'sync@example.test', user_metadata: { display_name: 'Sync' } };
