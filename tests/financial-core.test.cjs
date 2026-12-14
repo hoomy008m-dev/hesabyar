@@ -638,3 +638,42 @@ test('account balance as-of cutoff excludes events after the requested date acro
   assert.equal(makeBalanceApi(data).accountBalance('cash'), 1350);
   assert.equal(makeBalanceApi({...data, todayIso: '2026-12-11'}).accountBalance('cash'), 3450);
 });
+
+const closePreflightSource = read('app-security.js');
+const closePreflightFn = extractFunction(closePreflightSource, 'fsClosingPreflight');
+const closePreflight = new Function(closePreflightFn + ';return fsClosingPreflight;')();
+
+test('year close: preflight blocks incomplete, unbalanced and unreconciled financial years', () => {
+  const range = { from: '2025-03-21', to: '2026-03-20' };
+  const clean = { trial: { difference: 0 }, voucherIssues: [], cash: [], openingIssues: [] };
+  const balanced = { debit: 100, credit: 100, lines: [{ accountCode: '4001', debit: 100, credit: 0 }, { accountCode: '3101', debit: 0, credit: 100 }] };
+  assert.equal(closePreflight(range, '2026-03-20', null, [], clean, balanced), '');
+  assert.match(closePreflight(null, '2026-03-20', null, [], clean, balanced), /بازه/);
+  assert.match(closePreflight(range, '2026-03-19', null, [], clean, balanced), /به پایان/);
+  assert.match(closePreflight(range, '2026-03-20', { id: 1 }, [], clean, balanced), /قبلاً/);
+  assert.match(closePreflight(range, '2026-03-20', null, [1403], clean, balanced), /سال‌های مالی قبل/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, trial: { difference: 10 } }, balanced), /نامتوازن/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, voucherIssues: [{ difference: 10 }] }, balanced), /نامتوازن/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, cash: [{ difference: 10 }] }, balanced), /مغایرت/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, openingIssues: ['invalid'] }, balanced), /مغایرت/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], clean, { ...balanced, debit: 90 }), /متوازن/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], clean, { ...balanced, lines: [] }), /گردش/);
+});
+
+test('year close: closing voucher IDs use the shared collision-safe allocator', () => {
+  assert.match(closePreflightSource, /const id=nextRecordId\(journalEntries\);/);
+  assert.doesNotMatch(closePreflightSource, /let id=Date\.now\(\);while\(journalEntries\.some/);
+});
+
+const validIsoDateFn = extractFunction(read('app-security.js'), 'fsValidIsoDate');
+const validIsoDate = new Function('Date', validIsoDateFn + ';return fsValidIsoDate;')(Date);
+
+test('accounting reconciliation: opening dates validate as calendar dates independent of local timezone', () => {
+  assert.equal(validIsoDate('2026-12-14'), true);
+  assert.equal(validIsoDate('2024-02-29'), true);
+  assert.equal(validIsoDate('2025-02-29'), false);
+  assert.equal(validIsoDate('2026-02-31'), false);
+  assert.equal(validIsoDate('2026-13-01'), false);
+  assert.equal(validIsoDate('2026-2-01'), false);
+  assert.equal(validIsoDate(''), false);
+});
