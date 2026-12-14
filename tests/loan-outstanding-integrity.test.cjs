@@ -94,9 +94,9 @@ test('future settlement and future principal payments do not reduce current outs
 const cashMatch = core.match(/function loanCashForAccount\(a,asOf=todayIso\(\),fromDate='0000-01-01'\)\{[^\n]+\}/);
 assert.ok(cashMatch, 'loanCashForAccount must exist');
 function loanCash(loans, asOf, fromDate) {
-  return new Function('loans', 'moneyValue', 'safeSignedIntegerSum', 'todayIso',
+  return new Function('loans', 'moneyValue', 'safeSignedIntegerSum', 'loanOutstanding', 'todayIso',
     cashMatch[0] + '; return loanCashForAccount;'
-  )(loans, value => Number(value ?? 0), safeSignedIntegerSum, () => asOf)( 'Main', asOf, fromDate);
+  )(loans, value => Number(value ?? 0), safeSignedIntegerSum, loanOutstanding, () => asOf)( 'Main', asOf, fromDate);
 }
 test('loan cash movements reconcile origination, installments, prepayments and settlement', () => {
   const borrowed = [{ account: 'Main', direction: 'borrowed', principal: 1000, startDate: '2026-12-01',
