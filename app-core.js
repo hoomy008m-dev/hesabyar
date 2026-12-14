@@ -295,7 +295,7 @@ function showPage(id){
 document.querySelectorAll('.nav-link').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.target)));
 document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.mobileTarget)));
 $('mobileMore')?.addEventListener('click',openDrawer);
-$('homeBack').onclick=()=>showPage('dashboard');$('quickAdd').onclick=()=>showPage('addTransaction');$('openHistory').onclick=()=>showPage('transactionsSection');
+$('homeBack').onclick=()=>showPage('dashboard');$('quickAdd').onclick=()=>showPage('addTransaction');$('quickAdd').disabled=false;$('quickAdd').removeAttribute('aria-busy');$('openHistory').onclick=()=>showPage('transactionsSection');
 
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0));
 const faDigits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
