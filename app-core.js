@@ -659,7 +659,7 @@ function runDataAudit(){
  if(categories.some(c=>typeof c!=='string'||!c.trim())||categorySet.size!==categories.length)issues.push('دسته‌بندی خالی یا تکراری وجود دارد.');
  Object.entries(openingBalances).forEach(([a,v])=>{if(!accountSet.has(a))issues.push('موجودی اولیه برای حساب حذف‌شده: '+a);if(!Number.isSafeInteger(Number(v)))issues.push('موجودی اولیه نامعتبر: '+a)});
  Object.entries(openingDates).forEach(([a,d])=>{if(!accountSet.has(a))issues.push('تاریخ موجودی اولیه برای حساب حذف‌شده: '+a);if(!validDate(d))issues.push('تاریخ موجودی اولیه نامعتبر: '+a)});
- const collections=[[items,'تراکنش'],[transfers,'انتقال'],[debts,'بدهی/طلب'],[loans,'وام'],[assets,'دارایی'],[liabilities,'بدهی بلندمدت'],[checks,'چک'],[goals,'هدف'],[recurring,'تراکنش دوره‌ای'],[reminders,'یادآوری'],[journalEntries,'سند حسابداری']];
+ const collections=[[items,'تراکنش'],[transfers,'انتقال'],[debts,'بدهی/طلب'],[loans,'وام'],[assets,'دارایی'],[liabilities,'بدهی بلندمدت'],[checks,'چک'],[goals,'هدف'],[recurring,'تراکنش دوره‌ای'],[reminders,'یادآوری']];
  collections.forEach(([a,n])=>idCheck(a,n));
  const signatures=new Set();
  items.forEach((x,i)=>{if(!x||!['income','expense'].includes(x.type)||!money(x.amount,1)||!validDate(x.date))issues.push('تراکنش نامعتبر در ردیف '+(i+1));if(x&&x.account&&!accountSet.has(x.account))issues.push('حساب تعریف‌نشده در تراکنش: '+x.account);if(x&&x.category&&!categorySet.has(x.category))warn.push('دسته‌بندی حذف‌شده در تراکنش: '+x.category);if(x){const k=[x.type,x.amount,x.date,x.account||'نقدی',x.category||'',x.note||''].join('|');if(signatures.has(k))warn.push('تراکنش مشابه: '+(x.note||x.category||x.id));signatures.add(k)}});
