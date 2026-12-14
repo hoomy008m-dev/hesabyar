@@ -8,10 +8,20 @@
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
  const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.supabaseUrl||'')&&typeof cfg.supabaseAnonKey==='string'&&cfg.supabaseAnonKey.length>20;
  function message(text,error=false){status.textContent=text;status.dataset.state=error?'error':'ok'}
- async function request(path,{method='GET',body,token,headers={}}={}){
+ async function request(path,{method='GET',body,token,headers={},retry=true}={}){
   if(!configured())throw Error('اتصال ابری هنوز پیکربندی نشده است. ابتدا URL و کلید عمومی پروژه را در cloud-config.js قرار بده.');
-  const response=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+path,{method,headers:{apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+(token||cfg.supabaseAnonKey),'Content-Type':'application/json',...headers},body:body===undefined?undefined:JSON.stringify(body)});
+  const url=cfg.supabaseUrl.replace(/\/$/,'')+path;
+  const makeHeaders=access=>({apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+(access||cfg.supabaseAnonKey),'Content-Type':'application/json',...headers});
+  const response=await fetch(url,{method,headers:makeHeaders(token),body:body===undefined?undefined:JSON.stringify(body)});
   const data=await response.json().catch(()=>({}));
+  if(response.status===401&&retry){
+   const session=readSession();
+   if(session?.refresh_token){
+    const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+    const renewed=await refresh.json().catch(()=>({}));
+    if(refresh.ok&&renewed.access_token){saveSession(renewed);return request(path,{method,body,token:renewed.access_token,headers,retry:false})}
+   }
+  }
   if(!response.ok)throw Error(data.msg||data.message||data.error_description||data.error||'درخواست ناموفق بود ('+response.status+').');
   return data;
  }
