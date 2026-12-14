@@ -12,3 +12,91 @@ test('account page exposes registration, login and graceful unconfigured state',
   await expect(page.locator('#signInForm')).toBeVisible();
   await expect(page.locator('#signUpForm')).toBeHidden();
 });
+
+test('signed-in user can sync only encrypted vault envelopes with revision checks', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const user = { id: 'user-1', email: 'owner@example.test', user_metadata: { display_name: 'Owner' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  const envelope = { format: 'hesabyar-vault', version: 1, algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256', iterations: 310000, salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iv: 'AAAAAAAAAAAAAAAA', ciphertext: 'AAAAAAAAAAAAAAAAAAAAAA==' };
+  let remote = null;
+  let revision = 0;
+  let uploadedBody = null;
+
+  await page.addInitScript(() => {
+    window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };
+  });
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Owner' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: 'workspace-1', name: 'فضای مالی من' }] }));
+  await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fulfill({ json: remote ? [remote] : [] });
+    if (request.method() === 'POST') {
+      uploadedBody = request.postDataJSON();
+      remote = { ...uploadedBody, updated_at: new Date().toISOString() };
+      revision = 1;
+      return route.fulfill({ status: 201, body: '' });
+    }
+    if (request.method() === 'PATCH') {
+      if (!remote || !request.url().includes('revision=eq.' + revision)) return route.fulfill({ json: [] });
+      const patch = request.postDataJSON();
+      remote = { ...remote, ...patch };
+      revision = patch.revision;
+      return route.fulfill({ json: [remote] });
+    }
+    return route.fulfill({ status: 405, body: 'method not allowed' });
+  });
+
+  await page.goto('/account.html');
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+
+  await page.evaluate(async env => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('vault');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readwrite');
+      tx.objectStore('vault').put(env, 'primary');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, envelope);
+
+  await page.locator('#cloudUpload').click();
+  await expect(page.locator('#accountStatus')).toContainText('با موفقیت در فضای ابری ذخیره شد');
+  expect(uploadedBody.envelope).toEqual(envelope);
+  expect(uploadedBody.workspace_id).toBe('workspace-1');
+
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#cloudUpload').click();
+  await expect(page.locator('#accountStatus')).toContainText('به‌روزرسانی شد');
+  expect(revision).toBe(2);
+
+  const downloaded = { ...envelope, ciphertext: 'AQEBAQEBAQEBAQEBAQEBAQ==' };
+  remote = { workspace_id: 'workspace-1', envelope: downloaded, revision, updated_at: new Date().toISOString() };
+  await page.locator('#cloudDownload').click();
+  await expect(page.locator('#accountStatus')).toContainText('دریافت شد');
+  const stored = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const value = await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readonly');
+      const req = tx.objectStore('vault').get('primary');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+    });
+    return value;
+  });
+  expect(stored).toEqual(downloaded);
+});
