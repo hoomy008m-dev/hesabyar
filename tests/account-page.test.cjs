@@ -48,6 +48,14 @@ test('account database enforces workspace isolation and encrypted-only vault pay
 });
 
 
+test('expired account sessions are cleared while transient failures are preserved',()=>{
+ const js=read('account.js');
+ assert.match(js,/error\.status=response\.status/);
+ assert.match(js,/if\(err\.status===401\)\{saveSession\(null\);renderSignedOut\(\)/);
+ assert.match(js,/نشست حساب منقضی شده است/);
+ assert.match(js,/اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است/);
+});
+
 test('temporary account API failures do not erase the authenticated session',()=>{
  const js=read('account.js');
  assert.match(js,/اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است/);
