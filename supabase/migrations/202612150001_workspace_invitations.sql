@@ -13,6 +13,7 @@ create table if not exists public.workspace_invitations (
  check (expires_at > created_at)
 );
 create index if not exists workspace_invitations_workspace_idx on public.workspace_invitations(workspace_id,created_at desc);
+create unique index if not exists workspace_invitations_one_pending_email_idx on public.workspace_invitations(workspace_id,lower(email)) where accepted_at is null and revoked_at is null;
 alter table public.workspace_invitations enable row level security;
 revoke all on public.workspace_invitations from anon, authenticated;
 grant select on public.workspace_invitations to authenticated;
