@@ -195,6 +195,7 @@ test('encrypted backup rejects malformed cryptographic parameters before asking 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => typeof window.appConfirm === 'function'), { timeout: 45000 }).toBe(true);
 
   const malformed = {
     format: 'hesabyar-encrypted-backup', version: 2,
