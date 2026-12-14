@@ -247,7 +247,7 @@ test('owner can create a seven-day invitation without exposing its token in the 
   await expect(page.locator('#inviteResult')).toBeVisible();
   await expect(page.locator('#inviteLink')).toContainText('#invite=secret-one-time-token');
   expect(new URL(page.url()).search).toBe('');
-  expect(new URL(page.url()).hash).toContain('secret-one-time-token');
+  expect(new URL(page.url()).hash).toBe('');
 });
 
 test('invitee accepts an invitation using the matching account and the token is removed from the address', async ({ page }) => {
