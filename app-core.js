@@ -624,6 +624,27 @@ $('csvImportFile').onchange=async e=>{
   renderCategories();renderAccounts();save();alert(fmt(fresh.length)+' تراکنش اضافه شد. '+(duplicate?fmt(duplicate)+' مورد تکراری نادیده گرفته شد.':''));
  }catch(err){alert('ورود فایل انجام نشد: '+err.message)}finally{e.target.value=''}
 };
+function financialRecordIntegrityIssues(loanRows,journalRows){
+ const issues=[],nestedIds=new Set(),sourceKeys=new Set();
+ (Array.isArray(loanRows)?loanRows:[]).forEach((loan,index)=>{
+  if(!loan||typeof loan!=='object')return;
+  const title=loan.title||('وام '+(index+1)),numbers=new Set();
+  for(const [kind,rows] of [['قسط',loan.payments],['پیش‌پرداخت',loan.prepayments]]){
+   (Array.isArray(rows)?rows:[]).forEach((row,rowIndex)=>{
+    if(!row||typeof row!=='object')return;
+    if(row.id!==undefined&&row.id!==null){const id=String(row.id);if(nestedIds.has(id))issues.push('شناسه تکراری در پرداخت‌های داخلی وام: '+id);nestedIds.add(id)}
+    if(kind==='قسط'&&row.number!==undefined){const n=String(row.number);if(numbers.has(n))issues.push('شماره قسط تکراری در '+title+': '+n);numbers.add(n)}
+   });
+  }
+ });
+ (Array.isArray(journalRows)?journalRows:[]).forEach((voucher,index)=>{
+  if(!voucher||voucher.sourceKey===undefined||voucher.sourceKey===null||voucher.sourceKey==='')return;
+  const key=String(voucher.sourceKey);
+  if(sourceKeys.has(key))issues.push('سند خودکار تکراری برای مرجع مالی: '+key);
+  sourceKeys.add(key);
+ });
+ return issues;
+}
 function runDataAudit(){
  const issues=[],warn=[],counts={transactions:items.length,transfers:transfers.length,debts:debts.length,loans:loans.length,assets:assets.length,liabilities:liabilities.length,checks:checks.length,goals:goals.length,recurring:recurring.length,budgets:budgets.length,reminders:reminders.length,chartAccounts:chartAccounts.length,journals:journalEntries.length};
  const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00'))&&new Date(v+'T12:00:00').toISOString().slice(0,10)===v;
@@ -652,6 +673,7 @@ function runDataAudit(){
  reminders.forEach((x,i)=>{if(!x||!x.title||!validDate(x.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x.time||''))||!['none','monthly'].includes(x.repeat))issues.push('یادآوری نامعتبر در ردیف '+(i+1));if(x&&x.amount!==undefined&&!money(x.amount))issues.push('مبلغ یادآوری نامعتبر در ردیف '+(i+1))});
  const codes=new Set();chartAccounts.forEach((a,i)=>{if(!a||!a.code||codes.has(String(a.code))||!['asset','liability','equity','revenue','expense'].includes(a.type))issues.push('کدینگ حساب نامعتبر یا تکراری در ردیف '+(i+1));if(a)codes.add(String(a.code))});
  journalEntries.forEach((v,i)=>{const lines=v&&Array.isArray(v.lines)?v.lines:[],d=safeIntegerSum(lines.map(l=>Number(l&&l.debit||0))),cr=safeIntegerSum(lines.map(l=>Number(l&&l.credit||0)));if(!v||!validDate(v.date)||lines.length<2||d===null||cr===null||d!==cr||lines.some(l=>!l||!codes.has(String(l.accountCode))||!money(l.debit)||!money(l.credit)||(Number(l.debit)===0&&Number(l.credit)===0)||Number(l.debit)>0&&Number(l.credit)>0))issues.push('سند حسابداری نامتوازن یا ناقص در ردیف '+(i+1))});
+ financialRecordIntegrityIssues(loans,journalEntries).forEach(x=>issues.push(x));
  const el=$('dataAuditResult');if(!el)return;
  const total=Object.values(counts).reduce((a,b)=>a+b,0);
  el.innerHTML='<div class="metric-grid"><div class="metric"><small>مجموع رکوردهای بررسی‌شده</small><strong>'+fmt(total)+'</strong></div><div class="metric"><small>ایراد قطعی</small><strong class="'+(issues.length?'expense':'income')+'">'+fmt(issues.length)+'</strong></div><div class="metric"><small>هشدارها</small><strong>'+fmt(warn.length)+'</strong></div><div class="metric"><small>اسناد حسابداری</small><strong>'+fmt(journalEntries.length)+'</strong></div></div><div class="tx-meta" style="margin-top:10px">تراکنش: '+fmt(counts.transactions)+' · انتقال: '+fmt(counts.transfers)+' · طلب/بدهی: '+fmt(counts.debts)+' · وام: '+fmt(counts.loans)+' · دارایی/بدهی: '+fmt(counts.assets+counts.liabilities)+' · چک: '+fmt(counts.checks)+' · هدف: '+fmt(counts.goals)+' · دوره‌ای: '+fmt(counts.recurring)+' · بودجه: '+fmt(counts.budgets)+' · یادآوری: '+fmt(counts.reminders)+' · کدینگ حساب: '+fmt(counts.chartAccounts)+'</div>'+(issues.length?'<div class="expense" style="margin-top:10px">موارد نیازمند اصلاح یا بررسی</div>'+issues.slice(0,50).map(x=>'<div class="tx-meta">• '+esc(x)+'</div>').join('')+(issues.length>50?'<div class="hint">و '+fmt(issues.length-50)+' مورد دیگر…</div>':''):'<div class="income" style="margin-top:10px">تمام بخش‌های داده بررسی‌شده از نظر ساختار و سازگاری مشکلی نشان ندادند.</div>')+(warn.length?'<div class="hint" style="margin-top:8px">هشدارها: '+warn.slice(0,20).map(esc).join('، ')+'</div>':'');
