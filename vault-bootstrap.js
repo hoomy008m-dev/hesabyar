@@ -11,7 +11,7 @@ const native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:pr
 const b64=a=>btoa(String.fromCharCode(...a)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const rand=n=>crypto.getRandomValues(new Uint8Array(n));
 const copy=o=>JSON.parse(JSON.stringify(o));
-let data=Object.create(null), cryptoKey=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, busy=false, startupGrant=false;
+let data=Object.create(null), cryptoKey=null, activeVaultKey=null, activeDeviceKey=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, busy=false, startupGrant=false;
 function rawGet(k){return native.get.call(raw,k)}
 function rawSet(k,v){return native.set.call(raw,k,v)}
 function rawRemove(k){return native.remove.call(raw,k)}
@@ -67,7 +67,7 @@ async function persistNow(){
  const target=revision, snap=snapshot();
  chain=chain.catch(()=>{}).then(async()=>{
   const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
-  await vaultSet(env); savedRevision=target;
+  await vaultSet(env,activeVaultKey||currentVaultKey()); savedRevision=target;
  });
  await chain;
  if(revision!==savedRevision)await persistNow();
@@ -156,18 +156,19 @@ async function askPass(first){
 }
 async function initialize(){
  if(!crypto.subtle||!window.isSecureContext)throw Error('رمزگذاری فقط در مرورگر امن و HTTPS در دسترس است. برنامه را از نشانی رسمی HTTPS باز کن.');
+ activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();
  let existing=await migrateLegacyVaultToWorkspace();
  if(!existing)existing=await vaultGet();
  if(!existing&&rawGet(VAULT_KEY)){existing=JSON.parse(rawGet(VAULT_KEY));await vaultSet(existing);rawRemove(VAULT_KEY)}
  if(existing){
   const env=existing;
   let opened=null;
-  const deviceKey=await vaultGetDeviceKey();
+  const deviceKey=await vaultGetDeviceKey(activeDeviceKey);
   if(deviceKey){try{opened=await openEnvelope(env,deviceKey)}catch(e){console.warn('Device key unavailable; emergency passphrase required.',e)}}
   if(!opened){
    while(true){try{const pass=await askPass(false);opened=await openEnvelope(env,pass);break}catch(e){if(e.message==='ورود گذرواژه لغو شد.')throw e;alert(e.message||'بازکردن مخزن ناموفق بود.')}}
-   await vaultSetDeviceKey(opened.key);
-   const savedDeviceKey=await vaultGetDeviceKey();
+   await vaultSetDeviceKey(opened.key,activeDeviceKey);
+   const savedDeviceKey=await vaultGetDeviceKey(activeDeviceKey);
    if(!savedDeviceKey)throw Error('مرورگر نتوانست کلید ورود بی‌رمز را روی این دستگاه ذخیره کند؛ اطلاعات تغییری نکرده‌اند.');
    const deviceCheck=await openEnvelope(env,savedDeviceKey);
    if(!deviceCheck||!deviceCheck.storage)throw Error('آزمون کلید دستگاه ناموفق بود؛ گذرواژه اضطراری همچنان قابل استفاده است.');
@@ -192,7 +193,7 @@ async function initialize(){
  const persisted=await vaultGet();
  const verify=await openEnvelope(persisted,pass);
  if(JSON.stringify(verify.storage)!==JSON.stringify(plain))throw Error('بررسی مخزن ذخیره‌شده ناموفق بود؛ داده‌های اصلی هنوز حذف نشده‌اند.');
- try{await vaultSetDeviceKey(verify.key);const storedDeviceKey=await vaultGetDeviceKey();const deviceVerify=await openEnvelope(persisted,storedDeviceKey);if(!deviceVerify||JSON.stringify(deviceVerify.storage)!==JSON.stringify(plain))throw Error('کلید ذخیره‌شده قابل تأیید نیست.')}catch(deviceError){await vaultDeleteDeviceKey();await vaultDelete();throw Error('ورود بدون رمز روی این مرورگر قابل فعال‌سازی نیست؛ اطلاعات قبلی حذف نشده‌اند. '+(deviceError.message||''))}
+ try{await vaultSetDeviceKey(verify.key,activeDeviceKey);const storedDeviceKey=await vaultGetDeviceKey(activeDeviceKey);const deviceVerify=await openEnvelope(persisted,storedDeviceKey);if(!deviceVerify||JSON.stringify(deviceVerify.storage)!==JSON.stringify(plain))throw Error('کلید ذخیره‌شده قابل تأیید نیست.')}catch(deviceError){await vaultDeleteDeviceKey(activeDeviceKey);await vaultDelete(activeVaultKey);throw Error('ورود بدون رمز روی این مرورگر قابل فعال‌سازی نیست؛ اطلاعات قبلی حذف نشده‌اند. '+(deviceError.message||''))}
  for(const k of Object.keys(plain))rawRemove(k);
  rawRemove(PIN_KEY);
  rawRemove(VAULT_KEY);
@@ -206,6 +207,7 @@ window.HesabyarVault={
  clearStartupGrant(){startupGrant=false},
  async unlock(){if(active)return true;return false}
 };
+window.addEventListener('pageshow',event=>{if(event.persisted){const vault=window.HesabyarVault;Promise.resolve(vault?.flush?.()).catch(error=>{alert('ذخیره اطلاعات پیش از تغییر فضای مالی ناموفق بود. نسخه قبلی دست‌نخورده باقی مانده است. '+(error.message||''))}).finally(()=>location.reload())}});
 (async()=>{try{await initialize();await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./enhancements.js');await loadScript('./financial-calendar.js')}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
 function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('بارگذاری فایل برنامه ناموفق بود: '+src));document.body.appendChild(s)})}
 })();
