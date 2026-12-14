@@ -223,12 +223,12 @@
    if(remote&&JSON.stringify(remote.envelope)===JSON.stringify(envelope)){message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
    if(!remote){
     await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:readSession().user.id}});
-    message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
+    autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:1};message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
    }
    if(!confirm('نسخه ابری با revision '+remote.revision+' جایگزین نسخه فعلی این دستگاه شود؟ نسخه فعلی ابر بازنویسی خواهد شد.'))return;
    const updated=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(remote.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope,revision:Number(remote.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
    if(!updated.length)throw Error('نسخه ابری هم‌زمان تغییر کرده است؛ برای جلوگیری از حذف تغییرات، دوباره نسخه را بررسی کن.');
-   message('نسخه رمزگذاری‌شده با موفقیت به‌روزرسانی شد.');
+   autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:Number(remote.revision)+1};message('نسخه رمزگذاری‌شده با موفقیت به‌روزرسانی شد.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('cloudDownload').addEventListener('click',async()=>{
@@ -241,6 +241,7 @@
    const local=await vaultRead(workspaceVaultKey(id));
    if(local)await vaultWrite('pre-cloud-restore:'+id+':'+Date.now(),local);
    await vaultWrite(workspaceVaultKey(id),remote.envelope);
+   autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope),remote:fingerprint(remote.envelope),revision:remote.revision};
    message('نسخه رمزگذاری‌شده دریافت شد. برای بازکردن آن، برنامه اصلی را دوباره بارگذاری و گذرواژه مخزن را وارد کن.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
