@@ -7,7 +7,7 @@ const fmt=n=>typeof window.fmt==='function'?window.fmt(Math.round(n)):new Intl.N
 const isoNow=()=>typeof window.todayIso==='function'?window.todayIso():(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 const shift=(iso,days)=>{const [y,m,d]=iso.split('-').map(Number),x=new Date(y,m-1,d,12);x.setDate(x.getDate()+days);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const validIso=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
+const validIso=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
 function safeSum(values){let total=0;for(const value of values){if(value===null||value===undefined||!Number.isSafeInteger(Number(value))||!Number.isSafeInteger(total+Number(value)))return null;total+=Number(value)}return total}
 function goalStats(source){
  const rows=(Array.isArray(source)?source:[]).filter(g=>g&&typeof g.title==='string'&&Number.isSafeInteger(Number(g.target))&&Number(g.target)>0&&Number.isSafeInteger(Number(g.saved))&&Number(g.saved)>=0).map(g=>{
