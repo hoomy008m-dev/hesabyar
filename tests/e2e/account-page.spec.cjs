@@ -63,7 +63,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction('vault', 'readwrite');
-      tx.objectStore('vault').put(env, 'primary');
+      tx.objectStore('vault').put(env, 'workspace:workspace-1');
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -84,7 +84,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction('vault', 'readwrite');
-      tx.objectStore('vault').put(env, 'primary');
+      tx.objectStore('vault').put(env, 'workspace:workspace-1');
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -108,7 +108,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
     });
     const value = await new Promise((resolve, reject) => {
       const tx = db.transaction('vault', 'readonly');
-      const req = tx.objectStore('vault').get('primary');
+      const req = tx.objectStore('vault').get('workspace:workspace-1');
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
       tx.oncomplete = () => db.close();
