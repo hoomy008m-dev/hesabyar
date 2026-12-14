@@ -127,7 +127,7 @@ test('malformed JSON inside an authenticated backup is rejected before replaceme
 test('failed storage write rolls back the entire encrypted restore to the exact prior state', async ({ page }) => {
   const errors = await start(page);
   const before = await page.evaluate(() => {
-    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7201, type: 'income', amount: 250000, note: 'تراکنش قبل از بازیابی' }]));
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7201, type: 'income', amount: 250000, date: '2026-12-10', category: 'درآمد متفرقه', account: 'نقدی', note: 'تراکنش قبل از بازیابی' }]));
     localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته قبل از بازیابی']));
     localStorage.setItem('hesabyar_accounts_v1', JSON.stringify(['نقدی', 'حساب بانکی']));
     return {
