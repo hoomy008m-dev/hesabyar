@@ -200,3 +200,26 @@ test('local encrypted vault and device key are scoped to the authenticated works
  for(const fragment of ['activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();','await vaultSet(env,activeVaultKey||currentVaultKey())',"window.addEventListener('pageshow',event=>{if(event.persisted)"])assert.ok(js.includes(fragment),fragment);
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
+
+
+test('workspace RPCs use a locked search path and least-privilege execute grants',()=>{
+ const migrations=[
+  ['supabase/migrations/202612140001_secure_user_accounts.sql',['is_workspace_member','has_workspace_role','create_hesabyar_workspace']],
+  ['supabase/migrations/202612150001_workspace_invitations.sql',['create_hesabyar_invitation','accept_hesabyar_invitation','set_hesabyar_member_role','remove_hesabyar_member','revoke_hesabyar_invitation']]
+ ];
+ for(const [file,names] of migrations){
+  const sql=read(file);
+  for(const name of names){
+   const match=sql.match(new RegExp('create or replace function public\\.'+name+'\\b[\\s\\S]*?\\$\\$;','i'));
+   assert.ok(match,'missing RPC/function definition: '+name);
+   assert.match(match[0],/security definer/i,name+' must execute with controlled privileges');
+   assert.match(match[0],/set search_path\\s*=\\s*''/i,name+' must use an empty search_path');
+   assert.match(sql,new RegExp('revoke all on function public\\.'+name+'\\s*\\(','i'),'PUBLIC execute must be revoked for '+name);
+   assert.match(sql,new RegExp('grant execute on function public\\.'+name+'\\s*\\([^;]*\\) to authenticated','i'),'only authenticated users should receive execute for '+name);
+  }
+ }
+ const invitations=read('supabase/migrations/202612150001_workspace_invitations.sql');
+ assert.match(invitations,/revoke all on public\\.workspace_invitations from anon, authenticated/i);
+ assert.match(invitations,/grant select on public\\.workspace_invitations to authenticated/i);
+ assert.doesNotMatch(invitations,/grant[^;]*(?:insert|update|delete)[^;]*public\\.workspace_invitations/is);
+});
