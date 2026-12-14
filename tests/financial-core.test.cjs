@@ -1010,6 +1010,13 @@ test('financial integrity audit accepts unique loan subrecords and unique genera
   ]), []);
 });
 
+test('loan installment payment and interest transaction allocate distinct record IDs', () => {
+  const source = read('app-core.js');
+  assert.match(source, /function nextFinancialRecordId\(count=1\)/);
+  assert.match(source, /allocatedId=nextFinancialRecordId\(interest>0\?2:1\)/);
+  assert.match(source, /id:allocatedId\+1,type:l\.direction/);
+});
+
 test('generated accounting voucher IDs stay isolated from manually allocated positive IDs', () => {
   const source = read('app-security.js');
   const idFactory = extractFunction(source, 'accountingGeneratedVoucherId');
