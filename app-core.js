@@ -415,13 +415,13 @@ function renderHomeTrend(){
  if(homeTrendRange==='6m'){
   const parts=todayJalali().split('/').map(Number),totals=new Map(),labels=[];
   for(let i=-5;i<=0;i++){const p=jalaliMonthShift(parts[0],parts[1],i),key=p.year+'/'+String(p.month).padStart(2,'0');totals.set(key,{income:0,expense:0,invalid:false});labels.push({key,label:String(p.month).padStart(2,'0')+'/'+String(p.year).slice(-2)})}
-  items.forEach(x=>{if(!x.date||!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<0)return;const key=transactionMonthKey(x),t=totals.get(key);if(t){if(x.type==='income')t.income=safeIntegerSum([t.income,Number(x.amount)]);else if(x.type==='expense')t.expense=safeIntegerSum([t.expense,Number(x.amount)]);if(t.income===null||t.expense===null)t.invalid=true}});
+  items.forEach(x=>{if(!x.date)return;const key=transactionMonthKey(x),t=totals.get(key);if(!t)return;const amount=Number(x.amount);if(!Number.isSafeInteger(amount)||amount<0){t.invalid=true;return}if(x.type==='income')t.income=safeIntegerSum([t.income,amount]);else if(x.type==='expense')t.expense=safeIntegerSum([t.expense,amount]);if(t.income===null||t.expense===null)t.invalid=true});
   points=labels.map(x=>{const t=totals.get(x.key);return {...t,net:t.invalid?null:safeSignedIntegerSum([t.income,-t.expense]),label:x.label,full:x.key}});
  }else{
   const days=Number(homeTrendRange),start=new Date(now);start.setHours(12,0,0,0);start.setDate(start.getDate()-(days-1));
   const totals=new Map();
   for(let i=0;i<days;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;totals.set(key,{income:0,expense:0,invalid:false,label:isoToJalali(key).slice(5)})}
-  items.forEach(x=>{const t=totals.get(x.date),amount=Number(x.amount);if(t&&Number.isSafeInteger(amount)&&amount>=0){if(x.type==='income')t.income=safeIntegerSum([t.income,amount]);else if(x.type==='expense')t.expense=safeIntegerSum([t.expense,amount]);if(t.income===null||t.expense===null)t.invalid=true}});
+  items.forEach(x=>{const t=totals.get(x.date);if(!t)return;const amount=Number(x.amount);if(!Number.isSafeInteger(amount)||amount<0){t.invalid=true;return}if(x.type==='income')t.income=safeIntegerSum([t.income,amount]);else if(x.type==='expense')t.expense=safeIntegerSum([t.expense,amount]);if(t.income===null||t.expense===null)t.invalid=true});
   points=[...totals.entries()].map(([full,t])=>({...t,net:t.invalid?null:safeSignedIntegerSum([t.income,-t.expense]),full}));
  }
  if(points.some(p=>p.net===null)){host.innerHTML='<div class="home-trend-empty">جمع داده‌های نمودار از محدوده امن محاسبات خارج شده است.</div>';detail.textContent='مبالغ تراکنش‌ها را بررسی کن.';return}document.querySelectorAll('[data-home-trend-range]').forEach(b=>{const active=b.dataset.homeTrendRange===homeTrendRange;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
