@@ -708,6 +708,7 @@ test('accounting reconciliation: opening date checks use the timezone-independen
   const reconciliation = extractFunction(read('app-security.js'), 'fsReconciliation');
   assert.ok(reconciliation.includes('if(!fsValidIsoDate(date))'));
   assert.ok(!reconciliation.includes("new Date(date+'T00:00:00')"));
+  assert.ok(reconciliation.includes('if(!accounts.includes(name))'), 'opening account existence validation must remain active');
 });
 
 test('accounting reconciliation: opening dates validate as calendar dates independent of local timezone', () => {
