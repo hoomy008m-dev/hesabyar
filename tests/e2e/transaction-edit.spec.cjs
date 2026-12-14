@@ -49,7 +49,7 @@ test('editing a transaction updates its amount, account balance and persisted re
   })).toEqual({ amount: 250000, account: 'حساب بانکی', type: 'expense', category: 'سایر', date: '2026-12-13' });
   await expect.poll(() => page.evaluate(() => {
     const digits = value => String(value).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-    const parse = value => { const raw = digits(value).replace(/[٬,،\\s\\u200e\\u200f]/g, ''); const negative = /[-−]/.test(raw); const n = Number(raw.replace(/[-−]/g, '')); return negative ? -n : n; };
+    const parse = value => { const raw = digits(value).replace(/[٬,،\s\u200e\u200f]/g, ''); const negative = /[-−]/.test(raw); const n = Number(raw.replace(/[-−]/g, '')); return negative ? -n : n; };
     return Object.fromEntries([...document.querySelectorAll('#accountList .metric')].map(row => [row.querySelector('small')?.textContent.trim(), parse(row.querySelector('strong')?.textContent)]));
   })).toEqual({ 'نقدی': 0, 'حساب بانکی': -250000 });
 
