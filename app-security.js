@@ -169,7 +169,7 @@ function syncAccountingSources(){
  if(openingDatesChanged)localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));
  if((debts||[]).some(d=>d.createdAt))localStorage.setItem(DEBTKEY,JSON.stringify(debts));
  const manual=journalEntries.filter(v=>!v.sourceKey||String(v.sourceKey).startsWith('closing:')),next=[...manual,...generated];
- if(JSON.stringify(next)!==JSON.stringify(journalEntries)){journalEntries=next;localStorage.setItem(JOURNALKEY,JSON.stringify(journalEntries))}
+ if(JSON.stringify(next)!==JSON.stringify(journalEntries)){localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}
  if(JSON.stringify(chartAccounts)!==localStorage.getItem(CHARTKEY))localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));
 }
 
