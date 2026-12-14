@@ -20,14 +20,9 @@ test('editing a transaction updates its amount, account balance and persisted re
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
   await page.locator('#quickAdd').click();
-  if (!(await page.locator('#type').isVisible().catch(() => false))) {
-    if ((page.viewportSize()?.width ?? 1280) <= 700) {
-      await page.locator('#mobileNav [data-mobile-target="addTransaction"]').click();
-    } else {
-      await page.locator('#menuToggle').click();
-      await page.locator('#appDrawer [data-target="addTransaction"]').click();
-    }
-  }
+  // The dashboard quick action itself must navigate to the transaction form
+  // on both desktop and mobile; do not mask a broken shortcut with a fallback.
+  await expect(page.locator('#addTransaction')).toBeVisible();
   await expect(page.locator('#type')).toBeVisible();
   await page.locator('#type').selectOption('income');
   await page.locator('#amount').fill('100000');
