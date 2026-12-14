@@ -99,10 +99,14 @@ function syncAccountingSourcesInternal(){
  const asOf=todayIso();
  const generated=[];
  const add=(key,date,description,lines,reference)=>{
-  const normalized=lines.filter(x=>Number(x.debit)>0||Number(x.credit)>0).map(x=>({accountCode:String(x.accountCode),debit:Math.round(Number(x.debit)||0),credit:Math.round(Number(x.credit)||0)}));
-  if(normalized.length<2||normalized.some(x=>!chartAccounts.some(a=>a.code===x.accountCode)||x.debit<0||x.credit<0||(x.debit>0&&x.credit>0)))return;
+  if(typeof key!=='string'||!key||typeof date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00'))||!Array.isArray(lines)||lines.length<2)throw Error('ساخت سند خودکار نامعتبر است: '+String(key||'بدون شناسه'));
+  const normalized=lines.map(x=>{
+   const debit=Number(x&&x.debit),credit=Number(x&&x.credit),accountCode=String(x&&x.accountCode);
+   if(!chartAccounts.some(a=>String(a.code)===accountCode)||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0)===(credit>0))throw Error('ردیف نامعتبر در سند خودکار '+key+'؛ حساب یا مبلغ نیازمند اصلاح است.');
+   return {accountCode,debit,credit};
+  });
   const debit=journalTotal(normalized,'debit'),credit=journalTotal(normalized,'credit');
-  if(debit===null||credit===null||debit<=0||debit!==credit)return;
+  if(debit===null||credit===null||debit<=0||debit!==credit)throw Error('سند خودکار '+key+' متوازن نیست یا مبلغ آن از محدوده امن خارج شده است؛ همگام‌سازی متوقف شد.');
   generated.push({id:accountingGeneratedVoucherId(generated.length),date,description,reference:reference||'',sourceKey:key,lines:normalized});
  };
  const cash=name=>accountingCashCode(name||'نقدی');
