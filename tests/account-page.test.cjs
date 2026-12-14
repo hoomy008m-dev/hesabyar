@@ -28,7 +28,7 @@ test('main app links to account page and PWA precaches account assets',()=>{
 
 test('cloud sync transfers only the encrypted vault envelope and uses revision compare-and-swap',()=>{
  const js=read('account.js');
- for(const fragment of ["indexedDB.open('hesabyar-secure-vault',1)","get('primary')","put(value,key)","/rest/v1/encrypted_vaults","revision=eq.","AES-256-GCM","pre-cloud-restore-"])assert.ok(js.includes(fragment),fragment);
+ for(const fragment of ["indexedDB.open('hesabyar-secure-vault',1)","key='primary'","put(value,key)","/rest/v1/encrypted_vaults","revision=eq.","AES-256-GCM","pre-cloud-restore-"])assert.ok(js.includes(fragment),fragment);
  assert.match(js,/نسخه ابری هم‌زمان تغییر کرده است/);
  assert.match(js,/نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود/);
 });
