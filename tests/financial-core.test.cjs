@@ -859,6 +859,7 @@ test('safe financial aggregation: signed sums reject unsafe inputs and precision
 
 test('account balances use checked signed aggregation across transactions, transfers and loans', () => {
   const sumFn = extractFunction(core, 'safeSignedIntegerSum');
+  const nonNegativeSumFn = extractFunction(core, 'safeIntegerSum');
   const loanFn = extractFunction(core, 'loanCashForAccount');
   const outstandingFn = extractFunction(core, 'loanOutstanding');
   const balanceFn = extractFunction(core, 'accountBalance');
