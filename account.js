@@ -167,7 +167,7 @@
 
  let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
  const stableValue=value=>Array.isArray(value)?value.map(stableValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])])):value;
- const fingerprint=value?JSON.stringify(stableValue(value)):'';
+ const fingerprint=value=>value?JSON.stringify(stableValue(value)):'';
  async function automaticSyncTick(){
   if(!autoSyncTimer||autoSyncBusy||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
   autoSyncBusy=true;
