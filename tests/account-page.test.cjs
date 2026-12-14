@@ -73,7 +73,7 @@ test('workspace role is displayed and viewers cannot upload cloud vault changes'
 
 test('workspace invitations use hashed expiring tokens and guarded role management',()=>{
  const sql=read('supabase/migrations/202612150001_workspace_invitations.sql'),js=read('account.js'),html=read('account.html');
- for(const fragment of ['token_hash text not null unique','expires_at timestamptz not null','accepted_at timestamptz','revoked_at timestamptz','public.digest(raw_token,\'sha256\')','auth.jwt()->>\'email\'','actor_role is null or actor_role not in (\'owner\',\'admin\')','حذف مالک اصلی مجاز نیست','فقط مالک می‌تواند مدیر جدید دعوت کند'])assert.ok(sql.includes(fragment),fragment);
+ for(const fragment of ['token_hash text not null unique','expires_at timestamptz not null','accepted_at timestamptz','revoked_at timestamptz','extensions.digest(raw_token,\'sha256\')','auth.jwt()->>\'email\'','actor_role is null or actor_role not in (\'owner\',\'admin\')','حذف مالک اصلی مجاز نیست','فقط مالک می‌تواند مدیر جدید دعوت کند'])assert.ok(sql.includes(fragment),fragment);
  for(const fragment of ['create_hesabyar_invitation','accept_hesabyar_invitation','set_hesabyar_member_role','remove_hesabyar_member','revoke_hesabyar_invitation','loadWorkspaceMembers'])assert.ok(js.includes(fragment),fragment);
  for(const fragment of ['id="inviteForm"','id="memberList"','id="invitationList"','id="copyInvite"'])assert.ok(html.includes(fragment),fragment);
 });
