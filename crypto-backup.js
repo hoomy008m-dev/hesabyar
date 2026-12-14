@@ -3,7 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id);
  const enc=new TextEncoder(),dec=new TextDecoder();
- const b64=a=>btoa(String.fromCharCode(...a));
+ const b64=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode(...a.subarray(i,Math.min(i+0x8000,a.length)));return btoa(s)};
  const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const random=n=>crypto.getRandomValues(new Uint8Array(n));
  async function derive(pass,salt,iterations){
