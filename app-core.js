@@ -8,6 +8,7 @@ let journalEntries=[];try{journalEntries=JSON.parse(localStorage.getItem(JOURNAL
 const DEFAULT_CATEGORIES=['خوراک و خرید','قبض و خدمات','حمل‌ونقل','اجاره و مسکن','حقوق و درآمد','کافه و کسب‌وکار','تفریح','درمان','قسط و بدهی','سایر'];
 let items=[];try{items=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(items))items=[]}catch(e){items=[]}
 let editingTransactionId=null;
+const removingTransactionIds=new Set();
 let categories=[];try{categories=JSON.parse(localStorage.getItem(CATKEY)||'null');if(!Array.isArray(categories)||!categories.length)categories=[...DEFAULT_CATEGORIES]}catch(e){categories=[...DEFAULT_CATEGORIES]}
 let reminders=[];try{reminders=JSON.parse(localStorage.getItem(REMKEY)||'[]');if(!Array.isArray(reminders))reminders=[]}catch(e){reminders=[]}
 let accounts=[];try{accounts=JSON.parse(localStorage.getItem(ACCKEY)||'null');if(!Array.isArray(accounts)||!accounts.length)accounts=['نقدی','حساب بانکی']}catch(e){accounts=['نقدی','حساب بانکی']}
@@ -530,7 +531,35 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function refreshLinkedDebt(d,sourceItems=items){const linked=sourceItems.filter(t=>Number(t.debtId)===Number(d.id)),sum=values=>{let total=0;for(const value of values){const n=Number(value);if(!Number.isSafeInteger(n)||n<0||!Number.isSafeInteger(total+n))return null;total+=n}return total};if(linked.length||d.basePaid!==undefined){const linkedTotal=sum(linked.map(t=>moneyValue(t.amount))),paid=linkedTotal===null?null:sum([Number(d.basePaid||0),linkedTotal]);if(paid===null)return false;d.paid=paid}return true}
 window.editTx=async id=>{const x=items.find(t=>Number(t.id)===Number(id));if(!x)return;if(x.splitGroupId)return alert('ویرایش تراکنش چندبخشی برای حفظ یکپارچگی گروه، فعلاً پشتیبانی نمی‌شود.');if(x.loanId||x.debtId||x.checkId)return alert('این تراکنش به وام، تسویه بدهی یا چک متصل است؛ برای جلوگیری از ناهماهنگی، از اینجا ویرایش نمی‌شود.');
 editingTransactionId=Number(x.id);$('type').value=x.type;$('amount').value=String(x.amount);$('amount').dispatchEvent(new Event('input',{bubbles:true}));$('category').value=x.category;$('account').value=x.account||accounts[0]||'نقدی';$('date').value=isoToJalali(x.date);$('note').value=x.note||'';$('splitToggle').checked=false;$('splitPanel').hidden=true;$('splitRows').innerHTML='';$('category').closest('.field').hidden=false;$('amount').readOnly=false;$('txForm').querySelector('button[type="submit"]').textContent='ذخیره تغییرات';const form=$('txForm');if(!form.querySelector('[data-cancel-tx-edit]')){const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.cancelTxEdit='1';b.textContent='انصراف از ویرایش';b.addEventListener('click',cancelTransactionEdit);form.lastElementChild.appendChild(b)}const h=$('addTransaction').querySelector('.heading h2');if(h)h.textContent='ویرایش تراکنش';showPage('addTransaction');$('amount').focus();};
-window.removeTx=async id=>{const x=items.find(t=>t.id===id);if(!x)return;if(x.splitGroupId){if(!await appConfirm('تمام بخش‌های این تراکنش چندبخشی حذف شوند؟'))return;items=items.filter(t=>t.splitGroupId!==x.splitGroupId);save();return}if(x.loanId||x.checkId)return alert('این تراکنش به وام یا چک متصل است؛ برای حفظ سوابق، از اینجا حذف نمی‌شود.');if(await appConfirm('این تراکنش حذف شود؟ مانده حساب و گزارش‌ها نیز اصلاح می‌شوند.')){const nextItems=items.filter(t=>t.id!==id);let nextDebts=debts;if(x.debtId){const d=debts.find(z=>Number(z.id)===Number(x.debtId));if(d){const nextDebt={...d};if(!refreshLinkedDebt(nextDebt,nextItems))return alert('جمع مبالغ تسویه از محدوده امن محاسبات خارج است؛ برای جلوگیری از تغییر ناقص اطلاعات، حذف انجام نشد.');nextDebts=debts.map(z=>Number(z.id)===Number(d.id)?nextDebt:z)}}try{persistJsonBatch([[KEY,nextItems],[DEBTKEY,nextDebts]])}catch(error){return alert('حذف تراکنش ذخیره نشد؛ سوابق قبلی حفظ شد.')}items=nextItems;debts=nextDebts;save()}};
+window.removeTx=async id=>{
+ const numericId=Number(id);
+ if(!Number.isSafeInteger(numericId)||removingTransactionIds.has(numericId))return;
+ removingTransactionIds.add(numericId);
+ try{
+  const x=items.find(t=>Number(t.id)===numericId);
+  if(!x)return;
+  if(x.splitGroupId){
+   if(!await appConfirm('تمام بخش‌های این تراکنش چندبخشی حذف شوند؟'))return;
+   items=items.filter(t=>t.splitGroupId!==x.splitGroupId);save();return;
+  }
+  if(x.loanId||x.checkId)return alert('این تراکنش به وام یا چک متصل است؛ برای حفظ سوابق، از اینجا حذف نمی‌شود.');
+  if(!await appConfirm('این تراکنش حذف شود؟ مانده حساب و گزارش‌ها نیز اصلاح می‌شوند.'))return;
+  const nextItems=items.filter(t=>Number(t.id)!==numericId);let nextDebts=debts;
+  if(x.debtId){
+   const d=debts.find(z=>Number(z.id)===Number(x.debtId));
+   if(d){
+    const nextDebt={...d};
+    if(!refreshLinkedDebt(nextDebt,nextItems))return alert('جمع مبالغ تسویه از محدوده امن محاسبات خارج است؛ برای جلوگیری از تغییر ناقص اطلاعات، حذف انجام نشد.');
+    nextDebts=debts.map(z=>Number(z.id)===Number(d.id)?nextDebt:z);
+   }
+  }
+  try{persistJsonBatch([[KEY,nextItems],[DEBTKEY,nextDebts]])}
+  catch(error){return alert('حذف تراکنش ذخیره نشد؛ سوابق قبلی حفظ شد.')}
+  items=nextItems;debts=nextDebts;save();
+ }finally{
+  removingTransactionIds.delete(numericId);
+ }
+};
 function addSplitRow(){const wrap=$('splitRows'),row=document.createElement('div');row.className='split-row';row.innerHTML='<select class="split-category" aria-label="دسته‌بندی بخش">'+categories.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select><input class="split-amount" type="text" data-number-format autocomplete="off" min="1" step="1" inputmode="numeric" placeholder="مبلغ" aria-label="مبلغ بخش"><button type="button" class="smallbtn danger split-remove">×</button>';wrap.appendChild(row);row.querySelector('.split-amount').addEventListener('input',updateSplitSum);row.querySelector('.split-remove').onclick=()=>{row.remove();updateSplitSum()};updateSplitSum()}
 function updateSplitSum(){const vals=[...document.querySelectorAll('.split-amount')].map(x=>x.value.trim()===''?0:Number(faDigits(x.value).replace(/,/g,''))),sum=safeIntegerSum(vals);$('splitSum').textContent=sum===null?'جمع مبالغ از محدوده امن خارج است.':'جمع بخش‌ها: '+fmt(sum)+' تومان';$('splitSum').classList.toggle('split-total-ok',sum!==null&&sum===Number($('amount').value)&&sum>0);if($('splitToggle').checked&&sum!==null)$('amount').value=sum||''}
 $('splitToggle').addEventListener('change',()=>{const on=$('splitToggle').checked;$('splitPanel').hidden=!on;$('category').closest('.field').hidden=on;$('amount').readOnly=on;if(on){$('splitRows').innerHTML='';addSplitRow();addSplitRow()}else{$('splitRows').innerHTML='';$('amount').readOnly=false;$('amount').value='';updateSplitSum()}});
