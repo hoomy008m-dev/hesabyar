@@ -285,7 +285,8 @@ test('service worker cache version is explicit and includes every app runtime mo
 
 const intelligence = read('financial-intelligence.js');
 const goalStatsFn = extractFunction(intelligence, 'goalStats');
-const goalStats = new Function(goalStatsFn + ';return goalStats;')();
+const goalSafeSumFn = extractFunction(intelligence, 'safeSum');
+const goalStats = new Function(goalSafeSumFn + ';' + goalStatsFn + ';return goalStats;')();
 
 test('financial intelligence: savings goals report accurate progress and ignore malformed rows', () => {
   const result = goalStats([
@@ -371,7 +372,7 @@ function renderStatementForTest(data = {}) {
   const render = new Function(
     '$','faDigits','todayIso','jalaliToIso','isoToJalali','esc','fmt',
     'openingBalances','openingDates','loans','items','transfers',
-    statementFn + ';return renderStatement;'
+    safeSignedIntegerSumFn + ';' + statementFn + ';return renderStatement;'
   )(
     id => elements[id],
     value => String(value),
