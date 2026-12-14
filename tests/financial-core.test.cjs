@@ -149,8 +149,8 @@ test('financial core: future-dated principal prepayments do not alter the curren
 
 test('financial calendar: loan schedule uses the calendar end date as its effective cutoff', () => {
   const calendar = core.slice(core.indexOf('function renderFinanceCalendar()'), core.indexOf('function renderAssets()', core.indexOf('function renderFinanceCalendar()')));
-  assert.match(calendar, /const schedule=loanSchedule\\(l,endIso\\)/);
-  assert.doesNotMatch(calendar, /const schedule=loanSchedule\\(l\\);/);
+  assert.ok(calendar.includes('const schedule=loanSchedule(l,endIso)'), 'calendar must use its end date as the loan schedule cutoff');
+  assert.ok(!calendar.includes('const schedule=loanSchedule(l);'), 'calendar must not use the current-date default cutoff');
 });
 
 test('financial core: future-dated installment payments do not alter an earlier schedule', () => {
