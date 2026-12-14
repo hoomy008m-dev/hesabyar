@@ -283,3 +283,58 @@ test('invitee accepts an invitation using the matching account and the token is 
   expect(new URL(page.url()).hash).toBe('');
   await expect(page.locator('#workspaceList')).toContainText('فضای دعوت‌شده');
 });
+
+
+test('password recovery callback opens reset form and updates the authenticated account', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const user = { id: 'recovery-user', email: 'recover@example.test', user_metadata: { display_name: 'Recover' } };
+  const session = { access_token: 'recovery-access', refresh_token: 'recovery-refresh', user };
+  let updatedPassword = null;
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/user', async route => {
+    if (route.request().method() === 'PUT') {
+      updatedPassword = route.request().postDataJSON().password;
+      return route.fulfill({ json: user });
+    }
+    return route.fulfill({ json: user });
+  });
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Recover' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: '33333333-3333-4333-8333-333333333333', name: 'دفتر بازیابی' }] }));
+  await page.route(base + '/rest/v1/workspace_members**', route => route.fulfill({ json: [{ role: 'editor' }] }));
+
+  await page.goto('/account.html#access_token=recovery-access&refresh_token=recovery-refresh&type=recovery');
+  await expect(page.locator('#recoveryPanel')).toBeVisible();
+  await expect(page.locator('#accountStatus')).toContainText('لینک بازیابی تأیید شد');
+  expect(new URL(page.url()).hash).toBe('');
+  await page.locator('#newPassword').fill('new secure password 123');
+  await page.locator('#recoveryForm button[type=submit]').click();
+  await expect(page.locator('#accountStatus')).toContainText('گذرواژه جدید با موفقیت ذخیره شد');
+  expect(updatedPassword).toBe('new secure password 123');
+  await expect(page.locator('#profilePanel')).toBeVisible();
+});
+
+test('email token-hash verification exchanges the confirmation token before loading the account', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const user = { id: 'verify-user', email: 'verified@example.test', user_metadata: { display_name: 'Verified' } };
+  let verified = null;
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/verify', async route => {
+    verified = route.request().postDataJSON();
+    await route.fulfill({ json: { access_token: 'verified-access', refresh_token: 'verified-refresh', user } });
+  });
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Verified' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: '44444444-4444-4444-8444-444444444444', name: 'دفتر تأیید' }] }));
+  await page.route(base + '/rest/v1/workspace_members**', route => route.fulfill({ json: [{ role: 'editor' }] }));
+
+  await page.goto('/account.html?token_hash=one-time-hash&type=signup');
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  await expect(page.locator('#accountStatus')).toContainText('تأیید حساب با موفقیت انجام شد');
+  expect(verified).toEqual({ token_hash: 'one-time-hash', type: 'signup' });
+  expect(new URL(page.url()).search).toBe('');
+});
