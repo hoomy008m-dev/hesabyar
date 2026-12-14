@@ -87,10 +87,10 @@ test('financial core: loan payment and prepayment identities are collision-safe 
     { now: () => 1700000000000 }
   );
   assert.equal(allocate(), 1700000000005);
-  assert.ok(core.includes('l.payments.push({id:nextFinancialRecordId(),number:row.number'));
-  assert.ok(core.includes('l.prepayments.push({id:nextFinancialRecordId(),date:todayIso()'));
-  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'expense'"));
-  assert.ok(core.includes("items.push({id:nextFinancialRecordId(),type:'income'"));
+  assert.ok(core.includes('payments:[...(x.payments||[]),payment]'));
+  assert.ok(core.includes('prepayments:[...(x.prepayments||[]),{id:nextFinancialRecordId()'));
+  assert.ok(core.includes('const nextItems=[...items,...additions]'));
+  assert.ok(core.includes("type:l.direction==='borrowed'?'expense':'income'"));
   const accounting = read('app-security.js');
   assert.ok(accounting.includes("loan-payment:'+esc(l.id)+':'+esc(p.id==null?index:p.id)"));
 });
@@ -109,7 +109,7 @@ test('accounting history: future-dated asset and liability values are excluded f
     { date: '2026-12-10', value: 150 }
   ]);
   assert.deepEqual(effective([{ date: '2027-01-01', value: 250 }], '2026-12-14'), []);
-  const sync = extractFunction(security, 'syncAccountingSources');
+  const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.ok(sync.includes('accountingEffectiveHistory(a.history,asOf)'));
   assert.ok(sync.includes('accountingEffectiveHistory(l.history,asOf)'));
   assert.ok(sync.includes('const asOf=todayIso()'));
@@ -310,12 +310,13 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
 
-const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
+const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanOutstanding') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
-  return new Function('items','transfers','loans','openingBalances','openingDates','todayIso',
+  const items=data.items||[],transfers=data.transfers||[],loans=data.loans||[],openingBalances=data.openingBalances||{},openingDates=data.openingDates||{};
+  const accounts=data.accounts||[...new Set([...Object.keys(openingBalances),...items.map(x=>x.account||'نقدی'),...transfers.flatMap(x=>[x.from,x.to]),...loans.map(x=>x.account)].filter(Boolean))];
+  return new Function('items','transfers','loans','openingBalances','openingDates','todayIso','accounts',
     balanceFunctions + ';return {accountBalance,loanCashForAccount};')(
-      data.items || [], data.transfers || [], data.loans || [],
-      data.openingBalances || {}, data.openingDates || {}, () => data.todayIso || '2026-12-13'
+      items, transfers, loans, openingBalances, openingDates, () => data.todayIso || '2026-12-13', accounts
     );
 }
 
