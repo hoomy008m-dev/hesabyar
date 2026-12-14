@@ -26,6 +26,19 @@ test('main app links to account page and PWA precaches account assets',()=>{
  for(const asset of ['./account.html','./account.js','./cloud-config.js'])assert.ok(sw.includes(asset),asset);
 });
 
+test('cloud sync transfers only the encrypted vault envelope and uses revision compare-and-swap',()=>{
+ const js=read('account.js');
+ for(const fragment of ["indexedDB.open('hesabyar-secure-vault',1)","get('primary')","put(value,key)","/rest/v1/encrypted_vaults","revision=eq.","AES-256-GCM","pre-cloud-restore-"])assert.ok(js.includes(fragment),fragment);
+ assert.match(js,/نسخه ابری هم‌زمان تغییر کرده است/);
+ assert.match(js,/نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود/);
+});
+test('account client refreshes expired access tokens without exposing privileged credentials',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes('/auth/v1/token?grant_type=refresh_token'));
+ assert.ok(js.includes('session.refresh_token'));
+ assert.doesNotMatch(js,/service_role|secret_key/i);
+});
+
 test('account database enforces workspace isolation and encrypted-only vault payloads',()=>{
  const sql=read('supabase/migrations/202612140001_secure_user_accounts.sql');
  for(const fragment of ['enable row level security','public.is_workspace_member(id)','public.has_workspace_role(workspace_id','AES-256-GCM','hesabyar-vault','references auth.users(id)'])assert.ok(sql.includes(fragment),fragment);
