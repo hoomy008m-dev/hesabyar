@@ -472,12 +472,14 @@ function renderHomeTrend(){
 }
 document.querySelectorAll('[data-home-trend-range]').forEach(b=>b.addEventListener('click',()=>{homeTrendRange=b.dataset.homeTrendRange;homeTrendSelected=-1;renderHomeTrend()}));
 document.addEventListener('click',event=>{
- const button=event.target.closest('[data-detail-tx],[data-edit-tx],[data-remove-tx]');
+ const target=event.target instanceof Element?event.target:null;
+ const button=target?.closest('[data-detail-tx],[data-edit-tx],[data-remove-tx]');
  if(!button)return;
+ event.preventDefault();
  if(button.hasAttribute('data-detail-tx'))showTransactionDetail(Number(button.dataset.detailTx));
  else if(button.hasAttribute('data-edit-tx'))window.editTx(Number(button.dataset.editTx));
  else if(button.hasAttribute('data-remove-tx'))window.removeTx(Number(button.dataset.removeTx));
-});
+},true);
 function renderDashboardPeriodInsight(){
  const host=$('dashboardPeriodInsight');if(!host)return;
  const parts=todayJalali().slice(0,7).split('/').map(Number);
