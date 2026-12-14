@@ -625,7 +625,7 @@ $('csvImportFile').onchange=async e=>{
  }catch(err){alert('ورود فایل انجام نشد: '+err.message)}finally{e.target.value=''}
 };
 function financialRecordIntegrityIssues(loanRows,journalRows){
- const issues=[],nestedIds=new Set(),sourceKeys=new Set();
+ const issues=[],nestedIds=new Set(),sourceKeys=new Set(),journalIds=new Set();
  (Array.isArray(loanRows)?loanRows:[]).forEach((loan,index)=>{
   if(!loan||typeof loan!=='object')return;
   const title=loan.title||('وام '+(index+1)),numbers=new Set();
@@ -638,6 +638,8 @@ function financialRecordIntegrityIssues(loanRows,journalRows){
   }
  });
  (Array.isArray(journalRows)?journalRows:[]).forEach((voucher,index)=>{
+  if(!voucher||!Number.isSafeInteger(Number(voucher.id)))issues.push('شناسه سند حسابداری نامعتبر در ردیف '+(index+1));
+  else{const id=String(Number(voucher.id));if(journalIds.has(id))issues.push('شناسه سند حسابداری تکراری: '+id);journalIds.add(id)}
   if(!voucher||voucher.sourceKey===undefined||voucher.sourceKey===null||voucher.sourceKey==='')return;
   const key=String(voucher.sourceKey);
   if(sourceKeys.has(key))issues.push('سند خودکار تکراری برای مرجع مالی: '+key);
