@@ -64,8 +64,9 @@ test('deleting a debt settlement recalculates paid amount from remaining linked 
 
 test('unsafe linked debt totals abort deletion without mutating either record set', async () => {
   const items = [
-    { id: 21, debtId: 9, amount: Number.MAX_SAFE_INTEGER },
-    { id: 22, debtId: 9, amount: 1 }
+    { id: 21, debtId: 9, amount: 5 },
+    { id: 22, debtId: 9, amount: Number.MAX_SAFE_INTEGER },
+    { id: 23, debtId: 9, amount: 1 }
   ];
   const debts = [{ id: 9, amount: Number.MAX_SAFE_INTEGER, paid: 123 }];
   const h = makeHarness({ items, debts });
