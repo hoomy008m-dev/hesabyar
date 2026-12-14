@@ -307,7 +307,7 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
 
-const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
+const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
   return new Function('items','transfers','loans','openingBalances','openingDates','todayIso',
     balanceFunctions + ';return {accountBalance,loanCashForAccount};')(
@@ -417,8 +417,9 @@ test('account statement: monthly opening balance includes prior string-valued ac
 
 const moneyValueFn = extractFunction(core, 'moneyValue');
 const sumTransactionAmountsFn = extractFunction(core, 'sumTransactionAmounts');
+const safeSignedIntegerSumFn = extractFunction(core, 'safeSignedIntegerSum');
 const transactionTotalsApi = new Function(
-  moneyValueFn + ';' + sumTransactionAmountsFn + ';return {moneyValue,sumTransactionAmounts};'
+  moneyValueFn + ';' + safeSignedIntegerSumFn + ';' + sumTransactionAmountsFn + ';return {moneyValue,sumTransactionAmounts};'
 )();
 
 test('financial summaries: debt settlements are excluded from operating income and expense', () => {
