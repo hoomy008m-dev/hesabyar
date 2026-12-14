@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(require('node:path').join(__dirname, '..', 'sw.js'), 'utf8');
 const scope = 'https://example.test/hesabyar/';
-const cacheName = 'hesabyar-pwa-v188';
+const cacheName = 'hesabyar-pwa-v189';
 const appIndex = scope + 'index.html';
 
 function createHarness(fetchImpl, seedIndex = true) {
