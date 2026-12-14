@@ -88,6 +88,14 @@
   if(!selected){sessionStorage.setItem(activeWorkspaceKey,rows[0].id);return rows[0].id}
   return selected.id;
  }
+ async function activeRole(id){
+  const user=readSession()?.user?.id;
+  if(!user)throw Error('برای بررسی سطح دسترسی، ابتدا وارد حساب شو.');
+  const rows=await request('/rest/v1/workspace_members?select=role&workspace_id=eq.'+encodeURIComponent(id)+'&user_id=eq.'+encodeURIComponent(user)+'&limit=1',{token:current()});
+  if(!rows.length)throw Error('عضویت این حساب در فضای مالی تأیید نشد.');
+  return rows[0].role;
+ }
+ const roleLabels={owner:'مالک',admin:'مدیر',editor:'ویرایشگر',viewer:'فقط مشاهده'};
  async function remoteVault(id){
   const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
   return rows[0]||null;
@@ -96,7 +104,7 @@
  $('cloudUpload').addEventListener('click',async()=>{
   const button=$('cloudUpload');button.disabled=true;
   try{
-   const id=await workspaceId(),envelope=await vaultRead(workspaceVaultKey(id));
+   const id=await workspaceId(),role=await activeRole(id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));
    if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده این فضای مالی روی دستگاه پیدا نشد. ابتدا همین فضای مالی را در برنامه اصلی باز کن تا مخزن مستقل آن ساخته یا منتقل شود.');
    const remote=await remoteVault(id);
    if(remote&&JSON.stringify(remote.envelope)===JSON.stringify(envelope)){message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
@@ -132,6 +140,7 @@
    const workspaces=await request('/rest/v1/workspaces?select=id,name,created_at&order=created_at.asc',{token:s.access_token});
    $('workspaceList').replaceChildren();
    if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
+   const role=workspaces.length?await activeRole(activeWorkspace()):null;$('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';$('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
    workspaces.forEach(w=>{const el=document.createElement('div');el.className='workspace'+(w.id===activeWorkspace()?' selected':'');const title=document.createElement('strong');title.textContent=w.name;const meta=document.createElement('small');meta.textContent=w.id===activeWorkspace()?'فضای مالی فعال':'فضای مالی مستقل';const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=w.id===activeWorkspace()?'فعال':'انتخاب این فضا';choose.disabled=w.id===activeWorkspace();choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});el.append(title,meta,choose);$('workspaceList').append(el)});
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true)}
