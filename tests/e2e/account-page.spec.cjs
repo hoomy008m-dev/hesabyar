@@ -43,7 +43,7 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: '11111111-1111-4111-8111-111111111111', name: 'فضای مالی من' }] }));
   await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
     const request = route.request();
-    if (request.method() === 'GET') return route.fulfill({ json: remote ? [remote] : [] });
+    if (request.method() === 'GET') { const row = remote ? { ...remote, envelope: Object.fromEntries(Object.entries(remote.envelope).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) } : null; return route.fulfill({ json: row ? [row] : [] }); }
     if (request.method() === 'POST') {
       uploadedBody = request.postDataJSON();
       remote = { ...uploadedBody, updated_at: new Date().toISOString() };
@@ -419,7 +419,7 @@ test('automatic sync bootstraps a local vault, uploads local-only edits and stop
   await stubWorkspaceAdministration(page, base, user.id);
   await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
     const request = route.request();
-    if (request.method() === 'GET') return route.fulfill({ json: remote ? [remote] : [] });
+    if (request.method() === 'GET') { const row = remote ? { ...remote, envelope: Object.fromEntries(Object.entries(remote.envelope).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) } : null; return route.fulfill({ json: row ? [row] : [] }); }
     if (request.method() === 'POST') {
       const body = request.postDataJSON();
       remote = { ...body, revision: 1, updated_at: new Date().toISOString() };
