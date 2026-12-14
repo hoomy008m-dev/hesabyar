@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
-const refreshDebt = core.match(/function refreshLinkedDebt\\(d(?:,sourceItems=items)?\\)\\{[^\\n]+\\}/)?.[0];
+const refreshDebt = core.match(/function refreshLinkedDebt\(d(?:,sourceItems=items)?\)\{[^\n]+\}/)?.[0];
 const removeTx = core.match(/window\.removeTx=async id=>\{[^\n]+\};/)?.[0];
 const editStart = core.indexOf('window.editTx=async id=>{');
 const editEnd = core.indexOf('\nwindow.removeTx=', editStart);
