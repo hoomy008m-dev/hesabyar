@@ -13,6 +13,17 @@ test('account page provides real sign-up, sign-in, password recovery and sign-ou
  assert.match(html,/connect-src[^"]*https:\/\/\*\.supabase\.co/);
 });
 
+test('password recovery supports redirect callbacks and setting a new password',()=>{
+ const html=read('account.html'),js=read('account.js');
+ assert.ok(html.includes('id="recoveryPanel"'));
+ assert.ok(html.includes('id="recoveryForm"'));
+ assert.ok(js.includes('/auth/v1/recover?redirect_to='));
+ assert.ok(js.includes("request('/auth/v1/user',{method:'PUT',token:current(),body:{password:$('newPassword').value}})"));
+ assert.ok(js.includes("params.get('access_token')"));
+ assert.ok(js.includes("type==='recovery'"));
+ assert.ok(js.includes("history.replaceState({},'',window.location.pathname+window.location.search)"));
+});
+
 test('public cloud configuration contains placeholders only and no privileged key',()=>{
  const config=read('cloud-config.js');
  assert.match(config,/supabaseUrl:\s*""/);
