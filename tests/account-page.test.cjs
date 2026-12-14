@@ -71,6 +71,13 @@ test('workspace role is displayed and viewers cannot upload cloud vault changes'
  assert.match(html,/id="activeRole"/);
 });
 
+test('workspace invitations use hashed expiring tokens and guarded role management',()=>{
+ const sql=read('supabase/migrations/202612150001_workspace_invitations.sql'),js=read('account.js'),html=read('account.html');
+ for(const fragment of ['token_hash text not null unique','expires_at timestamptz not null','accepted_at timestamptz','revoked_at timestamptz','public.digest(raw_token,\'sha256\')','auth.jwt()->>\'email\'','actor_role is null or actor_role not in (\'owner\',\'admin\')','حذف مالک اصلی مجاز نیست','فقط مالک می‌تواند مدیر جدید دعوت کند'])assert.ok(sql.includes(fragment),fragment);
+ for(const fragment of ['create_hesabyar_invitation','accept_hesabyar_invitation','set_hesabyar_member_role','remove_hesabyar_member','revoke_hesabyar_invitation','loadWorkspaceMembers'])assert.ok(js.includes(fragment),fragment);
+ for(const fragment of ['id="inviteForm"','id="memberList"','id="invitationList"','id="copyInvite"'])assert.ok(html.includes(fragment),fragment);
+});
+
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
