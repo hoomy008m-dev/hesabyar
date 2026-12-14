@@ -295,18 +295,27 @@
  function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
  async function handleAuthRedirect(){
   const params=new URLSearchParams(window.location.hash.slice(1));
-  const access=params.get('access_token'),refresh=params.get('refresh_token'),type=params.get('type');
-  if(!access)return false;
+  const query=new URLSearchParams(window.location.search);
+  const access=params.get('access_token'),refresh=params.get('refresh_token'),type=params.get('type')||query.get('type');
+  const tokenHash=query.get('token_hash');
+  if(!access&&!tokenHash)return false;
   try{
-   const user=await request('/auth/v1/user',{token:access});
-   saveSession({access_token:access,refresh_token:refresh||'',user});
-   history.replaceState({},'',window.location.pathname+window.location.search);
+   let session;
+   if(tokenHash){
+    session=await request('/auth/v1/verify',{method:'POST',body:{token_hash:tokenHash,type}});
+    history.replaceState({},'',window.location.pathname);
+   }else{
+    const user=await request('/auth/v1/user',{token:access});
+    session={access_token:access,refresh_token:refresh||'',user};
+    history.replaceState({},'',window.location.pathname+window.location.search);
+   }
+   saveSession(session);
    if(type==='recovery'){
     recoveryMode=true;$('authPanel').hidden=true;$('profilePanel').hidden=true;$('recoveryPanel').hidden=false;
     message('لینک بازیابی تأیید شد؛ گذرواژه جدید را وارد کن.');
    }else{
     await loadAccount();
-    message(type==='signup'?'ایمیل حساب تأیید شد و وارد حساب شدی.':'ورود حساب تأیید شد.');
+    message(type==='signup'?'ایمیل حساب تأیید شد و وارد حساب شدی.':'تأیید حساب با موفقیت انجام شد.');
    }
    return true;
   }catch(err){message('لینک ورود یا بازیابی معتبر نیست یا منقضی شده است: '+err.message,true);return false}
