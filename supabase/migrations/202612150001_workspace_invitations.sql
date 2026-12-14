@@ -27,7 +27,7 @@ as $$
 declare
  actor_role text;
  clean_email text := lower(trim(coalesce(invite_email,'')));
- raw_token text := encode(public.gen_random_bytes(32),'hex');
+ raw_token text := encode(extensions.gen_random_bytes(32),'hex');
  new_id uuid;
  expiry timestamptz := now()+interval '7 days';
 begin
@@ -40,7 +40,7 @@ begin
  if exists(select 1 from public.workspace_members m join auth.users u on u.id=m.user_id where m.workspace_id=target_workspace and lower(u.email)=clean_email) then raise exception 'این ایمیل از قبل عضو این فضاست'; end if;
  update public.workspace_invitations set revoked_at=now() where workspace_id=target_workspace and lower(email)=clean_email and accepted_at is null and revoked_at is null;
  insert into public.workspace_invitations(workspace_id,email,role,token_hash,invited_by,expires_at)
- values(target_workspace,clean_email,invite_role,encode(public.digest(raw_token,'sha256'),'hex'),auth.uid(),expiry)
+ values(target_workspace,clean_email,invite_role,encode(extensions.digest(raw_token,'sha256'),'hex'),auth.uid(),expiry)
  returning id into new_id;
  return query select new_id,raw_token,clean_email,expiry;
 end $$;
@@ -53,7 +53,7 @@ begin
  if auth.uid() is null then raise exception 'authentication required'; end if;
  caller_email:=lower(coalesce(auth.jwt()->>'email',''));
  select * into inv from public.workspace_invitations i
- where i.token_hash=encode(public.digest(coalesce(invitation_token,''),'sha256'),'hex')
+ where i.token_hash=encode(extensions.digest(coalesce(invitation_token,''),'sha256'),'hex')
  for update;
  if not found or inv.revoked_at is not null or inv.accepted_at is not null or inv.expires_at<=now() then raise exception 'دعوت‌نامه نامعتبر، منقضی یا قبلاً استفاده شده است'; end if;
  if caller_email='' or caller_email<>lower(inv.email) then raise exception 'برای پذیرش دعوت باید با همان ایمیل وارد شوی'; end if;
