@@ -45,6 +45,68 @@
   try{if(current())await request('/auth/v1/logout',{method:'POST',token:current()})}catch(err){message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
   finally{saveSession(null);renderSignedOut()}
  });
+ const vaultDatabase=()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('hesabyar-secure-vault',1);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('vault'))req.result.createObjectStore('vault')};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('بازکردن مخزن محلی ناموفق بود.'));
+ });
+ async function vaultRead(key='primary'){
+  const db=await vaultDatabase();return new Promise((resolve,reject)=>{
+   const tx=db.transaction('vault','readonly'),req=tx.objectStore('vault').get(key);
+   req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('خواندن مخزن محلی ناموفق بود.'));
+   tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error||Error('خواندن مخزن محلی ناموفق بود.'))};
+  });
+ }
+ async function vaultWrite(key,value){
+  const db=await vaultDatabase();return new Promise((resolve,reject)=>{
+   const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(value,key);
+   tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('ذخیره مخزن محلی ناموفق بود.'))};
+   tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره مخزن محلی لغو شد.'))};
+  });
+ }
+ function validEnvelope(e){
+  if(!e||e.format!=='hesabyar-vault'||e.version!==1||e.algorithm!=='AES-256-GCM'||e.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(e.iterations)||e.iterations<200000||e.iterations>1000000||typeof e.salt!=='string'||typeof e.iv!=='string'||typeof e.ciphertext!=='string')return false;
+  try{return atob(e.salt).length===16&&atob(e.iv).length===12&&atob(e.ciphertext).length>=16&&atob(e.ciphertext).length<=50*1024*1024}catch{return false}
+ }
+ async function workspaceId(){
+  const rows=await request('/rest/v1/workspaces?select=id&order=created_at.asc&limit=1',{token:current()});
+  if(!rows.length)throw Error('فضای مالی برای این حساب پیدا نشد.');
+  return rows[0].id;
+ }
+ async function remoteVault(id){
+  const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
+  return rows[0]||null;
+ }
+ $('cloudUpload').addEventListener('click',async()=>{
+  const button=$('cloudUpload');button.disabled=true;
+  try{
+   const envelope=await vaultRead();
+   if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده‌ای روی این دستگاه پیدا نشد یا ساختار آن معتبر نیست. ابتدا برنامه اصلی را باز و قفل امن را باز کن.');
+   const id=await workspaceId(),remote=await remoteVault(id);
+   if(remote&&JSON.stringify(remote.envelope)===JSON.stringify(envelope)){message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
+   if(!remote){
+    await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:readSession().user.id}});
+    message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
+   }
+   if(!confirm('نسخه ابری با revision '+remote.revision+' جایگزین نسخه فعلی این دستگاه شود؟ نسخه فعلی ابر بازنویسی خواهد شد.'))return;
+   const updated=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(remote.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope,revision:Number(remote.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
+   if(!updated.length)throw Error('نسخه ابری هم‌زمان تغییر کرده است؛ برای جلوگیری از حذف تغییرات، دوباره نسخه را بررسی کن.');
+   message('نسخه رمزگذاری‌شده با موفقیت به‌روزرسانی شد.');
+  }catch(err){message(err.message,true)}finally{button.disabled=false}
+ });
+ $('cloudDownload').addEventListener('click',async()=>{
+  const button=$('cloudDownload');button.disabled=true;
+  try{
+   const id=await workspaceId(),remote=await remoteVault(id);
+   if(!remote)throw Error('هنوز نسخه‌ای در فضای ابری این حساب وجود ندارد.');
+   if(!validEnvelope(remote.envelope))throw Error('ساختار نسخه ابری معتبر نیست؛ مخزن این دستگاه تغییری نکرد.');
+   if(!confirm('نسخه ابری با revision '+remote.revision+' روی این دستگاه جایگزین شود؟ نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود.'))return;
+   const local=await vaultRead();
+   if(local)await vaultWrite('pre-cloud-restore-'+Date.now(),local);
+   await vaultWrite('primary',remote.envelope);
+   message('نسخه رمزگذاری‌شده دریافت شد. برای بازکردن آن، برنامه اصلی را دوباره بارگذاری و گذرواژه مخزن را وارد کن.');
+  }catch(err){message(err.message,true)}finally{button.disabled=false}
+ });
  async function loadAccount(){
   const s=readSession();if(!s?.access_token||!s.user?.id){renderSignedOut();return}
   try{
