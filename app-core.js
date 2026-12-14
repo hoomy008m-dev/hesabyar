@@ -744,7 +744,8 @@ function loanSchedule(l,asOf=todayIso()){
  for(const p of prepayments){
   const after=Number(p.afterNumber||0);
   const amount=Number(p.amount||0);
-  prepaymentTotals.set(after,(prepaymentTotals.get(after)||0)+amount);
+  const nextTotal=safeIntegerSum([prepaymentTotals.get(after)||0,amount]);if(nextTotal===null)return [];
+  prepaymentTotals.set(after,nextTotal);
   if(!Number.isNaN(after)&&after<firstPrepaymentAfter)firstPrepaymentAfter=after;
  }
  for(const p of (Array.isArray(l.payments)?l.payments:[]).filter(p=>!p.date||p.date<=asOf)){
@@ -769,10 +770,11 @@ function loanSchedule(l,asOf=todayIso()){
    const payment=recast?(rate===0?balance/remainingPeriods:balance*rate/(1-Math.pow(1+rate,-remainingPeriods))):loanInstallment(l);
    principal=Math.min(balance,i===l.months?balance:Math.max(0,Math.round(payment)-interest));
   }
-  const total=principal+interest,pays=paymentsByNumber.get(i)||[];
-  const paidAmount=safeSignedIntegerSum(pays.map(p=>Number(p.amount||0)));
-  const paidPrincipal=safeSignedIntegerSum(pays.map(p=>Number(p.principal||0)));
-  const paidInterest=safeSignedIntegerSum(pays.map(p=>Number(p.interest||0)));
+  const total=principal+interest;if(!Number.isSafeInteger(principal)||!Number.isSafeInteger(interest)||!Number.isSafeInteger(total))return [];
+  const pays=paymentsByNumber.get(i)||[];
+  const paidAmount=safeIntegerSum(pays.map(p=>Number(p.amount||0)));
+  const paidPrincipal=safeIntegerSum(pays.map(p=>Number(p.principal||0)));
+  const paidInterest=safeIntegerSum(pays.map(p=>Number(p.interest||0)));
   if(paidAmount===null||paidPrincipal===null||paidInterest===null)return [];
   const appliedPrincipal=paidAmount>0?Math.min(principal,Math.max(0,paidPrincipal)):principal;
   const paid=paidAmount>=total;
@@ -788,7 +790,7 @@ function renderLoans(){
  const today=todayIso(),loanViews=new Map();
  const borrowedRows=[],lentRows=[];
  for(const l of loans){
-  const rows=loanSchedule(l),started=l.startDate<=today,remaining=started?loanOutstanding(l):0,invalid=started&&!l.settlement&&(remaining===null||!rows.length);
+  const rows=loanSchedule(l),started=l.startDate<=today,remaining=started?loanOutstanding(l):0,invalid=started&&!l.settlement&&(remaining===null||!rows.length&&remaining>0);
   let paidCount=0,next=null;
   for(const row of rows){if(row.paid)paidCount++;else if(!next)next=row}
   loanViews.set(l.id,{rows,started,remaining,paidCount,next,invalid});
