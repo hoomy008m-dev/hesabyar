@@ -62,6 +62,20 @@ test('loan outstanding rejects double-counted settlement and prior principal pay
   assert.equal(loanOutstanding(loan, '2026-12-14'), null);
 });
 
+test('loan outstanding rejects invalid settlement dates, mismatched settlement amounts, and post-settlement movements', () => {
+  assert.equal(loanOutstanding({ principal: 1000, payments: [], prepayments: [], settlement: { date: '2026-12-10', principal: 900 } }, '2026-12-14'), null);
+  assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: '2026-12-11', principal: 100 }], prepayments: [], settlement: { date: '2026-12-10', principal: 1000 } }, '2026-12-14'), null);
+  assert.equal(loanOutstanding({ principal: 1000, payments: [{ date: 'not-a-date', principal: 100 }], prepayments: [] }, '2026-12-14'), null);
+});
+
+test('loan outstanding allows multiple valid partial payments against one installment', () => {
+  const loan = { principal: 1000, payments: [
+    { id: 1, number: 1, date: '2026-12-02', principal: 100 },
+    { id: 2, number: 1, date: '2026-12-03', principal: 150 }
+  ], prepayments: [] };
+  assert.equal(loanOutstanding(loan, '2026-12-14'), 750);
+});
+
 test('loan outstanding rejects negative, fractional, or unsafe principal movements', () => {
   assert.equal(loanOutstanding({ principal: 100, payments: [{ date: '2026-12-01', principal: -1 }] }), null);
   assert.equal(loanOutstanding({ principal: 100, prepayments: [{ date: '2026-12-01', amount: 1.5 }] }), null);
