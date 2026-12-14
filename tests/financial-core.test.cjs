@@ -900,3 +900,32 @@ test('safe nonnegative aggregation rejects null and missing components instead o
   assert.equal(sum([100, '']), null);
   assert.equal(sum([0, '0']), 0);
 });
+
+
+test('report KPIs, category totals and prior-period comparisons reject unsafe aggregates', () => {
+  const source = read('app-core.js');
+  const report = extractFunction(source, 'renderReport');
+  assert.match(report, /safeIntegerSum\(pnl\.filter/);
+  assert.match(report, /Number\.isSafeInteger\(v\)/);
+  assert.match(report, /categoryTotalsInvalid/);
+  assert.match(report, /priorNet/);
+  assert.match(report, /safeIntegerSum\(v\.filter/);
+});
+
+test('data audit uses checked sums for linked debt settlements and loan principal repayments', () => {
+  const source = read('app-core.js');
+  const audit = extractFunction(source, 'runDataAudit');
+  const refresh = extractFunction(source, 'refreshLinkedDebt');
+  assert.match(audit, /linkedTotal=safeIntegerSum/);
+  assert.match(audit, /paidTotal=paidPrincipal===null\|\|prepaid===null\?null:safeIntegerSum\(\[paidPrincipal,prepaid,settled\]\)/);
+  assert.match(audit, /جمع بازپرداخت اصل وام از محدوده امن/);
+  assert.match(refresh, /sum=values=>/);
+  assert.match(refresh, /return false/);
+});
+
+test('management CSV export refuses invalid and overflowing report totals', () => {
+  const source = read('enhancements.js');
+  assert.match(source, /Number\.isSafeInteger\(total\+n\)/);
+  assert.match(source, /جمع گزارش قابل صدور نیست/);
+  assert.match(source, /جمع یکی از دسته‌بندی‌ها قابل صدور نیست/);
+});

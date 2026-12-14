@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
-const refreshDebt = core.match(/function refreshLinkedDebt\(d\)\{[^\n]+\}/)?.[0];
+const refreshDebt = core.match(/function refreshLinkedDebt\(d(?:,sourceItems=items)?\)\{[^\n]+\}/)?.[0];
 const removeTx = core.match(/window\.removeTx=async id=>\{[^\n]+\};/)?.[0];
 const editStart = core.indexOf('window.editTx=async id=>{');
 const editEnd = core.indexOf('\nwindow.removeTx=', editStart);
@@ -60,6 +60,26 @@ test('deleting a debt settlement recalculates paid amount from remaining linked 
   assert.equal(h.saveCalls, 1);
   assert.equal(h.confirmCalls, 1);
   assert.deepEqual(h.alerts, []);
+});
+
+test('unsafe linked debt totals abort deletion without mutating either record set', async () => {
+  const items = [
+    { id: 21, debtId: 9, amount: 5 },
+    { id: 22, debtId: 9, amount: Number.MAX_SAFE_INTEGER },
+    { id: 23, debtId: 9, amount: 1 }
+  ];
+  const debts = [{ id: 9, amount: Number.MAX_SAFE_INTEGER, paid: 123 }];
+  const h = makeHarness({ items, debts });
+
+  await h.window.removeTx(21);
+
+  assert.equal(h.items.length, 3, 'no transaction may be removed when recalculation is unsafe');
+  assert.equal(h.items.some(item => item.id === 21), true, 'requested transaction must remain');
+  assert.equal(debts[0].paid, 123, 'debt paid amount must remain unchanged');
+  assert.equal(h.persisted.debts, undefined, 'debt storage must not be written');
+  assert.equal(h.saveCalls, 0, 'transactions must not be saved');
+  assert.equal(h.alerts.length, 1);
+  assert.match(h.alerts[0], /محدوده امن/);
 });
 
 test('deleting a debt-linked settlement without basePaid preserves only remaining linked payments', async () => {
