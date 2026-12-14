@@ -798,3 +798,19 @@ test('manual journal signed running balances reject integer overflow', () => {
   assert.equal(total([-max, -1]), null);
   assert.equal(total([1.5]), null);
 });
+
+
+test('account ledger balances refuse unsafe per-account totals', () => {
+  const source = read('app-security.js');
+  const totalFn = extractFunction(source, 'journalTotal');
+  const total = new Function(totalFn + ';return journalTotal;')();
+  const balancesFn = extractFunction(source, 'journalBalances');
+  const balances = new Function('chartAccounts', 'journalEntries', 'journalTotal', balancesFn + ';return journalBalances;')(
+    [{ code: '1001', name: 'Cash', type: 'asset' }],
+    [{ lines: [{ accountCode: '1001', debit: Number.MAX_SAFE_INTEGER, credit: 0 }, { accountCode: '1001', debit: 1, credit: 0 }] }],
+    total
+  )();
+  assert.equal(balances[0].debit, null);
+  assert.equal(balances[0].credit, 0);
+  assert.match(source, /prior===null\?null:journalSignedTotal/);
+});
