@@ -1033,7 +1033,11 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
   assert.ok(editStart >= 0 && removeStart > editStart && splitStart > removeStart, 'transaction edit and removal handlers must exist');
   const editHandler = core.slice(editStart, removeStart);
   const removeHandler = core.slice(removeStart, splitStart);
-  assert.match(editHandler, /save\(\)/, 'successful edits must use the shared save path');
+  const submitStart = core.indexOf("$('txForm').addEventListener('submit'");
+  const resetStart = core.indexOf('function resetTransactionForm()', submitStart);
+  assert.ok(submitStart >= 0 && resetStart > submitStart, 'transaction form submit handler must exist');
+  const submitHandler = core.slice(submitStart, resetStart);
+  assert.match(submitHandler, /if\(editingTransactionId!==null\)[\s\S]*?save\(\)/, 'successful edits must use the shared save path');
   assert.match(removeHandler, /save\(\)/, 'successful deletions must use the shared save path');
   assert.match(editHandler, /x\.loanId\|\|x\.debtId\|\|x\.checkId/, 'linked financial transactions must not be edited outside their owning workflow');
   assert.match(removeHandler, /x\.loanId\|\|x\.checkId/, 'loan and check transactions must not be deleted outside their owning workflow');
