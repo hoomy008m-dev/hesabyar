@@ -800,7 +800,7 @@ function loanSchedule(l,asOf=todayIso()){
  }
  return rows;
 }
-function loanOutstanding(l,asOf=todayIso()){const principal=Number(l&&l.principal);if(!Number.isSafeInteger(principal)||principal<0)return null;const prepaid=safeIntegerSum((Array.isArray(l.prepayments)?l.prepayments:[]).filter(p=>p.date&&p.date<=asOf).map(p=>Number(p.amount))),paid=safeIntegerSum((Array.isArray(l.payments)?l.payments:[]).filter(p=>p.date&&p.date<=asOf).map(p=>Number(p.principal))),settled=l.settlement&&l.settlement.date&&l.settlement.date<=asOf?Number(l.settlement.principal):0;if(prepaid===null||paid===null||!Number.isSafeInteger(settled)||settled<0)return null;const reductions=safeSignedIntegerSum([prepaid,paid,settled]);if(reductions===null)return null;return Math.max(0,principal-reductions)}
+function loanOutstanding(l,asOf=todayIso()){const principal=Number(l&&l.principal);if(!Number.isSafeInteger(principal)||principal<0)return null;const prepaid=safeIntegerSum((Array.isArray(l.prepayments)?l.prepayments:[]).filter(p=>p.date&&p.date<=asOf).map(p=>Number(p.amount))),paid=safeIntegerSum((Array.isArray(l.payments)?l.payments:[]).filter(p=>p.date&&p.date<=asOf).map(p=>Number(p.principal))),settled=l.settlement&&l.settlement.date&&l.settlement.date<=asOf?Number(l.settlement.principal):0;if(prepaid===null||paid===null||!Number.isSafeInteger(settled)||settled<0)return null;const reductions=safeSignedIntegerSum([prepaid,paid,settled]);if(reductions===null||reductions>principal)return null;return principal-reductions}
 function renderLoans(){
  if(typeof syncAccountingSources==='function')syncAccountingSources();
  const today=todayIso(),loanViews=new Map();
