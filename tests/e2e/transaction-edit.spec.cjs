@@ -20,6 +20,15 @@ test('editing a transaction updates its amount, account balance and persisted re
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
   await page.locator('#quickAdd').click();
+  if (!(await page.locator('#type').isVisible().catch(() => false))) {
+    if ((page.viewportSize()?.width ?? 1280) <= 700) {
+      await page.locator('#mobileNav [data-mobile-target="addTransaction"]').click();
+    } else {
+      await page.locator('#menuToggle').click();
+      await page.locator('#appDrawer [data-target="addTransaction"]').click();
+    }
+  }
+  await expect(page.locator('#type')).toBeVisible();
   await page.locator('#type').selectOption('income');
   await page.locator('#amount').fill('100000');
   await page.locator('#note').fill('E2E ویرایش مبلغ و حساب');
