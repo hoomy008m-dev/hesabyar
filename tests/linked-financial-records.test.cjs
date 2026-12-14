@@ -73,7 +73,8 @@ test('unsafe linked debt totals abort deletion without mutating either record se
 
   await h.window.removeTx(21);
 
-  assert.equal(h.items.length, 2, 'transaction must remain when recalculation is unsafe');
+  assert.equal(h.items.length, 3, 'no transaction may be removed when recalculation is unsafe');
+  assert.equal(h.items.some(item => item.id === 21), true, 'requested transaction must remain');
   assert.equal(debts[0].paid, 123, 'debt paid amount must remain unchanged');
   assert.equal(h.persisted.debts, undefined, 'debt storage must not be written');
   assert.equal(h.saveCalls, 0, 'transactions must not be saved');
