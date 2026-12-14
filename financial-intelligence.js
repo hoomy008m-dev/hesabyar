@@ -7,6 +7,7 @@ const fmt=n=>typeof window.fmt==='function'?window.fmt(Math.round(n)):new Intl.N
 const isoNow=()=>typeof window.todayIso==='function'?window.todayIso():(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 const shift=(iso,days)=>{const [y,m,d]=iso.split('-').map(Number),x=new Date(y,m-1,d,12);x.setDate(x.getDate()+days);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const validIso=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
 function safeSum(values){let total=0;for(const value of values){if(value===null||value===undefined||!Number.isSafeInteger(Number(value))||!Number.isSafeInteger(total+Number(value)))return null;total+=Number(value)}return total}
 function goalStats(source){
  const rows=(Array.isArray(source)?source:[]).filter(g=>g&&typeof g.title==='string'&&Number.isSafeInteger(Number(g.target))&&Number(g.target)>0&&Number.isSafeInteger(Number(g.saved))&&Number(g.saved)>=0).map(g=>{
@@ -18,13 +19,14 @@ function goalStats(source){
 }
 function snapshot(){
  const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
- const tx=(Array.isArray(items)?items:[]).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))&&Number.isSafeInteger(Number(x.amount))&&Number(x.amount)>0&&x.debtId==null);
+ const tx=(Array.isArray(items)?items:[]).filter(x=>x&&validIso(x.date)&&Number.isSafeInteger(Number(x.amount))&&Number(x.amount)>0&&['income','expense'].includes(x.type)&&x.debtId==null);
  const inRange=(x,a,b)=>x.date>=a&&x.date<=b;
  const sum=(arr,type)=>safeSum(arr.filter(x=>x.type===type).map(x=>Number(x.amount)));
  const current=tx.filter(x=>inRange(x,start,today)),previous=tx.filter(x=>inRange(x,priorStart,priorEnd));
  const income=sum(current,'income'),expense=sum(current,'expense'),prevIncome=sum(previous,'income'),prevExpense=sum(previous,'expense');if([income,expense,prevIncome,prevExpense].some(x=>x===null))return {error:'مجموع تراکنش‌ها خارج از محدوده محاسبات امن است.'};
- const cats={};current.filter(x=>x.type==='expense').forEach(x=>{const k=x.category||'بدون دسته‌بندی';cats[k]=(cats[k]||0)+Number(x.amount)});
- const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0]||null;
+ const catRows=new Map();current.filter(x=>x.type==='expense').forEach(x=>{const k=x.category||'بدون دسته‌بندی';if(!catRows.has(k))catRows.set(k,[]);catRows.get(k).push(Number(x.amount))});
+ const cats=[...catRows.entries()].map(([name,values])=>[name,safeSum(values)]);if(cats.some(([,value])=>value===null))return {error:'جمع یکی از دسته‌های هزینه خارج از محدوده محاسبات امن است.'};
+ const top=cats.sort((a,b)=>b[1]-a[1])[0]||null;
  const balances=(Array.isArray(accounts)?accounts:[]).map(a=>({name:a,balance:typeof window.accountBalance==='function'?window.accountBalance(a):null}));
  const cash=safeSum(balances.map(x=>x.balance));if(cash===null)return {error:'مانده یک یا چند حساب قابل محاسبه نیست؛ ابتدا داده‌های حساب را بررسی کن.'};
  const monthlyExpense=expense,monthlyIncome=income,net=income-expense;
@@ -32,7 +34,7 @@ function snapshot(){
  const projection=cash+(dailyIncome-dailyExpense)*30;if(!Number.isFinite(projection)||Math.abs(projection)>Number.MAX_SAFE_INTEGER)return {error:'برآورد نقدینگی خارج از محدوده محاسبات امن است.'};
  const latestExpenses=current.filter(x=>x.type==='expense').sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
  const last=latestExpenses[0]||null,baseline=latestExpenses.slice(1).map(x=>Number(x.amount)).sort((a,b)=>a-b);
- const median=baseline.length?(baseline.length%2?baseline[(baseline.length-1)/2]:(baseline[baseline.length/2-1]+baseline[baseline.length/2])/2):0;
+ const median=baseline.length?(baseline.length%2?baseline[(baseline.length-1)/2]:baseline[baseline.length/2-1]+(baseline[baseline.length/2]-baseline[baseline.length/2-1])/2):0;
  const anomaly=last&&baseline.length>=4&&median>0&&Number(last.amount)>=Math.max(median*2.5,median+100000);
  const pendingChecks=(Array.isArray(checks)?checks:[]).filter(x=>x&&x.status==='pending'&&x.date>=today&&x.date<=shift(today,30));
  const dueReminders=(Array.isArray(reminders)?reminders:[]).filter(x=>x&&x.date>=today&&x.date<=shift(today,30));
