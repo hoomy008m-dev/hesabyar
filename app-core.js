@@ -386,6 +386,7 @@ function save(){
  try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
  queueSecondaryRefresh();
  if(!persisted)alert('ثبت تراکنش یا همگام‌سازی دفتر حسابداری ناموفق بود؛ عملیات به وضعیت ذخیره‌شده قبلی بازگردانده شد. گزارش‌ها را تا رفع خطا مبنای تصمیم قرار نده.');
+ return persisted;
 }
 function saveReminders(){
  const previous=localStorage.getItem(REMKEY);
@@ -551,7 +552,7 @@ $('type').addEventListener('change',renderSmartTxSuggestions);
 renderSmartTxSuggestions();
 $('txForm').addEventListener('submit',async e=>{e.preventDefault();const iso=jalaliToIso($('date').value);if(!iso)return alert('تاریخ شمسی معتبر وارد کن؛ نمونه: ۱۴۰۵/۰۹/۲۱');const type=$('type').value,account=$('account').value||'نقدی',note=$('note').value.trim();
 if(editingTransactionId!==null){const x=items.find(t=>Number(t.id)===Number(editingTransactionId));if(!x){cancelTransactionEdit();return alert('تراکنش موردنظر پیدا نشد.')}if($('splitToggle').checked)return alert('برای ویرایش، ثبت چندبخشی را خاموش کن.');const amount=Number(faDigits($('amount').value).replace(/,/g,'')),category=$('category').value;if(!Number.isSafeInteger(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');if(!category)return alert('دسته‌بندی را انتخاب کن.');if(items.some(t=>Number(t.id)!==Number(x.id)&&t.type===type&&t.amount===amount&&t.category===category&&(t.account||'نقدی')===account&&t.date===iso&&(t.note||'')===note)&&!await appConfirm('تراکنشی مشابه از قبل وجود دارد. با این حال ویرایش شود؟'))return;
-Object.assign(x,{type,amount,category,account,date:iso,note});editingTransactionId=null;resetTransactionForm();save();showPage('transactionsSection');return}
+const updated={...x,type,amount,category,account,date:iso,note};items=items.map(t=>t===x?updated:t);if(!save())return;editingTransactionId=null;resetTransactionForm();showPage('transactionsSection');return}
 let records=[];
 if($('splitToggle').checked){const rows=[...document.querySelectorAll('.split-row')].map(row=>({category:row.querySelector('.split-category').value,amount:Number(faDigits(row.querySelector('.split-amount').value).replace(/,/g,''))}));if(rows.length<2||rows.some(x=>!categories.includes(x.category)||!Number.isSafeInteger(x.amount)||x.amount<=0))return alert('حداقل دو بخش با مبلغ معتبر وارد کن.');const sum=safeIntegerSum(rows.map(x=>x.amount));if(sum===null||sum<=0)return alert('جمع مبالغ معتبر نیست.');const group=0;records=rows.map((x,i)=>({id:0,type,amount:x.amount,category:x.category,account,date:iso,note,splitGroupId:group,splitIndex:i+1,splitCount:rows.length}))}
 else{const amount=Number(faDigits($('amount').value).replace(/,/g,'')),category=$('category').value;if(!Number.isSafeInteger(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');records=[{id:0,type,amount,category,account,date:iso,note}]}
