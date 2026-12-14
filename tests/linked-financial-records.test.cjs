@@ -57,7 +57,7 @@ test('deleting a debt settlement recalculates paid amount from remaining linked 
   assert.equal(h.items.some(item => item.id === 2), true);
   assert.equal(h.debts[0].paid, 400, 'basePaid 100 plus remaining linked settlement 300');
   assert.equal(h.debts[1].paid, 900, 'unrelated debt must remain unchanged');
-  assert.deepEqual(JSON.parse(h.persisted.debts), h.debts);
+  assert.deepEqual(JSON.parse(h.persisted.debts), JSON.parse(JSON.stringify(h.debts)));
   assert.equal(h.saveCalls, 1);
   assert.equal(h.confirmCalls, 1);
   assert.deepEqual(h.alerts, []);
