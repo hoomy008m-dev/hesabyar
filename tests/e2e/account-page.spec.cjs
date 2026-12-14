@@ -75,6 +75,22 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   expect(uploadedBody.envelope).toEqual(envelope);
   expect(uploadedBody.workspace_id).toBe('workspace-1');
 
+  const changedEnvelope = { ...envelope, ciphertext: 'AQEBAQEBAQEBAQEBAQEBAQ==' };
+  await page.evaluate(async env => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readwrite');
+      tx.objectStore('vault').put(env, 'primary');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, changedEnvelope);
+
   page.on('dialog', dialog => dialog.accept());
   await page.locator('#cloudUpload').click();
   await expect(page.locator('#accountStatus')).toContainText('به‌روزرسانی شد');
