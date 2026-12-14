@@ -363,11 +363,12 @@ function queueSecondaryRefresh(){
 function persistJsonBatch(entries){const before=entries.map(([key])=>localStorage.getItem(key));try{entries.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));return true}catch(error){for(let i=entries.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(entries[i][0]);else localStorage.setItem(entries[i][0],before[i])}catch(rollbackError){console.error('Financial storage rollback failed',rollbackError)}}throw error}}
 function save(){
  let persisted=true,accountingSynced=true;
- try{localStorage.setItem(KEY,JSON.stringify(items))}catch(error){persisted=false;console.error('Hesabyar storage write failed',error)}
+ const previous=localStorage.getItem(KEY);
+ try{localStorage.setItem(KEY,JSON.stringify(items))}catch(error){persisted=false;console.error('Hesabyar storage write failed',error);try{items=previous===null?[]:JSON.parse(previous)}catch(rollbackError){console.error('Transaction memory rollback failed',rollbackError)}}
  if(persisted){try{if(typeof syncAccountingSources==='function')syncAccountingSources()}catch(error){accountingSynced=false;console.error('Accounting source sync failed',error)}}
  try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
  queueSecondaryRefresh();
- if(!persisted)alert('ذخیره‌سازی تراکنش انجام نشد؛ دفتر حسابداری به‌روزرسانی نشد و اطلاعات قبلی حفظ شده است. فضای دستگاه را بررسی کن و از نسخه پشتیبان استفاده کن.');
+ if(!persisted)alert('ذخیره‌سازی تراکنش انجام نشد؛ تغییرات تراکنش به وضعیت ذخیره‌شده قبلی برگشت و دفتر حسابداری به‌روزرسانی نشد. فضای دستگاه را بررسی کن و از نسخه پشتیبان استفاده کن.');
  else if(!accountingSynced)alert('تراکنش ذخیره شد، اما همگام‌سازی دفتر حسابداری کامل نشد. تا رفع خطا، گزارش‌های حسابداری را مبنای تصمیم قرار نده.');
 }
 function saveReminders(){localStorage.setItem(REMKEY,JSON.stringify(reminders));renderReminders()}
