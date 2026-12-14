@@ -41,7 +41,7 @@
  });
  $('signInForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
-  try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('loginEmail').value.trim(),password:$('loginPassword').value}});saveSession(data);await loadAccount();message('ورود موفق بود.')}
+  try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('loginEmail').value.trim(),password:$('loginPassword').value}});const invitePending=window.location.hash.startsWith('#invite=')||new URLSearchParams(window.location.search).has('invite');saveSession(data);await loadAccount();if(!invitePending)message('ورود موفق بود.')}
   catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('resetForm').addEventListener('submit',async e=>{
