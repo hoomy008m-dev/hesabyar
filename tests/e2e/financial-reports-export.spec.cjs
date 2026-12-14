@@ -28,7 +28,7 @@ test('financial reports render, filter transactions, and export a readable CSV',
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#registrationTxList')).toContainText('E2E گزارش درآمد');
 
-  await page.locator('#quickAdd').click();
+  // The transaction form remains open after saving the first record.
   await page.locator('#type').selectOption('expense');
   await page.locator('#amount').fill('250000');
   await page.locator('#note').fill('E2E گزارش هزینه');
