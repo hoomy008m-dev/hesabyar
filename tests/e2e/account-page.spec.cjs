@@ -101,3 +101,31 @@ test('signed-in user can sync only encrypted vault envelopes with revision check
   });
   expect(stored).toEqual(downloaded);
 });
+
+test('user can create and select an isolated financial workspace', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const user = { id: 'user-2', email: 'multi@example.test', user_metadata: { display_name: 'Multi' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  let workspaces = [{ id: 'workspace-a', name: 'فضای مالی من' }];
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Multi' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: workspaces }));
+  await page.route(base + '/rest/v1/rpc/create_hesabyar_workspace', async route => {
+    workspaces.push({ id: 'workspace-b', name: route.request().postDataJSON().workspace_name });
+    await route.fulfill({ json: 'workspace-b' });
+  });
+  await page.goto('/account.html');
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  page.on('dialog', dialog => dialog.accept('دفتر دوم'));
+  await page.locator('#createWorkspace').click();
+  await expect(page.locator('#accountStatus')).toContainText('فضای مالی جدید ساخته و فعال شد');
+  await expect(page.locator('#workspaceList')).toContainText('دفتر دوم');
+  await expect(page.locator('#workspaceList')).toContainText('فضای مالی فعال');
+});
