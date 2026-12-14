@@ -153,6 +153,21 @@ test('financial calendar: loan schedule uses the calendar end date as its effect
   assert.doesNotMatch(calendar, /const schedule=loanSchedule\\(l\\);/);
 });
 
+test('financial core: future-dated installment payments do not alter an earlier schedule', () => {
+  const l = loan({
+    principal: 12000000,
+    annualRate: 0,
+    months: 12,
+    payments: [{ id: 3, number: 1, date: '2027-01-15', principal: 1000000, interest: 0, amount: 1000000 }]
+  });
+  const current = loanApi.loanSchedule(l, '2026-12-14');
+  const afterPaymentDate = loanApi.loanSchedule(l, '2027-01-15');
+  assert.equal(current[0].paidAmount, 0);
+  assert.equal(current[0].paid, false);
+  assert.equal(afterPaymentDate[0].paidAmount, 1000000);
+  assert.equal(afterPaymentDate[0].paid, true);
+});
+
 test('financial core: loan installment is finite and non-negative for valid inputs', () => {
   for (const method of ['flat', 'reducing']) {
     for (const rate of [0, 1, 12, 18, 36, 100]) {
