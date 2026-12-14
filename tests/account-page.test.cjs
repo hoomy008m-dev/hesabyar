@@ -20,7 +20,7 @@ test('public cloud configuration contains placeholders only and no privileged ke
  assert.doesNotMatch(config,/service_role|secret_key/i);
 });
 
-test('account database enforces workspace isolation and encrypted-only vault payloads',()=>{
+test('main app links to account page and PWA precaches account assets',()=>{\n const index=read('index.html'),sw=read('sw.js');\n assert.match(index,/href=\"\\.\\/account\\.html\"/);\n for(const asset of ['./account.html','./account.js','./cloud-config.js'])assert.ok(sw.includes(asset),asset);\n});\n\ntest('account database enforces workspace isolation and encrypted-only vault payloads',()=>{
  const sql=read('supabase/migrations/202612140001_secure_user_accounts.sql');
  for(const fragment of ['enable row level security','public.is_workspace_member(id)','public.has_workspace_role(workspace_id','AES-256-GCM','hesabyar-vault','references auth.users(id)'])assert.ok(sql.includes(fragment),fragment);
  assert.match(sql,/revoke all on public\.profiles, public\.workspaces, public\.workspace_members, public\.encrypted_vaults from anon/i);
