@@ -37,13 +37,13 @@
    const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
    if(pendingInvite)sessionStorage.setItem(pendingInvitationKey,pendingInvite);
    const data=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('signupEmail').value.trim(),password:$('signupPassword').value, data:{display_name:$('signupName').value.trim()}}});
-   if(data.access_token){saveSession(data);await loadAccount();message('حساب ساخته شد و وارد شدی.')}
+   if(data.access_token){saveSession(data);if(await loadAccount())message('حساب ساخته شد و وارد شدی.')}
    else message('حساب ساخته شد. ایمیل تأیید را باز کن؛ سپس وارد حساب شو.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('signInForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
-  try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('loginEmail').value.trim(),password:$('loginPassword').value}});const invitePending=window.location.hash.startsWith('#invite=')||new URLSearchParams(window.location.search).has('invite');saveSession(data);await loadAccount();if(!invitePending)message('ورود موفق بود.')}
+  try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('loginEmail').value.trim(),password:$('loginPassword').value}});const invitePending=window.location.hash.startsWith('#invite=')||new URLSearchParams(window.location.search).has('invite');saveSession(data);const loaded=await loadAccount();if(loaded&&!invitePending)message('ورود موفق بود.')}
   catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('resetForm').addEventListener('submit',async e=>{
@@ -283,7 +283,7 @@
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  async function loadAccount(){
-  const s=readSession();if(!s?.access_token||!s.user?.id){renderSignedOut();return}
+  const s=readSession();if(!s?.access_token||!s.user?.id){renderSignedOut();return false}
   try{
    sessionStorage.setItem(accountUserKey,s.user.id);
    const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
@@ -326,7 +326,8 @@
     $('workspaceList').append(el);
    });
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
-  }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true)}
+   return true;
+  }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return false}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true);return false}
  }
  function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
  async function handleAuthRedirect(){
@@ -352,8 +353,8 @@
    }else{
     const pendingInvite=type==='signup'?sessionStorage.getItem(pendingInvitationKey):null;
     if(pendingInvite)history.replaceState({},'',window.location.pathname+'#invite='+encodeURIComponent(pendingInvite));
-    await loadAccount();
-    message(type==='signup'?'ایمیل حساب تأیید شد و وارد حساب شدی.':'تأیید حساب با موفقیت انجام شد.');
+    const loaded=await loadAccount();
+    if(loaded)message(type==='signup'?'ایمیل حساب تأیید شد و وارد حساب شدی.':'تأیید حساب با موفقیت انجام شد.');
    }
    return true;
   }catch(err){message('لینک ورود یا بازیابی معتبر نیست یا منقضی شده است: '+err.message,true);return false}
