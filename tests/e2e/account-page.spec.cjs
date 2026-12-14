@@ -470,3 +470,54 @@ test('automatic sync bootstraps a local vault, uploads local-only edits and stop
   await expect(page.locator('#syncStatus')).toContainText('تعارض نسخه', { timeout: 20000 });
   expect(patchCount).toBe(1);
 });
+
+
+test('automatic sync requires an explicit choice when local and cloud vaults differ at startup', async ({ page }) => {
+  test.setTimeout(120000);
+  const base = 'https://demo.supabase.co';
+  const workspaceId = '77777777-7777-4777-8777-777777777777';
+  const user = { id: 'diverged-user', email: 'diverged@example.test', user_metadata: { display_name: 'Diverged' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  const localEnvelope = { format: 'hesabyar-vault', version: 1, algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256', iterations: 310000, salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iv: 'AAAAAAAAAAAAAAAA', ciphertext: 'AAAAAAAAAAAAAAAAAAAAAA==' };
+  const remoteEnvelope = { ...localEnvelope, ciphertext: 'AQEBAQEBAQEBAQEBAQEBAQ==' };
+  let writeCount = 0;
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Diverged' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: workspaceId, name: 'دفتر دارای تعارض' }] }));
+  await stubWorkspaceAdministration(page, base, user.id);
+  await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
+    const method = route.request().method();
+    if (method === 'GET') return route.fulfill({ json: [{ workspace_id: workspaceId, envelope: remoteEnvelope, revision: 8 }] });
+    writeCount++;
+    return route.fulfill({ status: 500, body: 'unexpected write' });
+  });
+
+  await page.goto('/account.html');
+  await page.evaluate(async ({ key, value }) => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('vault');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readwrite');
+      tx.objectStore('vault').put(value, key);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, { key: 'workspace:' + workspaceId, value: localEnvelope });
+
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  await expect(page.locator('#syncStatus')).toContainText('نسخه محلی و ابری از قبل متفاوت‌اند');
+  await page.waitForTimeout(11000);
+  expect(writeCount).toBe(0);
+});
