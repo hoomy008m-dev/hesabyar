@@ -145,3 +145,63 @@ test('user can create and select an isolated financial workspace', async ({ page
   await expect(page.locator('#workspaceList')).toContainText('دفتر دوم');
   await expect(page.locator('#workspaceList')).toContainText('فضای مالی فعال');
 });
+
+
+test('cloud upload reads only the selected workspace local vault', async ({ page }) => {
+  const base = 'https://demo.supabase.co';
+  const user = { id: 'user-isolation', email: 'isolation@example.test', user_metadata: { display_name: 'Isolation' } };
+  const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
+  const workspaces = [
+    { id: 'workspace-a', name: 'دفتر اول' },
+    { id: 'workspace-b', name: 'دفتر دوم' }
+  ];
+  let uploaded = null;
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
+  }));
+  await page.route(base + '/auth/v1/token?grant_type=password', route => route.fulfill({ json: session }));
+  await page.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Isolation' }] }));
+  await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: workspaces }));
+  await page.route(base + '/rest/v1/encrypted_vaults**', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: [] });
+    if (route.request().method() === 'POST') {
+      uploaded = route.request().postDataJSON();
+      return route.fulfill({ status: 201, body: '' });
+    }
+    return route.fulfill({ status: 405, body: 'method not allowed' });
+  });
+
+  await page.goto('/account.html');
+  await page.locator('#loginEmail').fill(user.email);
+  await page.locator('#loginPassword').fill('correct horse battery');
+  await page.locator('#signInForm button[type=submit]').click();
+  await expect(page.locator('#profilePanel')).toBeVisible();
+  await page.locator('.workspace').filter({ hasText: 'دفتر دوم' }).locator('button').click();
+
+  const envelopes = {
+    a: { format: 'hesabyar-vault', version: 1, algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256', iterations: 310000, salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iv: 'AAAAAAAAAAAAAAAA', ciphertext: 'AAAAAAAAAAAAAAAAAAAAAA==' },
+    b: { format: 'hesabyar-vault', version: 1, algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256', iterations: 310000, salt: 'AQEBAQEBAQEBAQEBAQEBAQ==', iv: 'AQEBAQEBAQEBAQEB', ciphertext: 'AQEBAQEBAQEBAQEBAQEBAQ==' }
+  };
+  await page.evaluate(async values => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('hesabyar-secure-vault', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('vault');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readwrite');
+      tx.objectStore('vault').put(values.a, 'workspace:workspace-a');
+      tx.objectStore('vault').put(values.b, 'workspace:workspace-b');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, envelopes);
+
+  await page.locator('#cloudUpload').click();
+  await expect(page.locator('#accountStatus')).toContainText('با موفقیت در فضای ابری ذخیره شد');
+  expect(uploaded.workspace_id).toBe('workspace-b');
+  expect(uploaded.envelope).toEqual(envelopes.b);
+});
