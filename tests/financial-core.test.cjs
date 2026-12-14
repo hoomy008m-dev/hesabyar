@@ -97,8 +97,9 @@ test('financial core: loan payment and prepayment identities are collision-safe 
 
 test('accounting history: future-dated asset and liability values are excluded from current-period journal generation', () => {
   const security = read('app-security.js');
+  const dateValidator = extractFunction(security, 'accountingValidIsoDate');
   const helper = extractFunction(security, 'accountingEffectiveHistory');
-  const effective = new Function('todayIso', helper + ';return accountingEffectiveHistory;')(() => '2026-12-14');
+  const effective = new Function('todayIso', dateValidator + ';' + helper + ';return accountingEffectiveHistory;')(() => '2026-12-14');
   const history = [
     { date: '2026-12-01', value: 100 },
     { date: '2027-01-01', value: 250 },
@@ -117,9 +118,10 @@ test('accounting history: future-dated asset and liability values are excluded f
 
 test('accounting history: future-dated value is not posted early and sanitization is persisted', () => {
   const security = read('app-security.js');
+  const dateValidator = extractFunction(security, 'accountingValidIsoDate');
   const historyHelper = extractFunction(security, 'accountingEffectiveHistory');
   const helper = extractFunction(security, 'accountingCurrentValue');
-  const currentValue = new Function('todayIso', historyHelper + ';' + helper + ';return accountingCurrentValue;')(() => '2026-12-14');
+  const currentValue = new Function('todayIso', dateValidator + ';' + historyHelper + ';' + helper + ';return accountingCurrentValue;')(() => '2026-12-14');
   const history = [
     { date: '2026-12-01', value: 100 },
     { date: '2026-12-10', value: 150 },
