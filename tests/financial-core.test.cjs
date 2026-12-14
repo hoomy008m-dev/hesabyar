@@ -952,3 +952,42 @@ test('management CSV export refuses invalid and overflowing report totals', () =
   assert.match(source, /جمع گزارش قابل صدور نیست/);
   assert.match(source, /جمع یکی از دسته‌بندی‌ها قابل صدور نیست/);
 });
+
+test('financial integrity audit detects duplicate nested loan IDs and installment numbers', () => {
+  const source = read('app-core.js');
+  const fn = extractFunction(source, 'financialRecordIntegrityIssues');
+  const audit = new Function(fn + ';return financialRecordIntegrityIssues;')();
+  const issues = audit([
+    { title: 'وام اول', payments: [{ id: 10, number: 1 }, { id: 11, number: 1 }], prepayments: [{ id: 10 }] },
+    { title: 'وام دوم', payments: [{ id: 11, number: 2 }], prepayments: [] }
+  ], []);
+  assert.equal(issues.filter(x => x.includes('شناسه تکراری')).length, 2);
+  assert.equal(issues.filter(x => x.includes('شماره قسط تکراری')).length, 1);
+  assert.ok(issues.some(x => x.includes('وام اول')));
+});
+
+test('financial integrity audit detects duplicate auto-generated accounting source keys', () => {
+  const source = read('app-core.js');
+  const fn = extractFunction(source, 'financialRecordIntegrityIssues');
+  const audit = new Function(fn + ';return financialRecordIntegrityIssues;')();
+  const issues = audit([], [
+    { sourceKey: 'loan-payment:4:9' },
+    { sourceKey: 'loan-payment:4:9' },
+    { description: 'سند دستی' },
+    { sourceKey: 'transfer:3' }
+  ]);
+  assert.deepEqual(issues, ['سند خودکار تکراری برای مرجع مالی: loan-payment:4:9']);
+});
+
+test('financial integrity audit accepts unique loan subrecords and unique generated vouchers', () => {
+  const source = read('app-core.js');
+  const fn = extractFunction(source, 'financialRecordIntegrityIssues');
+  const audit = new Function(fn + ';return financialRecordIntegrityIssues;')();
+  assert.deepEqual(audit([
+    { payments: [{ id: 20, number: 1 }, { id: 21, number: 2 }], prepayments: [{ id: 22 }] }
+  ], [
+    { sourceKey: 'loan-open:1' },
+    { sourceKey: 'loan-payment:1:20' },
+    { sourceKey: 'loan-payment:1:21' }
+  ]), []);
+});
