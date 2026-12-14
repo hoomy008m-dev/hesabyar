@@ -68,7 +68,8 @@ test('service worker serves fresh navigation and refreshes the offline app shell
   const response = await requestNavigation(harness);
   assert.equal(await response.text(), 'fresh app shell');
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(await harness.store.get(appIndex).text(), 'fresh app shell');
+  assert.equal(await harness.store.get(scope).text(), 'fresh app shell');
+  assert.equal(await harness.store.get(appIndex).text(), 'cached app shell');
 });
 
 test('service worker returns a network error when no offline shell exists', async () => {
@@ -78,5 +79,5 @@ test('service worker returns a network error when no offline shell exists', asyn
 });
 
 test('service worker uses a new cache namespace for the updated app shell', () => {
-  assert.match(source, /const C=['"]hesabyar-pwa-v[0-9]+['"]/);
+  assert.match(source, /const C=['"]hesabyar-pwa-v204['"]/);
 });
