@@ -138,7 +138,7 @@
    const result=await request('/rest/v1/rpc/create_hesabyar_invitation',{method:'POST',token:current(),body:{target_workspace:id,invite_email:email,invite_role:role}});
    const invitation=Array.isArray(result)?result[0]:result;
    if(!invitation?.invitation_token)throw Error('دعوت ساخته شد اما توکن آن دریافت نشد.');
-   const url=new URL(window.location.href);url.searchParams.set('invite',invitation.invitation_token);
+   const url=new URL(window.location.href);url.search='';url.hash='invite='+encodeURIComponent(invitation.invitation_token);
    $('inviteLink').textContent=url.toString();$('inviteResult').hidden=false;$('inviteEmail').value='';
    await loadWorkspaceMembers(id,await activeRole(id));
    message('دعوت‌نامه ساخته شد؛ لینک را برای همان ایمیل ارسال کن.');
@@ -262,8 +262,8 @@
   const s=readSession();if(!s?.access_token||!s.user?.id){renderSignedOut();return}
   try{
    sessionStorage.setItem(accountUserKey,s.user.id);
-   const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.searchParams.get('invite');
-   if(pendingInvite){const accepted=await request('/rest/v1/rpc/accept_hesabyar_invitation',{method:'POST',token:s.access_token,body:{invitation_token:pendingInvite}});inviteUrl.searchParams.delete('invite');history.replaceState({},'',inviteUrl.toString());if(accepted)sessionStorage.setItem(activeWorkspaceKey,typeof accepted==='string'?accepted:accepted.accept_hesabyar_invitation);message('دعوت‌نامه پذیرفته شد و فضای مالی به حساب تو اضافه شد.');}
+   const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
+   if(pendingInvite){const accepted=await request('/rest/v1/rpc/accept_hesabyar_invitation',{method:'POST',token:s.access_token,body:{invitation_token:pendingInvite}});inviteUrl.searchParams.delete('invite');inviteUrl.hash='';history.replaceState({},'',inviteUrl.toString());if(accepted)sessionStorage.setItem(activeWorkspaceKey,typeof accepted==='string'?accepted:accepted.accept_hesabyar_invitation);message('دعوت‌نامه پذیرفته شد و فضای مالی به حساب تو اضافه شد.');}
 
    const rows=await request('/rest/v1/profiles?select=display_name&id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
