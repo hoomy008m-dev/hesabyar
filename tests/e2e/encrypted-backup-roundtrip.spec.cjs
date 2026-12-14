@@ -30,7 +30,14 @@ test('encrypted backup round-trip restores the exact stored data after local cha
   }, originalCategories);
 
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="backupSection"]').click();
+  const drawer = page.locator('#appDrawer');
+  await expect(drawer).toHaveClass(/open/);
+  // The backup entry is near the bottom of the tall desktop drawer. Scroll
+  // the drawer itself so the browser can interact with the clipped nav item.
+  await drawer.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const backupNav = drawer.locator('[data-target="backupSection"]');
+  await backupNav.scrollIntoViewIfNeeded();
+  await backupNav.click();
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#backup').click();
   const download = await downloadPromise;
