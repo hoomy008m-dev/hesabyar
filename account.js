@@ -166,7 +166,8 @@
 
 
  let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
- const fingerprint=value=>value?JSON.stringify(value):'';
+ const stableValue=value=>Array.isArray(value)?value.map(stableValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])])):value;
+ const fingerprint=value?JSON.stringify(stableValue(value)):'';
  async function automaticSyncTick(){
   if(!autoSyncTimer||autoSyncBusy||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
   autoSyncBusy=true;
@@ -257,7 +258,7 @@
    const id=await workspaceId(),role=await activeRole(id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));
    if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده این فضای مالی روی دستگاه پیدا نشد. ابتدا همین فضای مالی را در برنامه اصلی باز کن تا مخزن مستقل آن ساخته یا منتقل شود.');
    const remote=await remoteVault(id);
-   if(remote&&JSON.stringify(remote.envelope)===JSON.stringify(envelope)){autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:remote.revision};message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
+   if(remote&&fingerprint(remote.envelope)===fingerprint(envelope)){autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:remote.revision};message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
    if(!remote){
     await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:readSession().user.id}});
     autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:1};message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
