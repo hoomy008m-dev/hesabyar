@@ -749,3 +749,68 @@ test('net worth snapshot uses the app local date and updates the same day instea
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.at(-1), { date: '2026-12-14', value: 1300 });
 });
+
+
+const journalSource = read('app-security.js');
+const journalTotalFn = extractFunction(journalSource, 'journalTotal');
+const journalTotal = new Function(journalTotalFn + ';return journalTotal;')();
+
+test('manual journal totals reject unsafe integer overflow instead of accepting rounded false balance', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(journalTotal([{ debit: '100' }, { debit: '250' }], 'debit'), 350);
+  assert.equal(journalTotal([{ credit: 0 }, { credit: '0' }], 'credit'), 0);
+  assert.equal(journalTotal([{ debit: max }], 'debit'), max);
+  assert.equal(journalTotal([{ debit: max }, { debit: 1 }], 'debit'), null);
+  assert.equal(journalTotal([{ credit: max }, { credit: 2 }], 'credit'), null);
+  assert.equal(journalTotal([{ debit: '9007199254740992' }], 'debit'), null);
+  assert.equal(journalTotal([{ debit: '-1' }], 'debit'), null);
+  assert.equal(journalTotal([{ debit: 'not-a-number' }], 'debit'), null);
+});
+
+test('manual journal UI and submission both use safe aggregate validation', () => {
+  assert.match(journalSource, /function updateJournalTotals\(\)[\s\S]*?journalTotal\(rows,'debit'\)[\s\S]*?journalTotal\(rows,'credit'\)/);
+  assert.match(journalSource, /const d=journalTotal\(lines,'debit'\),c=journalTotal\(lines,'credit'\);if\(d===null\|\|c===null\)/);
+});
+
+
+const safeIntegerSumFn = extractFunction(read('app-core.js'), 'safeIntegerSum');
+const safeIntegerSum = new Function(safeIntegerSumFn + ';return safeIntegerSum;')();
+test('backup restore and data audit reject unsafe voucher aggregates', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(safeIntegerSum([100, 250]), 350);
+  assert.equal(safeIntegerSum([max]), max);
+  assert.equal(safeIntegerSum([max, 1]), null);
+  assert.equal(safeIntegerSum(['9007199254740992']), null);
+  assert.equal(safeIntegerSum([-1]), null);
+  assert.equal(safeIntegerSum([NaN]), null);
+  const source = read('app-core.js');
+  assert.match(source, /safeIntegerSum\(v\.lines\.map\(l=>Number\(l\.debit\)\)\)!==null/);
+  assert.match(source, /d===null\|\|cr===null\|\|d!==cr/);
+});
+
+test('manual journal signed running balances reject integer overflow', () => {
+  const source = read('app-security.js');
+  const fn = extractFunction(source, 'journalSignedTotal');
+  const total = new Function(fn + ';return journalSignedTotal;')();
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(total([100, -40, 10]), 70);
+  assert.equal(total([max, 1]), null);
+  assert.equal(total([-max, -1]), null);
+  assert.equal(total([1.5]), null);
+});
+
+
+test('account ledger balances refuse unsafe per-account totals', () => {
+  const source = read('app-security.js');
+  const totalFn = extractFunction(source, 'journalTotal');
+  const total = new Function(totalFn + ';return journalTotal;')();
+  const balancesFn = extractFunction(source, 'journalBalances');
+  const balances = new Function('chartAccounts', 'journalEntries', 'journalTotal', balancesFn + ';return journalBalances;')(
+    [{ code: '1001', name: 'Cash', type: 'asset' }],
+    [{ lines: [{ accountCode: '1001', debit: Number.MAX_SAFE_INTEGER, credit: 0 }, { accountCode: '1001', debit: 1, credit: 0 }] }],
+    total
+  )();
+  assert.equal(balances[0].debit, null);
+  assert.equal(balances[0].credit, 0);
+  assert.match(source, /prior===null\?null:journalSignedTotal/);
+});
