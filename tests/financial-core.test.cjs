@@ -127,7 +127,7 @@ test('accounting history: future-dated value is not posted early and sanitizatio
   ];
   assert.equal(currentValue(250, history, '2026-12-14'), 150);
   assert.equal(currentValue(300, history.slice(0, 2), '2026-12-14'), 300);
-  const sync = extractFunction(security, 'syncAccountingSources');
+  const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,asOf)'));
   assert.ok(sync.includes('accountingCurrentValue(l.value,l.history,asOf)'));
   assert.ok(sync.includes('if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;'));
@@ -219,7 +219,8 @@ test('financial core: partial installment payment keeps an outstanding amount', 
   const base = loan();
   const first = loanApi.loanSchedule(base)[0];
   const partial = Math.max(1, Math.floor(first.total / 2));
-  base.payments = [{ number: 1, date: '2026-02-28', amount: partial, principal: Math.floor(partial / 2), interest: partial - Math.floor(partial / 2) }];
+  const interest = Math.min(partial, first.interest);
+  base.payments = [{ number: 1, date: '2026-02-28', amount: partial, principal: partial - interest, interest }];
   const row = loanApi.loanSchedule(base)[0];
   assert.equal(row.paidAmount, partial);
   assert.equal(row.paid, false);
@@ -310,7 +311,7 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
 
-const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanOutstanding') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
+const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeIntegerSum') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanOutstanding') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
   const items=data.items||[],transfers=data.transfers||[],loans=data.loans||[],openingBalances=data.openingBalances||{},openingDates=data.openingDates||{};
   const accounts=data.accounts||[...new Set([...Object.keys(openingBalances),...items.map(x=>x.account||'نقدی'),...transfers.flatMap(x=>[x.from,x.to]),...loans.map(x=>x.account)].filter(Boolean))];
@@ -492,7 +493,7 @@ test('financial summaries: dashboard, reports, analytics and budgets use safe am
   assert.match(period, /moneyValue\(tx\.amount\)/);
   assert.match(integrated, /moneyValue\(x\.value\)/);
   assert.match(integrated, /moneyValue\(x\.amount\)/);
-  assert.match(integrated, /moneyValue\(x\.paid\)/);
+  assert.match(integrated, /debtOutstandingTotal\('receivable'\)/);
   assert.match(accountCards, /opening=moneyValue\(openingBalances\[a\]\)/);
 });
 
@@ -1053,7 +1054,7 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
   assert.match(removeHandler, /x\.loanId\|\|x\.checkId/, 'loan and check transactions must not be deleted outside their owning workflow');
 
   const security = read('app-security.js');
-  const sync = extractFunction(security, 'syncAccountingSources');
+  const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\)/, 'manual and closing vouchers must survive source reconciliation');
   assert.match(sync, /const manual=journalEntries\.filter[\s\S]*?next=\[\.\.\.manual,\.\.\.generated\]/, 'source-generated vouchers must be rebuilt from current financial records, removing stale entries after deletion');
 });
