@@ -183,8 +183,10 @@ create policy "vault_update_workspace_editor" on public.encrypted_vaults
     and updated_by = (select auth.uid())
   );
 
-grant select, update on public.profiles to authenticated;
-grant select, update on public.workspaces to authenticated;
+grant select on public.profiles to authenticated;
+grant update (display_name, updated_at) on public.profiles to authenticated;
+grant select on public.workspaces to authenticated;
+grant update (name, updated_at) on public.workspaces to authenticated;
 grant select on public.workspace_members to authenticated;
 grant select, insert, update on public.encrypted_vaults to authenticated;
 
