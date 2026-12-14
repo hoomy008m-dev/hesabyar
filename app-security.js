@@ -263,9 +263,9 @@ function fsReconciliation(asOf){
  });
  const openingIssues=[];
  Object.entries(openingBalances||{}).forEach(([name,value])=>{
-  const date=openingDates[name],parsed=date&&new Date(date+'T00:00:00');
+  const date=openingDates[name];
   if(!Number.isSafeInteger(Number(value)))openingIssues.push('مبلغ افتتاحیه حساب '+name+' عدد صحیح نیست.');
-  if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!parsed||Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)openingIssues.push('تاریخ افتتاحیه حساب '+name+' معتبر نیست.');
+  if(!fsValidIsoDate(date))openingIssues.push('تاریخ افتتاحیه حساب '+name+' معتبر نیست.');
   if(!accounts.includes(name))openingIssues.push('حساب افتتاحیه '+name+' در فهرست حساب‌ها وجود ندارد.');
  });
  return {trial:{debit:Math.round(trial.debit),credit:Math.round(trial.credit),difference:Math.round(trial.debit-trial.credit)},voucherIssues,cash,openingIssues};
