@@ -25,6 +25,7 @@ function collectLocalSnapshot(){const data={};for(let i=0;i<localStorage.length;
 function createInternalBackup(reason='ذخیره خودکار'){try{const data=collectLocalSnapshot();if(!Object.keys(data).length)return;let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]');if(!Array.isArray(list))list=[]}catch(e){}if(list[0]&&JSON.stringify(list[0].keys)===JSON.stringify(data))return;list.unshift({id:nextRecordId(list),createdAt:new Date().toISOString(),reason,keys:data});list=list.slice(0,10);localStorage.setItem(INTERNALBACKUPKEY,JSON.stringify(list));renderInternalBackups()}catch(e){console.warn('Internal backup unavailable',e)}}
 async function restoreInternalBackup(id){
  let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]')}catch(e){}
+ if(!Array.isArray(list))return alert('فهرست نسخه‌های داخلی خراب است؛ اطلاعات فعلی تغییری نکردند.');
  const item=list.find(x=>Number(x.id)===Number(id));
  if(!item||!item.keys||typeof item.keys!=='object'||Array.isArray(item.keys))return alert('نسخه داخلی انتخاب‌شده معتبر نیست.');
  const target=item.keys,entries=Object.entries(target);
@@ -45,8 +46,8 @@ async function restoreInternalBackup(id){
    for(const k of Object.keys(current))if(!Object.prototype.hasOwnProperty.call(before,k))localStorage.removeItem(k);
    for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);
    await window.HesabyarVault?.flush?.();
-  }catch(rollbackError){console.error('Internal backup rollback failed',rollbackError)}
-  alert('بازیابی انجام نشد و تلاش شد وضعیت قبلی برگردانده شود: '+(e.message||'خطای ذخیره‌سازی'));
+  }catch(rollbackError){console.error('Internal backup rollback failed',rollbackError);return alert('بازیابی و بازگردانی خودکار هر دو ناموفق بودند. برنامه را نبند و از نسخه پشتیبان مستقل استفاده کن. خطای بازیابی: '+(e.message||'')+' · خطای بازگردانی: '+(rollbackError.message||''))}
+  alert('بازیابی انجام نشد؛ وضعیت قبلی با موفقیت بازگردانده شد: '+(e.message||'خطای ذخیره‌سازی'));
  }
 }
 function renderInternalBackups(){const el=$('internalBackupList');if(!el)return;let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]')}catch(e){}el.innerHTML=list.length?list.map(x=>'<div class="tx"><div><div class="tx-title">'+esc(x.reason||'پشتیبان')+'</div><div class="tx-meta">'+esc(new Date(x.createdAt).toLocaleString('fa-IR'))+' · '+Object.keys(x.keys||{}).length+' بخش داده</div></div><button class="smallbtn" type="button" data-restore-internal="'+esc(x.id)+'">بازیابی</button></div>').join(''):'<div class="empty">هنوز نسخه داخلی ساخته نشده است.</div>';el.querySelectorAll('[data-restore-internal]').forEach(b=>b.onclick=()=>restoreInternalBackup(Number(b.dataset.restoreInternal)))}
