@@ -733,9 +733,9 @@ $('debtForm').addEventListener('submit',e=>{e.preventDefault();const amount=Numb
 
 function loanRateMonthly(l){return Number(l.annualRate)/1200}
 function loanInstallment(l){const r=loanRateMonthly(l),p=Number(l.principal),n=Number(l.months);if(l.interestMethod==='flat')return p/n+p*r;return r===0?p/n:p*r/(1-Math.pow(1+r,-n))}
-function loanSchedule(l){
+function loanSchedule(l,asOf=todayIso()){
  let balance=Number(l.principal);
- const rate=loanRateMonthly(l),rows=[],prepayments=Array.isArray(l.prepayments)?l.prepayments:[];
+ const rate=loanRateMonthly(l),rows=[],prepayments=(Array.isArray(l.prepayments)?l.prepayments:[]).filter(p=>p.date&&p.date<=asOf);
  const prepaymentTotals=new Map(),paymentsByNumber=new Map();
  let firstPrepaymentAfter=Infinity,hasUnpaidPartialPayment=false;
  for(const p of prepayments){
