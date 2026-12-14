@@ -1062,12 +1062,16 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
 
 
 
+
 test('generated journal lines treat an omitted debit or credit side as zero', () => {
   const security = read('app-security.js');
-  const match = security.match(/const normalized=lines\.map\(x=>\{[\s\S]*?\n  \}\);/);
-  assert.ok(match, 'generated voucher normalization must be present');
+  const blockStart = security.indexOf('const normalized=lines.map(x=>{');
+  const returnLine = security.indexOf('return {accountCode,debit,credit};', blockStart);
+  const blockEnd = security.indexOf('});', returnLine);
+  assert.ok(blockStart >= 0 && returnLine > blockStart && blockEnd > returnLine,
+    'generated voucher normalization must be present');
   const normalize = new Function('lines', 'chartAccounts', 'key', 'console',
-    match[0] + '; return normalized;');
+    security.slice(blockStart, blockEnd + 3) + '; return normalized;');
   const rows = normalize([
     { accountCode: '5200', debit: 450000 },
     { accountCode: '1001', credit: 450000 }
