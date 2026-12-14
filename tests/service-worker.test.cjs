@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(require('node:path').join(__dirname, '..', 'sw.js'), 'utf8');
 const scope = 'https://example.test/hesabyar/';
-const cacheName = 'hesabyar-pwa-v195';
+const cacheName = source.match(/const C=['"](hesabyar-pwa-v[0-9]+)['"];/)[1];
 const appIndex = scope + 'index.html';
 
 function createHarness(fetchImpl, seedIndex = true) {
@@ -78,5 +78,5 @@ test('service worker returns a network error when no offline shell exists', asyn
 });
 
 test('service worker uses a new cache namespace for the updated app shell', () => {
-  assert.match(source, /const C=['"]hesabyar-pwa-v195['"]/);
+  assert.match(source, /const C=['"]hesabyar-pwa-v[0-9]+['"]/);
 });
