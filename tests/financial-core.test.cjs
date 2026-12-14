@@ -1059,3 +1059,20 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
   assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\)/, 'manual and closing vouchers must survive source reconciliation');
   assert.match(sync, /const manual=journalEntries\.filter[\s\S]*?next=\[\.\.\.manual,\.\.\.generated\]/, 'source-generated vouchers must be rebuilt from current financial records, removing stale entries after deletion');
 });
+
+
+test('generated journal lines treat an omitted debit or credit side as zero', () => {
+  const security = read('app-security.js');
+  const match = security.match(/const normalized=lines\\.map\\(x=>\\{[\\s\\S]*?\\n  \\}\\);/);
+  assert.ok(match, 'generated voucher normalization must be present');
+  const normalize = new Function('lines', 'chartAccounts', 'key', 'console',
+    match[0] + '; return normalized;');
+  const rows = normalize([
+    { accountCode: '5200', debit: 450000 },
+    { accountCode: '1001', credit: 450000 }
+  ], [{ code: '5200' }, { code: '1001' }], 'tx:1', { error() {} });
+  assert.deepEqual(rows, [
+    { accountCode: '5200', debit: 450000, credit: 0 },
+    { accountCode: '1001', debit: 0, credit: 450000 }
+  ]);
+});
