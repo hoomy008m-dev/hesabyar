@@ -93,7 +93,7 @@ function accountingCurrentValue(currentValue,history,asOf=todayIso()){
  const effective=accountingEffectiveHistory(rows,asOf);
  return hasFuture&&effective.length?Math.round(Number(effective[effective.length-1].value)||0):Math.round(Number(currentValue)||0);
 }
-function accountingGeneratedVoucherId(index){return Number.isSafeInteger(index)&&index>=0?-(index+1):null}
+function accountingGeneratedVoucherId(index){return Number.isSafeInteger(index)&&index>=0&&index<Number.MAX_SAFE_INTEGER?-(index+1):null}
 function syncAccountingSourcesInternal(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
  const asOf=todayIso();
