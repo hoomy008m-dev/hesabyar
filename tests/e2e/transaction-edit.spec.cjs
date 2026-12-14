@@ -19,8 +19,14 @@ test('editing a transaction updates its amount, account balance and persisted re
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
-  if (await page.locator('#type').isVisible().catch(() => false) === false) {
-    await page.locator('#mobileNav [data-mobile-target="addTransaction"]').click();
+  await page.locator('#quickAdd').click();
+  if (!(await page.locator('#type').isVisible().catch(() => false))) {
+    if ((page.viewportSize()?.width ?? 1280) <= 700) {
+      await page.locator('#mobileNav [data-mobile-target="addTransaction"]').click();
+    } else {
+      await page.locator('#menuToggle').click();
+      await page.locator('#appDrawer [data-target="addTransaction"]').click();
+    }
   }
   await expect(page.locator('#type')).toBeVisible();
   await page.locator('#type').selectOption('income');
