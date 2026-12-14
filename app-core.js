@@ -744,7 +744,7 @@ function loanSchedule(l,asOf=todayIso()){
   prepaymentTotals.set(after,(prepaymentTotals.get(after)||0)+amount);
   if(!Number.isNaN(after)&&after<firstPrepaymentAfter)firstPrepaymentAfter=after;
  }
- for(const p of Array.isArray(l.payments)?l.payments:[]){
+ for(const p of (Array.isArray(l.payments)?l.payments:[]).filter(p=>!p.date||p.date<=asOf)){
   if(p.extraPrincipal)continue;
   const number=Number(p.number);
   if(!paymentsByNumber.has(number))paymentsByNumber.set(number,[]);
