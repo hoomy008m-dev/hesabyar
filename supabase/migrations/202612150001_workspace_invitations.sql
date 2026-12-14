@@ -35,7 +35,7 @@ begin
  select m.role into actor_role from public.workspace_members m where m.workspace_id=target_workspace and m.user_id=auth.uid();
  if actor_role is null or actor_role not in ('owner','admin') then raise exception 'اجازه دعوت عضو را نداری'; end if;
  if clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'ایمیل معتبر نیست'; end if;
- if invite_role not in ('editor','viewer','admin') then raise exception 'نقش انتخابی معتبر نیست'; end if;
+ if invite_role is null or invite_role not in ('editor','viewer','admin') then raise exception 'نقش انتخابی معتبر نیست'; end if;
  if actor_role='admin' and invite_role='admin' then raise exception 'فقط مالک می‌تواند مدیر جدید دعوت کند'; end if;
  if exists(select 1 from public.workspace_members m join auth.users u on u.id=m.user_id where m.workspace_id=target_workspace and lower(u.email)=clean_email) then raise exception 'این ایمیل از قبل عضو این فضاست'; end if;
  update public.workspace_invitations set revoked_at=now() where workspace_id=target_workspace and lower(email)=clean_email and accepted_at is null and revoked_at is null;
@@ -72,7 +72,7 @@ begin
  select role into actor_role from public.workspace_members where workspace_id=target_workspace and user_id=auth.uid();
  select role into target_role from public.workspace_members where workspace_id=target_workspace and user_id=target_user for update;
  if target_role is null then raise exception 'عضو پیدا نشد'; end if;
- if new_role not in ('admin','editor','viewer') then raise exception 'نقش جدید معتبر نیست'; end if;
+ if new_role is null or new_role not in ('admin','editor','viewer') then raise exception 'نقش جدید معتبر نیست'; end if;
  if actor_role='owner' then
    if target_role='owner' then raise exception 'تغییر نقش مالک اصلی مجاز نیست'; end if;
  elsif actor_role='admin' then
