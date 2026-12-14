@@ -180,7 +180,7 @@ function syncAccountingSourcesInternal(){
  (liabilities||[]).forEach(l=>{
   if(!l.createdAt){const stamp=Number(l.id),d=Number.isFinite(stamp)&&stamp>100000000000?new Date(stamp):new Date();l.createdAt=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');liabilitiesChanged=true}
   if(!Array.isArray(l.history)||!l.history.length){l.history=[{date:l.createdAt,value:Number(l.value)||0,note:'ثبت اولیه'}];liabilitiesChanged=true}
-  const oldHistory=JSON.stringify(l.history);l.history=l.history.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;
+  const oldHistory=JSON.stringify(l.history);l.history=l.history.filter(x=>x&&accountingValidIsoDate(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;
   if(!l.history.length){l.history=[{date:l.createdAt,value:Number(l.value)||0,note:'ثبت اولیه'}];liabilitiesChanged=true}
   const effectiveHistory=accountingEffectiveHistory(l.history,asOf);if(!effectiveHistory.length)return;
   let previous=Math.round(Number(effectiveHistory[0].value)||0);
