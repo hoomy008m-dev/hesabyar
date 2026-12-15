@@ -273,9 +273,9 @@ function ledgerDimensionSummary(from='',to=''){
     const row=ensure(map,id,entity);if(!row)continue;
     const debit=Number(line.debit||0),credit=Number(line.credit||0);
     if(!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0)throw Error('داده دفتر کل برای گزارش تحلیلی معتبر نیست.');
-    row.debit+=debit;row.credit+=credit;row.lineCount++;row.voucherIds.add(String(voucher.id));
+    row.debit+=debit;row.credit+=credit;if(!Number.isSafeInteger(row.debit)||!Number.isSafeInteger(row.credit))throw Error('جمع گردش دفتر کل از محدوده عدد صحیح امن خارج است.');row.lineCount++;row.voucherIds.add(String(voucher.id));
     const account=String(line.accountCode),accountRow=row.accounts.get(account)||{accountCode:account,debit:0,credit:0};
-    accountRow.debit+=debit;accountRow.credit+=credit;row.accounts.set(account,accountRow);
+    accountRow.debit+=debit;accountRow.credit+=credit;if(!Number.isSafeInteger(accountRow.debit)||!Number.isSafeInteger(accountRow.credit))throw Error('جمع حساب تحلیلی از محدوده عدد صحیح امن خارج است.');row.accounts.set(account,accountRow);
    }
   }
  }
