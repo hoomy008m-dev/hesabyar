@@ -117,3 +117,27 @@ test('invoice summary nets returns and supports date filters',()=>{
  assert.equal(report.count,2);
  assert.equal(report.paid,400);
 });
+
+
+test('business report aggregations reject unsafe financial totals instead of overflowing',()=>{
+ assert.throws(()=>core.invoiceSummary([
+  {status:'posted',type:'sale',date:'2026-12-01',total:Number.MAX_SAFE_INTEGER,paid:0,due:0},
+  {status:'posted',type:'sale',date:'2026-12-02',total:1,paid:0,due:0}
+ ]),/محدوده/);
+ assert.throws(()=>core.vatSummary([
+  {status:'posted',type:'sale',date:'2026-12-01',net:1,tax:Number.MAX_SAFE_INTEGER},
+  {status:'posted',type:'sale',date:'2026-12-02',net:1,tax:1}
+ ]),/محدوده/);
+});
+
+test('receivables aging ignores supplier and purchase invoices and groups customer sales by age',()=>{
+ const result=core.receivableAging([
+  {id:'a',status:'posted',type:'sale',date:'2026-12-15',due:100,partyId:'p1'},
+  {id:'b',status:'posted',type:'sale',date:'2026-11-01',due:200,partyId:'p1'},
+  {id:'c',status:'posted',type:'purchase',date:'2026-10-01',due:900,partyId:'p2'}
+ ],[{id:'p1',name:'مشتری'}],'2026-12-15');
+ assert.equal(result.groups.current,100);
+ assert.equal(result.groups['31-60'],200);
+ assert.equal(result.total,300);
+ assert.equal(result.details.length,2);
+});
