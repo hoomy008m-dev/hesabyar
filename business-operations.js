@@ -267,7 +267,7 @@ function dimensionSummary(from='',to=''){
 function renderDimensionSummary(){
  const report=dimensionSummary($('bizReportFrom')?.value||'', $('bizReportTo')?.value||'');
  const renderRows=rows=>rows.length?rows.map(x=>'<div class="tx"><div><b>'+esc(x.name)+'</b><div class="tx-meta">فاکتور: '+fmt(x.invoiceCount)+' · فروش: '+fmt(x.sales)+' · برگشت فروش: '+fmt(x.salesReturns)+' · خرید: '+fmt(x.purchases)+' · برگشت خرید: '+fmt(x.purchaseReturns)+' · تولید: '+fmt(x.productionCost)+' · حقوق: '+fmt(x.payrollGross)+'</div></div></div>').join(''):'<div class="empty">داده‌ای برای این بُعد تحلیلی ثبت نشده است.</div>';
- $('bizDimensionReport').innerHTML='<div class="heading"><h3>مراکز هزینه</h3></div>'+renderRows(report.costCenters)+'<div class="heading" style="margin-top:14px"><h3>پروژه‌ها</h3></div>'+renderRows(report.projects);
+ const ledgerRows=rows=>rows.map(x=>'<div class="tx-meta">دفتر کل · بدهکار: '+fmt(x.ledger.debit)+' · بستانکار: '+fmt(x.ledger.credit)+' · درآمد: '+fmt(x.ledger.revenue)+' · هزینه: '+fmt(x.ledger.expense)+' · نتیجه: '+fmt(x.ledger.netResult)+'</div>'+x.ledger.accounts.map(a=>'<div class="tx-meta">'+esc(a.accountCode)+' '+esc(a.name)+' · بدهکار '+fmt(a.debit)+' · بستانکار '+fmt(a.credit)+'</div>').join('')).join('');$('bizDimensionReport').innerHTML='<div class="heading"><h3>مراکز هزینه</h3></div>'+renderRows(report.costCenters)+ledgerRows(report.costCenters)+'<div class="heading" style="margin-top:14px"><h3>پروژه‌ها</h3></div>'+renderRows(report.projects)+ledgerRows(report.projects);
  return report;
 }
 function renderBusinessReports(){
