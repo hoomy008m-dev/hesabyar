@@ -219,3 +219,15 @@ test('barcode POS supports alternate units and posts stock in base quantities', 
   await page.evaluate(() => window.HesabyarVault.flush());
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('quick sale applies customer-group quantity price tiers as quantity changes', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار فروش پلکانی');await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری عمده پلکانی');await page.locator('#bizPartyType').selectOption('customer');await page.locator('#bizPartyPriceGroup').selectOption('wholesale');await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای تخفیف حجمی');await page.locator('#bizGoodPrice').fill('1000');await page.locator('#bizGoodPriceWholesale').fill('900');await page.locator('#bizGoodPriceTiers').fill('wholesale:10=800;wholesale:20=700');await page.locator('#bizGoodOpening').fill('100');await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار فروش پلکانی' });await page.locator('#bizGoodForm button[type="submit"]').click();
+  await page.locator('#bizQuickSaleParty').selectOption({ label: 'مشتری عمده پلکانی' });await page.locator('#bizQuickSaleWarehouse').selectOption({ label: 'انبار فروش پلکانی' });await page.locator('.biz-quick-good').first().selectOption({ label: /کالای تخفیف حجمی/ });
+  await expect(page.locator('.biz-quick-price').first()).toHaveValue('900');await page.locator('.biz-quick-qty').first().fill('10');await expect(page.locator('.biz-quick-price').first()).toHaveValue('800');await page.locator('.biz-quick-qty').first().fill('20');await expect(page.locator('.biz-quick-price').first()).toHaveValue('700');
+  await page.locator('#bizQuickSaleForm button[type="submit"]').click();await expect(page.locator('#bizQuickSaleList')).toContainText('مشتری عمده پلکانی');await page.evaluate(() => window.HesabyarVault.flush());expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
