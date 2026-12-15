@@ -70,14 +70,14 @@ function createBankAccount(d){
  if(name.length<2||name.length>100)throw Error('نام حساب بانکی یا صندوق معتبر نیست.');
  if(!/^\d{4,12}$/.test(code))throw Error('کد حساب دفتر کل باید بین ۴ تا ۱۲ رقم باشد.');
  if(banks.some(x=>x.accountCode===code))throw Error('این کد حساب قبلاً ثبت شده است.');
- ensureChart();if(!chartAccounts.some(x=>String(x.code)===code))chartAccounts.push({code,name,type:'asset',sourceKey:'business:treasury'});
+ ensureChart();const existingAccount=chartAccounts.find(x=>String(x.code)===code);if(existingAccount&&existingAccount.type!=='asset')throw Error('حساب خزانه باید از نوع دارایی باشد.');if(!existingAccount)chartAccounts.push({code,name,type:'asset',sourceKey:'business:treasury'});
  const row={id:makeId(),name,accountCode:code,kind,bankName:String(d.bankName||'').trim().slice(0,80),accountNumber:String(d.accountNumber||'').replace(/[^0-9]/g,'').slice(0,30),active:true,createdAt:new Date().toISOString()};
  atomicPersist({banks:[...banks,row],chartAccounts});return row;
 }
 function registerCheque(d){
  const direction=d.direction,number=String(d.number||'').trim().slice(0,40),bankName=String(d.bankName||'').trim().slice(0,80),party=parties.find(x=>x.id===d.partyId),amount=money(d.amount),dueDate=toIso(d.dueDate),issueDate=toIso(d.issueDate||d.dueDate);
  if(!['received','issued'].includes(direction))throw Error('نوع چک معتبر نیست.');
- if(!number||!bankName||!party||!amount||!validDate(dueDate)||!validDate(issueDate))throw Error('شماره، بانک، طرف حساب، مبلغ و تاریخ چک را صحیح وارد کن.');
+ if(!number||!bankName||!party||!amount||!validDate(dueDate)||!validDate(issueDate))throw Error('شماره، بانک، طرف حساب، مبلغ و تاریخ چک را صحیح وارد کن.');if(direction==='received'&&!['customer','both'].includes(party.type)||direction==='issued'&&!['supplier','both'].includes(party.type))throw Error('نقش طرف حساب با نوع چک سازگار نیست.');
  if(cheques.some(x=>x.direction===direction&&x.number===number&&x.bankName.toLowerCase()===bankName.toLowerCase()))throw Error('چکی با این شماره و بانک قبلاً ثبت شده است.');
  const status=direction==='received'?'received':'issued',row={id:makeId(),number,bankName,partyId:party.id,partyName:party.name,direction,amount,issueDate,dueDate,status,accountCode:null,history:[{status,date:issueDate,createdAt:new Date().toISOString()}],createdAt:new Date().toISOString()};
  ensureChart();const lines=direction==='received'?[{accountCode:'1102',debit:amount},{accountCode:'1101',credit:amount}]:[{accountCode:'2002',debit:amount},{accountCode:'2101',credit:amount}],voucher=makeVoucher({voucherId:'biz-cheque-'+row.id+'-'+status,date:issueDate,description:(direction==='received'?'دریافت چک ':'صدور چک ')+number,lines,sourceKey:'business:cheque:'+row.id+':'+status});
@@ -85,12 +85,14 @@ function registerCheque(d){
 }
 function transitionCheque(id,status,d){
  const cheque=cheques.find(x=>x.id===id);if(!cheque)throw Error('چک پیدا نشد.');
- const states=cheque.direction==='received'?{received:['deposited','cleared','bounced','returned'],deposited:['cleared','bounced','returned'],bounced:[],returned:[],cleared:[]}:{issued:['cleared','bounced'],bounced:[],cleared:[]};
+ const states=cheque.direction==='received'?{received:['deposited','cleared','bounced','returned'],deposited:['cleared','bounced','returned'],bounced:['received'],returned:[],cleared:[]}:{issued:['cleared','bounced'],bounced:['issued'],cleared:[]};
  if(!states[cheque.status]||!states[cheque.status].includes(status))throw Error('تغییر وضعیت انتخاب‌شده برای این چک مجاز نیست.');
  const date=toIso(d.date);if(!validDate(date))throw Error('تاریخ رویداد چک معتبر نیست.');
  let voucher=null,accountCode=null;
  if(status==='cleared'){accountCode=String(d.accountCode||'');if(!banks.some(x=>x.accountCode===accountCode&&x.active))throw Error('برای وصول یا پرداخت چک، حساب بانکی فعال انتخاب کن.');ensureChart();const lines=cheque.direction==='received'?[{accountCode,debit:cheque.amount},{accountCode:'1102',credit:cheque.amount}]:[{accountCode:'2101',debit:cheque.amount},{accountCode,credit:cheque.amount}];voucher=makeVoucher({voucherId:'biz-cheque-'+cheque.id+'-'+status,date,description:(cheque.direction==='received'?'وصول چک دریافتی ':'پرداخت چک صادره ')+cheque.number,lines,sourceKey:'business:cheque:'+cheque.id+':'+status});}
- else if(status==='bounced'||status==='returned'){ensureChart();const lines=cheque.direction==='received'?[{accountCode:'1101',debit:cheque.amount},{accountCode:'1102',credit:cheque.amount}]:[{accountCode:'2101',debit:cheque.amount},{accountCode:'2002',credit:cheque.amount}];voucher=makeVoucher({voucherId:'biz-cheque-'+cheque.id+'-'+status,date,description:'برگشت چک '+cheque.number,lines,sourceKey:'business:cheque:'+cheque.id+':'+status});}
+ else if(status==='bounced'||status==='returned'){ensureChart();const lines=cheque.direction==='received'?[{accountCode:'1101',debit:cheque.amount},{accountCode:'1102',credit:cheque.amount}]:[{accountCode:'2101',debit:cheque.amount},{accountCode:'2002',credit:cheque.amount}];voucher=makeVoucher({voucherId:'biz-cheque-'+cheque.id+'-'+status,date,description:(status==='returned'?'عودت چک ':'برگشت چک ')+cheque.number,lines,sourceKey:'business:cheque:'+cheque.id+':'+status});}
+ else if(status==='received'&&cheque.direction==='received'){ensureChart();const lines=[{accountCode:'1102',debit:cheque.amount},{accountCode:'1101',credit:cheque.amount}];voucher=makeVoucher({voucherId:'biz-cheque-'+cheque.id+'-re-received-'+cheque.history.length,date,description:'دریافت مجدد چک '+cheque.number,lines,sourceKey:'business:cheque:'+cheque.id+':re-received:'+cheque.history.length});}
+ else if(status==='issued'&&cheque.direction==='issued'){ensureChart();const lines=[{accountCode:'2002',debit:cheque.amount},{accountCode:'2101',credit:cheque.amount}];voucher=makeVoucher({voucherId:'biz-cheque-'+cheque.id+'-re-issued-'+cheque.history.length,date,description:'صدور مجدد چک '+cheque.number,lines,sourceKey:'business:cheque:'+cheque.id+':re-issued:'+cheque.history.length});}
  const event={status,date,accountCode,description:String(d.description||'').trim().slice(0,200),createdAt:new Date().toISOString()},updated={...cheque,status,accountCode:accountCode||cheque.accountCode,history:[...cheque.history,event]};
  atomicPersist({cheques:cheques.map(x=>x.id===id?updated:x),voucher});return updated;
 }
