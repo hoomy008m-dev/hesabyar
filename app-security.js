@@ -531,6 +531,6 @@ $('journalForm').addEventListener('submit',e=>{
  alert(editing?'تغییرات سند حسابداری ذخیره شد.':'سند حسابداری متوازن ثبت شد.');
 });
 $('journalCancelEdit').onclick=cancelJournalEdit;
-window.HesabyarAccountingDimensions={refresh:refreshJournalDimensions};
+window.HesabyarAccountingDimensions={refresh:()=>{refreshJournalDimensions();renderAccounting(true)}};
 $('journalDate').value=todayJalali();addJournalLine();addJournalLine();renderAccounting();
 
