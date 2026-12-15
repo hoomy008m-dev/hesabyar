@@ -111,7 +111,7 @@ test('accounting history: future-dated asset and liability values are excluded f
   ]);
   assert.deepEqual(effective([{ date: '2027-01-01', value: 250 }], '2026-12-14'), []);
   const sync = extractFunction(security, 'syncAccountingSourcesInternal');
-  assert.ok(sync.includes('accountingEffectiveHistory(a.history,asOf)'));
+  assert.ok(sync.includes('accountingEffectiveHistory(a.history,assetAsOf)'));
   assert.ok(sync.includes('accountingEffectiveHistory(l.history,asOf)'));
   assert.ok(sync.includes('const asOf=todayIso()'));
 });
@@ -143,7 +143,7 @@ test('accounting history: future-dated value is not posted early and validated h
   assert.equal(currentValue(250, history, '2026-12-14'), 150);
   assert.equal(currentValue(300, history.slice(0, 2), '2026-12-14'), 300);
   const sync = extractFunction(security, 'syncAccountingSourcesInternal');
-  assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,asOf)'));
+  assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,assetAsOf)'));
   assert.ok(sync.includes('accountingCurrentValue(l.value,l.history,asOf)'));
   assert.ok(sync.includes("accountingNormalizeHistory(a.history,a.createdAt,a.value,'دارایی '"));
   assert.ok(sync.includes("accountingNormalizeHistory(l.history,l.createdAt,l.value,'بدهی بلندمدت '"));
