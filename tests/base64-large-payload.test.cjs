@@ -66,3 +66,24 @@ test('encrypted backup importer rejects files larger than its documented 70 MB e
   );
   assert.equal(fileRead, false, 'oversized backup must be rejected before reading it');
 });
+
+test('encrypted backup payload limits match the vault ciphertext limit', async () => {
+  const backupSource = fs.readFileSync(path.join(__dirname, '..', 'crypto-backup.js'), 'utf8');
+  const vaultSource = fs.readFileSync(path.join(__dirname, '..', 'vault-bootstrap.js'), 'utf8');
+  assert.match(backupSource, /plain\.length\+16>50\*1024\*1024/);
+  assert.match(vaultSource, /plain\.length\+16>50\*1024\*1024/);
+  const start = backupSource.indexOf('async function decryptFile(file){');
+  const end = backupSource.indexOf('\n async function triggerExistingRestore', start);
+  const decryptFile = vm.runInNewContext('(' + backupSource.slice(start, end) + ')', {
+    unb64: value => ({ length: value === 'salt' ? 16 : value === 'iv' ? 12 : 50 * 1024 * 1024 + 1 })
+  });
+  const envelope = {
+    format: 'hesabyar-encrypted-backup', version: 2,
+    algorithm: 'AES-256-GCM', kdf: 'PBKDF2-SHA-256', iterations: 310000,
+    salt: 'salt', iv: 'iv', ciphertext: 'cipher'
+  };
+  await assert.rejects(
+    decryptFile({ size: 60 * 1024 * 1024, text: async () => JSON.stringify(envelope) }),
+    /طول داده‌های رمزگذاری‌شده معتبر نیست/
+  );
+});

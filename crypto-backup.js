@@ -23,7 +23,7 @@
   const p2=prompt('گذرواژه را دوباره وارد کن:');if(p2===null)return;if(p!==p2)throw Error('گذرواژه‌ها یکسان نیستند.');
   const salt=random(16),iv=random(12),iterations=310000,key=await derive(p,salt,iterations);
   const plain=enc.encode(JSON.stringify(currentBackup()));
-  if(plain.length>50*1024*1024)throw Error('حجم اطلاعات برای پشتیبان‌گیری بیش از ۵۰ مگابایت است.');
+  if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات پشتیبان با سربار رمزگذاری از سقف امن ۵۰ مگابایت بیشتر است.');
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,plain);
   const envelope={format:'hesabyar-encrypted-backup',version:2,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
   const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});
@@ -37,7 +37,7 @@
   if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات مشتق‌سازی کلید نامعتبر است.');
   if(typeof env.salt!=='string'||typeof env.iv!=='string'||typeof env.ciphertext!=='string')throw Error('ساختار کلید رمزگذاری فایل معتبر نیست.');
   let salt,iv,ciphertext;try{salt=unb64(env.salt);iv=unb64(env.iv);ciphertext=unb64(env.ciphertext)}catch{throw Error('بخش‌های رمزگذاری فایل خراب یا نامعتبر هستند.')} 
-  if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>50*1024*1024+16)throw Error('طول داده‌های رمزگذاری‌شده معتبر نیست.');
+  if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>50*1024*1024)throw Error('طول داده‌های رمزگذاری‌شده معتبر نیست.');
   if(!crypto.subtle)throw Error('مرورگر از Web Crypto پشتیبانی نمی‌کند؛ برنامه را از HTTPS باز کن.');
   const pass=prompt('گذرواژه‌ای را که هنگام ساخت این فایل تعیین کردی وارد کن:');if(pass===null)return null;
   const key=await derive(pass,salt,env.iterations);
