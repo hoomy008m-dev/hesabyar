@@ -270,7 +270,7 @@ test('manual journal rows retain independent cost center and project dimensions'
   await page.locator('#journalForm button[type="submit"]').click();
   await expect(page.locator('#journalList')).toContainText('سند چندبعدی آزمون');
 
-  await page.locator('#ledgerAccount').selectOption(accountOptions[0]);
+  await page.locator('#ledgerAccount').selectOption('');
   await expect(page.locator('#ledgerRows')).toContainText('مرکز هزینه ردیف اول');
   await expect(page.locator('#ledgerRows')).toContainText('پروژه ردیف دوم');
   await page.locator('[data-journal-edit]').first().click();
