@@ -24,6 +24,7 @@ assert.ok(editTx, 'editTx must exist');
 
 function makeHarness({ items, debts, failSave = false }) {
   const alerts = [];
+  const renderedDebtStates = [];
   const persisted = { items: JSON.stringify(items), debts: JSON.stringify(debts) };
   let saveCalls = 0;
   let confirmCalls = 0;
@@ -35,7 +36,7 @@ function makeHarness({ items, debts, failSave = false }) {
     appConfirm: async () => { confirmCalls++; return true; },
     alert: message => alerts.push(String(message)),
     syncAccountingSources: () => { if (failSave) throw new Error('injected accounting failure'); },
-    render: () => {},
+    render: () => { renderedDebtStates.push(JSON.stringify(context.debts)); },
     renderSmartTxSuggestions: () => {},
     queueSecondaryRefresh: () => {},
     console: { error: () => {} },
@@ -49,7 +50,7 @@ function makeHarness({ items, debts, failSave = false }) {
   const actualSave = context.save;
   context.save = (...args) => { saveCalls++; return actualSave(...args); };
   return {
-    window, get items() { return context.items; }, get debts() { return context.debts; }, alerts, persisted,
+    window, get items() { return context.items; }, get debts() { return context.debts; }, alerts, persisted, renderedDebtStates,
     get saveCalls() { return saveCalls; },
     get confirmCalls() { return confirmCalls; }
   };
@@ -113,6 +114,7 @@ test('failed accounting save rolls back transaction deletion and linked debt sta
   assert.equal(JSON.stringify(h.debts), JSON.stringify(debts), 'failed accounting reconciliation must preserve the linked debt');
   assert.equal(h.persisted.items, JSON.stringify(items), 'stored transactions must roll back');
   assert.equal(h.persisted.debts, JSON.stringify(debts), 'stored debt must roll back');
+  assert.equal(JSON.parse(h.renderedDebtStates.at(-1))[0].paid, debts[0].paid, 'the final UI render must reflect the restored debt state');
   assert.equal(h.saveCalls, 1);
 });
 
