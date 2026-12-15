@@ -638,6 +638,28 @@ test('serial tracked goods receive unique serials, issue them on sale and restor
  assert.deepEqual(api.serialHistory(good.id,'SN-001').map(x=>x.action),['purchase','sale','sale_return']);
 });
  
+test('serial tracked goods transfer only listed in-stock serials and preserve per-serial warehouse history',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده انتقال سریال',type:'supplier'});
+ const source=api.createWarehouse({name:'انبار مبدأ سریال'});
+ const target=api.createWarehouse({name:'انبار مقصد سریال'});
+ const good=api.createGood({name:'تجهیز سریالی قابل انتقال',kind:'goods',trackSerials:true,price:500,cost:300,warehouseId:source.id});
+ api.postInvoice({type:'purchase',partyId:supplier.id,warehouseId:source.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unitPrice:300,serialNumbers:['TR-001','TR-002']}]});
+ assert.throws(()=>api.transferStock({goodsId:good.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:1,date:'1405/09/25',serialNumbers:['TR-999']}),/موجود نیست/);
+ assert.equal(api.stockBalance(good.id,source.id),2);
+ assert.equal(api.serialInventory(good.id,target.id).length,0);
+ assert.throws(()=>api.transferStock({goodsId:good.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:2,date:'1405/09/25',serialNumbers:['TR-001']}),/تمام واحدهای انتقالی/);
+ const transfer=api.transferStock({goodsId:good.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:2,date:'1405/09/25',serialNumbers:'TR-001, TR-002'});
+ assert.deepEqual(transfer.serialNumbers,['TR-001','TR-002']);
+ assert.equal(api.stockBalance(good.id,source.id),0);
+ assert.equal(api.stockBalance(good.id,target.id),2);
+ assert.equal(api.serialInventory(good.id,source.id).length,0);
+ assert.equal(api.serialInventory(good.id,target.id).length,2);
+ assert.deepEqual(api.serialHistory(good.id,'TR-001').map(x=>x.action),['purchase','warehouse_transfer']);
+ const audit=JSON.parse(localStorage.getItem('hesabyar_business_audit_events_v1'));
+ assert.equal(audit.at(-1).action,'inventory.serial-transferred');
+});
+ 
 test('cost centers and projects validate and persist analytical dimensions on invoices and production',()=>{
  const api=global.window.HesabyarBusiness;
  const center=api.createCostCenter({name:'مرکز هزینه عملیات',code:'CC-01'});
