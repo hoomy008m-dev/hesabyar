@@ -51,6 +51,23 @@ test('opening dates are editable, account rename preserves ledger identity, and 
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await openSection(page, 'accountsSection');
 
+  await page.evaluate(() => {
+    window.__originalAccountingSync = window.syncAccountingSourcesInternal;
+    window.syncAccountingSourcesInternal = () => { throw new Error('injected account rename sync failure'); };
+  });
+  await page.locator('#accountList .metric').filter({ hasText: 'بانک قدیم' }).locator('[data-rename-account]').click();
+  await answerInput(page, 'بانک موقت');
+  await expect(page.locator('#accountList')).toContainText('بانک قدیم');
+  await expect(page.locator('#accountList')).not.toContainText('بانک موقت');
+  const rolledBack = await page.evaluate(() => ({
+    accounts: JSON.parse(localStorage.getItem('hesabyar_accounts_v1') || '[]'),
+    chart: JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]')
+  }));
+  expect(rolledBack.accounts).toContain('بانک قدیم');
+  expect(rolledBack.accounts).not.toContain('بانک موقت');
+  expect(rolledBack.chart.some(account => account.sourceKey === 'cash:بانک قدیم')).toBe(true);
+  await page.evaluate(() => { window.syncAccountingSourcesInternal = window.__originalAccountingSync; });
+
   await page.locator('#accountList .metric').filter({ hasText: 'بانک قدیم' }).locator('[data-rename-account]').click();
   await answerInput(page, 'بانک جدید');
   await expect(page.locator('#accountList')).toContainText('بانک جدید');
