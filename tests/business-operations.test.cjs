@@ -524,7 +524,7 @@ test('bank reconciliation never matches void journal vouchers',()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری سند ابطال‌شده',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار سند ابطال‌شده'});
- const bank=api.createBankAccount({name:'بانک سند ابطال‌شده',kind:'bank',accountCode:'1021'});
+ const bank=api.createBankAccount({name:'بانک سند ابطال‌شده',kind:'bank',accountCode:'987654321'});
  const item=api.createGood({name:'کالای سند ابطال‌شده',kind:'goods',price:80000,cost:20000,initialQty:2,warehouseId:warehouse.id});
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:30000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:80000}]});
  const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
@@ -560,6 +560,18 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
   assert.equal(report.net,40000);
   assert.equal(report.accounts.find(x=>x.accountCode==='1018').net,40000);
  }finally{global.jalaliToIso=originalDateConverter}
+});
+
+test('bank statement import rejects an identical full batch regardless of row order',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک تشخیص صورت‌حساب تکراری',kind:'bank',accountCode:'1021'});
+ const first=[{date:'1405/09/24',amount:12000,description:'واریز'},{date:'1405/09/25',amount:-7000,description:'کارمزد'}];
+ const imported=api.importBankStatement(bank.accountCode,first);
+ assert.equal(imported.length,2);
+ assert.throws(()=>api.importBankStatement(bank.accountCode,[first[1],first[0]]),/صورت‌حساب قبلاً/);
+ assert.equal(api.bankReconciliationSummary(bank.accountCode).count,2);
+ const changed=api.importBankStatement(bank.accountCode,[{...first[0],reference:'BATCH-A-REV',description:'واریز اصلاح‌شده'},{...first[1],reference:'BATCH-B-REV'}]);
+ assert.equal(changed.length,2);
 });
 
 test('bank statement import rejects duplicate referenced rows across batches',()=>{
