@@ -414,7 +414,8 @@ let pendingAccountingBatch=null,accountingSaveInProgress=false;
 function cloneFinancialValue(value){return value===undefined?undefined:JSON.parse(JSON.stringify(value))}
 function captureFinancialMemory(){
  return {
-  items:cloneFinancialValue(items),checks:cloneFinancialValue(checks),loans:cloneFinancialValue(loans),
+  items:cloneFinancialValue(items),categories:cloneFinancialValue(categories),reminders:cloneFinancialValue(reminders),
+  budgets:cloneFinancialValue(budgets),goals:cloneFinancialValue(goals),checks:cloneFinancialValue(checks),loans:cloneFinancialValue(loans),
   accounts:cloneFinancialValue(accounts),transfers:cloneFinancialValue(transfers),debts:cloneFinancialValue(debts),
   recurring:cloneFinancialValue(recurring),assets:cloneFinancialValue(assets),liabilities:cloneFinancialValue(liabilities),
   chartAccounts:cloneFinancialValue(chartAccounts),journalEntries:cloneFinancialValue(journalEntries),
@@ -424,7 +425,8 @@ function captureFinancialMemory(){
 function restoreFinancialMemory(keys,values,memoryBefore){
  if(memoryBefore){
   try{
-   items=cloneFinancialValue(memoryBefore.items);checks=cloneFinancialValue(memoryBefore.checks);loans=cloneFinancialValue(memoryBefore.loans);
+   items=cloneFinancialValue(memoryBefore.items);categories=cloneFinancialValue(memoryBefore.categories);reminders=cloneFinancialValue(memoryBefore.reminders);
+   budgets=cloneFinancialValue(memoryBefore.budgets);goals=cloneFinancialValue(memoryBefore.goals);checks=cloneFinancialValue(memoryBefore.checks);loans=cloneFinancialValue(memoryBefore.loans);
    accounts=cloneFinancialValue(memoryBefore.accounts);transfers=cloneFinancialValue(memoryBefore.transfers);debts=cloneFinancialValue(memoryBefore.debts);
    recurring=cloneFinancialValue(memoryBefore.recurring);assets=cloneFinancialValue(memoryBefore.assets);liabilities=cloneFinancialValue(memoryBefore.liabilities);
    chartAccounts=cloneFinancialValue(memoryBefore.chartAccounts);journalEntries=cloneFinancialValue(memoryBefore.journalEntries);
@@ -435,7 +437,8 @@ function restoreFinancialMemory(keys,values,memoryBefore){
  const restored=new Map(keys.map((key,index)=>[key,values[index]]));
  const restore=(key,fallback)=>{if(!restored.has(key))return fallback;const value=restored.get(key);return value===null?fallback:JSON.parse(value)};
  try{
-  items=restore(KEY,[]);checks=restore(CHECKKEY,checks);loans=restore(LOANKEY,loans);accounts=restore(ACCKEY,accounts);
+  items=restore(KEY,[]);categories=restore(CATKEY,categories);reminders=restore(REMKEY,reminders);budgets=restore(BUDKEY,budgets);
+  goals=restore(GOALKEY,goals);checks=restore(CHECKKEY,checks);loans=restore(LOANKEY,loans);accounts=restore(ACCKEY,accounts);
   transfers=restore(TRANSFERKEY,transfers);debts=restore(DEBTKEY,debts);recurring=restore(RECURKEY,recurring);
   assets=restore(ASSETKEY,assets);liabilities=restore(LIABILITYKEY,liabilities);chartAccounts=restore(CHARTKEY,chartAccounts);
   journalEntries=restore(JOURNALKEY,journalEntries);openingBalances=restore(OPENKEY,openingBalances);openingDates=restore(OPEN_DATE_KEY,openingDates);
