@@ -146,15 +146,15 @@ function renderAccounts(){
  document.querySelectorAll('[data-rename-account]').forEach(btn=>btn.onclick=async()=>{
   const old=decodeURIComponent(btn.dataset.renameAccount),raw=await appPrompt('نام جدید حساب:',old);if(raw===null)return;
   const name=raw.trim().slice(0,35);if(!name||accounts.includes(name))return alert('نام خالی یا تکراری است.');
-  const legacyCashCode=old==='نقدی'?'1001':old==='حساب بانکی'?'1002':'';
-  const oldCash=chartAccounts.find(a=>a.sourceKey==='cash:'+old)||chartAccounts.find(a=>!a.sourceKey&&legacyCashCode&&String(a.code)===legacyCashCode&&a.type==='asset'),newCash=chartAccounts.find(a=>a.sourceKey==='cash:'+name);
+  const legacyCashCode=old==='نقدی'?'1001':old==='حساب بانکی'?'1002':'',newLegacyCashCode=name==='نقدی'?'1001':name==='حساب بانکی'?'1002':'';
+  const oldCash=chartAccounts.find(a=>a.sourceKey==='cash:'+old)||chartAccounts.find(a=>!a.sourceKey&&legacyCashCode&&String(a.code)===legacyCashCode&&a.type==='asset'),newCash=chartAccounts.find(a=>a.sourceKey==='cash:'+name)||chartAccounts.find(a=>!a.sourceKey&&newLegacyCashCode&&String(a.code)===newLegacyCashCode&&a.type==='asset');
   if(oldCash&&newCash)return alert('برای نام جدید یک سرفصل نقد/بانک قدیمی وجود دارد؛ ابتدا سوابق آن را تعیین تکلیف کن تا دفتر کل دوپاره نشود.');
   const nextAccounts=accounts.map(a=>a===old?name:a),nextItems=items.map(t=>(t.account||'نقدی')===old?{...t,account:name}:t),
    nextTransfers=transfers.map(t=>({...t,from:t.from===old?name:t.from,to:t.to===old?name:t.to})),
    nextDebts=debts.map(d=>d.account===old?{...d,account:name}:d),nextLoans=loans.map(l=>l.account===old?{...l,account:name}:l),
    nextChecks=checks.map(c=>c.account===old?{...c,account:name}:c),nextRecurring=recurring.map(r=>r.account===old?{...r,account:name}:r),
    nextBalances={...openingBalances,[name]:Number(openingBalances[old]||0)},nextDates={...openingDates,[name]:openingDates[old]||todayIso()},
-   nextChartAccounts=oldCash?chartAccounts.map(a=>a===oldCash?{...a,sourceKey:'cash:'+name,name:'نقد و بانک · '+name}:a):chartAccounts;
+   nextChartAccounts=oldCash?chartAccounts.map(a=>a===oldCash?{...a,sourceKey:'cash:'+name,name:'نقد و بانک · '+name}:a):newCash?chartAccounts.map(a=>a===newCash?{...a,sourceKey:'cash:'+name,name:'نقد و بانک · '+name}:a):chartAccounts;
   delete nextBalances[old];delete nextDates[old];
   try{persistJsonBatch([[CHECKKEY,nextChecks],[LOANKEY,nextLoans],[RECURKEY,nextRecurring],[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates],[TRANSFERKEY,nextTransfers],[DEBTKEY,nextDebts],[ACCKEY,nextAccounts],[KEY,nextItems],[CHARTKEY,nextChartAccounts]])}
   catch(error){return alert('تغییر نام حساب ذخیره نشد؛ همه اطلاعات قبلی حفظ شد.')}
