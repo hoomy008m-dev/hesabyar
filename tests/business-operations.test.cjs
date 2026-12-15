@@ -690,3 +690,25 @@ test('manual journal vouchers retain validated analytical dimensions on every li
  assert.deepEqual(api.normalizeDimensions({costCenterId:center.id,projectId:project.id}),{costCenterId:center.id,projectId:project.id});
  assert.throws(()=>api.normalizeDimensions({projectId:project.id,costCenterId:'missing'}),/مرکز هزینه/);
 });
+
+test('restaurant workflow persists tables and KOT lifecycle and settles once through the sales ledger',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری رستوران',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار رستوران'});
+ const good=api.createGood({name:'غذای سفارش رستوران',kind:'goods',price:1200,cost:400,initialQty:8,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز ۱',area:'سالن',seats:4});
+ const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:2,unitPrice:1200}]});
+ assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'occupied');
+ const [ticket]=api.sendRestaurantOrderToKitchen(order.id);
+ assert.equal(ticket.status,'queued');
+ assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
+ api.updateKitchenTicket(ticket.id,'preparing');
+ api.updateKitchenTicket(ticket.id,'ready');
+ const settled=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2400,cashCode:'1001'});
+ assert.equal(settled.invoice.type,'sale');
+ assert.equal(settled.invoice.total,2400);
+ assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
+ assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'available');
+ assert.equal(api.stockBalance(good.id,warehouse.id),6);
+ assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2400}),/قبلاً/);
+});
