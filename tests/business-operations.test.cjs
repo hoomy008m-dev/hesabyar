@@ -456,7 +456,7 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
  const warehouse=api.createWarehouse({name:'انبار جریان نقد'});
  const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'1018'});
  const item=api.createGood({name:'کالای جریان نقد',kind:'goods',price:100000,cost:25000,initialQty:4,warehouseId:warehouse.id});
- api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+ api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'2025-12-15',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
  const report=api.cashFlowSummary('2025-12-15','2025-12-15');
  assert.equal(report.inflow,40000);
  assert.equal(report.outflow,0);
