@@ -186,3 +186,36 @@ test('treasury UI exposes cheque return and reactivation lifecycle actions', asy
   await expect(page.locator('#bizChequeList')).toContainText('دریافت‌شده');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('barcode POS supports alternate units and posts stock in base quantities', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار واحدهای جایگزین');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری واحدهای جایگزین');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('قهوه کیلویی');
+  await page.locator('#bizGoodCode').fill('E2E-UNIT-BARCODE');
+  await page.locator('#bizGoodUnit').fill('گرم');
+  await page.locator('#bizGoodAltUnits').fill('کیلوگرم=1000');
+  await page.locator('#bizGoodPrice').fill('2');
+  await page.locator('#bizGoodCost').fill('1');
+  await page.locator('#bizGoodOpening').fill('5000');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار واحدهای جایگزین' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+  await page.locator('#bizQuickSaleParty').selectOption({ label: 'مشتری واحدهای جایگزین' });
+  await page.locator('#bizQuickSaleWarehouse').selectOption({ label: 'انبار واحدهای جایگزین' });
+  await page.locator('#bizQuickScan').fill('E2E-UNIT-BARCODE');
+  await page.locator('#bizQuickScan').press('Enter');
+  await expect(page.locator('.biz-quick-good').first()).not.toHaveValue('');
+  await page.locator('.biz-quick-unit').first().selectOption({ label: 'کیلوگرم' });
+  await page.locator('.biz-quick-qty').first().fill('1');
+  await expect(page.locator('.biz-quick-price').first()).toHaveValue('2000');
+  await page.locator('#bizQuickSaleForm button[type="submit"]').click();
+  await expect(page.locator('#bizQuickSaleList')).toContainText('ثبت و تسویه شد');
+  await expect(page.locator('#bizStockList')).toContainText('۴٬۰۰۰');
+  await page.evaluate(() => window.HesabyarVault.flush());
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
