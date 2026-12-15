@@ -453,7 +453,7 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
 test('cash flow report totals cash and active bank ledger movements by date',()=>{
  const api=global.window.HesabyarBusiness;
  const originalDateConverter=global.jalaliToIso;
- global.jalaliToIso=()=> '2099-12-31';
+ global.jalaliToIso=()=> '2399-12-31';
  try{
   const customer=api.createParty({name:'مشتری جریان نقد',type:'customer'});
   const warehouse=api.createWarehouse({name:'انبار جریان نقد'});
