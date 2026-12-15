@@ -227,6 +227,7 @@
    const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
    if(!result.length){
     const latest=await remoteVault(id);
+    autoSyncNeedsReview=true;
     autoSyncBaseline={workspace:id,local:autoSyncBaseline.local,remote:fingerprint(latest?.envelope),revision:latest?.revision||0};
     $('syncStatus').textContent='تعارض نسخه شناسایی شد؛ نسخه ابری تغییر کرده و ارسال خودکار متوقف شد.';
     return;
