@@ -161,13 +161,20 @@ test('straight-line asset depreciation posts balanced monthly vouchers and respe
 test('fixed asset disposal stops future depreciation and posts proceeds, accumulated depreciation and gain/loss once', async ({ page }) => {
   await page.clock.install({ time: new Date('2025-04-30T12:00:00') });
   const pageErrors = await startFinancialApp(page);
+  await page.evaluate(() => { window.__testAlerts = []; window.alert = message => window.__testAlerts.push(String(message)); });
   await openSection(page, 'assetsSection');
   await page.locator('#assetTitle').fill('E2E دارایی واگذارشدنی');
   await page.locator('#assetValue').fill('1000');
   await page.locator('#assetLifeMonths').fill('3');
-  await page.locator('#assetSalvageValue').fill('100');
+  await page.locator('#assetSalvageValue').fill('');
+  await page.locator('#assetSalvageValue').pressSequentially('100');
   await page.locator('#assetForm button[type="submit"]').click();
-  await expect(page.locator('#assetList')).toContainText('E2E دارایی واگذارشدنی');
+  try {
+    await expect(page.locator('#assetList')).toContainText('E2E دارایی واگذارشدنی');
+  } catch (error) {
+    const alerts = await page.evaluate(() => window.__testAlerts || []);
+    throw new Error('Asset creation did not complete. Alerts: ' + alerts.join(' | ') + ' · ' + error.message);
+  }
   const beforeFlush = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_assets_v1') || '[]'));
   expect(beforeFlush.some(asset => asset.title === 'E2E دارایی واگذارشدنی'), 'asset must exist in the active vault state before flush').toBe(true);
   await page.clock.setFixedTime(new Date('2025-05-31T12:00:00'));
