@@ -519,6 +519,25 @@ test('ambiguous bank statement matches require explicit human selection',()=>{
  assert.throws(()=>api.matchBankStatementRow(statement[0].id,first.sourceKey),/پیدا نشد/);
 });
 
+
+test('bank reconciliation never matches void journal vouchers',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری سند ابطال‌شده',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار سند ابطال‌شده'});
+ const bank=api.createBankAccount({name:'بانک سند ابطال‌شده',kind:'bank',accountCode:'1021'});
+ const item=api.createGood({name:'کالای سند ابطال‌شده',kind:'goods',price:80000,cost:20000,initialQty:2,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:30000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:80000}]});
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.ok(voucher);
+ voucher.status='void';
+ const statement=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:30000,reference:'VOID-1'}]);
+ const result=api.reconcileBankStatement(bank.accountCode,statement[0].batchId);
+ assert.equal(result.matched,0);
+ assert.equal(result.unmatched,1);
+ assert.equal(api.bankReconciliationCandidates(statement[0].id).length,0);
+});
+
+
 test('cash flow report totals cash and active bank ledger movements by date',()=>{
  const api=global.window.HesabyarBusiness;
  const originalDateConverter=global.jalaliToIso;
