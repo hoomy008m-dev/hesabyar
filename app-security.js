@@ -343,7 +343,7 @@ function fsReconciliation(asOf){
   const pnlFrom=lastClose?fsNextIso(lastClose.date):'0000-01-01';
   const current=fsAccountMovements(pnlFrom,asOf,false).filter(x=>x.account.type==='revenue'||x.account.type==='expense');
   if(!current.some(x=>x.debit===null||x.credit===null)){
-   const currentIncome=journalSignedTotal(current.map(x=>x.account.type==='revenue'?x.credit-x.debit:x.debit-x.credit));
+   const currentIncome=journalSignedTotal(current.map(x=>x.credit-x.debit));
    const assetTotal=journalSignedTotal(totals.asset),liabilityTotal=journalSignedTotal(totals.liability),equityTotal=journalSignedTotal(totals.equity);
    if([currentIncome,assetTotal,liabilityTotal,equityTotal].every(Number.isSafeInteger)){
     const difference=assetTotal-liabilityTotal-(equityTotal+currentIncome);
