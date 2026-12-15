@@ -987,7 +987,8 @@ test('manual journal totals reject unsafe integer overflow instead of accepting 
 
 test('manual journal UI and submission both use safe aggregate validation', () => {
   assert.match(journalSource, /function updateJournalTotals\(\)[\s\S]*?journalTotal\(rows,'debit'\)[\s\S]*?journalTotal\(rows,'credit'\)/);
-  assert.match(journalSource, /const d=journalTotal\(lines,'debit'\),c=journalTotal\(lines,'credit'\);if\(d===null\|\|c===null\)/);
+  assert.match(journalSource, /const d=journalTotal\(lines,'debit'\),c=journalTotal\(lines,'credit'\);[\\s\\S]*?if\(d===null\|\|c===null\)/);
+  assert.match(journalSource, /isOperationalCashAccount\(chartAccounts\.find/);
 });
 
 
@@ -1227,7 +1228,7 @@ test('generated accounting voucher IDs stay isolated from manually allocated pos
 test('transaction lifecycle: edits and deletions reconcile generated journal vouchers through the shared save path', () => {
   const save = extractFunction(core, 'save');
   assert.match(save, /syncAccountingSources\(\)/, 'every transaction save must regenerate source-linked vouchers');
-  assert.match(save, /localStorage\.setItem\(KEY,JSON\.stringify\(items\)\)/, 'transactions must persist before journal reconciliation');
+  assert.match(save, /localStorage\.setItem\(key,JSON\.stringify\(value\)\)/, 'transactions must persist before journal reconciliation');
 
   const editStart = core.indexOf('window.editTx=async id=>');
   const removeStart = core.indexOf('window.removeTx=async id=>', editStart);
