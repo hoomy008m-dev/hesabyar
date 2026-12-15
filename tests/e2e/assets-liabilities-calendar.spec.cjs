@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openSection, answerInput, acceptConfirmation } = require('./financial-workflow-helpers.cjs');
 
 test('non-cash assets, long-term liabilities and dynamic finance pages survive encrypted reload', async ({ page }) => {
   const pageErrors = [];
@@ -178,13 +178,10 @@ test('fixed asset disposal stops future depreciation and posts proceeds, accumul
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await openSection(page, 'assetsSection');
-  const dialogAnswers = ['500', 'نقدی', true];
-  page.on('dialog', async dialog => {
-    const answer = dialogAnswers.shift();
-    if (answer === true) await dialog.accept();
-    else await dialog.accept(answer);
-  });
   await page.locator('[data-adispose]').click();
+  await answerInput(page, '500');
+  await answerInput(page, 'نقدی');
+  await acceptConfirmation(page);
   await expect(page.locator('#assetList')).toContainText('واگذار شده');
   const result = await page.evaluate(() => {
     const journal = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
