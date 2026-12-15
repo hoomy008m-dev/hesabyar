@@ -217,10 +217,10 @@ function syncAccountingSourcesInternal(){
   if(life>0){
    if(!Number.isInteger(life)||life<1||life>600||!Number.isSafeInteger(cost)||cost<=0||!Number.isSafeInteger(salvage)||salvage<0||salvage>=cost)throw Error('پارامترهای استهلاک دارایی '+String(a.title||a.id)+' نامعتبر است؛ ثبت سند متوقف شد.');
    const start=a.createdAt||effectiveHistory[0].date,parts=start.split('-').map(Number),startDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
-   const elapsed=Math.max(0,Math.min(life,(new Date(asOf+'T12:00:00').getFullYear()-startDate.getUTCFullYear())*12+new Date(asOf+'T12:00:00').getMonth()-startDate.getUTCMonth()+(new Date(asOf+'T12:00:00').getDate()>=startDate.getUTCDate()?1:0)));
+   const asOfDate=new Date(asOf+'T12:00:00'),monthEnd=new Date(asOfDate.getFullYear(),asOfDate.getMonth()+1,0).getDate(),elapsed=Math.max(0,Math.min(life,(asOfDate.getFullYear()-startDate.getUTCFullYear())*12+asOfDate.getMonth()-startDate.getUTCMonth()+(asOfDate.getDate()===monthEnd?1:0)));
    const base=cost-salvage,monthly=Math.floor(base/life),remainder=base%life;
    for(let period=1;period<=elapsed;period++){
-    const monthIndex=startDate.getUTCMonth()+period,year=startDate.getUTCFullYear()+Math.floor(monthIndex/12),month=monthIndex%12,day=new Date(Date.UTC(year,month+1,0)).getUTCDate(),date=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    const monthIndex=startDate.getUTCMonth()+period-1,year=startDate.getUTCFullYear()+Math.floor(monthIndex/12),month=monthIndex%12,day=new Date(Date.UTC(year,month+1,0)).getUTCDate(),date=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
     const amount=monthly+(period<=remainder?1:0);if(amount>0)add('asset-depreciation:'+a.id+':'+period,date,'استهلاک ماهانه · '+a.title,[{accountCode:depreciationExpense,debit:amount},{accountCode:accumulatedDepreciation,credit:amount}],String(a.id));
    }
   }
