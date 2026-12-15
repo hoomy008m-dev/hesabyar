@@ -47,10 +47,10 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
 
   await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   await expect(page.locator('#restKitchen')).toContainText('queued');
-  await page.getByRole('button', { name: 'شروع آماده‌سازی' }).click();
-  await page.getByRole('button', { name: 'شروع آماده‌سازی' }).click();
-  await page.getByRole('button', { name: 'آماده شد' }).click();
-  await page.getByRole('button', { name: 'آماده شد' }).click();
+  await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
+  await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
+  await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
+  await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
   await expect(page.locator('#restOrders')).toContainText('ready');
   await page.getByRole('button', { name: 'تسویه و صدور فاکتور' }).click();
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
