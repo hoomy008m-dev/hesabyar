@@ -1275,7 +1275,7 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
 
   const security = read('app-security.js');
   const sync = extractFunction(security, 'syncAccountingSourcesInternal');
-  assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\)/, 'manual and closing vouchers must survive source reconciliation');
+  assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\|\|String\(v\.sourceKey\)\.startsWith\('business:'\)\)/, 'manual, closing and business vouchers must survive source reconciliation');
   assert.match(sync, /const manual=journalEntries\.filter[\s\S]*?next=\[\.\.\.manual,\.\.\.generated\]/, 'source-generated vouchers must be rebuilt from current financial records, removing stale entries after deletion');
 });
 
