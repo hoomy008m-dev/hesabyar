@@ -125,8 +125,21 @@ The new business-operations.js module adds an operational first slice of the ref
 - Bank CSV statement import, exact date/amount matching against bank-ledger movements, duplicate source protection and unmatched-row reporting.
 - Cash-flow reporting across cash and active bank accounts, plus UI integration and browser regression coverage for installment and reconciliation workflows.
 
-This is an initial implementation, not a claim of full parity with the reference SQL Server product. Fixed assets and payroll are available in the core application; remaining reference-domain work includes full detailed general-ledger dimensions and advanced manual vouchers, advanced bank reconciliation audit trails and cheque-to-invoice settlement automation, price lists and tiered discounts, serial/property tracking, cost centers/projects, statutory payroll calculations and official tax filings, plus full legacy database migration. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
+This is an initial implementation, not a claim of full parity with the reference SQL Server product. Fixed assets and payroll are available in the core application; remaining reference-domain work includes advanced bank reconciliation audit trails and cheque-to-invoice settlement automation, date-effective price lists and advanced discount rules, serial/property/batch tracking, statutory payroll calculations and official tax filings, restaurant table-to-kitchen workflows, distribution routes and commissions, CRM/loyalty, production-grade multi-tenant APIs and full legacy database migration. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
 
 ### Quantity-based product price tiers
 
 Product master data supports quantity breaks scoped to the existing customer price groups (consumer, retail, wholesale, agent). The highest eligible minimum-quantity threshold determines the unit price; alternate-unit sales evaluate the threshold in converted base units. Invoice and quick-sale editors recalculate the suggested price when customer, unit, or quantity changes. Invalid groups, duplicate thresholds, non-positive quantities, and invalid prices are rejected.
+
+ 
+## Cost centers and projects
+Hesabyar now supports separately identified cost centers and projects with unique optional codes, active-state validation, project budgets, date ranges and optional project-to-cost-center ownership. Posted invoices, production orders and payroll entries carry validated analytical dimension identifiers. A project may inherit its assigned cost center when no explicit center is selected; conflicting center/project combinations are rejected. Historical records are retained and no operational or accounting records are physically deleted.
+
+
+## Analytical dimensions at general-ledger line level
+
+The follow-up implementation extends cost-center and project dimensions from operational document headers to each generated journal line and to manually entered journal lines. A project may inherit its assigned cost center; an explicit conflicting center/project pair is rejected. Existing vouchers without line-level fields remain readable and reports fall back to their historical voucher-level dimensions.
+
+The ledger dimension report is computed from posted journal lines (debit/credit, voucher count, line count and account breakdown), rather than treating invoice/production/payroll summaries as a substitute for accounting evidence. Manual journal editing preserves each line's dimensions. Report totals are checked for safe-integer overflow.
+
+This is still not the end of analytical accounting: allocation rules, budgets versus actuals, commitments, and cost distribution across shared overhead require separate workflows and approval rules.
