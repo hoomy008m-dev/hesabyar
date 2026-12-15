@@ -10,32 +10,47 @@ const refreshDebt = core.match(/function refreshLinkedDebt\(d(?:,sourceItems=ite
 const removeStart = core.indexOf('window.removeTx=async id=>{');
 const removeEnd = core.indexOf('\nfunction addSplitRow()', removeStart);
 const removeTx = removeStart >= 0 && removeEnd > removeStart ? core.slice(removeStart, removeEnd).trim() : null;
+const saveStart = core.indexOf('function save(extraEntries=[]){');
+const saveEnd = core.indexOf('\nfunction saveReminders()', saveStart);
+const save = saveStart >= 0 && saveEnd > saveStart ? core.slice(saveStart, saveEnd).trim() : null;
 const editStart = core.indexOf('window.editTx=async id=>{');
 const editEnd = core.indexOf('\nwindow.removeTx=', editStart);
 const editTx = editStart >= 0 && editEnd > editStart ? core.slice(editStart, editEnd).trim() : null;
 
 assert.ok(refreshDebt, 'refreshLinkedDebt must exist');
 assert.ok(removeTx, 'removeTx must exist');
+assert.ok(save, 'save must exist');
 assert.ok(editTx, 'editTx must exist');
 
-function makeHarness({ items, debts }) {
+function makeHarness({ items, debts, failSave = false }) {
   const alerts = [];
-  const persisted = {};
+  const renderedDebtStates = [];
+  const persisted = { items: JSON.stringify(items), debts: JSON.stringify(debts) };
   let saveCalls = 0;
   let confirmCalls = 0;
+  let context;
   const window = {};
-  const context = {
+  context = {
     window, items, debts, removingTransactionIds: new Set(), KEY: 'items', DEBTKEY: 'debts',
     moneyValue: value => Number(value) || 0,
-    persistJsonBatch: entries => { entries.forEach(([key, value]) => { persisted[key] = JSON.stringify(value); }); return true; },
     appConfirm: async () => { confirmCalls++; return true; },
     alert: message => alerts.push(String(message)),
-    save: () => { saveCalls++; },
-    localStorage: { setItem: (key, value) => { persisted[key] = value; } }
+    syncAccountingSources: () => { if (failSave) throw new Error('injected accounting failure'); },
+    render: () => { renderedDebtStates.push(JSON.stringify(context.debts)); },
+    renderSmartTxSuggestions: () => {},
+    queueSecondaryRefresh: () => {},
+    console: { error: () => {} },
+    localStorage: {
+      getItem: key => persisted[key] ?? null,
+      setItem: (key, value) => { persisted[key] = value; },
+      removeItem: key => { delete persisted[key]; }
+    }
   };
-  vm.runInNewContext(refreshDebt + '\n' + removeTx + '\n' + editTx, context);
+  vm.runInNewContext(refreshDebt + '\n' + save + '\n' + removeTx + '\n' + editTx, context);
+  const actualSave = context.save;
+  context.save = (...args) => { saveCalls++; return actualSave(...args); };
   return {
-    window, get items() { return context.items; }, get debts() { return context.debts; }, alerts, persisted,
+    window, get items() { return context.items; }, get debts() { return context.debts; }, alerts, persisted, renderedDebtStates,
     get saveCalls() { return saveCalls; },
     get confirmCalls() { return confirmCalls; }
   };
@@ -79,10 +94,28 @@ test('unsafe linked debt totals abort deletion without mutating either record se
   assert.equal(h.items.length, 3, 'no transaction may be removed when recalculation is unsafe');
   assert.equal(h.items.some(item => item.id === 21), true, 'requested transaction must remain');
   assert.equal(h.debts[0].paid, 123, 'debt paid amount must remain unchanged');
-  assert.equal(h.persisted.debts, undefined, 'debt storage must not be written');
+  assert.equal(h.persisted.debts, JSON.stringify(debts), 'debt storage must remain unchanged');
   assert.equal(h.saveCalls, 0, 'transactions must not be saved');
   assert.equal(h.alerts.length, 1);
   assert.match(h.alerts[0], /محدوده امن/);
+});
+
+test('failed accounting save rolls back transaction deletion and linked debt state', async () => {
+  const items = [
+    { id: 31, debtId: 10, amount: 200, type: 'income' },
+    { id: 32, debtId: 10, amount: 300, type: 'income' }
+  ];
+  const debts = [{ id: 10, amount: 1000, paid: 500, basePaid: 0 }];
+  const h = makeHarness({ items, debts, failSave: true });
+
+  await h.window.removeTx(31);
+
+  assert.equal(JSON.stringify(h.items), JSON.stringify(items), 'failed accounting reconciliation must preserve transactions');
+  assert.equal(JSON.stringify(h.debts), JSON.stringify(debts), 'failed accounting reconciliation must preserve the linked debt');
+  assert.equal(h.persisted.items, JSON.stringify(items), 'stored transactions must roll back');
+  assert.equal(h.persisted.debts, JSON.stringify(debts), 'stored debt must roll back');
+  assert.equal(JSON.parse(h.renderedDebtStates.at(-1))[0].paid, debts[0].paid, 'the final UI render must reflect the restored debt state');
+  assert.equal(h.saveCalls, 1);
 });
 
 test('deleting a debt-linked settlement without basePaid preserves only remaining linked payments', async () => {

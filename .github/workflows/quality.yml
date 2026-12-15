@@ -2,9 +2,9 @@ name: Hesabyar Quality Gate
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/secure-accounts-20261215]
   pull_request:
-    branches: [main]
+    branches: [main, release/secure-accounts-20261215]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 # Keep each validation run independent. A newer commit must not cancel an
 # in-flight browser regression suite before its results and diagnostics exist.
 concurrency:
-  group: hesabyar-quality-${{ github.ref }}-${{ github.run_id }}
+  group: hesabyar-quality-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,8 +22,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Checkout repository
+      - name: Checkout pull request or pushed commit
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:

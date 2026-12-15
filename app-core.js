@@ -295,7 +295,7 @@ function showPage(id){
 document.querySelectorAll('.nav-link').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.target)));
 document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.mobileTarget)));
 $('mobileMore')?.addEventListener('click',openDrawer);
-$('homeBack').onclick=()=>showPage('dashboard');$('quickAdd').onclick=()=>showPage('addTransaction');$('openHistory').onclick=()=>showPage('transactionsSection');
+$('homeBack').onclick=()=>showPage('dashboard');$('quickAdd').onclick=()=>showPage('addTransaction');$('quickAdd').disabled=false;$('quickAdd').removeAttribute('aria-busy');$('openHistory').onclick=()=>showPage('transactionsSection');
 
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0));
 const faDigits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -368,21 +368,26 @@ function queueSecondaryRefresh(){
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(flush);else setTimeout(flush,0);
 }
 function persistJsonBatch(entries){const before=entries.map(([key])=>localStorage.getItem(key));try{entries.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));return true}catch(error){for(let i=entries.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(entries[i][0]);else localStorage.setItem(entries[i][0],before[i])}catch(rollbackError){console.error('Financial storage rollback failed',rollbackError)}}throw error}}
-function save(){
+function save(extraEntries=[]){
  let persisted=true;
- const previous=localStorage.getItem(KEY);
+ const writes=[[KEY,items],...extraEntries];
+ const previous=writes.map(([key])=>localStorage.getItem(key));
  try{
-  localStorage.setItem(KEY,JSON.stringify(items));
+  writes.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));
   if(typeof syncAccountingSources==='function')syncAccountingSources();
  }catch(error){
   persisted=false;console.error('Hesabyar transaction/accounting commit failed',error);
-  try{
-   if(previous===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previous);
-   items=previous===null?[]:JSON.parse(previous);
-  }catch(rollbackError){
-   console.error('Transaction rollback failed',rollbackError);
-   alert('ثبت تراکنش و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
+  for(let i=writes.length-1;i>=0;i--){
+   try{
+    const key=writes[i][0];
+    if(previous[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[i]);
+   }catch(rollbackError){
+    console.error('Transaction rollback failed',rollbackError);
+    alert('ثبت تراکنش و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
+   }
   }
+  try{items=previous[0]===null?[]:JSON.parse(previous[0])}
+  catch(rollbackError){console.error('Transaction rollback failed',rollbackError);alert('وضعیت تراکنش قبلی بازیابی نشد؛ برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.')}
  }
  try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
  queueSecondaryRefresh();
@@ -555,9 +560,13 @@ window.removeTx=async id=>{
     nextDebts=debts.map(z=>Number(z.id)===Number(d.id)?nextDebt:z);
    }
   }
-  try{persistJsonBatch([[KEY,nextItems],[DEBTKEY,nextDebts]])}
-  catch(error){return alert('حذف تراکنش ذخیره نشد؛ سوابق قبلی حفظ شد.')}
-  items=nextItems;debts=nextDebts;save();
+  const previousDebts=debts;
+  items=nextItems;debts=nextDebts;
+  if(!save(nextDebts===previousDebts?[]:[[DEBTKEY,nextDebts]])){
+   debts=previousDebts;
+   try{render();renderSmartTxSuggestions();queueSecondaryRefresh()}
+   catch(error){console.error('Hesabyar rollback render failed',error);alert('اطلاعات قبلی بازگردانده شد، اما به‌روزرسانی صفحه با خطا روبه‌رو شد؛ صفحه را بازخوانی کن.')}
+  }
  }finally{
   removingTransactionIds.delete(numericId);
  }

@@ -1,8 +1,9 @@
 const CACHE_PREFIX='hesabyar-pwa-';
-const C='hesabyar-pwa-v204';
-const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png','./crypto-backup.js','./vault-bootstrap.js','./app-core.js','./app-security.js','./enhancements.js','./financial-intelligence.js','./financial-calendar.js'];
+const C='hesabyar-pwa-v205';
+const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png','./crypto-backup.js','./vault-bootstrap.js','./app-core.js','./app-security.js','./enhancements.js','./financial-intelligence.js','./financial-calendar.js','./account.html','./account.js','./cloud-config.js'];
 const SCOPE=new URL(self.registration.scope);
 const APP_INDEX=new URL('./index.html',SCOPE).href;
+const CONFIG_ASSET=new URL('./cloud-config.js',SCOPE).href;
 const ASSETS=new Set(A.map(path=>new URL(path,SCOPE).href));
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
@@ -32,16 +33,33 @@ self.addEventListener('fetch',event=>{
  if(request.mode==='navigate'){
   event.respondWith((async()=>{
    const cache=await caches.open(C);
-   const fallback=await cache.match(APP_INDEX);
+   const cachedPage=await cache.match(request);
+   const fallback=cachedPage||await cache.match(APP_INDEX);
    try{
     const response=await fetch(request,{cache:'no-store'});
     if(response.ok){
-     cache.put(APP_INDEX,response.clone()).catch(()=>{});
+     cache.put(request.url,response.clone()).catch(()=>{});
      return response;
     }
     return fallback||response;
    }catch(error){
     return fallback||Response.error();
+   }
+  })());
+  return;
+ }
+ if(url.href===CONFIG_ASSET){
+  event.respondWith((async()=>{
+   const cache=await caches.open(C);
+   try{
+    const response=await fetch(request,{cache:'no-store'});
+    if(response.ok){
+     cache.put(request,response.clone()).catch(()=>{});
+     return response;
+    }
+    return await cache.match(request)||response;
+   }catch(error){
+    return await cache.match(request)||Response.error();
    }
   })());
   return;
