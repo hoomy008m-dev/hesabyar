@@ -148,3 +148,20 @@ test('warehouse transfer atomically decreases source and increases destination s
  assert.equal(api.stockBalance(item.id),10);
  assert.equal(transfer.value,120);
 });
+
+
+test('inventory count adjustment updates quantity and posts gain or shortage vouchers',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'انبار شمارش'});
+ const item=api.createGood({name:'کالای شمارش',kind:'goods',unit:'عدد',price:50,cost:10,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const gain=api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:2,date:'1405/09/24',reason:'اضافی شمارش'});
+ assert.equal(api.stockBalance(item.id,warehouse.id),7);
+ const gainVoucher=global.journalEntries.find(x=>x.sourceKey==='business:adjustment:'+gain.id);
+ assert.equal(gainVoucher.lines.find(x=>x.accountCode==='1301').debit,20);
+ assert.equal(gainVoucher.lines.find(x=>x.accountCode==='4101').credit,20);
+ const loss=api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:-1,date:'1405/09/24',reason:'کسری شمارش'});
+ assert.equal(api.stockBalance(item.id,warehouse.id),6);
+ const lossVoucher=global.journalEntries.find(x=>x.sourceKey==='business:adjustment:'+loss.id);
+ assert.equal(lossVoucher.lines.find(x=>x.accountCode==='5001').debit,10);
+ assert.equal(lossVoucher.lines.find(x=>x.accountCode==='1301').credit,10);
+});
