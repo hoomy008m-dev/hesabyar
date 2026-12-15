@@ -438,8 +438,8 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  $('bizProductionForm').onsubmit=async e=>{e.preventDefault();try{const row=runProduction({recipeId:$('bizProductionRecipe').value,batchCount:$('bizProductionBatches').value,warehouseId:$('bizProductionWarehouse').value,date:$('bizProductionDate').value,overhead:$('bizProductionOverhead').value,overheadAccount:$('bizProductionOverheadAccount').value,costCenterId:$('bizProductionDimCostCenter').value,projectId:$('bizProductionDimProject').value});await window.HesabyarVault?.flush?.();e.target.reset();$('bizProductionDate').value=dateNow();$('bizProductionBatches').value='1';$('bizProductionOverhead').value='0';render();notify('دستور تولید '+row.number+' ثبت شد؛ مواد مصرفی کسر و محصول نهایی به موجودی اضافه شد.')}catch(err){notify(err.message,true)}};
  render();addLine();addRecipeLine();
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureUI,{once:true});else ensureUI();
 window.HesabyarBusiness={refresh:render,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureUI,{once:true});else ensureUI();
 
 /* Restaurant service workflow: dining tables, order lifecycle, kitchen tickets and settlement. */
 (function(){
