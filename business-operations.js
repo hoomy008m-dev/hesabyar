@@ -395,4 +395,5 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureUI,{once:true});else ensureUI();
 window.HesabyarBusiness={refresh:render,priceFor,quickSale,findGoodByCode,createCostCenter,createProject,listCostCenters:()=>costCenters.filter(x=>x.active!==false).map(copy),listProjects:()=>projects.filter(x=>x.active!==false).map(copy),resolveDimensions:normalizeDimensions,dimensionSummary,ledgerDimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
+window.HesabyarAccountingDimensions?.refresh?.();
 })();
