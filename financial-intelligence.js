@@ -18,7 +18,9 @@ function goalStats(source){
  return {rows,target,saved,remaining:target===null||saved===null?null:Math.max(0,target-saved),percent:target===null||saved===null?null:target?Math.min(100,Math.round(saved/target*100)):0,completed:rows.filter(g=>g.complete).length};
 }
 function snapshot(){
- const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
+ const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();
+ if(storedGoals.some(g=>!g||typeof g.title!=='string'||!Number.isSafeInteger(Number(g.target))||Number(g.target)<=0||!Number.isSafeInteger(Number(g.saved))||Number(g.saved)<0))return {error:'اطلاعات یکی از اهداف پس‌انداز معتبر نیست؛ برای جلوگیری از جمع ناقص، تحلیل متوقف شد.'};
+ const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
  const candidates=(Array.isArray(items)?items:[]).filter(x=>x&&['income','expense'].includes(x.type)&&x.debtId==null);
  if(candidates.some(x=>!validIso(x.date)))return {error:'تاریخ یک تراکنش درآمد یا هزینه معتبر نیست؛ تا اصلاح داده‌ها تحلیل مالی قابل تأیید نیست.'};
  const inRange=(x,a,b)=>x.date>=a&&x.date<=b;
@@ -40,8 +42,11 @@ function snapshot(){
  const last=latestExpenses[0]||null,baseline=latestExpenses.slice(1).map(x=>Number(x.amount)).sort((a,b)=>a-b);
  const median=baseline.length?(baseline.length%2?baseline[(baseline.length-1)/2]:baseline[baseline.length/2-1]+(baseline[baseline.length/2]-baseline[baseline.length/2-1])/2):0;
  const anomaly=last&&baseline.length>=4&&median>0&&Number(last.amount)>=Math.max(median*2.5,median+100000);
- const pendingChecks=(Array.isArray(checks)?checks:[]).filter(x=>x&&x.status==='pending'&&x.date>=today&&x.date<=shift(today,30));
- const dueReminders=(Array.isArray(reminders)?reminders:[]).filter(x=>x&&x.date>=today&&x.date<=shift(today,30));
+ const pendingCheckRows=(Array.isArray(checks)?checks:[]).filter(x=>x&&x.status==='pending');
+ const reminderRows=Array.isArray(reminders)?reminders:[];
+ if(pendingCheckRows.some(x=>!validIso(x.date))||reminderRows.some(x=>!x||!validIso(x.date)))return {error:'تاریخ یک چک پرداخت‌نشده یا یادآوری معتبر نیست؛ سررسیدها قابل گزارش دقیق نیستند.'};
+ const pendingChecks=pendingCheckRows.filter(x=>x.date>=today&&x.date<=shift(today,30));
+ const dueReminders=reminderRows.filter(x=>x.date>=today&&x.date<=shift(today,30));
  return {today,start,priorStart,priorEnd,current,previous,income,expense,prevIncome,prevExpense,net,cash,balances,top,dailyExpense,dailyIncome,projection,last,median,anomaly,pendingChecks,dueReminders,goalSummary};
 }
 function pctChange(now,before){if(!before)return now?null:0;return (now-before)/Math.abs(before)*100}
