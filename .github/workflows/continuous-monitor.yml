@@ -2,9 +2,9 @@ name: Hesabyar Continuous Monitor
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, release/secure-accounts-20261215]
   push:
-    branches: [main]
+    branches: [main, release/secure-accounts-20261215]
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hesabyar-continuous-monitor
+  group: hesabyar-continuous-monitor-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Checkout latest main
+      - name: Checkout pull request or pushed commit
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -41,7 +41,7 @@ jobs:
       - name: Run desktop and mobile browser scenarios
         run: npm run test:e2e
       - name: Check deployed production app and critical assets
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
