@@ -511,3 +511,23 @@ test('bank statement import rejects duplicate referenced rows across batches',()
  const second=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12000,reference:'DUP-REF-02'}]);
  assert.equal(second.length,1);
 });
+
+
+test('alternate invoice and POS units convert quantities and costs to the base stock unit',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری چندواحدی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار چندواحدی'});
+ const good=api.createGood({name:'قهوه بسته‌ای',kind:'goods',code:'UNIT-BARCODE-01',unit:'گرم',units:[{name:'کیلوگرم',factor:1000},{name:'بسته',factor:250}],price:2,cost:1,taxRate:0,initialQty:5000,warehouseId:warehouse.id});
+ assert.deepEqual(good.units,[{name:'گرم',factor:1},{name:'کیلوگرم',factor:1000},{name:'بسته',factor:250}]);
+ const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unit:'کیلوگرم',unitPrice:2000}]});
+ assert.equal(invoice.lines[0].unit,'کیلوگرم');
+ assert.equal(invoice.lines[0].baseQuantity,2000);
+ assert.equal(invoice.lines[0].unitFactor,1000);
+ assert.equal(api.stockBalance(good.id,warehouse.id),3000);
+ assert.equal(invoice.total,4000);
+ const pos=api.quickSale({partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:1,unit:'بسته',unitPrice:500}]});
+ assert.equal(pos.lines[0].baseQuantity,250);
+ assert.equal(api.stockBalance(good.id,warehouse.id),2750);
+ assert.throws(()=>api.createGood({name:'واحد تکراری',unit:'عدد',units:[{name:'عدد',factor:2}],price:10}),/معتبر/);
+ assert.throws(()=>api.createGood({name:'ضریب نامعتبر',unit:'عدد',units:[{name:'کارتن',factor:0}],price:10}),/معتبر/);
+});
