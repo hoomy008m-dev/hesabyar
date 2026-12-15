@@ -6,7 +6,7 @@ const backupPassword = 'Hesabyar-Financial-Flow-Backup-2026!';
 
 async function startFinancialApp(page) {
   const pageErrors = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   await page.addInitScript(({ vaultPassword, backupPassword }) => {
     const prompts = [vaultPassword, vaultPassword, backupPassword, backupPassword, backupPassword, backupPassword];
     window.prompt = () => prompts.shift() || backupPassword;
