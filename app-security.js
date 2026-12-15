@@ -95,6 +95,12 @@ function accountingCurrentValue(currentValue,history,asOf=todayIso()){
  const effective=accountingEffectiveHistory(rows,asOf);
  return hasFuture&&effective.length?Math.round(Number(effective[effective.length-1].value)||0):Math.round(Number(currentValue)||0);
 }
+function accountingNormalizeHistory(history,fallbackDate,fallbackValue,label='سابقه مالی'){
+ if(!accountingValidIsoDate(fallbackDate)||!Number.isSafeInteger(Number(fallbackValue))||Number(fallbackValue)<0)throw Error(label+' دارای تاریخ یا مبلغ اولیه نامعتبر است؛ سابقه قبلی حفظ شد.');
+ if(!Array.isArray(history)||!history.length)return [{date:fallbackDate,value:Number(fallbackValue),note:'ثبت اولیه'}];
+ if(history.some(row=>!row||!accountingValidIsoDate(row.date)||!Number.isSafeInteger(Number(row.value))||Number(row.value)<0))throw Error(label+' دارای ردیف تاریخ یا مبلغ نامعتبر است؛ برای جلوگیری از حذف سابقه، همگام‌سازی متوقف شد.');
+ return history.map(row=>({...row,value:Number(row.value)})).sort((a,b)=>a.date.localeCompare(b.date));
+}
 function accountingGeneratedVoucherId(index){return Number.isSafeInteger(index)&&index>=0&&index<Number.MAX_SAFE_INTEGER?-(index+1):null}
 function syncAccountingSourcesInternal(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
@@ -177,9 +183,7 @@ function syncAccountingSourcesInternal(){
  let assetsChanged=false;
  (assets||[]).forEach(a=>{
   if(!a.createdAt){a.createdAt=(a.history&&a.history[0]&&accountingValidIsoDate(a.history[0].date)?a.history[0].date:asOf);assetsChanged=true}
-  if(!Array.isArray(a.history)||!a.history.length){a.history=[{date:a.createdAt,value:Number(a.value)||0,note:'ثبت اولیه'}];assetsChanged=true}
-  const oldHistory=JSON.stringify(a.history);a.history=a.history.filter(x=>x&&accountingValidIsoDate(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;
-  if(!a.history.length){a.history=[{date:a.createdAt,value:Number(a.value)||0,note:'ثبت اولیه'}];assetsChanged=true}
+  const oldHistory=JSON.stringify(a.history);a.history=accountingNormalizeHistory(a.history,a.createdAt,a.value,'دارایی '+String(a.title||a.id));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true
   const effectiveHistory=accountingEffectiveHistory(a.history,asOf);if(!effectiveHistory.length)return;
   let previous=Math.round(Number(effectiveHistory[0].value)||0);
   if(previous>0)add('asset:'+a.id,effectiveHistory[0].date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:previous},{accountCode:equity,credit:previous}]);
@@ -191,9 +195,7 @@ function syncAccountingSourcesInternal(){
  let liabilitiesChanged=false;
  (liabilities||[]).forEach(l=>{
   if(!l.createdAt){const stamp=Number(l.id),d=Number.isFinite(stamp)&&stamp>100000000000?new Date(stamp):new Date();l.createdAt=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');liabilitiesChanged=true}
-  if(!Array.isArray(l.history)||!l.history.length){l.history=[{date:l.createdAt,value:Number(l.value)||0,note:'ثبت اولیه'}];liabilitiesChanged=true}
-  const oldHistory=JSON.stringify(l.history);l.history=l.history.filter(x=>x&&accountingValidIsoDate(x.date)&&Number.isFinite(Number(x.value))).sort((x,y)=>x.date.localeCompare(y.date));if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;
-  if(!l.history.length){l.history=[{date:l.createdAt,value:Number(l.value)||0,note:'ثبت اولیه'}];liabilitiesChanged=true}
+  const oldHistory=JSON.stringify(l.history);l.history=accountingNormalizeHistory(l.history,l.createdAt,l.value,'بدهی بلندمدت '+String(l.title||l.id));if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true
   const effectiveHistory=accountingEffectiveHistory(l.history,asOf);if(!effectiveHistory.length)return;
   let previous=Math.round(Number(effectiveHistory[0].value)||0);
   if(previous>0)add('liability:'+l.id,effectiveHistory[0].date,'ثبت بدهی بلندمدت · '+l.title,[{accountCode:equity,debit:previous},{accountCode:longLiability,credit:previous}]);
