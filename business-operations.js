@@ -37,7 +37,60 @@ function postInvoice(d){if(!Array.isArray(parties)||!Array.isArray(goods)||!Arra
 function settleInvoice(invoiceId,amount,cashCode,dateText){const inv=invoices.find(x=>x.id===invoiceId&&x.status==='posted');if(!inv)throw Error('فاکتور ثبت‌شده پیدا نشد.');amount=money(amount);if(!amount||amount>inv.due)throw Error('مبلغ تسویه باید بیشتر از صفر و حداکثر برابر مانده فاکتور باشد.');if(!['1001','1002'].includes(String(cashCode)))throw Error('حساب صندوق یا بانک معتبر نیست.');const date=toIso(dateText);if(!validDate(date))throw Error('تاریخ تسویه معتبر نیست.');const receivable=inv.type==='sale'||inv.type==='sale_return',lines=receivable?[{accountCode:String(cashCode),debit:amount},{accountCode:'1101',credit:amount}]:[{accountCode:'2002',debit:amount},{accountCode:String(cashCode),credit:amount}],payment={id:makeId(),invoiceId,amount,cashCode:String(cashCode),date,createdAt:new Date().toISOString()},updated={...inv,paid:inv.paid+amount,due:inv.due-amount},voucher=makeVoucher({voucherId:'biz-pay-'+payment.id,date,description:'تسویه '+inv.number,lines,sourceKey:'business:settlement:'+payment.id});atomicPersist({invoices:invoices.map(x=>x.id===invoiceId?updated:x),payments:[...payments,payment],voucher});return payment}
 function partyBalances(){const map={};parties.forEach(p=>map[p.id]={party:p,receivable:0,payable:0});for(const inv of invoices.filter(x=>x.status==='posted')){const p=map[inv.partyId];if(!p)continue;if(inv.type==='sale')p.receivable+=inv.due;if(inv.type==='sale_return')p.receivable-=inv.due;if(inv.type==='purchase')p.payable+=inv.due;if(inv.type==='purchase_return')p.payable-=inv.due}return Object.values(map)}
 function exportCsv(){const rows=[['شماره','نوع','تاریخ','طرف حساب','انبار','خالص','مالیات','جمع','تسویه','مانده']];invoices.forEach(x=>rows.push([x.number,TYPES[x.type],x.date,x.partyName,x.warehouseName,x.net,x.tax,x.total,x.paid,x.due]));const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='hesabyar-business-invoices.csv';a.click();URL.revokeObjectURL(url)}
-const Core={calculateInvoice,calcLine,stockBalance,averageUnitCost,applyStockMovement,makeVoucher,voucherLines,partyBalances};
+function inventoryValuation(goodsRows,warehouseRows,ledger){
+ const out=[];
+ for(const g of goodsRows.filter(x=>x.kind!=='service'&&x.active!==false)){
+  for(const w of warehouseRows){
+   const quantity=stockBalance(g.id,w.id,ledger);
+   if(quantity<=0)continue;
+   const unitCost=averageUnitCost(g.id,w.id,ledger);
+   out.push({goodsId:g.id,goodsName:g.name,warehouseId:w.id,warehouseName:w.name,quantity,unitCost,value:Math.round(quantity*unitCost)});
+  }
+ }
+ return out;
+}
+function vatSummary(invoiceRows,from,to){
+ const rows=invoiceRows.filter(x=>x.status==='posted'&&(!from||x.date>=from)&&(!to||x.date<=to));
+ const result={sales:0,salesReturns:0,purchases:0,purchaseReturns:0,outputVat:0,inputVat:0,netVat:0,invoiceCount:rows.length};
+ for(const x of rows){
+  if(x.type==='sale'){result.sales+=x.net;result.outputVat+=x.tax}
+  else if(x.type==='sale_return'){result.salesReturns+=x.net;result.outputVat-=x.tax}
+  else if(x.type==='purchase'){result.purchases+=x.net;result.inputVat+=x.tax}
+  else if(x.type==='purchase_return'){result.purchaseReturns+=x.net;result.inputVat-=x.tax}
+ }
+ result.netVat=result.outputVat-result.inputVat;
+ return result;
+}
+function invoiceSummary(invoiceRows,from,to){
+ const rows=invoiceRows.filter(x=>x.status==='posted'&&(!from||x.date>=from)&&(!to||x.date<=to));
+ const result={count:rows.length,sales:0,salesReturns:0,purchases:0,purchaseReturns:0,paid:0,due:0};
+ for(const x of rows){
+  if(x.type==='sale')result.sales+=x.total;
+  else if(x.type==='sale_return')result.salesReturns+=x.total;
+  else if(x.type==='purchase')result.purchases+=x.total;
+  else if(x.type==='purchase_return')result.purchaseReturns+=x.total;
+  result.paid+=x.paid||0;result.due+=x.due||0;
+ }
+ result.netSales=result.sales-result.salesReturns;
+ result.netPurchases=result.purchases-result.purchaseReturns;
+ return result;
+}
+function receivableAging(invoiceRows,partyRows,asOf){
+ const cutoff=Date.parse((asOf||new Date().toISOString().slice(0,10))+'T12:00:00');
+ const partiesById=new Map(partyRows.map(p=>[p.id,p]));
+ const groups={'current':0,'1-30':0,'31-60':0,'61-90':0,'90+':0};
+ const details=[];
+ for(const x of invoiceRows.filter(v=>v.status==='posted'&&v.due>0)){
+  const receivable=x.type==='sale'||x.type==='sale_return';
+  if(!receivable)continue;
+  const age=Math.max(0,Math.floor((cutoff-Date.parse(x.date+'T12:00:00'))/86400000));
+  const bucket=age===0?'current':age<=30?'1-30':age<=60?'31-60':age<=90?'61-90':'90+';
+  groups[bucket]+=x.due;
+  details.push({invoiceId:x.id,number:x.number,partyId:x.partyId,partyName:partiesById.get(x.partyId)?.name||x.partyName,ageDays:age,bucket,amount:x.due});
+ }
+ return {groups,total:Object.values(groups).reduce((a,b)=>a+b,0),details};
+}
+const Core={calculateInvoice,calcLine,stockBalance,averageUnitCost,applyStockMovement,makeVoucher,voucherLines,partyBalances,inventoryValuation,vatSummary,invoiceSummary,receivableAging};
 window.HesabyarBusinessCore=Core;if(typeof module!=='undefined'&&module.exports)module.exports=Core;
 function notify(msg,error=false){alert((error?'خطا: ':'')+msg)}
 function render(){
