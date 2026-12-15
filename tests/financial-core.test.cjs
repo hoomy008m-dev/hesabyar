@@ -1415,3 +1415,30 @@ test('encrypted vault write failures are surfaced to the user', () => {
   assert.match(core, /تغییرات اخیر هنوز در مخزن رمزگذاری‌شده ثبت نشده‌اند/);
   assert.match(core, /فایل پشتیبان رمزگذاری‌شده بگیر/);
 });
+
+
+test('accounting balance records reject malformed identities, values and ambiguous history before journal generation', () => {
+  const security = read('app-security.js');
+  const validatorSource = extractFunction(security, 'accountingValidateBalanceRecords');
+  const dateValidatorSource = extractFunction(security, 'accountingValidIsoDate');
+  const validate = new Function('accountingValidIsoDate', dateValidatorSource + ';' + validatorSource + ';return accountingValidateBalanceRecords;')(
+    new Function(dateValidatorSource + ';return accountingValidIsoDate;')()
+  );
+  const valid = [{ id: 1, title: 'دارایی', value: 100, createdAt: '2026-12-01',
+    history: [{ date: '2026-12-01', value: 100 }] }];
+  assert.equal(validate(valid, 'دارایی‌ها'), true);
+  for (const invalid of [
+    [{ id: 1, title: 'الف', value: 100 }, { id: 1, title: 'ب', value: 200 }],
+    [{ id: 1, title: ' ', value: 100 }],
+    [{ id: 1, title: 'دارایی', value: true }],
+    [{ id: 1, title: 'دارایی', value: '' }],
+    [{ id: 1, title: 'دارایی', value: -1 }],
+    [{ id: 1, title: 'دارایی', value: 100, history: {} }],
+    [{ id: 1, title: 'دارایی', value: 100, history: [
+      { date: '2026-12-01', value: 100 }, { date: '2026-12-01', value: 90 }
+    ] }],
+    [{ id: 1, title: 'دارایی', value: 100, history: [{ date: '2026-02-31', value: 100 }] }]
+  ]) assert.throws(() => validate(invalid, 'دارایی‌ها'));
+  assert.throws(() => validate(null, 'بدهی‌ها'));
+  assert.throws(() => validate([{ id: 1, title: 'بدهی', value: 100, createdAt: '2026-13-01' }], 'بدهی‌ها'));
+});
