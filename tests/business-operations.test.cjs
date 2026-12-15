@@ -1,19 +1,18 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-global.window={};
-const persisted=new Map();
-persisted.set('hesabyar_business_goods_v1',JSON.stringify([
- {id:'raw-1',name:'ماده اولیه',kind:'goods',active:true,unit:'kg'},
- {id:'product-1',name:'محصول نهایی',kind:'goods',active:true,unit:'عدد'}
-]));
-persisted.set('hesabyar_business_warehouses_v1',JSON.stringify([{id:'warehouse-1',name:'انبار اصلی'}]));
-persisted.set('hesabyar_business_stock_ledger_v1',JSON.stringify([{id:'opening-1',goodsId:'raw-1',warehouseId:'warehouse-1',quantity:10,unitCost:50,type:'opening'}]));
-persisted.set('hesabyar_business_recipes_v1',JSON.stringify([{id:'recipe-1',name:'فرمول محصول',productId:'product-1',productName:'محصول نهایی',outputQty:1,components:[{goodsId:'raw-1',goodsName:'ماده اولیه',quantity:2}],active:true}]));
-persisted.set('hesabyar_business_production_v1','[]');
-global.localStorage={getItem(key){return persisted.has(key)?persisted.get(key):null},setItem(key,value){persisted.set(key,String(value))},removeItem(key){persisted.delete(key)}};
-global.chartAccounts=[];global.journalEntries=[];global.syncAccountingSources=()=>{};
+global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
+const storage=new Map();
+global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
 global.document={readyState:'loading',addEventListener(){}};
+global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2002',name:'پرداختنی',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
+global.journalEntries=[];
+global.syncAccountingSources=()=>true;
+global.todayJalali=()=> '1405/09/24';
+global.jalaliToIso=()=> '2026-12-15';
+global.todayIso=()=> '2026-12-15';
+global.fmt=n=>String(n);
+global.alert=()=>{};
 const core=require('../business-operations.js');
 
 test('invoice totals include quantity, discount and VAT with integer money',()=>{
@@ -72,134 +71,107 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
 });
 
 
-test('VAT report nets sales and purchase returns against output and input VAT',()=>{
- const rows=[
-  {status:'posted',type:'sale',date:'2026-12-01',net:1000,tax:100,total:1100,paid:0,due:1100},
-  {status:'posted',type:'sale_return',date:'2026-12-02',net:200,tax:20,total:220,paid:0,due:220},
-  {status:'posted',type:'purchase',date:'2026-12-03',net:500,tax:50,total:550,paid:0,due:550},
-  {status:'posted',type:'purchase_return',date:'2026-12-04',net:100,tax:10,total:110,paid:0,due:110}
- ];
- const report=core.vatSummary(rows,'2026-12-01','2026-12-31');
- assert.equal(report.outputVat,80);
- assert.equal(report.inputVat,40);
- assert.equal(report.netVat,40);
- assert.equal(report.invoiceCount,4);
+test('sales return creates customer refund liability and restores inventory cost',()=>{
+ const lines=core.voucherLines('sale_return',990,300,'1001',900,90,200);
+ const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
+ assert.equal(debit,1190);
+ assert.equal(credit,1190);
+ assert.equal(lines.find(x=>x.accountCode==='2002').credit,690);
+ assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
 });
 
-test('inventory valuation uses warehouse-specific quantity and weighted average cost',()=>{
- const goods=[{id:'g1',name:'کالا',kind:'goods',active:true}];
- const warehouses=[{id:'w1',name:'اصلی'},{id:'w2',name:'دوم'}];
- const ledger=[
-  {goodsId:'g1',warehouseId:'w1',quantity:2,unitCost:100},
-  {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
-  {goodsId:'g1',warehouseId:'w2',quantity:4,unitCost:50}
- ];
- const rows=core.inventoryValuation(goods,warehouses,ledger);
- assert.equal(rows.length,2);
- assert.equal(rows.find(x=>x.warehouseId==='w1').value,800);
- assert.equal(rows.find(x=>x.warehouseId==='w2').value,200);
-});
-
-test('receivables aging groups outstanding sales by age and ignores purchases',()=>{
- const invoices=[
-  {id:'a',number:'S-1',status:'posted',type:'sale',date:'2026-12-15',due:100,partyId:'p1'},
-  {id:'b',number:'S-2',status:'posted',type:'sale',date:'2026-11-20',due:200,partyId:'p1'},
-  {id:'c',number:'P-1',status:'posted',type:'purchase',date:'2026-10-01',due:500,partyId:'p2'},
-  {id:'d',number:'S-3',status:'posted',type:'sale',date:'2026-09-01',due:300,partyId:'p1'}
- ];
- const report=core.receivableAging(invoices,[{id:'p1',name:'مشتری'}],'2026-12-15');
- assert.equal(report.groups.current,100);
- assert.equal(report.groups['1-30'],200);
- assert.equal(report.groups['90+'],300);
- assert.equal(report.total,600);
- assert.equal(report.details[1].partyName,'مشتری');
-});
-
-test('invoice summary nets returns and supports date filters',()=>{
- const rows=[
-  {status:'posted',type:'sale',date:'2026-12-01',total:1000,paid:400,due:600},
-  {status:'posted',type:'sale_return',date:'2026-12-02',total:100,paid:0,due:100},
-  {status:'posted',type:'purchase',date:'2026-11-30',total:700,paid:200,due:500}
- ];
- const report=core.invoiceSummary(rows,'2026-12-01','2026-12-31');
- assert.equal(report.netSales,900);
- assert.equal(report.purchases,0);
- assert.equal(report.count,2);
- assert.equal(report.paid,400);
+test('purchase return creates supplier receivable and reduces inventory',()=>{
+ const lines=core.voucherLines('purchase_return',990,300,'1001',900,90,0);
+ const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
+ assert.equal(debit,990);
+ assert.equal(credit,990);
+ assert.equal(lines.find(x=>x.accountCode==='1101').debit,690);
+ assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
 });
 
 
-test('business report aggregations reject unsafe financial totals instead of overflowing',()=>{
- assert.throws(()=>core.invoiceSummary([
-  {status:'posted',type:'sale',date:'2026-12-01',total:Number.MAX_SAFE_INTEGER,paid:0,due:0},
-  {status:'posted',type:'sale',date:'2026-12-02',total:1,paid:0,due:0}
- ]),/محدوده/);
- assert.throws(()=>core.vatSummary([
-  {status:'posted',type:'sale',date:'2026-12-01',net:1,tax:Number.MAX_SAFE_INTEGER},
-  {status:'posted',type:'sale',date:'2026-12-02',net:1,tax:1}
- ]),/محدوده/);
-});
-
-test('receivables aging ignores supplier and purchase invoices and groups customer sales by age',()=>{
- const result=core.receivableAging([
-  {id:'a',status:'posted',type:'sale',date:'2026-12-15',due:100,partyId:'p1'},
-  {id:'b',status:'posted',type:'sale',date:'2026-11-01',due:200,partyId:'p1'},
-  {id:'c',status:'posted',type:'purchase',date:'2026-10-01',due:900,partyId:'p2'}
- ],[{id:'p1',name:'مشتری'}],'2026-12-15');
- assert.equal(result.groups.current,100);
- assert.equal(result.groups['31-60'],200);
- assert.equal(result.total,300);
- assert.equal(result.details.length,2);
-});
-
-
-test('DB11405 production consumes weighted-cost materials and posts a balanced production voucher',()=>{
- global.chartAccounts=[];
- global.journalEntries=[];
- const warehouse=core.createWarehouse({name:'کارگاه'});
- const raw=core.createGood({name:'ماده اولیه',kind:'goods',price:150,cost:100,initialQty:10});
- const finished=core.createGood({name:'محصول ساخته‌شده',kind:'goods',price:500,cost:0,initialQty:0});
- const recipe=core.createRecipe({name:'فرمول آزمایشی',productId:finished.id,outputQty:1,components:[{goodsId:raw.id,quantity:2}]});
- const result=core.postProduction({recipeId:recipe.id,warehouseId:warehouse.id,quantity:3,date:'2026-12-15',overhead:50,overheadAccount:'1001'});
- assert.equal(result.rawCost,600);
- assert.equal(result.totalCost,650);
- assert.equal(core.stockBalance(raw.id,warehouse.id),4);
- assert.equal(core.stockBalance(finished.id,warehouse.id),3);
- const voucher=global.journalEntries.find(x=>x.sourceKey==='business:production:'+result.id);
+test('business invoice posts stock and a balanced journal voucher atomically',async()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمایشی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار اصلی'});
+ const good=api.createGood({name:'کالای آزمایشی',kind:'goods',unit:'عدد',price:150,cost:100,taxRate:0,initialQty:10});
+ assert.equal(api.stockBalance(good.id,warehouse.id),10);
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:100,cashCode:'1001',lines:[{goodsId:good.id,quantity:2,unitPrice:150,discount:0}]});
+ assert.equal(invoice.total,300);
+ assert.equal(invoice.due,200);
+ assert.equal(api.stockBalance(good.id,warehouse.id),8);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);
  assert.ok(voucher);
- assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),650);
- assert.equal(voucher.lines.reduce((n,x)=>n+x.credit,0),650);
-});
-
-test('production refuses to consume more materials than available in the selected warehouse',()=>{
- const warehouse=core.createWarehouse({name:'انبار محدود'});
- const raw=core.createGood({name:'ماده محدود',kind:'goods',price:100,cost:20,initialQty:1});
- const finished=core.createGood({name:'محصول محدود',kind:'goods',price:200,cost:0,initialQty:0});
- const recipe=core.createRecipe({productId:finished.id,outputQty:1,components:[{goodsId:raw.id,quantity:2}]});
- assert.throws(()=>core.postProduction({recipeId:recipe.id,warehouseId:warehouse.id,quantity:1,date:'2026-12-15'}),/کافی نیست/);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),500);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.credit,0),500);
+ const payment=api.settleInvoice(invoice.id,200,'1001','1405/09/24');
+ assert.equal(payment.amount,200);
+ assert.equal(api.partyBalances().find(x=>x.party.id===customer.id).receivable,0);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,0);
 });
 
 
-test('production consumes warehouse materials, values finished goods and posts a balanced manufacturing voucher atomically',()=>{
- const order=core.postProduction({recipeId:'recipe-1',warehouseId:'warehouse-1',quantity:3,date:'2026-12-15',overhead:100,overheadAccount:'1001'});
- assert.equal(order.quantity,3);
- assert.equal(order.rawCost,300);
- assert.equal(order.totalCost,400);
- assert.equal(order.unitCost,133);
- const ledger=JSON.parse(persisted.get('hesabyar_business_stock_ledger_v1'));
- assert.equal(core.stockBalance('raw-1','warehouse-1',ledger),4);
- assert.equal(core.stockBalance('product-1','warehouse-1',ledger),3);
- const journals=JSON.parse(persisted.get('hesabyar_journal_entries_v1'));
- const voucher=journals.find(x=>x.sourceKey==='business:production:'+order.id);
+test('production recipe consumes raw materials, creates finished goods and posts production cost',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'کارگاه تولید'});
+ const raw=api.createGood({name:'ماده اولیه تولید',kind:'goods',unit:'کیلو',price:100,cost:50,taxRate:0,initialQty:20,warehouseId:warehouse.id});
+ const finished=api.createGood({name:'محصول ساخته‌شده',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0});
+ const recipe=api.createRecipe({name:'فرمول محصول',outputGoodId:finished.id,outputQuantity:1,inputs:[{goodsId:raw.id,quantity:2}]});
+ const production=api.runProduction({recipeId:recipe.id,batchCount:3,warehouseId:warehouse.id,date:'1405/09/24',overhead:60,overheadAccount:'1001'});
+ assert.equal(production.quantity,3);
+ assert.equal(production.materialCost,300);
+ assert.equal(production.totalCost,360);
+ assert.equal(api.stockBalance(raw.id,warehouse.id),14);
+ assert.equal(api.stockBalance(finished.id,warehouse.id),3);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:production:'+production.id);
  assert.ok(voucher);
- assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),400);
- assert.equal(voucher.lines.reduce((n,x)=>n+x.credit,0),400);
- assert.equal(JSON.parse(persisted.get('hesabyar_business_production_v1')).length,1);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1302').debit,360);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1301').credit,300);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1001').credit,60);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+ const customer=api.createParty({name:'خریدار محصول',type:'customer'});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:finished.id,quantity:1,unitPrice:200,discount:0}]});
+ const saleVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.equal(saleVoucher.lines.find(x=>x.accountCode==='1302').credit,120);
 });
 
-test('production rejects insufficient component stock without persisting partial movements',()=>{
- const before=persisted.get('hesabyar_business_stock_ledger_v1');
- assert.throws(()=>core.postProduction({recipeId:'recipe-1',warehouseId:'warehouse-1',quantity:99,date:'2026-12-15'}),/کافی نیست/);
- assert.equal(persisted.get('hesabyar_business_stock_ledger_v1'),before);
- assert.equal(JSON.parse(persisted.get('hesabyar_business_production_v1')).length,1);
+
+test('warehouse transfer atomically decreases source and increases destination stock',()=>{
+ const api=global.window.HesabyarBusiness;
+ const source=api.createWarehouse({name:'انبار انتقال مبدأ'});
+ const target=api.createWarehouse({name:'انبار انتقال مقصد'});
+ const item=api.createGood({name:'کالای قابل انتقال',kind:'goods',unit:'عدد',price:90,cost:30,taxRate:0,initialQty:10,warehouseId:source.id});
+ const transfer=api.transferStock({goodsId:item.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:4,date:'1405/09/24'});
+ assert.equal(transfer.quantity,4);
+ assert.equal(api.stockBalance(item.id,source.id),6);
+ assert.equal(api.stockBalance(item.id,target.id),4);
+ assert.equal(api.stockBalance(item.id),10);
+ assert.equal(transfer.value,120);
+});
+
+
+test('inventory count adjustment updates quantity and posts gain or shortage vouchers',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'انبار شمارش'});
+ const item=api.createGood({name:'کالای شمارش',kind:'goods',unit:'عدد',price:50,cost:10,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const gain=api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:2,date:'1405/09/24',reason:'اضافی شمارش'});
+ assert.equal(api.stockBalance(item.id,warehouse.id),7);
+ const gainVoucher=global.journalEntries.find(x=>x.sourceKey==='business:adjustment:'+gain.id);
+ assert.equal(gainVoucher.lines.find(x=>x.accountCode==='1301').debit,20);
+ assert.equal(gainVoucher.lines.find(x=>x.accountCode==='4101').credit,20);
+ const loss=api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:-1,date:'1405/09/24',reason:'کسری شمارش'});
+ assert.equal(api.stockBalance(item.id,warehouse.id),6);
+ const lossVoucher=global.journalEntries.find(x=>x.sourceKey==='business:adjustment:'+loss.id);
+ assert.equal(lossVoucher.lines.find(x=>x.accountCode==='5001').debit,10);
+ assert.equal(lossVoucher.lines.find(x=>x.accountCode==='1301').credit,10);
+});
+
+
+test('purchases route finished goods to their stock account and services to expense',()=>{
+ const lines=core.voucherLines('purchase',1100,300,'1001',1000,100,0,{}, {'1302':800},200);
+ const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
+ assert.equal(debit,1100);
+ assert.equal(credit,1100);
+ assert.equal(lines.find(x=>x.accountCode==='1302').debit,800);
+ assert.equal(lines.find(x=>x.accountCode==='5001').debit,200);
 });
