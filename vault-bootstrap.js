@@ -74,7 +74,7 @@ async function persistNow(){
  await chain;
  if(revision!==savedRevision)await persistNow();
 }
-function schedule(){revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350)}
+function schedule(){revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350);window.dispatchEvent(new Event('hesabyar:data-changed'))
 function keysForStorage(){
  const keys=Object.keys(data);
  for(const k of rawKeys()){if(k&&k!==VAULT_KEY&&!keys.includes(k))keys.push(k)}
