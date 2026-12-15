@@ -86,3 +86,37 @@ test('fiscal close and reopen roll back when accounting synchronization fails', 
   expect(closings).toHaveLength(0);
   expect(pageErrors, 'fiscal close/reopen atomic flow must not create runtime errors').toEqual([]);
 });
+
+
+test('transfer form and both account balances roll back when accounting sync fails', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await page.locator('#quickAdd').click();
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('500000');
+  await page.locator('#note').fill('E2E موجودی انتقال');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E موجودی انتقال');
+
+  await openSection(page, 'transfersSection');
+  await page.locator('#transferFrom').selectOption({ label: 'نقدی' });
+  await page.locator('#transferTo').selectOption({ label: 'حساب بانکی' });
+  await page.locator('#transferAmount').fill('100000');
+  await page.locator('#transferNote').fill('E2E انتقال اتمیک');
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
+
+  await page.evaluate(() => {
+    window.__originalAccountingSync = window.syncAccountingSourcesInternal;
+    window.syncAccountingSourcesInternal = () => { throw new Error('injected transfer sync failure'); };
+  });
+  await page.locator('#transferForm button[type="submit"]').click();
+  await expect(page.locator('#transferAmount')).toHaveValue('100000');
+  let transfers = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
+  expect(transfers).toEqual(before);
+
+  await page.evaluate(() => { window.syncAccountingSourcesInternal = window.__originalAccountingSync; });
+  await page.locator('#transferForm button[type="submit"]').click();
+  await expect(page.locator('#transferAmount')).toHaveValue('');
+  transfers = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
+  expect(transfers.filter(row => row.note === 'E2E انتقال اتمیک')).toHaveLength(1);
+  expect(pageErrors, 'transfer rollback and retry must not create runtime errors').toEqual([]);
+});
