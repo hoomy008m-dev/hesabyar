@@ -37,60 +37,75 @@ function postInvoice(d){if(!Array.isArray(parties)||!Array.isArray(goods)||!Arra
 function settleInvoice(invoiceId,amount,cashCode,dateText){const inv=invoices.find(x=>x.id===invoiceId&&x.status==='posted');if(!inv)throw Error('فاکتور ثبت‌شده پیدا نشد.');amount=money(amount);if(!amount||amount>inv.due)throw Error('مبلغ تسویه باید بیشتر از صفر و حداکثر برابر مانده فاکتور باشد.');if(!['1001','1002'].includes(String(cashCode)))throw Error('حساب صندوق یا بانک معتبر نیست.');const date=toIso(dateText);if(!validDate(date))throw Error('تاریخ تسویه معتبر نیست.');const receivable=inv.type==='sale'||inv.type==='sale_return',lines=receivable?[{accountCode:String(cashCode),debit:amount},{accountCode:'1101',credit:amount}]:[{accountCode:'2002',debit:amount},{accountCode:String(cashCode),credit:amount}],payment={id:makeId(),invoiceId,amount,cashCode:String(cashCode),date,createdAt:new Date().toISOString()},updated={...inv,paid:inv.paid+amount,due:inv.due-amount},voucher=makeVoucher({voucherId:'biz-pay-'+payment.id,date,description:'تسویه '+inv.number,lines,sourceKey:'business:settlement:'+payment.id});atomicPersist({invoices:invoices.map(x=>x.id===invoiceId?updated:x),payments:[...payments,payment],voucher});return payment}
 function partyBalances(){const map={};parties.forEach(p=>map[p.id]={party:p,receivable:0,payable:0});for(const inv of invoices.filter(x=>x.status==='posted')){const p=map[inv.partyId];if(!p)continue;if(inv.type==='sale')p.receivable+=inv.due;if(inv.type==='sale_return')p.receivable-=inv.due;if(inv.type==='purchase')p.payable+=inv.due;if(inv.type==='purchase_return')p.payable-=inv.due}return Object.values(map)}
 function exportCsv(){const rows=[['شماره','نوع','تاریخ','طرف حساب','انبار','خالص','مالیات','جمع','تسویه','مانده']];invoices.forEach(x=>rows.push([x.number,TYPES[x.type],x.date,x.partyName,x.warehouseName,x.net,x.tax,x.total,x.paid,x.due]));const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='hesabyar-business-invoices.csv';a.click();URL.revokeObjectURL(url)}
+function safeMoneySum(values){
+ let total=0;
+ for(const value of values){if(!Number.isSafeInteger(value)||value<0||!Number.isSafeInteger(total+value))throw Error('جمع گزارش از محدوده عدد صحیح امن خارج است.');total+=value}
+ return total;
+}
 function inventoryValuation(goodsRows,warehouseRows,ledger){
  const out=[];
  for(const g of goodsRows.filter(x=>x.kind!=='service'&&x.active!==false)){
   for(const w of warehouseRows){
    const quantity=stockBalance(g.id,w.id,ledger);
+   if(!Number.isFinite(quantity)||quantity<0)throw Error('موجودی برای ارزش‌گذاری معتبر نیست.');
    if(quantity<=0)continue;
-   const unitCost=averageUnitCost(g.id,w.id,ledger);
-   out.push({goodsId:g.id,goodsName:g.name,warehouseId:w.id,warehouseName:w.name,quantity,unitCost,value:Math.round(quantity*unitCost)});
+   const unitCost=averageUnitCost(g.id,w.id,ledger),value=Math.round(quantity*unitCost);
+   if(!Number.isSafeInteger(value)||value<0)throw Error('ارزش موجودی از محدوده محاسبات امن خارج است.');
+   out.push({goodsId:g.id,goodsName:g.name,warehouseId:w.id,warehouseName:w.name,quantity,unitCost,value});
   }
  }
  return out;
 }
+function reportRows(invoiceRows,from,to){
+ if(from&&to&&from>to)throw Error('بازه گزارش نامعتبر است.');
+ return invoiceRows.filter(x=>x.status==='posted'&&(!from||x.date>=from)&&(!to||x.date<=to));
+}
 function vatSummary(invoiceRows,from,to){
- const rows=invoiceRows.filter(x=>x.status==='posted'&&(!from||x.date>=from)&&(!to||x.date<=to));
- const result={sales:0,salesReturns:0,purchases:0,purchaseReturns:0,outputVat:0,inputVat:0,netVat:0,invoiceCount:rows.length};
+ const rows=reportRows(invoiceRows,from,to),result={sales:0,salesReturns:0,purchases:0,purchaseReturns:0,outputVat:0,inputVat:0,netVat:0,invoiceCount:rows.length};
  for(const x of rows){
-  if(x.type==='sale'){result.sales+=x.net;result.outputVat+=x.tax}
-  else if(x.type==='sale_return'){result.salesReturns+=x.net;result.outputVat-=x.tax}
-  else if(x.type==='purchase'){result.purchases+=x.net;result.inputVat+=x.tax}
-  else if(x.type==='purchase_return'){result.purchaseReturns+=x.net;result.inputVat-=x.tax}
+  if(!Number.isSafeInteger(x.net)||x.net<0||!Number.isSafeInteger(x.tax)||x.tax<0)throw Error('مقادیر مالیات فاکتور معتبر نیست.');
+  if(x.type==='sale'){result.sales=safeMoneySum([result.sales,x.net]);result.outputVat+=x.tax}
+  else if(x.type==='sale_return'){result.salesReturns=safeMoneySum([result.salesReturns,x.net]);result.outputVat-=x.tax}
+  else if(x.type==='purchase'){result.purchases=safeMoneySum([result.purchases,x.net]);result.inputVat=safeMoneySum([result.inputVat,x.tax])}
+  else if(x.type==='purchase_return'){result.purchaseReturns=safeMoneySum([result.purchaseReturns,x.net]);result.inputVat-=x.tax}
+  if(!Number.isSafeInteger(result.outputVat)||!Number.isSafeInteger(result.inputVat))throw Error('جمع مالیات از محدوده امن محاسبات خارج است.');
  }
  result.netVat=result.outputVat-result.inputVat;
+ if(!Number.isSafeInteger(result.netVat))throw Error('مانده مالیات از محدوده امن محاسبات خارج است.');
  return result;
 }
 function invoiceSummary(invoiceRows,from,to){
- const rows=invoiceRows.filter(x=>x.status==='posted'&&(!from||x.date>=from)&&(!to||x.date<=to));
- const result={count:rows.length,sales:0,salesReturns:0,purchases:0,purchaseReturns:0,paid:0,due:0};
+ const rows=reportRows(invoiceRows,from,to),result={count:rows.length,sales:0,salesReturns:0,purchases:0,purchaseReturns:0,paid:0,due:0};
  for(const x of rows){
-  if(x.type==='sale')result.sales+=x.total;
-  else if(x.type==='sale_return')result.salesReturns+=x.total;
-  else if(x.type==='purchase')result.purchases+=x.total;
-  else if(x.type==='purchase_return')result.purchaseReturns+=x.total;
-  result.paid+=x.paid||0;result.due+=x.due||0;
+  for(const key of ['total','paid','due'])if(!Number.isSafeInteger(Number(x[key]||0))||Number(x[key]||0)<0)throw Error('مبلغ فاکتور برای گزارش معتبر نیست.');
+  if(x.type==='sale')result.sales=safeMoneySum([result.sales,x.total]);
+  else if(x.type==='sale_return')result.salesReturns=safeMoneySum([result.salesReturns,x.total]);
+  else if(x.type==='purchase')result.purchases=safeMoneySum([result.purchases,x.total]);
+  else if(x.type==='purchase_return')result.purchaseReturns=safeMoneySum([result.purchaseReturns,x.total]);
+  result.paid=safeMoneySum([result.paid,x.paid||0]);result.due=safeMoneySum([result.due,x.due||0]);
  }
  result.netSales=result.sales-result.salesReturns;
  result.netPurchases=result.purchases-result.purchaseReturns;
+ if(!Number.isSafeInteger(result.netSales)||!Number.isSafeInteger(result.netPurchases))throw Error('خالص گردش فاکتورها از محدوده امن محاسبات خارج است.');
  return result;
 }
 function receivableAging(invoiceRows,partyRows,asOf){
  const cutoff=Date.parse((asOf||new Date().toISOString().slice(0,10))+'T12:00:00');
+ if(!Number.isFinite(cutoff))throw Error('تاریخ مبنای گزارش معتبر نیست.');
  const partiesById=new Map(partyRows.map(p=>[p.id,p]));
- const groups={'current':0,'1-30':0,'31-60':0,'61-90':0,'90+':0};
- const details=[];
+ const groups={'current':0,'1-30':0,'31-60':0,'61-90':0,'90+':0},details=[];
  for(const x of invoiceRows.filter(v=>v.status==='posted'&&v.due>0)){
-  const receivable=x.type==='sale'||x.type==='sale_return';
-  if(!receivable)continue;
-  const age=Math.max(0,Math.floor((cutoff-Date.parse(x.date+'T12:00:00'))/86400000));
+  if(x.type!=='sale')continue;
+  const invoiceDate=Date.parse(x.date+'T12:00:00');
+  if(!Number.isFinite(invoiceDate))throw Error('تاریخ یکی از فاکتورها معتبر نیست.');
+  const age=Math.max(0,Math.floor((cutoff-invoiceDate)/86400000));
   const bucket=age===0?'current':age<=30?'1-30':age<=60?'31-60':age<=90?'61-90':'90+';
-  groups[bucket]+=x.due;
+  groups[bucket]=safeMoneySum([groups[bucket],x.due]);
   details.push({invoiceId:x.id,number:x.number,partyId:x.partyId,partyName:partiesById.get(x.partyId)?.name||x.partyName,ageDays:age,bucket,amount:x.due});
  }
- return {groups,total:Object.values(groups).reduce((a,b)=>a+b,0),details};
+ return {groups,total:safeMoneySum(Object.values(groups)),details};
 }
-const Core={calculateInvoice,calcLine,stockBalance,averageUnitCost,applyStockMovement,makeVoucher,voucherLines,partyBalances,inventoryValuation,vatSummary,invoiceSummary,receivableAging};
+const Core={calculateInvoice,calcLine,stockBalance,averageUnitCost,applyStockMovement,makeVoucher,voucherLines,partyBalances,inventoryValuation,vatSummary,invoiceSummary,receivableAging,safeMoneySum};
 window.HesabyarBusinessCore=Core;if(typeof module!=='undefined'&&module.exports)module.exports=Core;
 function notify(msg,error=false){alert((error?'خطا: ':'')+msg)}
 function render(){
@@ -107,6 +122,20 @@ function render(){
  document.querySelectorAll('[data-biz-settle]').forEach(b=>b.onclick=()=>settle(b.dataset.bizSettle));
  const balancesByGood=goods.filter(g=>g.kind==='goods').map(g=>({good:g,qty:stockBalance(g.id)}));
  $('bizStockList').innerHTML=balancesByGood.length?balancesByGood.map(x=>'<div class="tx"><div><div class="tx-title">'+esc(x.good.name)+'</div><div class="tx-meta">'+esc(x.good.code||'بدون کد')+' · '+esc(x.good.unit)+'</div></div><strong>'+fmt(x.qty)+'</strong></div>').join(''):'<div class="empty">برای مشاهده کاردکس، کالا و گردش موجودی ثبت کن.</div>';
+ renderBusinessReports();
+}
+function renderBusinessReports(){
+ const from=$('bizReportFrom')?.value||'',to=$('bizReportTo')?.value||'';
+ try{
+  const summary=invoiceSummary(invoices,from,to),vat=vatSummary(invoices,from,to),valuation=inventoryValuation(goods,warehouses,stock),aging=receivableAging(invoices,parties,to||todayIsoSafe());
+  const metric=(label,value)=>'<div class="metric"><small>'+label+'</small><strong>'+fmt(value)+'</strong><small>تومان</small></div>';
+  $('bizInvoiceSummary').innerHTML=metric('فروش خالص',summary.netSales)+metric('خرید خالص',summary.netPurchases)+metric('مبالغ تسویه‌شده',summary.paid)+metric('مانده فاکتورها',summary.due)+'<div class="metric"><small>تعداد فاکتور</small><strong>'+fmt(summary.count)+'</strong></div>';
+  $('bizVatSummary').innerHTML=metric('مالیات فروش پس از برگشت',vat.outputVat)+metric('مالیات خرید پس از برگشت',vat.inputVat)+metric('خالص مالیات پرداختنی',vat.netVat);
+  $('bizInventoryValuation').innerHTML=valuation.length?valuation.map(x=>'<div class="tx"><div><b>'+esc(x.goodsName)+'</b><div class="tx-meta">'+esc(x.warehouseName)+' · مقدار '+fmt(x.quantity)+' · میانگین بها '+fmt(x.unitCost)+'</div></div><b>'+fmt(x.value)+' تومان</b></div>').join(''):'<div class="empty">موجودی قابل ارزش‌گذاری وجود ندارد.</div>';
+  $('bizReceivableAging').innerHTML=Object.entries(aging.groups).map(([key,value])=>'<div class="tx"><span>'+({'current':'سررسید امروز/جاری','1-30':'۱ تا ۳۰ روز','31-60':'۳۱ تا ۶۰ روز','61-90':'۶۱ تا ۹۰ روز','90+':'بیش از ۹۰ روز'}[key])+'</span><b>'+fmt(value)+' تومان</b></div>').join('')+'<div class="tx"><b>جمع مطالبات</b><b>'+fmt(aging.total)+' تومان</b></div>';
+ }catch(error){
+  ['bizInvoiceSummary','bizVatSummary','bizInventoryValuation','bizReceivableAging'].forEach(id=>{const el=$(id);if(el)el.innerHTML='<div class="empty">'+esc(error.message||'محاسبه گزارش انجام نشد.')+'</div>'});
+ }
 }
 function addLine(){
  const host=$('bizInvoiceLines'),row=document.createElement('div');row.className='biz-invoice-line';row.style.cssText='display:grid;grid-template-columns:minmax(120px,2fr) minmax(65px,.7fr) minmax(90px,1fr) minmax(75px,.8fr) 32px;gap:6px;margin:8px 0';
@@ -127,14 +156,14 @@ function ensureUI(){
  '<div class="panel" style="margin-top:12px"><div class="heading"><h2>تعریف کالا و خدمات</h2><span class="hint">کد، واحد، قیمت، بهای تمام‌شده و مالیات</span></div><form id="bizGoodForm"><div class="field"><label>نام کالا / خدمت</label><input id="bizGoodName" required maxlength="120"></div><div class="field"><label>نوع</label><select id="bizGoodKind"><option value="goods">کالا (دارای موجودی)</option><option value="service">خدمت</option></select></div><div class="field"><label>کد / بارکد</label><input id="bizGoodCode" maxlength="40"></div><div class="field"><label>واحد</label><input id="bizGoodUnit" value="عدد" maxlength="20"></div><div class="field"><label>قیمت فروش (تومان)</label><input id="bizGoodPrice" required inputmode="numeric"></div><div class="field"><label>بهای تمام‌شده (تومان)</label><input id="bizGoodCost" value="0" inputmode="numeric"></div><div class="field"><label>مالیات (%)</label><input id="bizGoodTax" value="0" inputmode="decimal"></div><div class="field"><label>موجودی اول دوره</label><input id="bizGoodOpening" value="0" inputmode="decimal"></div><div class="field full"><button class="primary" type="submit">ثبت کالا / خدمت</button></div></form><div id="bizGoodList"></div></div>',
  '<div class="panel" style="margin-top:12px"><div class="heading"><h2>انبارها</h2></div><form id="bizWarehouseForm"><div class="field"><label>نام انبار</label><input id="bizWarehouseName" required maxlength="100"></div><div class="field"><label>کد انبار</label><input id="bizWarehouseCode" maxlength="30"></div><div class="field full"><label>نشانی</label><input id="bizWarehouseAddress" maxlength="200"></div><div class="field full"><button class="primary" type="submit">ثبت انبار</button></div></form><div id="bizWarehouseList"></div></div>',
  '<div class="panel" style="margin-top:12px"><div class="heading"><h2>ثبت فاکتور و سند خودکار</h2><span class="hint">فروش، خرید و برگشت</span></div><form id="bizInvoiceForm"><div class="field"><label>نوع عملیات</label><select id="bizInvoiceType"><option value="sale">فروش</option><option value="purchase">خرید</option><option value="sale_return">برگشت از فروش</option><option value="purchase_return">برگشت از خرید</option></select></div><div class="field"><label>شماره فاکتور</label><input id="bizInvoiceNumber" maxlength="40" placeholder="خودکار"></div><div class="field"><label>تاریخ شمسی</label><input id="bizInvoiceDate" maxlength="10" required></div><div class="field"><label>طرف حساب</label><select id="bizInvoiceParty" required></select></div><div class="field"><label>انبار</label><select id="bizInvoiceWarehouse" required></select></div><div class="field"><label>تسویه همزمان (تومان)</label><input id="bizInvoicePaid" value="0" inputmode="numeric"></div><div class="field"><label>حساب دریافت / پرداخت</label><select id="bizInvoiceCash"><option value="1001">صندوق</option><option value="1002">بانک</option></select></div><div class="field full"><label>شرح</label><input id="bizInvoiceDescription" maxlength="240"></div><div class="field full"><div id="bizInvoiceLines"></div><div class="actions"><button class="secondary" type="button" id="bizAddLine">＋ افزودن ردیف کالا</button><strong id="bizInvoiceTotal">جمع فاکتور: ۰ تومان</strong></div></div><div class="field full"><button class="primary" type="submit">ثبت قطعی فاکتور + گردش انبار + سند حسابداری</button></div></form><div class="hint">ثبت قطعی، گردش موجودی و سند دوبل را در یک عملیات ذخیره می‌کند. فاکتور ثبت‌شده حذف فیزیکی نمی‌شود؛ برای اصلاح، سند برگشت ثبت کن.</div></div>',
- '<div class="panel" style="margin-top:12px"><div class="heading"><h2>مانده اشخاص و فاکتورها</h2><button class="secondary" type="button" id="bizExport">خروجی CSV</button></div><div id="bizBalances"></div><div id="bizInvoiceList"></div></div><div class="panel" style="margin-top:12px"><div class="heading"><h2>کاردکس و موجودی انبار</h2><span class="hint">گردش تعدادی بر اساس اسناد</span></div><div id="bizStockList"></div></div>'
+ '<div class="panel" style="margin-top:12px"><div class="heading"><h2>مانده اشخاص و فاکتورها</h2><button class="secondary" type="button" id="bizExport">خروجی CSV</button></div><div id="bizBalances"></div><div id="bizInvoiceList"></div></div><div class="panel" style="margin-top:12px"><div class="heading"><h2>کاردکس و موجودی انبار</h2><span class="hint">گردش تعدادی بر اساس اسناد</span></div><div id="bizStockList"></div></div><div class="panel" style="margin-top:12px"><div class="heading"><h2>گزارش‌های جامع بازرگانی</h2><span class="hint">مبتنی بر گردش ثبت‌شده</span></div><div class="report-filter-grid"><div class="field"><label>از تاریخ</label><input id="bizReportFrom" type="date"></div><div class="field"><label>تا تاریخ</label><input id="bizReportTo" type="date"></div></div><div class="actions"><button class="secondary" type="button" id="bizReportRefresh">به‌روزرسانی گزارش‌ها</button></div><div class="heading" style="margin-top:16px"><h2>خلاصه خرید و فروش</h2></div><div id="bizInvoiceSummary" class="metric-grid"></div><div class="heading" style="margin-top:16px"><h2>مالیات بر ارزش افزوده</h2></div><div id="bizVatSummary" class="metric-grid"></div><div class="heading" style="margin-top:16px"><h2>ارزش موجودی به تفکیک انبار</h2></div><div id="bizInventoryValuation"></div><div class="heading" style="margin-top:16px"><h2>سن مطالبات مشتریان</h2></div><div id="bizReceivableAging"></div></div>'
  ].join('');
  accounting.insertAdjacentElement('afterend',section);
  $('bizInvoiceDate').value=dateNow();$('bizAddLine').onclick=addLine;$('bizInvoiceType').onchange=render;$('bizInvoiceForm').onsubmit=async e=>{e.preventDefault();try{const row=postInvoice({type:$('bizInvoiceType').value,number:$('bizInvoiceNumber').value,date:$('bizInvoiceDate').value,partyId:$('bizInvoiceParty').value,warehouseId:$('bizInvoiceWarehouse').value,paid:$('bizInvoicePaid').value,cashCode:$('bizInvoiceCash').value,description:$('bizInvoiceDescription').value,lines:collectLines()});await window.HesabyarVault?.flush?.();e.target.reset();$('bizInvoiceDate').value=dateNow();$('bizInvoicePaid').value='0';$('bizInvoiceLines').innerHTML='';addLine();render();notify('فاکتور '+row.number+' ثبت شد؛ گردش انبار و سند حسابداری نیز ذخیره شدند.')}catch(err){notify(err.message||'ثبت فاکتور ناموفق بود.',true)}};
  $('bizPartyForm').onsubmit=e=>{e.preventDefault();try{createParty({name:$('bizPartyName').value,type:$('bizPartyType').value,phone:$('bizPartyPhone').value,nationalId:$('bizPartyNational').value,address:$('bizPartyAddress').value});e.target.reset();render();notify('طرف حساب ثبت شد.')}catch(err){notify(err.message,true)}};
  $('bizGoodForm').onsubmit=e=>{e.preventDefault();try{createGood({name:$('bizGoodName').value,kind:$('bizGoodKind').value,code:$('bizGoodCode').value,unit:$('bizGoodUnit').value,price:money($('bizGoodPrice').value),cost:money($('bizGoodCost').value),taxRate:Number(digits($('bizGoodTax').value)),initialQty:quantityOrZero($('bizGoodOpening').value)});e.target.reset();$('bizGoodUnit').value='عدد';$('bizGoodTax').value='0';$('bizGoodCost').value='0';$('bizGoodOpening').value='0';render();notify('کالا / خدمت ثبت شد.')}catch(err){notify(err.message,true)}};
  $('bizWarehouseForm').onsubmit=e=>{e.preventDefault();try{createWarehouse({name:$('bizWarehouseName').value,code:$('bizWarehouseCode').value,address:$('bizWarehouseAddress').value});e.target.reset();render();notify('انبار ثبت شد.')}catch(err){notify(err.message,true)}};
- $('bizExport').onclick=exportCsv;render();addLine();
+ $('bizExport').onclick=exportCsv;$('bizReportRefresh').onclick=renderBusinessReports;$('bizReportFrom').onchange=renderBusinessReports;$('bizReportTo').onchange=renderBusinessReports;render();addLine();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureUI,{once:true});else ensureUI();
 window.HesabyarBusiness={refresh:render,createParty,createGood,createWarehouse,postInvoice,settleInvoice,stockBalance,partyBalances,exportCsv};
