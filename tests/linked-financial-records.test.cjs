@@ -30,7 +30,7 @@ function makeHarness({ items, debts }) {
     persistJsonBatch: entries => { entries.forEach(([key, value]) => { persisted[key] = JSON.stringify(value); }); return true; },
     appConfirm: async () => { confirmCalls++; return true; },
     alert: message => alerts.push(String(message)),
-    save: () => { saveCalls++; },
+    save: () => { saveCalls++; return true; },
     localStorage: { setItem: (key, value) => { persisted[key] = value; } }
   };
   vm.runInNewContext(refreshDebt + '\n' + removeTx + '\n' + editTx, context);
