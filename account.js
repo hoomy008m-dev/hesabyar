@@ -25,7 +25,12 @@
      refreshInFlight=(async()=>{
       const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
       const renewed=await refresh.json().catch(()=>({}));
-      if(refresh.ok&&renewed.access_token){saveSession(renewed);return {ok:true,session:renewed}}
+      if(refresh.ok&&renewed.access_token){
+       // Do not let a late response from a previous user overwrite a newly signed-in session.
+       const latest=readSession();
+       if(latest?.refresh_token!==session.refresh_token)return {ok:false,superseded:true,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
+       saveSession(renewed);return {ok:true,session:renewed};
+      }
       return {ok:false,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
      })().finally(()=>{refreshInFlight=null});
     }
