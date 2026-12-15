@@ -152,11 +152,11 @@ function blocked(message){
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
    const verify=await openEnvelope(vaultEnv,newPass);if(JSON.stringify(verify.storage)!==JSON.stringify(storage))throw Error('آزمون صحت بازیابی ناموفق بود.');
-   const targetKey=activeVaultKey||currentVaultKey(),existingVault=await vaultGet(targetKey);
-   if(existingVault&&!confirm('در این فضای مالی از قبل یک مخزن رمزگذاری‌شده وجود دارد. آیا مطمئنی نسخه فعلی با اطلاعات فایل پشتیبان جایگزین شود؟ نسخه قبلی ابتدا به‌عنوان پشتیبان داخلی نگهداری می‌شود.'))throw Error('بازیابی لغو شد؛ مخزن فعلی دست‌نخورده باقی ماند.');
-   if(existingVault)await vaultSet(existingVault,'pre-recovery:'+targetKey+':'+Date.now());
+   const targetKey=activeVaultKey||currentVaultKey(),existingVault=await vaultGet(targetKey),legacyVault=rawGet(VAULT_KEY),hasExisting=!!existingVault||legacyVault!==null;
+   if(hasExisting&&!confirm('در این فضای مالی از قبل یک مخزن رمزگذاری‌شده وجود دارد. آیا مطمئنی نسخه فعلی با اطلاعات فایل پشتیبان جایگزین شود؟ نسخه قبلی ابتدا به‌عنوان پشتیبان داخلی نگهداری می‌شود.'))throw Error('بازیابی لغو شد؛ مخزن فعلی دست‌نخورده باقی ماند.');
+   if(existingVault)await vaultSet(existingVault,'pre-recovery:'+targetKey+':'+Date.now());else if(legacyVault!==null)await vaultSet(legacyVault,'pre-recovery:'+targetKey+':'+Date.now());
    await vaultSet(vaultEnv,targetKey);lastPersistedEnvelope=copy(vaultEnv);const saved=await vaultGet(targetKey),savedCheck=await openEnvelope(saved,newPass);if(JSON.stringify(savedCheck.storage)!==JSON.stringify(storage))throw Error('بررسی ذخیره مخزن بازیابی‌شده ناموفق بود.');
-   for(const k of rawKeys().reverse()){if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}
+   for(const k of rawKeys().reverse()){if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}rawRemove(VAULT_KEY);
    status.textContent='بازیابی موفق بود؛ برنامه دوباره بارگذاری می‌شود.';
    setTimeout(()=>location.reload(),500);
   }catch(e){status.textContent=e.message||'بازیابی انجام نشد.'}

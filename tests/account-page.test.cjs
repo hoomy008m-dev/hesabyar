@@ -201,7 +201,8 @@ test('local encrypted vault and device key are scoped to the authenticated works
  for(const fragment of ['activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();','await vaultCompareAndSet(env,key,expected)','lastPersistedEnvelope=copy(env)',"window.addEventListener('pageshow',event=>{if(event.persisted)"])assert.ok(js.includes(fragment),fragment);
  assert.ok(js.includes("new CustomEvent('hesabyar-vault-conflict'"),'cross-tab vault conflict event');
  assert.ok(js.includes("pre-recovery:'+targetKey"),'previous vault backup before recovery replacement');
- assert.ok(js.includes('if(existingVault&&!confirm('),'explicit confirmation before replacing an existing vault');
+ assert.ok(js.includes('if(hasExisting&&!confirm('),'explicit confirmation before replacing an existing vault');
+ assert.ok(js.includes('legacyVault=rawGet(VAULT_KEY)'),'legacy localStorage vault is included in recovery confirmation');
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
 

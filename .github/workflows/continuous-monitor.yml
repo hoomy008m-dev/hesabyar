@@ -48,7 +48,7 @@ jobs:
           BASE="https://hoomy008m-dev.github.io/hesabyar"
           curl --fail --silent --show-error --location --retry 3 --retry-delay 5 "$BASE/" -o /tmp/hesabyar-index.html
           grep -q 'حساب‌یار' /tmp/hesabyar-index.html
-          for asset in app-core.js app-security.js crypto-backup.js vault-bootstrap.js account.html account.js cloud-config.js sw.js manifest.webmanifest; do
+          for asset in app-core.js app-security.js crypto-backup.js vault-bootstrap.js account.html account.js cloud-config.js sw.js manifest.webmanifest icons/icon-192.png icons/icon-512.png package-lock.json; do
             code="$(curl --silent --show-error --location --output /dev/null --write-out '%{http_code}' "$BASE/$asset")"
             test "$code" = "200" || { echo "Asset check failed: $asset returned HTTP $code"; exit 1; }
             echo "OK $asset HTTP $code"
