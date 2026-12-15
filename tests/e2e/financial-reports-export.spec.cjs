@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
 const fs = require('node:fs/promises');
 
 test('financial reports render, filter transactions, and export a readable CSV', async ({ page }) => {
@@ -35,8 +36,7 @@ test('financial reports render, filter transactions, and export a readable CSV',
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#registrationTxList')).toContainText('E2E گزارش هزینه');
 
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="reportsSection"]').click();
+  await openSection(page, 'reportsSection');
   await expect(page.locator('#reportsSection')).toBeVisible();
   await expect(page.locator('#reportKpis')).not.toBeEmpty();
   await expect(page.locator('#integratedBalanceSheet')).not.toBeEmpty();
@@ -66,15 +66,7 @@ test('financial reports render, filter transactions, and export a readable CSV',
 
 
 test('fiscal close is disabled when a balanced manual voucher references an unknown account', async ({ page }) => {
-  await page.addInitScript(() => {
-    const prompts = ['Hesabyar-E2E-Vault-2026!', 'Hesabyar-E2E-Vault-2026!'];
-    window.prompt = () => prompts.shift() || 'Hesabyar-E2E-Vault-2026!';
-    window.confirm = () => true;
-    window.alert = () => {};
-  });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
-  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await startFinancialApp(page);
 
   await page.locator('#quickAdd').click();
   await page.locator('#date').fill('1404/05/01');
@@ -107,8 +99,7 @@ test('fiscal close is disabled when a balanced manual voucher references an unkn
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="accountingSection"]').click();
+  await openSection(page, 'accountingSection');
   await expect(page.locator('#accountingSection')).toBeVisible();
   await page.locator('#fsFrom').fill('1404/01/01');
   await page.locator('#fsTo').fill('1404/12/29');
