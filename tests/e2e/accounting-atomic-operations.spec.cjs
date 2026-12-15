@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openSection, answerInput, acceptConfirmation } = require('./financial-workflow-helpers.cjs');
 
 test('manual journal keeps the form and rolls back when accounting sync fails', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
@@ -119,4 +119,59 @@ test('transfer form and both account balances roll back when accounting sync fai
   transfers = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
   expect(transfers.filter(row => row.note === 'E2E انتقال اتمیک')).toHaveLength(1);
   expect(pageErrors, 'transfer rollback and retry must not create runtime errors').toEqual([]);
+});
+
+
+test('debt deletion restores the debt and linked payment when accounting sync fails', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await page.locator('#quickAdd').click();
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('100000');
+  await page.locator('#note').fill('E2E وجه برای تسویه');
+  await page.locator('#txForm button[type="submit"]').click();
+
+  await openSection(page, 'debtsSection');
+  await page.locator('#debtType').selectOption('payable');
+  await page.locator('#debtPerson').fill('طلبکار تست');
+  await page.locator('#debtAmount').fill('50000');
+  await page.locator('#debtAccount').selectOption({ label: 'نقدی' });
+  await page.locator('#debtForm button[type="submit"]').click();
+  await expect(page.locator('#debtList')).toContainText('طلبکار تست');
+
+  await page.locator('#debtList [data-debt-pay]').click();
+  await answerInput(page, '20000');
+  await answerInput(page, 'نقدی');
+  await expect(page.locator('#debtList')).toContainText('تسویه‌شده');
+
+  const before = await page.evaluate(() => ({
+    debts: JSON.parse(localStorage.getItem('hesabyar_debts_v1') || '[]'),
+    items: JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]')
+  }));
+  expect(before.debts).toHaveLength(1);
+  expect(before.items.some(item => item.debtId != null)).toBe(true);
+
+  await page.evaluate(() => {
+    window.__originalAccountingSync = window.syncAccountingSourcesInternal;
+    window.syncAccountingSourcesInternal = () => { throw new Error('injected debt delete sync failure'); };
+  });
+  await page.locator('#debtList [data-debt-delete]').click();
+  await acceptConfirmation(page);
+  await expect(page.locator('#debtList')).toContainText('طلبکار تست');
+  let after = await page.evaluate(() => ({
+    debts: JSON.parse(localStorage.getItem('hesabyar_debts_v1') || '[]'),
+    items: JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]')
+  }));
+  expect(after.debts).toEqual(before.debts);
+  expect(after.items).toEqual(before.items);
+
+  await page.evaluate(() => { window.syncAccountingSourcesInternal = window.__originalAccountingSync; });
+  await page.locator('#debtList [data-debt-delete]').click();
+  await acceptConfirmation(page);
+  after = await page.evaluate(() => ({
+    debts: JSON.parse(localStorage.getItem('hesabyar_debts_v1') || '[]'),
+    items: JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]')
+  }));
+  expect(after.debts).toHaveLength(0);
+  expect(after.items.some(item => item.debtId != null)).toBe(false);
+  expect(pageErrors, 'debt rollback and retry must not create runtime errors').toEqual([]);
 });
