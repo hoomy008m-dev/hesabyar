@@ -16,6 +16,7 @@
   const data=await response.json().catch(()=>({}));
   if(response.status===401&&retry){
    const session=readSession();
+   if(session?.access_token&&session.access_token!==token)return request(path,{method,body,token:session.access_token,headers,retry:false});
    if(session?.refresh_token){
     const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
     const renewed=await refresh.json().catch(()=>({}));
