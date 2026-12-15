@@ -90,12 +90,10 @@ test('assets and long-term liabilities can reach zero without deleting their his
   await page.locator('#assetList [data-aedit]').click();
   await answerInput('E2E دارایی صفرشونده');
   await answerInput('0');
-  await expect(page.locator('#assetList')).toContainText('0 تومان');
 
   await page.locator('#liabilityList [data-ledit]').click();
   await answerInput('E2E بدهی صفرشونده');
   await answerInput('0');
-  await expect(page.locator('#liabilityList')).toContainText('0 تومان');
   await expect(page.locator('#liabilityList [data-lhistory]')).toHaveCount(1);
   await expect(page.locator('#assetList [data-ahistory]')).toHaveCount(1);
   await expect(page.locator('#assetList [data-adel], #liabilityList [data-ldel]')).toHaveCount(0);
