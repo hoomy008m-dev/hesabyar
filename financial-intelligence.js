@@ -29,7 +29,7 @@ function snapshot(){
  const top=cats.sort((a,b)=>b[1]-a[1])[0]||null;
  const balances=(Array.isArray(accounts)?accounts:[]).map(a=>({name:a,balance:typeof window.accountBalance==='function'?window.accountBalance(a):null}));
  const cash=safeSum(balances.map(x=>x.balance));if(cash===null)return {error:'مانده یک یا چند حساب قابل محاسبه نیست؛ ابتدا داده‌های حساب را بررسی کن.'};
- const monthlyExpense=expense,monthlyIncome=income,net=income-expense;
+ const monthlyExpense=expense,monthlyIncome=income,net=safeSum([income,-expense]);if(net===null)return {error:'برآیند درآمد و هزینه از محدوده امن محاسبات خارج شده است.'};
  const dailyExpense=expense/30,dailyIncome=income/30;
  const projection=cash+(dailyIncome-dailyExpense)*30;if(!Number.isFinite(projection)||Math.abs(projection)>Number.MAX_SAFE_INTEGER)return {error:'برآورد نقدینگی خارج از محدوده محاسبات امن است.'};
  const latestExpenses=current.filter(x=>x.type==='expense').sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
