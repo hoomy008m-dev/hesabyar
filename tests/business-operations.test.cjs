@@ -502,3 +502,20 @@ test('bank statement import rejects duplicate referenced rows across batches',()
  const second=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12000,reference:'DUP-REF-02'}]);
  assert.equal(second.length,1);
 });
+
+
+test('unique product barcodes and alternate units convert invoice quantities into base stock units',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری چندواحدی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار چندواحدی'});
+ const good=api.createGood({name:'قهوه بسته‌ای',kind:'goods',code:'BAR-UNIT-01',unit:'گرم',units:[{name:'کیلوگرم',factor:1000},{name:'بسته',factor:250}],price:2,cost:1,initialQty:5000,warehouseId:warehouse.id});
+ assert.equal(api.findGoodByCode('bar-unit-01').id,good.id);
+ assert.equal(api.findGoodByCode('UNKNOWN'),null);
+ assert.throws(()=>api.createGood({name:'بارکد تکراری',code:'BAR-UNIT-01',price:1}),/تکراری/);
+ assert.throws(()=>api.createGood({name:'واحد نامعتبر',unit:'عدد',units:[{name:'عدد',factor:2}],price:1}),/واحد جایگزین/);
+ const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unit:'کیلوگرم',unitPrice:2000}]});
+ assert.equal(invoice.lines[0].unit,'کیلوگرم');
+ assert.equal(invoice.lines[0].baseQuantity,2000);
+ assert.equal(api.stockBalance(good.id,warehouse.id),3000);
+ assert.equal(invoice.total,4000);
+});
