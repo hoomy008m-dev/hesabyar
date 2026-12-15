@@ -60,3 +60,22 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
  ];
  assert.equal(core.averageUnitCost('g1','w1',ledger),163);
 });
+
+
+test('sales return creates customer refund liability and restores inventory cost',()=>{
+ const lines=core.voucherLines('sale_return',990,300,'1001',900,90,200);
+ const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
+ assert.equal(debit,1190);
+ assert.equal(credit,1190);
+ assert.equal(lines.find(x=>x.accountCode==='2002').credit,690);
+ assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
+});
+
+test('purchase return creates supplier receivable and reduces inventory',()=>{
+ const lines=core.voucherLines('purchase_return',990,300,'1001',900,90,0);
+ const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
+ assert.equal(debit,990);
+ assert.equal(credit,990);
+ assert.equal(lines.find(x=>x.accountCode==='1101').debit,690);
+ assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
+});
