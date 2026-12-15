@@ -414,8 +414,9 @@ function fsCloseYear(){
  if(!confirm(message))return;
  const id=nextRecordId(journalEntries);
  const next=[...journalEntries,{id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines}];
- try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
- catch(error){return alert('ثبت یا همگام‌سازی سند اختتامیه ناموفق بود؛ سال مالی باز ماند و وضعیت قبلی بازگردانده شد.')}
+ accountingSaveInProgress=true;
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources();accountingSaveInProgress=false}
+ catch(error){accountingSaveInProgress=false;rollbackPendingAccountingBatch();return alert('ثبت یا همگام‌سازی سند اختتامیه ناموفق بود؛ سال مالی باز ماند و وضعیت قبلی بازگردانده شد.')}
  renderAccounting(true);alert('سند اختتامیه سال '+year+' ثبت شد.');
 }
 function fsReopenYear(){
@@ -425,8 +426,9 @@ function fsReopenYear(){
  if(laterCloses.length)return alert('برای حفظ پیوستگی سال‌های مالی، ابتدا سال‌های بعد را به ترتیب معکوس بازگشایی کن: '+laterCloses.map(x=>String(x.sourceKey).split(':')[1]).sort((a,b)=>Number(b)-Number(a)).join('، '));
  if(!confirm('سند اختتامیه سال '+year+' حذف و سال بازگشایی شود؟ این کار فقط سند بستن را حذف می‌کند و اسناد اصلی را تغییر نمی‌دهد.'))return;
  const next=journalEntries.filter(x=>x.sourceKey!=='closing:'+year);
- try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
- catch(error){return alert('بازگشایی یا همگام‌سازی ناموفق بود؛ سند اختتامیه حفظ شد و سال بسته ماند.')}
+ accountingSaveInProgress=true;
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources();accountingSaveInProgress=false}
+ catch(error){accountingSaveInProgress=false;rollbackPendingAccountingBatch();return alert('بازگشایی یا همگام‌سازی ناموفق بود؛ سند اختتامیه حفظ شد و سال بسته ماند.')}
  renderAccounting(true);alert('سال مالی بازگشایی شد.');
 }
 
@@ -448,8 +450,9 @@ document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{
  const id=Number(b.dataset.journalDelete),target=journalEntries.find(x=>x.id===id);if(!target||target.sourceKey)return;
  if(!confirm('این سند حسابداری حذف شود؟'))return;
  const previous=journalEntries,next=journalEntries.filter(x=>x.id!==id);
- try{journalEntries=next;persistJsonBatch([[JOURNALKEY,next]]);syncAccountingSources()}
- catch(error){journalEntries=previous;try{persistJsonBatch([[JOURNALKEY,previous]])}catch(rollbackError){console.error('Manual journal deletion rollback failed',rollbackError)}return alert('حذف یا همگام‌سازی سند انجام نشد؛ سند قبلی حفظ شد.')}
+ accountingSaveInProgress=true;
+ try{journalEntries=next;persistJsonBatch([[JOURNALKEY,next]]);syncAccountingSources();accountingSaveInProgress=false}
+ catch(error){accountingSaveInProgress=false;rollbackPendingAccountingBatch();journalEntries=previous;return alert('حذف یا همگام‌سازی سند انجام نشد؛ سند قبلی حفظ شد.')}
  try{renderAccounting(true)}catch(error){console.error('Manual journal deleted but accounting view refresh failed',error)}
 });
 }
@@ -480,8 +483,9 @@ $('journalForm').addEventListener('submit',e=>{
  const editing=editingJournalId!==null,target=editing?journalEntries.find(v=>Number(v.id)===editingJournalId):null;
  if(editing&&(!target||target.sourceKey))return alert('سند دستی برای ویرایش در دسترس نیست.');
  const next=editing?journalEntries.map(v=>Number(v.id)===editingJournalId?{...v,date,description,reference,lines}:v):[...journalEntries,{id:nextRecordId(journalEntries),date,description,reference,lines}];
- try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
- catch(error){return alert('ثبت یا همگام‌سازی سند انجام نشد؛ فرم و اطلاعات قبلی حفظ شدند. خطا را برطرف کن و دوباره تلاش کن.')}
+ accountingSaveInProgress=true;
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources();accountingSaveInProgress=false}
+ catch(error){accountingSaveInProgress=false;rollbackPendingAccountingBatch();return alert('ثبت یا همگام‌سازی سند انجام نشد؛ فرم و اطلاعات قبلی حفظ شدند. خطا را برطرف کن و دوباره تلاش کن.')}
  cancelJournalEdit();
  try{renderAccounting(true)}catch(error){console.error('Manual journal saved but accounting view refresh failed',error)}
  alert(editing?'تغییرات سند حسابداری ذخیره شد.':'سند حسابداری متوازن ثبت شد.');
