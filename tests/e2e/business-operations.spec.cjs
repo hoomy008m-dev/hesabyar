@@ -248,7 +248,7 @@ test('manual journal rows retain independent cost center and project dimensions'
 
   await page.locator('#bizProjectName').fill('پروژه ردیف دوم');
   await page.locator('#bizProjectCode').fill('E2E-PR-2');
-  await page.locator('#bizProjectCostCenter').selectOption({ label: /مرکز هزینه پروژه/ });
+  await page.locator('#bizProjectCostCenter').selectOption({ label: 'مرکز هزینه پروژه' });
   await page.locator('#bizProjectForm button[type="submit"]').click();
   await expect(page.locator('#bizProjectList')).toContainText('پروژه ردیف دوم');
 
@@ -264,8 +264,8 @@ test('manual journal rows retain independent cost center and project dimensions'
   await page.locator('.j-account').nth(1).selectOption(accountOptions[1]);
   await page.locator('.j-debit').nth(0).fill('1000');
   await page.locator('.j-credit').nth(1).fill('1000');
-  await page.locator('.j-cost-center').nth(0).selectOption({ label: /مرکز هزینه ردیف اول/ });
-  await page.locator('.j-project').nth(1).selectOption({ label: /پروژه ردیف دوم/ });
+  await page.locator('.j-cost-center').nth(0).selectOption({ label: 'E2E-CC-1 · مرکز هزینه ردیف اول' });
+  await page.locator('.j-project').nth(1).selectOption({ label: 'E2E-PR-2 · پروژه ردیف دوم' });
   await page.locator('#journalDescription').fill('سند چندبعدی آزمون');
   await page.locator('#journalForm button[type="submit"]').click();
   await expect(page.locator('#journalList')).toContainText('سند چندبعدی آزمون');
