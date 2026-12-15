@@ -992,6 +992,7 @@ function renderDebts(){if(typeof syncAccountingSources==='function')syncAccounti
  catch(error){return alert('ویرایش طلب/بدهی یا همگام‌سازی دفتر کل ناموفق بود؛ اطلاعات قبلی حفظ شد.')}
  renderDebts();renderAssets();renderIntegratedFinanceReport();
 });
+}
 $('debtForm').addEventListener('submit',e=>{
  e.preventDefault();const amount=Number($('debtAmount').value),raw=$('debtDate').value.trim(),due=raw?jalaliToIso(raw):'',person=$('debtPerson').value.trim(),account=$('debtAccount').value,type=$('debtType').value;
  if(!Number.isSafeInteger(amount)||amount<=0)return alert('مبلغ باید عدد صحیح مثبت باشد.');
