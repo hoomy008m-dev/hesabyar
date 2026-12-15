@@ -152,6 +152,7 @@ test('automatic sync pauses when local and remote vaults already differ at start
  assert.ok(js.includes("Object.keys(value).sort()"));
  assert.ok(js.includes("fingerprint(remote.envelope)===fingerprint(envelope)"));
  assert.ok(js.includes("autoSyncNeedsReview=localMark!==latestMark"));
+ assert.match(js,/if\(!result\.length\)\{\s*const latest=await remoteVault\(id\);\s*autoSyncNeedsReview=true;/);
  assert.ok(js.includes("دو دستگاه هم‌زمان نسخه‌های متفاوت ساخته‌اند"));
  assert.ok(js.includes("ابتدا با ارسال یا دریافت دستی نسخه نهایی را انتخاب کن"));
  assert.ok(js.includes("autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope)"));
