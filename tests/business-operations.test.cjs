@@ -345,3 +345,16 @@ test('returned incoming cheque reverses its receivable recognition',()=>{
  assert.equal(voucher.lines.find(x=>x.accountCode==='1101').debit,56000);
  assert.equal(voucher.lines.find(x=>x.accountCode==='1102').credit,56000);
 });
+
+test('quick sale applies customer group price and posts immediate settlement',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری فروش سریع',type:'customer',priceGroup:'wholesale'});
+ const warehouse=api.createWarehouse({name:'انبار فروش سریع'});
+ const item=api.createGood({name:'کالای فروش سریع',kind:'goods',price:100000,priceWholesale:80000,cost:30000,initialQty:5,warehouseId:warehouse.id});
+ const sale=api.quickSale({partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:item.id,quantity:1}]});
+ assert.equal(sale.type,'sale');
+ assert.equal(sale.total,80000);
+ assert.equal(sale.paid,80000);
+ assert.equal(sale.due,0);
+ assert.equal(sale.cashCode,'1001');
+});
