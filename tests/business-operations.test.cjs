@@ -2,7 +2,17 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 global.window={};
-global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
+const persisted=new Map();
+persisted.set('hesabyar_business_goods_v1',JSON.stringify([
+ {id:'raw-1',name:'ماده اولیه',kind:'goods',active:true,unit:'kg'},
+ {id:'product-1',name:'محصول نهایی',kind:'goods',active:true,unit:'عدد'}
+]));
+persisted.set('hesabyar_business_warehouses_v1',JSON.stringify([{id:'warehouse-1',name:'انبار اصلی'}]));
+persisted.set('hesabyar_business_stock_ledger_v1',JSON.stringify([{id:'opening-1',goodsId:'raw-1',warehouseId:'warehouse-1',quantity:10,unitCost:50,type:'opening'}]));
+persisted.set('hesabyar_business_recipes_v1',JSON.stringify([{id:'recipe-1',name:'فرمول محصول',productId:'product-1',productName:'محصول نهایی',outputQty:1,components:[{goodsId:'raw-1',goodsName:'ماده اولیه',quantity:2}],active:true}]));
+persisted.set('hesabyar_business_production_v1','[]');
+global.localStorage={getItem(key){return persisted.has(key)?persisted.get(key):null},setItem(key,value){persisted.set(key,String(value))},removeItem(key){persisted.delete(key)}};
+global.chartAccounts=[];global.journalEntries=[];global.syncAccountingSources=()=>{};
 global.document={readyState:'loading',addEventListener(){}};
 const core=require('../business-operations.js');
 
@@ -167,4 +177,29 @@ test('production refuses to consume more materials than available in the selecte
  const finished=core.createGood({name:'محصول محدود',kind:'goods',price:200,cost:0,initialQty:0});
  const recipe=core.createRecipe({productId:finished.id,outputQty:1,components:[{goodsId:raw.id,quantity:2}]});
  assert.throws(()=>core.postProduction({recipeId:recipe.id,warehouseId:warehouse.id,quantity:1,date:'2026-12-15'}),/کافی نیست/);
+});
+
+
+test('production consumes warehouse materials, values finished goods and posts a balanced manufacturing voucher atomically',()=>{
+ const order=core.postProduction({recipeId:'recipe-1',warehouseId:'warehouse-1',quantity:3,date:'2026-12-15',overhead:100,overheadAccount:'1001'});
+ assert.equal(order.quantity,3);
+ assert.equal(order.rawCost,300);
+ assert.equal(order.totalCost,400);
+ assert.equal(order.unitCost,133);
+ const ledger=JSON.parse(persisted.get('hesabyar_business_stock_ledger_v1'));
+ assert.equal(core.stockBalance('raw-1','warehouse-1',ledger),4);
+ assert.equal(core.stockBalance('product-1','warehouse-1',ledger),3);
+ const journals=JSON.parse(persisted.get('hesabyar_journal_entries_v1'));
+ const voucher=journals.find(x=>x.sourceKey==='business:production:'+order.id);
+ assert.ok(voucher);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),400);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.credit,0),400);
+ assert.equal(JSON.parse(persisted.get('hesabyar_business_production_v1')).length,1);
+});
+
+test('production rejects insufficient component stock without persisting partial movements',()=>{
+ const before=persisted.get('hesabyar_business_stock_ledger_v1');
+ assert.throws(()=>core.postProduction({recipeId:'recipe-1',warehouseId:'warehouse-1',quantity:99,date:'2026-12-15'}),/کافی نیست/);
+ assert.equal(persisted.get('hesabyar_business_stock_ledger_v1'),before);
+ assert.equal(JSON.parse(persisted.get('hesabyar_business_production_v1')).length,1);
 });
