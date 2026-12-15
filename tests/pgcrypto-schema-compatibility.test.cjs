@@ -15,4 +15,5 @@ test('workspace invitation crypto resolves the installed pgcrypto schema safely'
   assert.match(migration, /public\.hesabyar_pgcrypto_random_bytes\(32\)/i);
   assert.match(migration, /public\.hesabyar_pgcrypto_digest\(raw_token,'sha256'\)/i);
   assert.doesNotMatch(migration, /extensions\.(?:gen_random_bytes|digest)\s*\(/i);
+  assert.equal((migration.match(/\$hesabyar\$/g) || []).length, 4, 'both helper bodies must use balanced dollar-quote delimiters');
 });
