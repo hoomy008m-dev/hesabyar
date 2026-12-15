@@ -323,6 +323,63 @@ function makeBalanceApi(data) {
     );
 }
 
+function reconcileGeneratedJournal(data) {
+  const security=read('app-security.js');
+  const sync=extractFunction(security,'syncAccountingSourcesInternal');
+  const chartAccounts=[],stored=new Map();
+  const ensure=(sourceKey,name,type,base)=>{
+    const found=chartAccounts.find(account=>account.sourceKey===sourceKey);
+    if(found)return found.code;
+    let code=String(base);
+    while(chartAccounts.some(account=>String(account.code)===code))code=String(Number(code)+1);
+    chartAccounts.push({code,name,type,sourceKey});
+    return code;
+  };
+  const storage={
+    getItem(key){return stored.has(key)?stored.get(key):null},
+    setItem(key,value){stored.set(key,String(value))}
+  };
+  const journalEntries=[];
+  const syncAccountingSourcesInternal=new Function(
+    'chartAccounts','journalEntries','items','transfers','openingBalances','openingDates','debts','accounts','loans','assets','liabilities',
+    'todayIso','accountingValidIsoDate','accountingGeneratedVoucherId','accountingCashCode','accountingSystemCode','accountingCategoryCode',
+    'journalTotal','journalSignedTotal','loanOutstanding','esc','localStorage','ASSETKEY','LIABILITYKEY','DEBTKEY','OPEN_DATE_KEY','JOURNALKEY','CHARTKEY','console',
+    sync+';syncAccountingSourcesInternal();return {journalEntries,chartAccounts};'
+  )(
+    chartAccounts,journalEntries,data.items||[],data.transfers||[],data.openingBalances||{},data.openingDates||{},data.debts||[],
+    data.accounts||['cash'],data.loans||[],[],[],()=>data.todayIso||'2026-12-15',
+    new Function(extractFunction(security,'accountingValidIsoDate')+';return accountingValidIsoDate;')(),
+    new Function(extractFunction(security,'accountingGeneratedVoucherId')+';return accountingGeneratedVoucherId;')(),
+    name=>ensure('cash:'+name,'نقد و بانک · '+name,'asset',name==='نقدی'?1001:1010),
+    (key,name,type,base)=>ensure(key,name,type,base),
+    (type,category)=>ensure('category:'+type+':'+category,category,type==='income'?'revenue':'expense',type==='income'?4200:5200),
+    new Function(extractFunction(security,'journalTotal')+';return journalTotal;')(),
+    new Function(extractFunction(security,'journalSignedTotal')+';return journalSignedTotal;')(),
+    ()=>0,value=>String(value),storage,'assets','liabilities','debts','opening-dates','journal','chart',console
+  );
+  const journalTotal=new Function(extractFunction(security,'journalTotal')+';return journalTotal;')();
+  const journalSignedTotal=new Function(extractFunction(security,'journalSignedTotal')+';return journalSignedTotal;')();
+  const movements=new Function(
+    'journalEntries','chartAccounts','journalSignedTotal',
+    extractFunction(security,'fsAccountMovements')+';return fsAccountMovements;'
+  )(syncAccountingSourcesInternal.journalEntries,syncAccountingSourcesInternal.chartAccounts,journalSignedTotal);
+  const balance=makeBalanceApi(data);
+  const reconciliation=new Function(
+    'journalEntries','accounts','chartAccounts','journalTotal','journalSignedTotal','fsAccountMovements','accountBalance',
+    'openingBalances','openingDates','fsValidIsoDate',
+    extractFunction(security,'fsReconciliation')+';return fsReconciliation;'
+  )(
+    syncAccountingSourcesInternal.journalEntries,data.accounts||['cash'],syncAccountingSourcesInternal.chartAccounts,journalTotal,journalSignedTotal,
+    movements,balance.accountBalance,data.openingBalances||{},data.openingDates||{},
+    new Function(extractFunction(security,'fsValidIsoDate')+';return fsValidIsoDate;')()
+  );
+  return {
+    journalEntries:syncAccountingSourcesInternal.journalEntries,
+    chartAccounts:syncAccountingSourcesInternal.chartAccounts,
+    reconciliation:reconciliation(data.todayIso||'2026-12-15')
+  };
+}
+
 test('account balance: string amounts are added numerically, not concatenated', () => {
   const api = makeBalanceApi({
     openingBalances: { cash: '500' }, openingDates: { cash: '2026-01-01' },
@@ -1135,4 +1192,73 @@ test('accounting history rejects impossible ISO dates instead of normalizing the
     { date: '2026-13-01', value: 300 },
     { date: '2027-01-01', value: 400 }
   ], '2026-12-14'), [{ date: '2026-02-28', value: 100 }]);
+});
+
+
+test('account balance: loan interest cash flow is counted once for borrowed and lent loans', () => {
+  for (const direction of ['borrowed','lent']) {
+    const loanId=direction==='borrowed'?11:12;
+    const income=direction==='lent';
+    const api=makeBalanceApi({
+      accounts:['cash'],openingBalances:{cash:2000},openingDates:{cash:'2026-01-01'},
+      loans:[{
+        id:loanId,account:'cash',direction,principal:1000,annualRate:12,months:12,startDate:'2026-12-01',
+        payments:[{id:loanId+100,number:1,date:'2026-12-05',principal:80,interest:20,amount:100}],
+        prepayments:[],settlement:null
+      }],
+      items:[{id:loanId+200,account:'cash',type:income?'income':'expense',amount:20,date:'2026-12-05',loanId}]
+    });
+    assert.equal(api.accountBalance('cash'),income?1100:2900);
+  }
+});
+
+test('loan interest is posted once in the installment voucher and matches the cash balance', () => {
+  const result=reconcileGeneratedJournal({
+    accounts:['cash'],openingBalances:{cash:2000},openingDates:{cash:'2026-01-01'},
+    loans:[{
+      id:8,account:'cash',direction:'borrowed',principal:1000,annualRate:12,months:12,startDate:'2026-12-01',
+      payments:[{id:81,number:1,date:'2026-12-05',principal:80,interest:20,amount:100}],
+      prepayments:[],settlement:null
+    }],
+    items:[{id:82,account:'cash',type:'expense',amount:20,date:'2026-12-05',loanId:8}]
+  });
+  assert.deepEqual(result.reconciliation.cash,[]);
+  assert.equal(result.journalEntries.filter(entry=>entry.sourceKey==='loan-payment:8:81').length,1);
+  assert.equal(result.journalEntries.some(entry=>entry.sourceKey==='tx:82'),false);
+  const cashCode=result.chartAccounts.find(account=>account.sourceKey==='cash:cash').code;
+  const cashBalance=result.journalEntries.flatMap(entry=>entry.lines).filter(line=>line.accountCode===cashCode)
+    .reduce((sum,line)=>sum+Number(line.debit||0)-Number(line.credit||0),0);
+  assert.equal(cashBalance,2900);
+});
+
+
+test('opening-date reconciliation offsets pre-opening cash activity without duplicating it', () => {
+  const result = reconcileGeneratedJournal({
+    todayIso: '2026-12-15',
+    accounts: ['cash'],
+    openingBalances: { cash: 500 },
+    openingDates: { cash: '2026-12-05' },
+    items: [
+      { id: 1, account: 'cash', type: 'income', amount: 1000, date: '2026-12-01' },
+      { id: 2, account: 'cash', type: 'income', amount: 200, date: '2026-12-06' }
+    ]
+  });
+  assert.deepEqual(result.reconciliation.cash, []);
+  assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'opening-history:cash').length, 1);
+  assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'opening:cash').length, 1);
+  assert.deepEqual(result.reconciliation.balanceSheet, { difference: 0, invalid: false });
+});
+
+test('opening-date reconciliation keeps transfers balanced when accounts have different opening dates', () => {
+  const result = reconcileGeneratedJournal({
+    todayIso: '2026-12-15',
+    accounts: ['cash', 'bank'],
+    openingBalances: { cash: 500, bank: 200 },
+    openingDates: { cash: '2026-12-05', bank: '2026-12-07' },
+    transfers: [{ id: 9, from: 'cash', to: 'bank', amount: 100, date: '2026-12-03' }]
+  });
+  assert.deepEqual(result.reconciliation.cash, []);
+  assert.deepEqual(result.reconciliation.balanceSheet, { difference: 0, invalid: false });
+  assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'opening-history:cash').length, 1);
+  assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'opening-history:bank').length, 1);
 });
