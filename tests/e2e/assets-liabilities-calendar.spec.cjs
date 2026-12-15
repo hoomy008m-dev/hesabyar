@@ -167,6 +167,7 @@ test('fixed asset disposal stops future depreciation and posts proceeds, accumul
   await page.locator('#assetLifeMonths').fill('3');
   await page.locator('#assetSalvageValue').fill('100');
   await page.locator('#assetForm button[type="submit"]').click();
+  await expect(page.locator('#assetList')).toContainText('E2E دارایی واگذارشدنی');
   await page.clock.setFixedTime(new Date('2025-05-31T12:00:00'));
   await page.evaluate(() => window.HesabyarVault.flush());
   await page.reload({ waitUntil: 'domcontentloaded' });
