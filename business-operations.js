@@ -17,7 +17,7 @@ const toIso=s=>typeof jalaliToIso==='function'?jalaliToIso(digits(s)):null;
 const read=(key,fallback=[])=>{try{const x=JSON.parse(localStorage.getItem(key)||'null');return x===null?fallback:x}catch(e){return fallback}};
 const save=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 let parties=read(K.parties),goods=read(K.goods),warehouses=read(K.warehouses),invoices=read(K.invoices),stock=read(K.stock),payments=read(K.payments);
-for(const [name,value] of Object.entries({parties,goods,warehouses,invoices,stock,payments}))if(!Array.isArray(value))({parties,goods,warehouses,invoices,stock,payments}[name]=[]);
+if(!Array.isArray(parties))parties=[];if(!Array.isArray(goods))goods=[];if(!Array.isArray(warehouses))warehouses=[];if(!Array.isArray(invoices))invoices=[];if(!Array.isArray(stock))stock=[];if(!Array.isArray(payments))payments=[];
 const TYPES={sale:'فروش',purchase:'خرید',sale_return:'برگشت از فروش',purchase_return:'برگشت از خرید'};
 const COA=[{code:'1301',name:'موجودی کالا و مواد',type:'asset'},{code:'1401',name:'مالیات بر ارزش افزوده خرید',type:'asset'},{code:'2002',name:'حساب‌های پرداختنی تجاری',type:'liability'},{code:'2201',name:'مالیات بر ارزش افزوده فروش',type:'liability'},{code:'4010',name:'برگشت از فروش و تخفیفات',type:'revenue'},{code:'5102',name:'بهای تمام‌شده کالای فروش‌رفته',type:'expense'}];
 function ensureChart(){if(typeof chartAccounts==='undefined'||!Array.isArray(chartAccounts)||typeof journalEntries==='undefined'||!Array.isArray(journalEntries))throw Error('هسته دفتر کل هنوز آماده نیست.');for(const a of COA)if(!chartAccounts.some(x=>String(x.code)===a.code))chartAccounts.push({...a,sourceKey:'business:db11405'})}
