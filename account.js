@@ -23,7 +23,7 @@
     // so parallel refresh calls with the same token can invalidate one another.
     if(!refreshInFlight){
      refreshInFlight=(async()=>{
-      const refresh=await fetch(cfg.supabaseUrl.replace(/\\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+      const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
       const renewed=await refresh.json().catch(()=>({}));
       if(refresh.ok&&renewed.access_token){saveSession(renewed);return {ok:true,session:renewed}}
       return {ok:false,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
