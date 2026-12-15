@@ -129,4 +129,8 @@ test('production recipe consumes raw materials, creates finished goods and posts
  assert.equal(voucher.lines.find(x=>x.accountCode==='1301').credit,300);
  assert.equal(voucher.lines.find(x=>x.accountCode==='1001').credit,60);
  assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+ const customer=api.createParty({name:'خریدار محصول',type:'customer'});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:finished.id,quantity:1,unitPrice:200,discount:0}]});
+ const saleVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.equal(saleVoucher.lines.find(x=>x.accountCode==='1302').credit,120);
 });
