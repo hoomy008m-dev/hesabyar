@@ -1093,6 +1093,20 @@ test('loan outstanding refuses unsafe payment and prepayment aggregates', () => 
   assert.equal(outstanding({principal:100,payments:[{date:'2026-01-01',principal:20}],prepayments:[{date:'2026-01-02',amount:10}]},'2026-12-14'), 70);
 });
 
+test('strict stored asset and liability totals reject coercible non-scalar values', () => {
+  const helper = extractFunction(read('app-core.js'), 'strictStoredBalanceTotal');
+  const sumHelper = extractFunction(read('app-core.js'), 'safeIntegerSum');
+  const sum = new Function(sumHelper + ';return safeIntegerSum;')();
+  const total = new Function('safeIntegerSum', helper + ';return strictStoredBalanceTotal;')(sum);
+  assert.equal(total([{value:100},{value:'250'}]), 350);
+  assert.equal(total([{value:true}]), null);
+  assert.equal(total([{value:false}]), null);
+  assert.equal(total([{value:[]}]), null);
+  assert.equal(total([{value:{}}]), null);
+  assert.equal(total([{value:'   '}]), null);
+  assert.equal(total([{value:-1}]), null);
+});
+
 test('net worth returns null rather than a false total when any checked component overflows', () => {
   const helper = extractFunction(core, 'safeSignedIntegerSum');
   const fn = extractFunction(core, 'calculateNetWorth');
