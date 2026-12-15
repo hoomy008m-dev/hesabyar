@@ -134,7 +134,15 @@ function renderAccounts(){
  const st=$('statementAccount'),stOld=st.value;st.innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');if(accounts.includes(stOld))st.value=stOld;const reportAcc=$('reportAccount'),reportAccOld=reportAcc.value;reportAcc.innerHTML='<option value="">همه حساب‌ها</option>'+accounts.map(a=>'<option>'+esc(a)+'</option>').join('');if(accounts.includes(reportAccOld))reportAcc.value=reportAccOld;
  $('budgetCategory').innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');
  ['transferFrom','transferTo','debtAccount','loanAccount','checkAccount','recAccount'].forEach(id=>{const el=$(id),prev=el.value;el.innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');if(accounts.includes(prev))el.value=prev});
- document.querySelectorAll('[data-opening]').forEach(btn=>btn.onclick=async()=>{const name=decodeURIComponent(btn.dataset.opening),raw=await appPrompt('موجودی اولیه حساب «'+name+'» به تومان (برای بدهی عدد منفی):',String(openingBalances[name]||0));if(raw===null)return;const value=Number(faDigits(raw).replace(/,/g,''));if(!Number.isSafeInteger(value))return alert('مبلغ باید عدد صحیح باشد.');const nextBalances={...openingBalances,[name]:value},nextDates={...openingDates,[name]:openingDates[name]||todayIso()};try{persistJsonBatch([[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates]])}catch(error){return alert('مانده افتتاحیه ذخیره نشد؛ مقدار قبلی حفظ شد.')}openingBalances=nextBalances;openingDates=nextDates;if(typeof syncAccountingSources==='function')try{syncAccountingSources()}catch(error){alert('مانده افتتاحیه ذخیره شد، اما دفتر حسابداری همگام نشد.')}renderAccounts();render()});
+ document.querySelectorAll('[data-opening]').forEach(btn=>btn.onclick=async()=>{
+  const name=decodeURIComponent(btn.dataset.opening),raw=await appPrompt('موجودی اولیه حساب «'+name+'» به تومان (برای بدهی عدد منفی):',String(openingBalances[name]||0));
+  if(raw===null)return;const value=Number(faDigits(raw).replace(/,/g,''));if(!Number.isSafeInteger(value))return alert('مبلغ باید عدد صحیح باشد.');
+  const rawDate=await appPrompt('تاریخ مؤثر موجودی اولیه (شمسی):',isoToJalali(openingDates[name]||todayIso()));if(rawDate===null)return;
+  const effectiveDate=jalaliToIso(rawDate);if(!effectiveDate)return alert('تاریخ افتتاحیه معتبر نیست؛ تاریخ شمسی را به شکل صحیح وارد کن.');
+  const nextBalances={...openingBalances,[name]:value},nextDates={...openingDates,[name]:effectiveDate};
+  try{persistJsonBatch([[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates]])}catch(error){return alert('مانده افتتاحیه ذخیره نشد؛ مقدار قبلی حفظ شد.')}
+  openingBalances=nextBalances;openingDates=nextDates;if(!save())return;
+ });
  document.querySelectorAll('[data-rename-account]').forEach(btn=>btn.onclick=async()=>{
   const old=decodeURIComponent(btn.dataset.renameAccount),raw=await appPrompt('نام جدید حساب:',old);if(raw===null)return;
   const name=raw.trim().slice(0,35);if(!name||accounts.includes(name))return alert('نام خالی یا تکراری است.');
@@ -172,12 +180,15 @@ function renderAccounts(){
  renderStatement();
 }
 $('addAccount').onclick=async()=>{
- const n=await appPrompt('نام حساب جدید (مثلاً بانک ملت یا کیف پول):');
- if(!n||!n.trim())return;
- const v=n.trim().slice(0,35);
- if(accounts.includes(v))return alert('این حساب از قبل وجود دارد.');
- const raw=await appPrompt('موجودی اولیه حساب به تومان (اگر بدهکار است عدد منفی وارد کن):','0');if(raw===null)return;const opening=Number(faDigits(raw).replace(/,/g,''));if(!Number.isSafeInteger(opening))return alert('مبلغ باید عدد صحیح باشد.');
- const nextAccounts=[...accounts,v],nextBalances={...openingBalances,[v]:opening},nextDates={...openingDates,[v]:todayIso()};try{persistJsonBatch([[ACCKEY,nextAccounts],[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates]])}catch(error){return alert('حساب جدید ذخیره نشد؛ اطلاعات قبلی حفظ شد.')}accounts=nextAccounts;openingBalances=nextBalances;openingDates=nextDates;if(typeof syncAccountingSources==='function')try{syncAccountingSources()}catch(error){alert('حساب ذخیره شد، اما دفتر حسابداری همگام نشد.')}renderAccounts();
+ const n=await appPrompt('نام حساب جدید (مثلاً بانک ملت یا کیف پول):');if(!n||!n.trim())return;
+ const v=n.trim().slice(0,35);if(accounts.includes(v))return alert('این حساب از قبل وجود دارد.');
+ const raw=await appPrompt('موجودی اولیه حساب به تومان (اگر بدهکار است عدد منفی وارد کن):','0');if(raw===null)return;
+ const opening=Number(faDigits(raw).replace(/,/g,''));if(!Number.isSafeInteger(opening))return alert('مبلغ باید عدد صحیح باشد.');
+ const rawDate=await appPrompt('تاریخ مؤثر موجودی اولیه (شمسی):',todayJalali());if(rawDate===null)return;
+ const effectiveDate=jalaliToIso(rawDate);if(!effectiveDate)return alert('تاریخ افتتاحیه معتبر نیست؛ تاریخ شمسی را به شکل صحیح وارد کن.');
+ const nextAccounts=[...accounts,v],nextBalances={...openingBalances,[v]:opening},nextDates={...openingDates,[v]:effectiveDate};
+ try{persistJsonBatch([[ACCKEY,nextAccounts],[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates]])}catch(error){return alert('حساب جدید ذخیره نشد؛ اطلاعات قبلی حفظ شد.')}
+ accounts=nextAccounts;openingBalances=nextBalances;openingDates=nextDates;if(!save())return;
 };
 function currentMonth(){return todayJalali().slice(0,7)}
 const transactionMonthCache=new WeakMap();
