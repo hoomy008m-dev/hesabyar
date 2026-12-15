@@ -686,7 +686,6 @@ window.removeTx=async id=>{
   if(nextDebts!==previousDebts)persistJsonBatch([[DEBTKEY,nextDebts]]);
   items=nextItems;debts=nextDebts;
   if(save()===false){
-   items=items.filter(t=>Number(t.id)!==numericId);
    debts=previousDebts;
    try{render();renderSmartTxSuggestions();queueSecondaryRefresh()}
    catch(error){console.error('Hesabyar rollback render failed',error);alert('اطلاعات قبلی بازگردانده شد، اما به‌روزرسانی صفحه با خطا روبه‌رو شد؛ صفحه را بازخوانی کن.')}
