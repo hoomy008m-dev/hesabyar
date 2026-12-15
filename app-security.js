@@ -96,8 +96,8 @@ function accountingCurrentValue(currentValue,history,asOf=todayIso()){
  return hasFuture&&effective.length?Math.round(Number(effective[effective.length-1].value)||0):Math.round(Number(currentValue)||0);
 }
 function accountingNormalizeHistory(history,fallbackDate,fallbackValue,label='سابقه مالی'){
- if(!accountingValidIsoDate(fallbackDate)||!Number.isSafeInteger(Number(fallbackValue))||Number(fallbackValue)<0)throw Error(label+' دارای تاریخ یا مبلغ اولیه نامعتبر است؛ سابقه قبلی حفظ شد.');
- if(!Array.isArray(history)||!history.length)return [{date:fallbackDate,value:Number(fallbackValue),note:'ثبت اولیه'}];
+ if(!Number.isSafeInteger(Number(fallbackValue))||Number(fallbackValue)<0)throw Error(label+' دارای مبلغ فعلی نامعتبر است؛ سابقه قبلی حفظ شد.');
+ if(!Array.isArray(history)||!history.length){if(!accountingValidIsoDate(fallbackDate))throw Error(label+' دارای تاریخ اولیه نامعتبر است؛ سابقه قبلی حفظ شد.');return [{date:fallbackDate,value:Number(fallbackValue),note:'ثبت اولیه'}]}
  if(history.some(row=>!row||!accountingValidIsoDate(row.date)||!Number.isSafeInteger(Number(row.value))||Number(row.value)<0))throw Error(label+' دارای ردیف تاریخ یا مبلغ نامعتبر است؛ برای جلوگیری از حذف سابقه، همگام‌سازی متوقف شد.');
  return history.map(row=>({...row,value:Number(row.value)})).sort((a,b)=>a.date.localeCompare(b.date));
 }
