@@ -57,7 +57,7 @@
    const before={};
    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'){const v=localStorage.getItem(k);if(v!==null)before[k]=v}}
    try{
-    if(typeof createInternalBackup==='function')createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده');
+    if(typeof createInternalBackup==='function'&&createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده')===false)throw Error('ساخت نسخه پشتیبان داخلی پیش از بازیابی ناموفق بود؛ اطلاعات فعلی تغییری نکردند.');
     const preRestore=localStorage.getItem('hesabyar_internal_backups_v1');
     for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
     for(const [k,v] of entries)localStorage.setItem(k,v);
