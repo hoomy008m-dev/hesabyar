@@ -256,3 +256,13 @@ test('issued cheque bounce reverses the original payable recognition',()=>{
  assert.equal(reversal.lines.find(x=>x.accountCode==='2101').debit,90000);
  assert.equal(reversal.lines.find(x=>x.accountCode==='2002').credit,90000);
 });
+
+
+test('customer price groups select item-specific prices with safe fallback',()=>{
+ const api=global.window.HesabyarBusiness;
+ const wholesale=api.createParty({name:'مشتری عمده آزمایش',type:'customer',priceGroup:'wholesale'});
+ const item=api.createGood({name:'کالای دارای قیمت گروهی',kind:'goods',price:100,priceRetail:95,priceWholesale:80,priceAgent:70,cost:40});
+ assert.equal(core.priceFor(item,wholesale),80);
+ assert.equal(core.priceFor(item,{priceGroup:'agent'}),70);
+ assert.equal(core.priceFor(item,{priceGroup:'consumer'}),100);
+});
