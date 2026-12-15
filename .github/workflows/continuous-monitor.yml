@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hesabyar-continuous-monitor-${{ github.workflow }}-${{ github.ref }}
+  group: hesabyar-continuous-monitor-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:

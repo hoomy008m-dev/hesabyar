@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openSection, answerInput, acceptConfirmation } = require('./financial-workflow-helpers.cjs');
 
 test('non-cash assets, long-term liabilities and dynamic finance pages survive encrypted reload', async ({ page }) => {
   const pageErrors = [];
@@ -155,4 +155,53 @@ test('straight-line asset depreciation posts balanced monthly vouchers and respe
   expect(result.expense?.type).toBe('expense');
   expect(result.accumulated?.type).toBe('asset');
   expect(pageErrors, 'depreciation must not cause runtime errors').toEqual([]);
+});
+
+
+test('fixed asset disposal stops future depreciation and posts proceeds, accumulated depreciation and gain/loss once', async ({ page }) => {
+  await page.clock.install({ time: new Date('2025-04-30T12:00:00') });
+  const pageErrors = await startFinancialApp(page);
+  await page.evaluate(() => { window.__testAlerts = []; window.alert = message => window.__testAlerts.push(String(message)); });
+  await openSection(page, 'assetsSection');
+  await page.locator('#assetTitle').fill('E2E دارایی واگذارشدنی');
+  await page.locator('#assetValue').fill('1000');
+  await page.locator('#assetLifeMonths').fill('3');
+  await page.locator('#assetSalvageValue').fill('');
+  await page.locator('#assetSalvageValue').pressSequentially('100');
+  await page.locator('#assetForm button[type="submit"]').click();
+  try {
+    await expect(page.locator('#assetList')).toContainText('E2E دارایی واگذارشدنی');
+  } catch (error) {
+    const alerts = await page.evaluate(() => window.__testAlerts || []);
+    throw new Error('Asset creation did not complete. Alerts: ' + alerts.join(' | ') + ' · ' + error.message);
+  }
+  const beforeFlush = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_assets_v1') || '[]'));
+  expect(beforeFlush.some(asset => asset.title === 'E2E دارایی واگذارشدنی'), 'asset must exist in the active vault state before flush').toBe(true);
+  await page.clock.setFixedTime(new Date('2025-05-31T12:00:00'));
+  await page.evaluate(() => window.HesabyarVault.flush());
+  const afterFlush = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_assets_v1') || '[]'));
+  expect(afterFlush.some(asset => asset.title === 'E2E دارایی واگذارشدنی'), 'asset must remain in the active vault state after flush').toBe(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'assetsSection');
+  await page.locator('[data-adispose]').click();
+  await answerInput(page, '500');
+  await answerInput(page, 'نقدی');
+  await acceptConfirmation(page);
+  await expect(page.locator('#assetList')).toContainText('واگذار شده');
+  const result = await page.evaluate(() => {
+    const journal = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
+    const assets = JSON.parse(localStorage.getItem('hesabyar_assets_v1') || '[]');
+    return { asset: assets[0], depreciation: journal.filter(x => String(x.sourceKey || '').startsWith('asset-depreciation:')), disposal: journal.filter(x => String(x.sourceKey || '').startsWith('asset-disposal:')) };
+  });
+  expect(result.asset.disposal.proceeds).toBe(500);
+  expect(result.depreciation).toHaveLength(2);
+  expect(result.disposal).toHaveLength(1);
+  const voucher = result.disposal[0];
+  expect(voucher.lines.reduce((sum, line) => sum + line.debit, 0)).toBe(1100);
+  expect(voucher.lines.reduce((sum, line) => sum + line.credit, 0)).toBe(1100);
+  expect(voucher.lines.some(line => line.debit === 500)).toBe(true);
+  expect(voucher.lines.some(line => line.credit === 100)).toBe(true);
+  expect(pageErrors).toEqual([]);
 });
