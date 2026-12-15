@@ -1,0 +1,52 @@
+name: Hesabyar Quality Gate
+
+on:
+  push:
+    branches: [main, release/secure-accounts-20261215, 'chatgpt/**']
+  pull_request:
+    branches: [main, release/secure-accounts-20261215]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep each validation run independent. A newer commit must not cancel an
+# in-flight browser regression suite before its results and diagnostics exist.
+concurrency:
+  group: hesabyar-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    name: Automated regression and syntax tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout pull request or pushed commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: npm run test:syntax
+      - name: Run financial and application regression tests
+        run: npm test
+      - name: Install browser test dependencies
+        run: npm install
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: Run real-browser end-to-end tests
+        run: npm run test:e2e
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hesabyar-playwright-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
