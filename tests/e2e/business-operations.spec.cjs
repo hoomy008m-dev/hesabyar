@@ -174,6 +174,9 @@ test('treasury UI exposes cheque return and reactivation lifecycle actions', asy
   await expect(page.locator('#bizChequeList')).toContainText('عودت‌شده');
 
   await page.locator('#bizChequeNumber').fill('E2E-BOUNCE-02');
+  await page.locator('#bizChequeBank').fill('بانک آزمون');
+  await page.locator('#bizChequeParty').selectOption({ label: 'مشتری چرخه چک' });
+  await page.locator('#bizChequeAmount').fill('45000');
   await page.locator('#bizChequeForm button[type="submit"]').click();
   await page.locator('#bizChequeList [data-status="bounced"]').last().click();
   await expect(page.locator('#bizChequeList')).toContainText('برگشتی');
