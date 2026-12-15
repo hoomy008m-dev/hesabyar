@@ -58,6 +58,14 @@ test('cloud sync transfers only the encrypted vault envelope and uses revision c
  assert.match(js,/نسخه ابری هم‌زمان تغییر کرده است/);
  assert.match(js,/نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود/);
 });
+test('vault ciphertext size limits include the AES-GCM authentication tag',()=>{
+ const account=read('account.js'),vault=read('vault-bootstrap.js');
+ assert.match(account,/atob\(e\.ciphertext\)\.length<=50\*1024\*1024\+16/);
+ assert.match(vault,/cipher\.length>50\*1024\*1024\+16/);
+ const migration=read('supabase/migrations/202612150004_allow_aes_gcm_tag_overhead.sql');
+ assert.match(migration,/length\(envelope->>'ciphertext'\) between 24 and 69905088/i);
+ assert.equal(4*Math.ceil((50*1024*1024+16)/3),69905088);
+});
 test('account client refreshes expired access tokens without exposing privileged credentials',()=>{
  const js=read('account.js');
  assert.ok(js.includes('/auth/v1/token?grant_type=refresh_token'));
