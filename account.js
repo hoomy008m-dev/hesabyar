@@ -166,11 +166,12 @@
  });
 
 
- let autoSyncTimer=null,autoSyncWakeTimer=null,autoSyncBusy=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
+ let autoSyncTimer=null,autoSyncWakeTimer=null,autoSyncBusy=false,autoSyncPending=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
  const stableValue=value=>Array.isArray(value)?value.map(stableValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])])):value;
  const fingerprint=value=>value?JSON.stringify(stableValue(value)):'';
  async function automaticSyncTick(){
-  if(!autoSyncTimer||autoSyncBusy||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
+  if(!autoSyncTimer||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
+  if(autoSyncBusy){autoSyncPending=true;return;}
   autoSyncBusy=true;
   try{
    const id=await workspaceId(),role=await activeRole(id);
@@ -236,13 +237,23 @@
    autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:Number(autoSyncBaseline.revision)+1};
    $('syncStatus').textContent='تغییرات به‌طور خودکار همگام‌سازی شد.';
   }catch(error){$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
-  finally{autoSyncBusy=false}
+  finally{
+   autoSyncBusy=false;
+   if(autoSyncPending){
+    autoSyncPending=false;
+    if(autoSyncTimer&&!document.hidden&&navigator.onLine){
+     if(autoSyncWakeTimer)clearTimeout(autoSyncWakeTimer);
+     autoSyncWakeTimer=setTimeout(()=>{autoSyncWakeTimer=null;automaticSyncTick()},250);
+    }
+   }
+  }
  }
  function stopAutomaticSync(){
   if(autoSyncTimer)clearInterval(autoSyncTimer);
   if(autoSyncWakeTimer)clearTimeout(autoSyncWakeTimer);
   autoSyncWakeTimer=null;
   autoSyncTimer=null;
+  autoSyncPending=false;
   autoSyncBaseline=null;
   autoSyncNeedsReview=false;
  }
