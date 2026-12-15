@@ -673,7 +673,12 @@ window.removeTx=async id=>{
    const d=debts.find(z=>Number(z.id)===Number(x.debtId));
    if(d){
     const nextDebt={...d};
-    if(!refreshLinkedDebt(nextDebt,nextItems))return alert('جمع مبالغ تسویه از محدوده امن محاسبات خارج است؛ برای جلوگیری از تغییر ناقص اطلاعات، حذف انجام نشد.');
+    const linkedRemaining=nextItems.filter(t=>t&&Number(t.debtId)===Number(d.id)).map(t=>Number(t.amount));
+    const basePaid=Number(d.basePaid===undefined?0:d.basePaid);
+    let linkedTotal=0;
+    for(const amount of linkedRemaining){if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(linkedTotal+amount))return alert('جمع مبالغ تسویه از محدوده امن محاسبات خارج است؛ برای جلوگیری از تغییر ناقص اطلاعات، حذف انجام نشد.');linkedTotal+=amount}
+    if(!Number.isSafeInteger(basePaid)||basePaid<0||!Number.isSafeInteger(basePaid+linkedTotal))return alert('جمع مبالغ تسویه از محدوده امن محاسبات خارج است؛ برای جلوگیری از تغییر ناقص اطلاعات، حذف انجام نشد.');
+    nextDebt.paid=basePaid+linkedTotal;
     nextDebts=debts.map(z=>Number(z.id)===Number(d.id)?nextDebt:z);
    }
   }
