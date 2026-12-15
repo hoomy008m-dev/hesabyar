@@ -411,3 +411,23 @@ test('cheque direction must match the counterparty role and treasury accounts mu
  assert.throws(()=>api.registerCheque({direction:'issued',number:'BAD-2',bankName:'بانک',partyId:customer.id,amount:1000,issueDate:'1405/09/24',dueDate:'1405/10/24'}),/نقش طرف حساب/);
  assert.throws(()=>api.createBankAccount({name:'حساب بدهی اشتباه',kind:'bank',accountCode:'2002'}),/نوع دارایی/);
 });
+
+
+test('invoice installment schedule distributes remainder and settles through the ledger atomically',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری اقساطی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار اقساطی'});
+ const bank=api.createBankAccount({name:'بانک اقساطی',kind:'bank',accountCode:'1016'});
+ const item=api.createGood({name:'کالای اقساطی',kind:'goods',price:100001,cost:30000,initialQty:5,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:item.id,quantity:1,unitPrice:100001}]});
+ const schedule=api.scheduleInstallments(sale.id,3,'1405/10/01',30);
+ assert.deepEqual(schedule.map(x=>x.amount),[33334,33334,33333]);
+ assert.equal(schedule.reduce((n,x)=>n+x.amount,0),sale.due);
+ const result=api.settleInstallment(schedule[0].id,bank.accountCode,'1405/10/01');
+ assert.equal(result.installment.status,'paid');
+ assert.equal(result.payment.amount,33334);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:installment:'+result.payment.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1016').debit,33334);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1101').credit,33334);
+ assert.equal(api.settleInstallment(schedule[0].id,bank.accountCode,'1405/10/01'),undefined);
+});
