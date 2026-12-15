@@ -222,7 +222,7 @@ async function initialize(){
  const persisted=await vaultGet();
  const verify=await openEnvelope(persisted,pass);
  if(JSON.stringify(verify.storage)!==JSON.stringify(plain))throw Error('بررسی مخزن ذخیره‌شده ناموفق بود؛ داده‌های اصلی هنوز حذف نشده‌اند.');
- try{await vaultSetDeviceKey(verify.key,activeDeviceKey);const storedDeviceKey=await vaultGetDeviceKey(activeDeviceKey);const deviceVerify=await openEnvelope(persisted,storedDeviceKey);if(!deviceVerify||JSON.stringify(deviceVerify.storage)!==JSON.stringify(plain))throw Error('کلید ذخیره‌شده قابل تأیید نیست.')}catch(deviceError){await vaultDeleteDeviceKey(activeDeviceKey);await vaultDelete(activeVaultKey);throw Error('ورود بدون رمز روی این مرورگر قابل فعال‌سازی نیست؛ اطلاعات قبلی حذف نشده‌اند. '+(deviceError.message||''))}
+ try{await vaultSetDeviceKey(verify.key,activeDeviceKey);const storedDeviceKey=await vaultGetDeviceKey(activeDeviceKey);const deviceVerify=await openEnvelope(persisted,storedDeviceKey);if(!deviceVerify||JSON.stringify(deviceVerify.storage)!==JSON.stringify(plain))throw Error('کلید ذخیره‌شده قابل تأیید نیست.')}catch(deviceError){await vaultDeleteDeviceKey(activeDeviceKey);throw Error('ورود بدون رمز روی این مرورگر قابل فعال‌سازی نیست؛ مخزن رمزگذاری‌شده حفظ شد. صفحه را تازه‌سازی کن و با گذرواژه اصلی وارد شو. '+(deviceError.message||''))}
  for(const k of Object.keys(plain))rawRemove(k);
  rawRemove(PIN_KEY);
  rawRemove(VAULT_KEY);

@@ -205,6 +205,7 @@ test('local encrypted vault and device key are scoped to the authenticated works
  assert.ok(js.includes('legacyVault=rawGet(VAULT_KEY)'),'legacy localStorage vault is included in recovery confirmation');
  assert.ok(js.includes('vaultCompareAndSet(vaultEnv,targetKey,existingVault||null)'),'recovery uses atomic compare-and-set');
  assert.ok(js.includes('vaultCompareAndSet(env,activeVaultKey,null)'),'first vault creation cannot overwrite another tab');
+ assert.ok(js.includes('catch(deviceError){await vaultDeleteDeviceKey(activeDeviceKey);throw Error('),'device-key failure must preserve the newly encrypted vault');
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
 
