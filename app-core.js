@@ -1295,7 +1295,7 @@ $('assetForm').addEventListener('submit',e=>{
  if(assetCode&&assets.some(x=>norm(x.assetCode)===norm(assetCode)))return alert('کد اموال قبلاً ثبت شده است.');
  if(serialNumber&&assets.some(x=>norm(x.serialNumber)===norm(serialNumber)))return alert('شماره سریال قبلاً برای دارایی دیگری ثبت شده است.');
  if(!title||!Number.isSafeInteger(value)||value<=0||!Number.isInteger(life)||life<0||life>600||!Number.isSafeInteger(salvage)||salvage<0||salvage>value||(life>0&&salvage===value))return alert('عنوان، بهای اولیه، عمر مفید و ارزش اسقاط را بررسی کن؛ ارزش اسقاط باید کمتر از بهای اولیه باشد.');
- const createdAt=todayIso(),next=[...assets,{id:nextRecordId(assets),title,assetCode,serialNumber,category,location,custodian,value,depreciationCost:value,depreciationMonths:life,salvageValue:salvage,note:$('assetNote').value.trim(),createdAt,history:[{date:createdAt,value,note:'ثبت اولیه',location,custodian}]}]);
+ const createdAt=todayIso(),next=[...assets,{id:nextRecordId(assets),title,assetCode,serialNumber,category,location,custodian,value,depreciationCost:value,depreciationMonths:life,salvageValue:salvage,note:$('assetNote').value.trim(),createdAt,history:[{date:createdAt,value,note:'ثبت اولیه',location,custodian}]}];
  try{persistJsonBatch([[ASSETKEY,next]]);assets=next;syncAccountingSources()}
  catch(error){rollbackPendingAccountingBatch();return alert('ثبت دارایی یا همگام‌سازی دفتر کل ناموفق بود؛ اطلاعات قبلی حفظ شد.')}
  $('assetForm').reset();$('assetLifeMonths').value='0';$('assetSalvageValue').value='0';renderAssets(true);
