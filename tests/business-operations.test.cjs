@@ -520,6 +520,19 @@ test('ambiguous bank statement matches require explicit human selection',()=>{
 });
 
 
+
+test('bank reconciliation audit log supports account, action and date filters',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک فیلتر ممیزی',kind:'bank',accountCode:'1022'});
+ api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:41000,reference:'AUDIT-FILTER'}]);
+ const all=api.bankReconciliationAuditLog(bank.accountCode);
+ assert.ok(all.some(x=>x.action==='bank-statement.imported'));
+ assert.equal(api.bankReconciliationAuditLog(bank.accountCode,null,{action:'bank-statement.imported'}).length,1);
+ assert.equal(api.bankReconciliationAuditLog(bank.accountCode,null,{action:'bank-statement.auto-matched'}).length,0);
+ assert.throws(()=>api.bankReconciliationAuditLog(bank.accountCode,null,{from:'2026-12-20',to:'2026-12-01'}),/بازه تاریخ/);
+});
+
+
 test('bank reconciliation never matches void journal vouchers',()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری سند ابطال‌شده',type:'customer'});
