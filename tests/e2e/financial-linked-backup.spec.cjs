@@ -23,6 +23,10 @@ async function backUp(page) {
 }
 
 async function restore(page, backupBytes) {
+  // Earlier workflows may leave the app on the dashboard, assets, or loans section.
+  // The encrypted restore control lives inside backupSection, so navigate back explicitly.
+  await openSection(page, 'backupSection');
+  await expect(page.locator('#encryptedRestoreBtn')).toBeVisible();
   await page.locator('#encryptedRestoreBtn').click();
   await page.locator('#encryptedRestoreFile').setInputFiles({
     name: 'financial-records-roundtrip.hesabyar',
