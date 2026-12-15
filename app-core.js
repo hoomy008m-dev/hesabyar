@@ -1154,7 +1154,7 @@ function renderLoans(skipSync=false){
  const today=todayIso(),loanViews=new Map();
  const borrowedRows=[],lentRows=[];
  for(const l of loans){
-  const rows=loanSchedule(l),started=l.startDate<=today,settled=!!(l.settlement&&l.settlement.date<=today),remaining=started?loanOutstanding(l):0,invalid=started&&!settled&&(remaining===null||!rows.length&&remaining>0);
+  const rows=loanSchedule(l),started=l.startDate<=today,settled=!!(l.settlement&&l.settlement.date<=today),remaining=started?loanOutstanding(l):0,invalid=started&&(remaining===null||!settled&&!rows.length&&remaining>0);
   let paidCount=0,next=null;
   for(const row of rows){if(row.paid)paidCount++;else if(!next)next=row}
   loanViews.set(l.id,{rows,started,settled,remaining,paidCount,next,invalid});
