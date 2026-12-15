@@ -210,6 +210,7 @@ function syncAccountingSourcesInternal(){
 }
 
 function syncAccountingSources(){
+ if(typeof accountingSyncSuppressed!=='undefined'&&accountingSyncSuppressed)return false;
  const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
  const state={chartAccounts:clone(chartAccounts),journalEntries:clone(journalEntries),assets:clone(assets),liabilities:clone(liabilities),debts:clone(debts),openingDates:clone(openingDates)};
  const keys=[CHARTKEY,JOURNALKEY,ASSETKEY,LIABILITYKEY,DEBTKEY,OPEN_DATE_KEY],before=keys.map(key=>localStorage.getItem(key));
