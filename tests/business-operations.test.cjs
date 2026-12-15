@@ -90,6 +90,15 @@ test('purchase return creates supplier receivable and reduces inventory',()=>{
 });
 
 
+test('barcode lookup normalizes Persian digits and rejects duplicate item codes',()=>{
+ const api=global.window.HesabyarBusiness;
+ const item=api.createGood({name:'کالای بارکددار',kind:'goods',unit:'عدد',code:'۶۲۶۱۲۳۴۵۶۷۸۹۰',price:100,cost:50,taxRate:0,initialQty:0});
+ assert.equal(item.code,'6261234567890');
+ assert.equal(api.findGoodByCode(' ۶۲۶۱۲۳۴۵۶۷۸۹۰ ').id,item.id);
+ assert.equal(api.findGoodByCode('6261234567891'),null);
+ assert.throws(()=>api.createGood({name:'بارکد تکراری',kind:'goods',unit:'عدد',code:'6261234567890',price:100,cost:50,taxRate:0,initialQty:0}),/قبلاً/);
+});
+
 test('business invoice posts stock and a balanced journal voucher atomically',async()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری آزمایشی',type:'customer'});
