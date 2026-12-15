@@ -731,6 +731,37 @@ test('year close: closing voucher IDs use the shared collision-safe allocator', 
   assert.doesNotMatch(closePreflightSource, /let id=Date\.now\(\);while\(journalEntries\.some/);
 });
 
+const reconciliationSource = read('app-security.js');
+const reconciliationFn = extractFunction(reconciliationSource, 'fsReconciliation');
+const accountMovementsFn = extractFunction(reconciliationSource, 'fsAccountMovements');
+const reconciliationJournalTotalFn = extractFunction(reconciliationSource, 'journalTotal');
+const reconciliationJournalSignedTotalFn = extractFunction(reconciliationSource, 'journalSignedTotal');
+const reconciliationValidDateFn = extractFunction(reconciliationSource, 'fsValidIsoDate');
+test('accounting reconciliation: balanced vouchers with unknown account codes are explicitly flagged', () => {
+  const journalEntries = [{
+    id: 77, date: '2026-03-20', description: 'سند دارای حساب ناموجود',
+    lines: [
+      { accountCode: '9999', debit: 100, credit: 0 },
+      { accountCode: '4001', debit: 0, credit: 100 }
+    ]
+  }];
+  const chartAccounts = [{ code: '4001', name: 'درآمد', type: 'revenue' }];
+  const journalTotal = new Function(reconciliationJournalTotalFn + ';return journalTotal;')();
+  const journalSignedTotal = new Function(reconciliationJournalSignedTotalFn + ';return journalSignedTotal;')();
+  const fsAccountMovements = new Function('journalEntries','chartAccounts','journalSignedTotal',accountMovementsFn+';return fsAccountMovements;')(journalEntries,chartAccounts,journalSignedTotal);
+  const fsValidIsoDate = new Function(reconciliationValidDateFn+';return fsValidIsoDate;')();
+  const reconcile = new Function(
+    'journalEntries','accounts','chartAccounts','journalTotal','journalSignedTotal','fsAccountMovements','accountBalance',
+    'openingBalances','openingDates','fsValidIsoDate',
+    reconciliationFn+';return fsReconciliation;'
+  )(journalEntries,[],chartAccounts,journalTotal,journalSignedTotal,fsAccountMovements,()=>0,{}, {},fsValidIsoDate);
+  const result = reconcile('2026-03-20');
+  assert.equal(result.trial.difference, 0, 'voucher totals alone remain balanced');
+  assert.equal(result.voucherIssues.length, 1);
+  assert.deepEqual(result.voucherIssues[0].unknownAccounts, ['9999']);
+  assert.match(result.voucherIssues[0].description, /حساب ناموجود/);
+});
+
 const validIsoDateFn = extractFunction(read('app-security.js'), 'fsValidIsoDate');
 const validIsoDate = new Function('Date', validIsoDateFn + ';return fsValidIsoDate;')(Date);
 
