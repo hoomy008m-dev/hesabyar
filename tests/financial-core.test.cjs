@@ -1382,3 +1382,9 @@ test('opening-date reconciliation keeps transfers balanced when accounts have di
   assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'opening-history:cash').length, 1);
   assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'opening-history:bank').length, 1);
 });
+
+test('encrypted vault write failures are surfaced to the user', () => {
+  assert.match(core, /addEventListener\(['"]hesabyar-vault-error['"]/);
+  assert.match(core, /تغییرات اخیر هنوز در مخزن رمزگذاری‌شده ثبت نشده‌اند/);
+  assert.match(core, /فایل پشتیبان رمزگذاری‌شده بگیر/);
+});

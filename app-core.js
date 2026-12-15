@@ -101,6 +101,14 @@ function appConfirm(...args){return enqueueAppDialog(()=>appConfirmNow(...args))
  };
 })();
 
+// A failed encrypted-vault write must never be silent: unsaved in-memory changes
+// are still exportable, so tell the user not to close the app and to make a backup.
+let lastVaultSaveWarningAt=0;
+window.addEventListener('hesabyar-vault-error',event=>{
+ const now=Date.now();if(now-lastVaultSaveWarningAt<10000)return;lastVaultSaveWarningAt=now;
+ alert('ذخیره امن اطلاعات ناموفق بود؛ تغییرات اخیر هنوز در مخزن رمزگذاری‌شده ثبت نشده‌اند. از برنامه خارج نشو و فوراً یک فایل پشتیبان رمزگذاری‌شده بگیر. جزئیات: '+String(event.detail||'خطای نامشخص'));
+});
+
 /* Persian numeric entry: live grouping for every monetary/quantity field. */
 const HesabyarNativeNumber=window.Number;
 window.Number=new Proxy(HesabyarNativeNumber,{apply(target,thisArg,args){if(typeof args[0]==='string')args[0]=args[0].replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\u00a0\u202f ]/g,'');return Reflect.apply(target,thisArg,args)},construct(target,args,newTarget){if(typeof args[0]==='string')args[0]=args[0].replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\u00a0\u202f ]/g,'');return Reflect.construct(target,args,newTarget)}});
