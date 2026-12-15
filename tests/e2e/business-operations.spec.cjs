@@ -214,7 +214,7 @@ test('barcode POS supports alternate units and posts stock in base quantities', 
   await page.locator('.biz-quick-qty').first().fill('1');
   await expect(page.locator('.biz-quick-price').first()).toHaveValue('2000');
   await page.locator('#bizQuickSaleForm button[type="submit"]').click();
-  await expect(page.locator('#bizQuickSaleList')).toContainText('ثبت و تسویه شد');
+  await expect(page.locator('#bizQuickSaleList')).toContainText('مشتری واحدهای جایگزین');
   await expect(page.locator('#bizStockList')).toContainText('۴٬۰۰۰');
   await page.evaluate(() => window.HesabyarVault.flush());
   expect(pageErrors, 'browser runtime errors').toEqual([]);
