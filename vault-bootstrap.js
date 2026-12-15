@@ -55,7 +55,7 @@ async function seal(obj,key){
 async function openEnvelope(env,pass){
  if(!env||env.format!=='hesabyar-vault'||env.version!==1||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('ساختار مخزن رمزگذاری‌شده معتبر نیست.');
  const salt=unb64(env.salt),iv=unb64(env.iv),cipher=unb64(env.ciphertext);
- if(salt.length!==16||iv.length!==12||cipher.length<16||cipher.length>50*1024*1024)throw Error('داده رمزگذاری‌شده ناقص یا نامعتبر است.');
+ if(salt.length!==16||iv.length!==12||cipher.length<16||cipher.length>50*1024*1024+16)throw Error('داده رمزگذاری‌شده ناقص یا نامعتبر است.');
  const key=(pass&&typeof pass==='object'&&pass.type==='secret'&&pass.algorithm?.name==='AES-GCM')?pass:await derive(pass,salt,env.iterations);
  let plain;try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,cipher)}catch{throw Error('گذرواژه اشتباه است یا اطلاعات رمزگذاری‌شده آسیب دیده است.')}
  const obj=JSON.parse(dec.decode(plain));
@@ -113,12 +113,14 @@ function blocked(message){
   try{
    const file=document.getElementById('vaultRecoveryFile').files[0],backupPass=document.getElementById('vaultBackupPass').value,newPass=document.getElementById('vaultNewPass').value,newPass2=document.getElementById('vaultNewPass2').value;
    if(!file)throw Error('ابتدا فایل پشتیبان را انتخاب کن.');
-   if(file.size>50*1024*1024)throw Error('حجم فایل بیش از ۵۰ مگابایت است.');
+   if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۵۰ مگابایت است.');
    if(newPass.length<12)throw Error('گذرواژه جدید باید حداقل ۱۲ نویسه داشته باشد.');
    if(newPass!==newPass2)throw Error('تکرار گذرواژه جدید یکسان نیست.');
    const env=JSON.parse(await file.text());
    if(!env||env.format!=='hesabyar-encrypted-backup'||env.version!==2||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('این نسخه پشتیبان کامل و رمزگذاری‌شده حساب‌یار نیست.');
    if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات رمزگذاری فایل نامعتبر است.');
+    const saltBytes=unb64(env.salt),ivBytes=unb64(env.iv),cipherBytes=unb64(env.ciphertext);
+    if(saltBytes.length!==16||ivBytes.length!==12||cipherBytes.length<16||cipherBytes.length>50*1024*1024+16)throw Error('طول داده‌های رمزگذاری‌شده فایل معتبر نیست.');
    const backupKey=await derive(backupPass,unb64(env.salt),env.iterations);
    let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv),tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},backupKey,unb64(env.ciphertext))}catch{throw Error('گذرواژه فایل اشتباه است یا فایل آسیب دیده است.')}
    const payload=JSON.parse(dec.decode(bytes)),storage=payload&&payload.storage;
