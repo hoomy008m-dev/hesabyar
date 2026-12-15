@@ -37,7 +37,7 @@
   if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات مشتق‌سازی کلید نامعتبر است.');
   if(typeof env.salt!=='string'||typeof env.iv!=='string'||typeof env.ciphertext!=='string')throw Error('ساختار کلید رمزگذاری فایل معتبر نیست.');
   let salt,iv,ciphertext;try{salt=unb64(env.salt);iv=unb64(env.iv);ciphertext=unb64(env.ciphertext)}catch{throw Error('بخش‌های رمزگذاری فایل خراب یا نامعتبر هستند.')} 
-  if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>50*1024*1024+16)throw Error('طول داده‌های رمزگذاری‌شده معتبر نیست.');
+  if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>50*1024*1024+16+16)throw Error('طول داده‌های رمزگذاری‌شده معتبر نیست.');
   if(!crypto.subtle)throw Error('مرورگر از Web Crypto پشتیبانی نمی‌کند؛ برنامه را از HTTPS باز کن.');
   const pass=prompt('گذرواژه‌ای را که هنگام ساخت این فایل تعیین کردی وارد کن:');if(pass===null)return null;
   const key=await derive(pass,salt,env.iterations);
