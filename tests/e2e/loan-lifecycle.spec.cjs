@@ -60,7 +60,8 @@ test('loan UI lifecycle reconciles partial payment, prepayment, settlement, stat
 
   await page.locator('#loanList [data-loan-pay]').click();
   await answerInput(page, 40000);
-  await expect(page.locator('#loanList')).toContainText('پرداخت جزئی');
+  await page.locator('#loanList [data-loan-schedule]').click();
+  await expect(page.locator(`#loanSchedule-${loanId}`)).toContainText('پرداخت جزئی');
   result = await assertLoanReconciliation(page, 6160000);
   expect(result.state.loans[0].payments).toHaveLength(1);
   expect(result.state.loans[0].payments[0]).toMatchObject({ number: 1, amount: 40000, principal: 40000, interest: 0 });

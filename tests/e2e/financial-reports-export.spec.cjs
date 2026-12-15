@@ -95,6 +95,7 @@ test('fiscal close is disabled when a balanced manual voucher references an unkn
     });
     localStorage.setItem(journalKey, JSON.stringify(entries));
   });
+  await page.evaluate(() => window.HesabyarVault.flush());
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
@@ -128,8 +129,7 @@ test('operational transaction report and general-ledger profit differ transparen
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#registrationTxList')).toContainText('E2E درآمد عملیاتی');
 
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="accountingSection"]').click();
+  await openSection(page, 'accountingSection');
   const codes = await page.evaluate(() => {
     const chart = JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]');
     return {
@@ -148,8 +148,7 @@ test('operational transaction report and general-ledger profit differ transparen
   await page.locator('#journalSubmitBtn').click();
   await expect(page.locator('#journalList')).toContainText('E2E درآمد فقط در دفتر کل');
 
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="reportsSection"]').click();
+  await openSection(page, 'reportsSection');
   const reportDate = await page.locator('#date').inputValue();
   await page.locator('#reportFrom').fill(reportDate);
   await page.locator('#reportTo').fill(reportDate);

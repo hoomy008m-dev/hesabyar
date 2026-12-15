@@ -45,6 +45,8 @@ async function cancelConfirmation(page) {
 }
 
 async function createIncome(page, amount, note = 'E2E درآمد شروع') {
+  const homeBack = page.locator('#homeBack');
+  if (await homeBack.isVisible()) await homeBack.click();
   await page.locator('#quickAdd').click();
   await expect(page.locator('#txForm')).toBeVisible();
   await page.locator('#type').selectOption('income');
