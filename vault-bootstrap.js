@@ -47,6 +47,9 @@ async function derive(pass,salt,iterations=ITER){
 }
 async function seal(obj,key){
  const iv=rand(12),plain=enc.encode(JSON.stringify(obj));
+ // Keep every persisted envelope within the same limit enforced by openEnvelope.
+ // AES-GCM appends a 16-byte authentication tag to the plaintext.
+ if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات مخزن از سقف امن ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,plain);
  return {format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:window.__hesabyarVaultSalt,iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
 }

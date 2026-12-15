@@ -21,3 +21,22 @@ for (const file of files) {
     assert.equal(actual, Buffer.from(bytes).toString('base64'));
   });
 }
+
+test('vault envelope refuses data larger than its reader accepts', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'vault-bootstrap.js'), 'utf8');
+  const start = source.indexOf('async function seal(obj,key){');
+  const end = source.indexOf('\nasync function openEnvelope', start);
+  assert.notEqual(start, -1, 'vault seal function must exist');
+  assert.notEqual(end, -1, 'vault open function must follow seal');
+  const sealSource = source.slice(start, end);
+  let encryptCalled = false;
+  const seal = vm.runInNewContext('(' + sealSource + ')', {
+    enc: { encode: () => new Uint8Array(50 * 1024 * 1024 - 15) },
+    rand: size => new Uint8Array(size),
+    crypto: { subtle: { encrypt: async () => { encryptCalled = true; return new Uint8Array(1); } } },
+    b64: () => '',
+    window: { __hesabyarVaultSalt: 'test-salt' }
+  });
+  await assert.rejects(seal({}, {}), /۵۰ مگابایت/);
+  assert.equal(encryptCalled, false, 'oversized vault data must be rejected before encryption');
+});
