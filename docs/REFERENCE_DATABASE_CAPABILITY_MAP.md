@@ -113,7 +113,7 @@
 
 The new business-operations.js module adds an operational first slice of the reference database domain:
 - Customer, supplier and combined business partners.
-- Product/service master data, units, prices, tax rate and opening stock.
+- Product/service master data, units, prices, tax rate and opening stock. Product codes/barcodes are unique, and the quick-sale interface supports scanner input with Persian/Arabic digit normalization.
 - Warehouses and quantity stock ledger with negative-stock protection.
 - Sales, purchases and both return document types.
 - Integer-money line calculations, discounts, VAT, initial settlement and outstanding balances.
