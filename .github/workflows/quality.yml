@@ -2,7 +2,7 @@ name: Hesabyar Quality Gate
 
 on:
   push:
-    branches: [main, release/secure-accounts-20261215]
+    branches: [main, release/secure-accounts-20261215, 'chatgpt/**']
   pull_request:
     branches: [main, release/secure-accounts-20261215]
   workflow_dispatch:
