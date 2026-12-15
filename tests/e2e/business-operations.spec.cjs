@@ -94,3 +94,62 @@ test('DB11405 business workflows create balanced sales, stock and production rec
   await expect(page.locator('#bizQuickSaleList')).toContainText('B-000002');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('installment and bank reconciliation workflows are connected to the business UI', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار اقساط');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری اقساط');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizBankName').fill('بانک آزمون مغایرت');
+  await page.locator('#bizBankCode').fill('1017');
+  await page.locator('#bizBankForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('کالای اقساط');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('100000');
+  await page.locator('#bizGoodCost').fill('10000');
+  await page.locator('#bizGoodOpening').fill('5');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار اقساط' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizInvoiceType').selectOption('sale');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری اقساط' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار اقساط' });
+  await page.locator('#bizInvoiceCash').selectOption('1017');
+  await page.locator('.biz-line-good').first().selectOption({ label: 'کالای اقساط' });
+  await page.locator('.biz-line-qty').first().fill('1');
+  await page.locator('#bizInvoicePaid').fill('40000');
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('مانده: 60000');
+
+  const invoiceDate = await page.locator('#bizInvoiceDate').inputValue();
+  await page.locator('#bizInstallmentCount').fill('2');
+  await page.locator('#bizInstallmentDate').fill(invoiceDate);
+  await page.locator('#bizInstallmentForm button[type="submit"]').click();
+  await expect(page.locator('#bizInstallmentList')).toContainText('قسط');
+  await expect(page.locator('[data-biz-installment]')).toHaveCount(2);
+
+  await page.evaluate(() => { window.prompt = () => '1017'; });
+  await page.locator('[data-biz-installment]').first().click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('مانده: 30000');
+
+  await page.locator('#bizReconcileBank').selectOption('1017');
+  await page.locator('#bizStatementRows').fill(invoiceDate + ',40000,E2E-REF,واریز اولیه');
+  await page.locator('#bizReconcileForm button[type="submit"]').click();
+  await expect(page.locator('#bizReconciliationList')).toContainText('1 تطبیق‌یافته');
+  await expect(page.locator('#bizReconciliationList')).toContainText('0 نامنطبق');
+
+  await page.evaluate(() => window.HesabyarVault.flush());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'businessSection');
+  await expect(page.locator('#bizInstallmentList')).toContainText('paid');
+  await expect(page.locator('#bizReconciliationList')).toContainText('1 تطبیق‌یافته');
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
