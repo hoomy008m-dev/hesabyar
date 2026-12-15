@@ -126,6 +126,9 @@ test('straight-line asset depreciation posts balanced monthly vouchers and respe
 
   await page.clock.setFixedTime(new Date('2025-05-31T12:00:00'));
   await page.evaluate(() => window.HesabyarVault.flush());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
   const result = await page.evaluate(() => {
     const journal = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
