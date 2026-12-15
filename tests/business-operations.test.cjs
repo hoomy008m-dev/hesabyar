@@ -328,12 +328,16 @@ test('bank accounts persist chart codes and received cheques follow a valid life
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/01'}),/مجاز نیست/);
 });
 
-test('bounced cheque cannot be reactivated without a new accounting recognition',()=>{
+test('bounced cheque reactivation posts a fresh accounting recognition',()=>{
  const api=global.window.HesabyarBusiness;
  const party=api.createParty({name:'طرف چک برگشتی',type:'customer'});
  const cheque=api.registerCheque({direction:'received',number:'RC-REOPEN',bankName:'بانک آزمون',partyId:party.id,amount:45000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
  api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
- assert.throws(()=>api.transitionCheque(cheque.id,'received',{date:'1405/10/25'}),/مجاز نیست/);
+ const reReceived=api.transitionCheque(cheque.id,'received',{date:'1405/10/25'});
+ assert.equal(reReceived.status,'received');
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':re-received:2');
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1102').debit,45000);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1101').credit,45000);
 });
 test('returned incoming cheque reverses its receivable recognition',()=>{
  const api=global.window.HesabyarBusiness;
@@ -379,7 +383,7 @@ test('custom active bank accounts can settle invoices and post balanced entries'
 
 
 test('bounced cheques can be re-received or reissued with a new balanced voucher',()=>{
- const api=global.window.Hesabyar;
+ const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری چک برگشتی',type:'customer'});
  const supplier=api.createParty({name:'تأمین‌کننده چک برگشتی',type:'supplier'});
  const received=api.registerCheque({direction:'received',number:'RC-RE-1',bankName:'بانک',partyId:customer.id,amount:70000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
