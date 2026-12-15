@@ -122,7 +122,7 @@ function safeSignedIntegerSum(values){let total=0;for(const value of values){if(
 function safeMoneyDisplay(value){return Number.isSafeInteger(value)?fmt(value):'—'}
 function sumTransactionAmounts(rows,type){return safeSignedIntegerSum(rows.filter(x=>x.type===type&&(x.debtId===undefined||x.debtId===null)).map(x=>moneyValue(x.amount)))}
 function loanCashForAccount(a,asOf=todayIso(),fromDate='0000-01-01'){const movements=[];for(const l of loans){if(!l||l.account!==a||!l.startDate||l.startDate>asOf)continue;if(!['borrowed','lent'].includes(l.direction)||!Number.isSafeInteger(Number(l.principal))||Number(l.principal)<=0||loanOutstanding(l,asOf)===null)return null;const sign=l.direction==='borrowed'?1:-1,cutoff=l.settlement&&l.settlement.date<asOf?l.settlement.date:asOf;if(l.startDate>=fromDate)movements.push(sign*Number(l.principal));for(const p of l.payments||[])if(p.date>=fromDate&&p.date<=cutoff){if(!p||!Number.isSafeInteger(Number(p.principal))||Number(p.principal)<0)return null;const principal=Number(p.principal),interest=Number(p.interest||0),amount=p.amount===undefined?principal+interest:Number(p.amount);if(!Number.isSafeInteger(interest)||interest<0||!Number.isSafeInteger(amount)||amount<0||amount!==principal+interest)return null;movements.push(-sign*amount)}for(const p of l.prepayments||[])if(p.date>=fromDate&&p.date<=cutoff){if(!p||!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0)return null;movements.push(-sign*Number(p.amount))}if(l.settlement&&l.settlement.date>=fromDate&&l.settlement.date<=asOf){if(!Number.isSafeInteger(Number(l.settlement.principal))||Number(l.settlement.principal)<=0)return null;movements.push(-sign*Number(l.settlement.principal))}}return safeSignedIntegerSum(movements)}
-function accountBalance(a,asOf=todayIso()){if(typeof a!=='string'||!accounts.includes(a)||!Array.isArray(items)||!Array.isArray(transfers)||!Array.isArray(loans))return null;const fromDate=openingDates[a]||'0000-01-01',validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00'))&&new Date(v+'T12:00:00').toISOString().slice(0,10)===v;if(!validDate(asOf)||fromDate!=='0000-01-01'&&!validDate(fromDate))return null;const base=fromDate<=asOf?Number(openingBalances[a]??0):0;if(!Number.isSafeInteger(base))return null;const txRows=items.filter(x=>(x.account||'نقدی')===a&&x.date>=fromDate&&x.date<=asOf);if(txRows.some(x=>!x||!['income','expense'].includes(x.type)||!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<=0||!validDate(x.date)))return null;const tx=safeSignedIntegerSum(txRows.map(x=>(x.type==='income'?1:-1)*Number(x.amount)));const transferRows=transfers.filter(x=>(x.from===a||x.to===a)&&x.date>=fromDate&&x.date<=asOf);if(transferRows.some(x=>!x||!x.from||!x.to||x.from===x.to||!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<=0||!validDate(x.date)))return null;const tr=safeSignedIntegerSum(transferRows.map(x=>(x.to===a?Number(x.amount):0)-(x.from===a?Number(x.amount):0)));const loan=loanCashForAccount(a,asOf,fromDate);return tx===null||tr===null||loan===null?null:safeSignedIntegerSum([base,tx,tr,loan])}
+function accountBalance(a,asOf=todayIso()){if(typeof a!=='string'||!accounts.includes(a)||!Array.isArray(items)||!Array.isArray(transfers)||!Array.isArray(loans))return null;const fromDate=openingDates[a]||'0000-01-01',validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T12:00:00'))&&new Date(v+'T12:00:00').toISOString().slice(0,10)===v;if(!validDate(asOf)||fromDate!=='0000-01-01'&&!validDate(fromDate))return null;const base=fromDate<=asOf?Number(openingBalances[a]??0):0;if(!Number.isSafeInteger(base))return null;const txRows=items.filter(x=>!(x&&x.loanId&&!x.loanFee)&&(x.account||'نقدی')===a&&x.date>=fromDate&&x.date<=asOf);if(txRows.some(x=>!x||!['income','expense'].includes(x.type)||!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<=0||!validDate(x.date)))return null;const tx=safeSignedIntegerSum(txRows.map(x=>(x.type==='income'?1:-1)*Number(x.amount)));const transferRows=transfers.filter(x=>(x.from===a||x.to===a)&&x.date>=fromDate&&x.date<=asOf);if(transferRows.some(x=>!x||!x.from||!x.to||x.from===x.to||!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<=0||!validDate(x.date)))return null;const tr=safeSignedIntegerSum(transferRows.map(x=>(x.to===a?Number(x.amount):0)-(x.from===a?Number(x.amount):0)));const loan=loanCashForAccount(a,asOf,fromDate);return tx===null||tr===null||loan===null?null:safeSignedIntegerSum([base,tx,tr,loan])}
 function renderAccounts(){
  const sel=$('account'),old=sel.value;
  sel.innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');
@@ -367,22 +367,74 @@ function queueSecondaryRefresh(){
  };
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(flush);else setTimeout(flush,0);
 }
-function persistJsonBatch(entries){const before=entries.map(([key])=>localStorage.getItem(key));try{entries.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));return true}catch(error){for(let i=entries.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(entries[i][0]);else localStorage.setItem(entries[i][0],before[i])}catch(rollbackError){console.error('Financial storage rollback failed',rollbackError)}}throw error}}
-function save(){
- let persisted=true;
- const previous=localStorage.getItem(KEY);
+let pendingAccountingBatch=null,accountingSaveInProgress=false;
+function restoreFinancialMemory(keys,values){
+ const restored=new Map(keys.map((key,index)=>[key,values[index]]));
+ const restore=(key,fallback)=>{if(!restored.has(key))return fallback;const value=restored.get(key);return value===null?fallback:JSON.parse(value)};
  try{
-  localStorage.setItem(KEY,JSON.stringify(items));
-  if(typeof syncAccountingSources==='function')syncAccountingSources();
+  items=restore(KEY,items);
+  checks=restore(CHECKKEY,checks);
+  loans=restore(LOANKEY,loans);
+  accounts=restore(ACCKEY,accounts);
+  transfers=restore(TRANSFERKEY,transfers);
+  debts=restore(DEBTKEY,debts);
+  recurring=restore(RECURKEY,recurring);
+  assets=restore(ASSETKEY,assets);
+  liabilities=restore(LIABILITYKEY,liabilities);
+  chartAccounts=restore(CHARTKEY,chartAccounts);
+  journalEntries=restore(JOURNALKEY,journalEntries);
+  openingBalances=restore(OPENKEY,openingBalances);
+  openingDates=restore(OPEN_DATE_KEY,openingDates);
+ }catch(error){console.error('Financial in-memory rollback failed',error);return false}
+ return true;
+}
+function rollbackPendingAccountingBatch(){
+ const batch=pendingAccountingBatch;if(!batch)return true;
+ let restored=true;
+ for(let i=batch.keys.length-1;i>=0;i--){
+  try{if(batch.before[i]===null)localStorage.removeItem(batch.keys[i]);else localStorage.setItem(batch.keys[i],batch.before[i])}
+  catch(error){restored=false;console.error('Financial storage rollback failed for '+batch.keys[i],error)}
+ }
+ if(!restoreFinancialMemory(batch.keys,batch.before))restored=false;
+ pendingAccountingBatch=null;
+ if(!restored)alert('بازگردانی عملیات مالی کامل نشد. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
+ return restored;
+}
+function persistJsonBatch(entries){
+ pendingAccountingBatch=null;
+ const before=entries.map(([key])=>localStorage.getItem(key));
+ try{
+  entries.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));
+  const batch={keys:entries.map(([key])=>key),before};
+  pendingAccountingBatch=batch;
+  setTimeout(()=>{if(pendingAccountingBatch===batch)pendingAccountingBatch=null},0);
+  return true;
  }catch(error){
+  for(let i=entries.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(entries[i][0]);else localStorage.setItem(entries[i][0],before[i])}catch(rollbackError){console.error('Financial storage rollback failed',rollbackError)}}
+  throw error;
+ }
+}
+function save(extraEntries=[]){
+ let persisted=true;
+ const writes=[[KEY,items],...extraEntries];
+ const previous=writes.map(([key])=>localStorage.getItem(key));
+ try{
+  writes.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));
+  accountingSaveInProgress=true;
+  if(typeof syncAccountingSources==='function')syncAccountingSources();
+  accountingSaveInProgress=false;
+ }catch(error){
+  accountingSaveInProgress=false;
   persisted=false;console.error('Hesabyar transaction/accounting commit failed',error);
-  try{
-   if(previous===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previous);
-   items=previous===null?[]:JSON.parse(previous);
-  }catch(rollbackError){
-   console.error('Transaction rollback failed',rollbackError);
-   alert('ثبت تراکنش و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
+  const rollback=new Map(writes.map(([key],index)=>[key,previous[index]]));
+  if(pendingAccountingBatch)pendingAccountingBatch.keys.forEach((key,index)=>rollback.set(key,pendingAccountingBatch.before[index]));
+  const rollbackKeys=[...rollback.keys()],rollbackValues=[...rollback.values()];
+  for(let i=rollbackKeys.length-1;i>=0;i--){
+   try{if(rollbackValues[i]===null)localStorage.removeItem(rollbackKeys[i]);else localStorage.setItem(rollbackKeys[i],rollbackValues[i])}
+   catch(rollbackError){console.error('Financial storage rollback failed for '+rollbackKeys[i],rollbackError);alert('ثبت مالی و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.')}
   }
+  if(!restoreFinancialMemory(rollbackKeys,rollbackValues))alert('وضعیت قبلی مالی بازیابی نشد؛ برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
+  pendingAccountingBatch=null;
  }
  try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
  queueSecondaryRefresh();
