@@ -358,3 +358,21 @@ test('quick sale applies customer group price and posts immediate settlement',()
  assert.equal(sale.due,0);
  assert.equal(sale.cashCode,'1001');
 });
+
+
+test('custom active bank accounts can settle invoices and post balanced entries',()=>{
+ const api=global.window.HesabyarBusiness;
+ const party=api.createParty({name:'مشتری بانک سفارشی',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده بانک سفارشی',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار بانک سفارشی'});
+ const bank=api.createBankAccount({name:'بانک اختصاصی تسویه',kind:'bank',accountCode:'1015'});
+ const item=api.createGood({name:'کالای بانک اختصاصی',kind:'goods',price:100000,cost:30000,initialQty:5,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',partyId:party.id,warehouseId:warehouse.id,date:'1405/09/24',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+ const initial=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.equal(initial.lines.find(x=>x.accountCode==='1015').debit,40000);
+ const payment=api.settleInvoice(sale.id,60000,bank.accountCode,'1405/09/25');
+ assert.equal(payment.cashCode,'1015');
+ const settlement=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+ assert.equal(settlement.lines.find(x=>x.accountCode==='1015').debit,60000);
+ assert.equal(settlement.lines.find(x=>x.accountCode==='1101').credit,60000);
+});
