@@ -306,7 +306,9 @@ function fsValidIsoDate(date){
 }
 function fsReconciliation(asOf){
  const voucherIssues=[],trialDebits=[],trialCredits=[],cash=[],knownCodes=new Set(chartAccounts.map(a=>String(a.code)));
- journalEntries.filter(v=>v.date<=asOf).forEach(v=>{
+ journalEntries.forEach(v=>{
+  if(!fsValidIsoDate(v&&v.date)){voucherIssues.push({id:v&&v.id,date:v&&v.date,description:(v&&v.description||'سند بدون شرح')+' · تاریخ سند نامعتبر',difference:null});return}
+  if(v.date>asOf)return;
   const lines=Array.isArray(v.lines)?v.lines:[];
   const unknownCodes=[...new Set(lines.filter(line=>!knownCodes.has(String(line&&line.accountCode))).map(line=>String(line&&line.accountCode)))];
   if(unknownCodes.length)voucherIssues.push({id:v.id,date:v.date,description:(v.description||'سند بدون شرح')+' · کد حساب ناموجود: '+unknownCodes.join('، '),difference:null,unknownAccounts:unknownCodes});
