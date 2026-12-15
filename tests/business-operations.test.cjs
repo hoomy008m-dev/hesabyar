@@ -557,7 +557,7 @@ test('cost centers and projects validate and persist analytical dimensions on in
  const warehouse=api.createWarehouse({name:'انبار پروژه‌ای'});
  const good=api.createGood({name:'کالای پروژه‌ای',kind:'goods',price:1000,cost:300,initialQty:10,warehouseId:warehouse.id});
  const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',costCenterId:center.id,projectId:project.id,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
- assert.equal(invoice.costCenterId,center.id);assert.equal(invoice.projectId,project.id);const invoiceVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);assert.equal(invoiceVoucher.costCenterId,center.id);assert.equal(invoiceVoucher.projectId,project.id);
+ assert.equal(invoice.costCenterId,center.id);assert.equal(invoice.projectId,project.id);const invoiceVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);assert.equal(invoiceVoucher.costCenterId,center.id);assert.equal(invoiceVoucher.projectId,project.id);const report=api.dimensionSummary('2026-01-01','2027-12-31');assert.equal(report.costCenters.find(x=>x.id===center.id).sales,1000);assert.equal(report.projects.find(x=>x.id===project.id).sales,1000);
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',costCenterId:'missing',lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]}),/مرکز هزینه/);
  assert.throws(()=>api.createProject({name:'پروژه بازه اشتباه',startDate:'1405/12/29',endDate:'1405/01/01'}),/بازه زمانی/);assert.throws(()=>api.createProject({name:'تاریخ نامعتبر',startDate:'تاریخ غلط'}),/بازه زمانی/);
 });
