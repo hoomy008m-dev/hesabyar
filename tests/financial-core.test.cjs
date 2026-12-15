@@ -880,6 +880,21 @@ test('accounting reconciliation: balanced vouchers with unknown account codes ar
   assert.deepEqual(result.balanceSheet, { difference: -100, invalid: false });
 });
 
+test('accounting reconciliation flags invalid voucher dates rather than silently skipping them', () => {
+  const source = read('app-security.js');
+  const fn = extractFunction(source, 'fsReconciliation');
+  const validDateFn = extractFunction(source, 'fsValidIsoDate');
+  const validDate = new Function(validDateFn+';return fsValidIsoDate;')();
+  const reconcile = new Function(
+    'journalEntries','accounts','chartAccounts','journalTotal','journalSignedTotal',
+    'fsAccountMovements','accountBalance','openingBalances','openingDates','fsValidIsoDate',
+    fn+';return fsReconciliation;'
+  )([{id:91,date:'2026-99-99',description:'تاریخ خراب',lines:[]}],[],[],()=>0,()=>0,()=>[],()=>0,{}, {},validDate);
+  const result = reconcile('2026-12-31');
+  assert.equal(result.voucherIssues.length,1);
+  assert.match(result.voucherIssues[0].description,/تاریخ سند نامعتبر/);
+});
+
 const closeConsistencySource = read('app-security.js');
 const closeConsistencyFn = extractFunction(closeConsistencySource, 'fsCloseIsConsistent');
 test('fiscal close consistency requires exactly one closing voucher dated at year end', () => {
