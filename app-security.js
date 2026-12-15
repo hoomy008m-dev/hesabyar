@@ -117,16 +117,17 @@ function syncAccountingSourcesInternal(){
    const credit= x&&x.credit!==undefined ? Number(x.credit) : 0;
    const accountCode=String(x&&x.accountCode);
    const accountExists=chartAccounts.some(a=>String(a.code)===accountCode);
-   if(!accountExists||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0)===(credit>0)){
+   if(!accountExists||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0&&credit>0)){
     const detail={accountCode,debit,credit,accountExists,knownCodes:chartAccounts.map(a=>String(a.code))};
     console.error('Hesabyar invalid generated journal line',key,detail);
     throw Error('ردیف نامعتبر در سند خودکار '+key+'؛ حساب یا مبلغ نیازمند اصلاح است.');
    }
    return {accountCode,debit,credit};
   });
-  const debit=journalTotal(normalized,'debit'),credit=journalTotal(normalized,'credit');
+  const balancedLines=normalized.filter(line=>line.debit!==0||line.credit!==0);
+  const debit=journalTotal(balancedLines,'debit'),credit=journalTotal(balancedLines,'credit');
   if(debit===null||credit===null||debit<=0||debit!==credit)throw Error('سند خودکار '+key+' متوازن نیست یا مبلغ آن از محدوده امن خارج شده است؛ همگام‌سازی متوقف شد.');
-  generated.push({id:accountingGeneratedVoucherId(generated.length),date,description,reference:reference||'',sourceKey:key,lines:normalized});
+  generated.push({id:accountingGeneratedVoucherId(generated.length),date,description,reference:reference||'',sourceKey:key,lines:balancedLines});
  };
  const cash=name=>accountingCashCode(name||'نقدی');
  const equity=accountingSystemCode('system:equity','سرمایه و مانده افتتاحیه','equity',3001);
@@ -161,6 +162,16 @@ function syncAccountingSourcesInternal(){
   (l.payments||[]).forEach((p,index)=>{const paid=Math.round(Number(p.amount)||((Number(p.principal)||0)+(Number(p.interest)||0))),interest=Math.min(paid,Math.max(0,Math.round(Number(p.interest)||0))),principal=Math.max(0,paid-interest);if(paid<=0)return;const lines=borrowed?[{accountCode:loanPayable,debit:principal},{accountCode:interestExpense,debit:interest},{accountCode:c,credit:paid}]:[{accountCode:c,debit:paid},{accountCode:loanReceivable,credit:principal},{accountCode:interestIncome,credit:interest}];add('loan-payment:'+esc(l.id)+':'+esc(p.id==null?index:p.id),p.date,'پرداخت قسط '+p.number+' · '+l.title,lines,String(l.id)+' / '+String(p.number))});
   (l.prepayments||[]).forEach((p,index)=>{const n=Math.round(Number(p.amount)||0);if(n>0)add('loan-prepay:'+esc(l.id)+':'+(p.id==null?index:p.id),p.date,'پرداخت اضافه اصل · '+l.title,borrowed?[{accountCode:loanPayable,debit:n},{accountCode:c,credit:n}]:[{accountCode:c,debit:n},{accountCode:loanReceivable,credit:n}])});
   if(l.settlement){const n=Math.round(Number(l.settlement.principal)||0);if(n>0)add('loan-settlement:'+l.id,l.settlement.date,'تسویه اصل وام · '+l.title,borrowed?[{accountCode:loanPayable,debit:n},{accountCode:c,credit:n}]:[{accountCode:c,debit:n},{accountCode:loanReceivable,credit:n}])}
+ });
+ (accounts||[]).forEach(name=>{
+  const openingDate=openingDates[name]||'0000-01-01',accountCode=String(cash(name));
+  if(!accountingValidIsoDate(openingDate))throw Error('تاریخ افتتاحیه حساب '+name+' معتبر نیست؛ همگام‌سازی دفتر کل متوقف شد.');
+  const priorLines=generated.filter(v=>v.date<openingDate).flatMap(v=>v.lines||[]).filter(line=>String(line.accountCode)===accountCode);
+  const priorBalance=journalSignedTotal(priorLines.map(line=>Number(line.debit||0)-Number(line.credit||0)));
+  if(priorBalance===null)throw Error('گردش پیش از تاریخ افتتاحیه حساب '+name+' از محدوده امن خارج است؛ همگام‌سازی متوقف شد.');
+  const adjustment=-priorBalance;
+  if(!adjustment)return;
+  add('opening-history:'+name,openingDate,'تعدیل گردش پیش از افتتاحیه · '+name,adjustment>0?[{accountCode,debit:adjustment},{accountCode:equity,credit:adjustment}]:[{accountCode:equity,debit:-adjustment},{accountCode,credit:-adjustment}]);
  });
  let assetsChanged=false;
  (assets||[]).forEach(a=>{
