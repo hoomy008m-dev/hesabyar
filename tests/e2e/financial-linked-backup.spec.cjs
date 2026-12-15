@@ -46,7 +46,7 @@ test('encrypted backup restores check and loan records after their real UI workf
   await createLoan(page, { title: 'E2E وام برای پشتیبان', principal: 120000, months: 12 });
   await page.locator('#loanList [data-loan-pay]').click();
   await answerInput(page, 10000);
-  await expect(page.locator('#loanList')).toContainText('پرداخت جزئی');
+  await expect(page.locator('#loanList')).toContainText('اقساط پرداخت‌شده');
   const originalState = await expectCashLedgerMatchesBalance(page, 610000);
   await page.evaluate(() => window.HesabyarVault.flush());
 
