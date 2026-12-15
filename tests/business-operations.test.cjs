@@ -92,7 +92,7 @@ test('inventory valuation uses warehouse-specific quantity and weighted average 
 
 test('receivables aging groups outstanding sales by age and ignores purchases',()=>{
  const invoices=[
-  {id:'a',number:'S-1',status:'posted',type:'sale',date:'2026-12-14',due:100,partyId:'p1'},
+  {id:'a',number:'S-1',status:'posted',type:'sale',date:'2026-12-15',due:100,partyId:'p1'},
   {id:'b',number:'S-2',status:'posted',type:'sale',date:'2026-11-20',due:200,partyId:'p1'},
   {id:'c',number:'P-1',status:'posted',type:'purchase',date:'2026-10-01',due:500,partyId:'p2'},
   {id:'d',number:'S-3',status:'posted',type:'sale',date:'2026-09-01',due:300,partyId:'p1'}
