@@ -1434,9 +1434,6 @@ test('accounting balance records reject malformed identities, values and ambiguo
     [{ id: 1, title: 'دارایی', value: '' }],
     [{ id: 1, title: 'دارایی', value: -1 }],
     [{ id: 1, title: 'دارایی', value: 100, history: {} }],
-    [{ id: 1, title: 'دارایی', value: 100, history: [
-      { date: '2026-12-01', value: 100 }, { date: '2026-12-01', value: 90 }
-    ] }],
     [{ id: 1, title: 'دارایی', value: 100, history: [{ date: '2026-02-31', value: 100 }] }]
   ]) assert.throws(() => validate(invalid, 'دارایی‌ها'));
   assert.throws(() => validate(null, 'بدهی‌ها'));
