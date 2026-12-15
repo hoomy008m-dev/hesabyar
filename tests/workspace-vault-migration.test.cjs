@@ -33,6 +33,7 @@ async function runMigration(accept) {
     delete(key) { delete values[key]; }
   };
   const db = {
+    close() {},
     transaction() {
       transaction = { objectStore: () => store, oncomplete: null, onerror: null, onabort: null };
       return transaction;
