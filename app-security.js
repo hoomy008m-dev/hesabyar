@@ -318,7 +318,23 @@ function fsReconciliation(asOf){
   if(!fsValidIsoDate(date))openingIssues.push('تاریخ افتتاحیه حساب '+name+' معتبر نیست.');
   if(!accounts.includes(name))openingIssues.push('حساب افتتاحیه '+name+' در فهرست حساب‌ها وجود ندارد.');
  });
- return {trial:{debit:trialDebit,credit:trialCredit,difference:trialInvalid?null:trialDebit-trialCredit,invalid:trialInvalid},voucherIssues,cash,openingIssues};
+ const all=fsAccountMovements('0000-01-01',asOf,true),balanceSheet={difference:null,invalid:true};
+ if(!all.some(x=>x.debit===null||x.credit===null)){
+  const totals={asset:[],liability:[],equity:[]};
+  all.forEach(x=>{const type=x.account.type;if(Object.prototype.hasOwnProperty.call(totals,type))totals[type].push(type==='asset'?x.debit-x.credit:x.credit-x.debit)});
+  const lastClose=journalEntries.filter(v=>String(v.sourceKey||'').startsWith('closing:')&&v.date<=asOf).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const pnlFrom=lastClose?fsNextIso(lastClose.date):'0000-01-01';
+  const current=fsAccountMovements(pnlFrom,asOf,false).filter(x=>x.account.type==='revenue'||x.account.type==='expense');
+  if(!current.some(x=>x.debit===null||x.credit===null)){
+   const currentIncome=journalSignedTotal(current.map(x=>x.account.type==='revenue'?x.credit-x.debit:x.debit-x.credit));
+   const assetTotal=journalSignedTotal(totals.asset),liabilityTotal=journalSignedTotal(totals.liability),equityTotal=journalSignedTotal(totals.equity);
+   if([currentIncome,assetTotal,liabilityTotal,equityTotal].every(Number.isSafeInteger)){
+    const difference=assetTotal-liabilityTotal-(equityTotal+currentIncome);
+    if(Number.isSafeInteger(difference)){balanceSheet.difference=difference;balanceSheet.invalid=false}
+   }
+  }
+ }
+ return {trial:{debit:trialDebit,credit:trialCredit,difference:trialInvalid?null:trialDebit-trialCredit,invalid:trialInvalid},voucherIssues,cash,openingIssues,balanceSheet};
 }
 function fsRender(){
  const from=jalaliToIso($('fsFrom').value),to=jalaliToIso($('fsTo').value),asOf=jalaliToIso($('fsAsOf').value);
@@ -363,8 +379,9 @@ function fsClosingPreflight(range,asOf,existingClose,priorIssues,reconciliation,
  if(range.to>asOf)return 'سال مالی هنوز به پایان نرسیده است.';
  if(existingClose)return 'برای این سال سند بستن قبلاً ثبت شده است.';
  if(priorIssues.length)return 'ابتدا سال‌های مالی قبل را ببند یا اصلاح کن: '+priorIssues.join('، ');
- if(!reconciliation||reconciliation.trial.difference!==0||reconciliation.voucherIssues.length)return 'پیش از بستن سال، اسناد نامتوازن و اختلاف تراز آزمایشی را اصلاح کن.';
+ if(!reconciliation||reconciliation.trial.difference!==0||reconciliation.voucherIssues.length)return 'پیش از بستن سال، اسناد نامتوازن، کد حساب نامعتبر و اختلاف تراز آزمایشی را اصلاح کن.';
  if(reconciliation.cash.length||reconciliation.openingIssues.length)return 'پیش از بستن سال، مغایرت صندوق و بانک و ایراد مانده‌های افتتاحیه را برطرف کن.';
+ if(!reconciliation.balanceSheet||reconciliation.balanceSheet.invalid||reconciliation.balanceSheet.difference!==0)return 'معادله ترازنامه متوازن نیست؛ پیش از بستن سال، اختلاف دارایی، بدهی و حقوق مالکانه را اصلاح کن.';
  if(!data||data.debit!==data.credit)return 'سند اختتامیه متوازن نیست؛ عملیات متوقف شد.';
  if(!data.lines.length)return 'در این سال گردش درآمد یا هزینه‌ای برای بستن وجود ندارد.';
  return '';
