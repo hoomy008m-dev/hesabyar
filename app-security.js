@@ -102,6 +102,27 @@ function accountingNormalizeHistory(history,fallbackDate,fallbackValue,label='س
  return history.map(row=>({...row,value:Number(row.value)})).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function accountingGeneratedVoucherId(index){return Number.isSafeInteger(index)&&index>=0&&index<Number.MAX_SAFE_INTEGER?-(index+1):null}
+
+function accountingValidateBalanceRecords(rows,label){
+ if(!Array.isArray(rows))throw Error('فهرست '+label+' معتبر نیست؛ همگام‌سازی دفتر کل متوقف شد.');
+ const ids=new Set();
+ for(const row of rows){
+  if(!row||typeof row!=='object'||Array.isArray(row)||!Number.isSafeInteger(row.id)||ids.has(row.id)||typeof row.title!=='string'||!row.title.trim())throw Error('شناسه یا عنوان یکی از رکوردهای '+label+' نامعتبر یا تکراری است؛ سابقه مالی حفظ شد.');
+  ids.add(row.id);
+  if((typeof row.value!=='number'&&typeof row.value!=='string')||typeof row.value==='string'&&!row.value.trim()||!Number.isSafeInteger(Number(row.value))||Number(row.value)<0)throw Error('مبلغ یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
+  if(row.createdAt!==undefined&&!accountingValidIsoDate(row.createdAt))throw Error('تاریخ ثبت یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
+  if(row.history!==undefined){
+   if(!Array.isArray(row.history))throw Error('ساختار تاریخچه یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
+   const dates=new Set();
+   for(const entry of row.history){
+    if(!entry||typeof entry!=='object'||Array.isArray(entry)||!accountingValidIsoDate(entry.date)||(typeof entry.value!=='number'&&typeof entry.value!=='string')||typeof entry.value==='string'&&!entry.value.trim()||!Number.isSafeInteger(Number(entry.value))||Number(entry.value)<0||dates.has(entry.date))throw Error('تاریخچه یکی از رکوردهای '+label+' دارای تاریخ تکراری یا مبلغ نامعتبر است؛ سابقه مالی حفظ شد.');
+    dates.add(entry.date);
+   }
+  }
+ }
+ return true;
+}
+
 function syncAccountingSourcesInternal(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
  const asOf=todayIso();
@@ -115,6 +136,8 @@ function syncAccountingSourcesInternal(){
  if(transfers.some(t=>!accounts.includes(t.from)||!accounts.includes(t.to)))throw Error('انتقالی به حساب ناموجود متصل است؛ ابتدا حساب مبدأ و مقصد را اصلاح کن.');
  if(debts.some(d=>d.account!==undefined&&d.account!==null&&!accounts.includes(d.account)||d.createdAt&&!validDate(d.createdAt)))throw Error('طلب یا بدهی به حساب ناموجود یا تاریخ نامعتبر متصل است.');
  if(!Array.isArray(loans)||loans.some(l=>{if(!l||!['borrowed','lent'].includes(l.direction)||!accounts.includes(l.account)||!Number.isSafeInteger(Number(l.principal))||Number(l.principal)<=0||!Number.isFinite(Number(l.annualRate))||Number(l.annualRate)<0||Number(l.annualRate)>100||!Number.isInteger(Number(l.months))||Number(l.months)<1||Number(l.months)>600||!validDate(l.startDate)||!Array.isArray(l.payments||[])||!Array.isArray(l.prepayments||[])||l.fee!==undefined&&(!Number.isSafeInteger(Number(l.fee))||Number(l.fee)<0))return true;const payments=l.payments||[],prepayments=l.prepayments||[];if(payments.some(p=>!p||!Number.isInteger(Number(p.number))||Number(p.number)<1||Number(p.number)>Number(l.months)||!validDate(p.date)||p.date<l.startDate||!Number.isSafeInteger(Number(p.principal))||Number(p.principal)<0||!Number.isSafeInteger(Number(p.interest))||Number(p.interest)<0||!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||Number(p.amount)!==Number(p.principal)+Number(p.interest)))return true;if(prepayments.some(p=>!p||!validDate(p.date)||p.date<l.startDate||!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||!Number.isInteger(Number(p.afterNumber))||Number(p.afterNumber)<0||Number(p.afterNumber)>=Number(l.months)))return true;return typeof loanOutstanding==='function'&&loanOutstanding(l,asOf)===null}))throw Error('جزئیات وام، پرداخت قسط، پیش‌پرداخت یا تسویه نامعتبر است؛ سند حسابداری ساخته نشد.');
+ accountingValidateBalanceRecords(assets,'دارایی‌ها');
+ accountingValidateBalanceRecords(liabilities,'بدهی‌های بلندمدت');
 
  const generated=[];
  const add=(key,date,description,lines,reference)=>{
