@@ -313,6 +313,60 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
   assert.deepEqual(goalStats(null), { rows: [], target: 0, saved: 0, remaining: 0, percent: 0, completed: 0 });
 });
 
+const persistenceSource = read('app-core.js');
+const persistenceStart = persistenceSource.indexOf('let pendingAccountingBatch=null,accountingSaveInProgress=false;');
+const persistenceEnd = persistenceSource.indexOf('function saveReminders(){', persistenceStart);
+const persistenceBlock = persistenceSource.slice(persistenceStart, persistenceEnd);
+test('financial batch rollback restores every changed store and in-memory collection', () => {
+  const keys = {
+    KEY: 'items', CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
+    DEBTKEY: 'debts', RECURKEY: 'recurring', ASSETKEY: 'assets', LIABILITYKEY: 'liabilities',
+    CHARTKEY: 'chart', JOURNALKEY: 'journal', OPENKEY: 'opening', OPEN_DATE_KEY: 'openingDates'
+  };
+  const initial = {
+    items: [{ id: 1 }], checks: [{ id: 2 }], loans: [{ id: 3 }], accounts: ['cash'],
+    transfers: [{ id: 4 }], debts: [{ id: 5 }], recurring: [{ id: 6 }], assets: [{ id: 7 }],
+    liabilities: [{ id: 8 }], chartAccounts: [{ code: '1001' }], journalEntries: [{ id: 9 }],
+    openingBalances: { cash: 100 }, openingDates: { cash: '2026-01-01' }
+  };
+  const storage = new Map(Object.entries(keys).map(([field, key]) => [key, JSON.stringify(initial[({
+    KEY: 'items', CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
+    DEBTKEY: 'debts', RECURKEY: 'recurring', ASSETKEY: 'assets', LIABILITYKEY: 'liabilities',
+    CHARTKEY: 'chartAccounts', JOURNALKEY: 'journalEntries', OPENKEY: 'openingBalances', OPEN_DATE_KEY: 'openingDates'
+  })[field]])]));
+  const localStorage = {
+    getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+    setItem(key, value) { storage.set(key, String(value)); },
+    removeItem(key) { storage.delete(key); }
+  };
+  const scope = {
+    ...keys, ...initial, localStorage, setTimeout() {}, alert() {}, console,
+    mutate() {
+      this.items = [{ id: 101 }]; this.checks = [{ id: 102 }]; this.loans = [{ id: 103 }];
+      this.accounts = ['renamed']; this.transfers = [{ id: 104 }]; this.debts = [{ id: 105 }];
+      this.recurring = [{ id: 106 }]; this.assets = [{ id: 107 }]; this.liabilities = [{ id: 108 }];
+      this.chartAccounts = [{ code: '9999' }]; this.journalEntries = [{ id: 109 }];
+      this.openingBalances = { renamed: 999 }; this.openingDates = { renamed: '2026-12-01' };
+    },
+    snapshot() {
+      return {
+        items:this.items,checks:this.checks,loans:this.loans,accounts:this.accounts,transfers:this.transfers,
+        debts:this.debts,recurring:this.recurring,assets:this.assets,liabilities:this.liabilities,
+        chartAccounts:this.chartAccounts,journalEntries:this.journalEntries,
+        openingBalances:this.openingBalances,openingDates:this.openingDates
+      };
+    }
+  };
+  const api = new Function('scope', 'with(scope){' + persistenceBlock + ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate,snapshot};}')(scope);
+  api.persistJsonBatch([[keys.KEY, [{ id: 101 }]], [keys.LOANKEY, [{ id: 103 }]], [keys.JOURNALKEY, [{ id: 109 }]]]);
+  api.mutate();
+  assert.equal(api.rollbackPendingAccountingBatch(), true);
+  assert.deepEqual(api.snapshot(), initial);
+  assert.equal(localStorage.getItem(keys.KEY), JSON.stringify(initial.items));
+  assert.equal(localStorage.getItem(keys.LOANKEY), JSON.stringify(initial.loans));
+  assert.equal(localStorage.getItem(keys.JOURNALKEY), JSON.stringify(initial.journalEntries));
+});
+
 const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeIntegerSum') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanOutstanding') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
   const items=data.items||[],transfers=data.transfers||[],loans=data.loans||[],openingBalances=data.openingBalances||{},openingDates=data.openingDates||{};
