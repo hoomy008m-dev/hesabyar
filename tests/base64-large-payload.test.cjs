@@ -75,7 +75,7 @@ test('encrypted backup payload limits match the vault ciphertext limit', async (
   const start = backupSource.indexOf('async function decryptFile(file){');
   const end = backupSource.indexOf('\n async function triggerExistingRestore', start);
   const decryptFile = vm.runInNewContext('(' + backupSource.slice(start, end) + ')', {
-    unb64: value => ({ length: value === 'salt' ? 16 : value === 'iv' ? 12 : 50 * 1024 * 1024 + 1 })
+    unb64: value => ({ length: value === 'salt' ? 16 : value === 'iv' ? 12 : 50 * 1024 * 1024 + 17 })
   });
   const envelope = {
     format: 'hesabyar-encrypted-backup', version: 2,
