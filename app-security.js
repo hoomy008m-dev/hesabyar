@@ -291,8 +291,9 @@ function fsPriorYearIssues(year){
  });
 }
 function fsCloseIsConsistent(year){
- const existing=fsExistingClose(year);if(!existing)return false;
- const expected=fsClosingData(year);if(!expected||expected.debit!==expected.credit)return false;
+ const range=fsYearRange(year),matches=journalEntries.filter(v=>v.sourceKey==='closing:'+year);
+ if(!range||matches.length!==1||matches[0].date!==range.to)return false;
+ const existing=matches[0],expected=fsClosingData(year);if(!expected||expected.debit!==expected.credit)return false;
  const norm=arr=>arr.map(x=>[String(x.accountCode),Number(x.debit||0),Number(x.credit||0)]).sort((a,b)=>a[0].localeCompare(b[0]));
  return JSON.stringify(norm(existing.lines||[]))===JSON.stringify(norm(expected.lines));
 }
@@ -409,12 +410,20 @@ function fsCloseYear(){
  if(!confirm(message))return;
  const id=nextRecordId(journalEntries);
  const next=[...journalEntries,{id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines}];
- try{localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}catch(error){return alert('ثبت سند اختتامیه ذخیره نشد؛ سال مالی همچنان باز است.')}renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
+ catch(error){return alert('ثبت یا همگام‌سازی سند اختتامیه ناموفق بود؛ سال مالی باز ماند و وضعیت قبلی بازگردانده شد.')}
+ renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
 }
 function fsReopenYear(){
- const year=Number(faDigits($('fsFrom').value).split(/[\/. -]/)[0]),v=fsExistingClose(year);if(!v)return alert('برای این سال سند اختتامیه‌ای پیدا نشد.');const laterCloses=journalEntries.filter(x=>String(x.sourceKey||'').startsWith('closing:')&&Number(String(x.sourceKey).split(':')[1])>year);if(laterCloses.length)return alert('برای حفظ پیوستگی سال‌های مالی، ابتدا سال‌های بعد را به ترتیب معکوس بازگشایی کن: '+laterCloses.map(x=>String(x.sourceKey).split(':')[1]).sort((a,b)=>Number(b)-Number(a)).join('، '));
+ const year=Number(faDigits($('fsFrom').value).split(/[\\/. -]/)[0]),closings=journalEntries.filter(v=>v.sourceKey==='closing:'+year);
+ if(!closings.length)return alert('برای این سال سند اختتامیه‌ای پیدا نشد.');
+ const laterCloses=journalEntries.filter(x=>String(x.sourceKey||'').startsWith('closing:')&&Number(String(x.sourceKey).split(':')[1])>year);
+ if(laterCloses.length)return alert('برای حفظ پیوستگی سال‌های مالی، ابتدا سال‌های بعد را به ترتیب معکوس بازگشایی کن: '+laterCloses.map(x=>String(x.sourceKey).split(':')[1]).sort((a,b)=>Number(b)-Number(a)).join('، '));
  if(!confirm('سند اختتامیه سال '+year+' حذف و سال بازگشایی شود؟ این کار فقط سند بستن را حذف می‌کند و اسناد اصلی را تغییر نمی‌دهد.'))return;
- const next=journalEntries.filter(x=>x!==v);try{localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}catch(error){return alert('بازگشایی ذخیره نشد؛ سند اختتامیه حفظ شد.')}renderAccounting();alert('سال مالی بازگشایی شد.');
+ const next=journalEntries.filter(x=>x.sourceKey!=='closing:'+year);
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
+ catch(error){return alert('بازگشایی یا همگام‌سازی ناموفق بود؛ سند اختتامیه حفظ شد و سال بسته ماند.')}
+ renderAccounting();alert('سال مالی بازگشایی شد.');
 }
 
 let editingJournalId=null;
@@ -431,7 +440,14 @@ const ledgerDebit=journalTotal(lines.map(x=>({amount:Number(x.l.debit||0)})),'am
 const sorted=[...journalEntries].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);$('journalCount').textContent=fmt(sorted.length)+' سند';$('journalList').innerHTML=sorted.map(v=>'<div class="tx"><div style="min-width:0"><div class="tx-title">'+esc(v.description)+'</div><div class="tx-meta">'+esc(isoToJalali(v.date))+' · '+esc(v.reference||'بدون شماره')+' · '+v.lines.length+' ردیف · '+(v.sourceKey?'سند خودکار':'سند دستی')+'</div></div><div class="tx-right"><b>'+(journalTotal(v.lines.map(l=>({amount:Number(l.debit)})),'amount')===null?'مبلغ خارج از محدوده امن':fmt(journalTotal(v.lines.map(l=>({amount:Number(l.debit)})),'amount')))+' تومان</b><div><button class="smallbtn" data-journal-view="'+esc(v.id)+'">جزئیات</button>'+(v.sourceKey?'':'<button class="smallbtn" data-journal-edit="'+esc(v.id)+'">ویرایش</button><button class="smallbtn danger" data-journal-delete="'+esc(v.id)+'">حذف</button>')+'</div></div></div>').join('')||'<div class="empty">سندی ثبت نشده است.</div>';
 document.querySelectorAll('[data-journal-edit]').forEach(b=>b.onclick=()=>beginJournalEdit(Number(b.dataset.journalEdit)));
 document.querySelectorAll('[data-journal-view]').forEach(b=>b.onclick=()=>{const v=journalEntries.find(x=>x.id===Number(b.dataset.journalView));if(v)alert(v.description+'\n'+isoToJalali(v.date)+'\n'+v.lines.map(l=>{const a=chartAccounts.find(x=>x.code===l.accountCode);return (a?a.name:l.accountCode)+' | بدهکار: '+fmt(l.debit)+' | بستانکار: '+fmt(l.credit)}).join('\n'))});
-document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{const id=Number(b.dataset.journalDelete),target=journalEntries.find(x=>x.id===id);if(!target||target.sourceKey)return;if(!confirm('این سند حسابداری حذف شود؟'))return;const next=journalEntries.filter(x=>x.id!==id);try{localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}catch(error){return alert('حذف سند ذخیره نشد؛ اطلاعات قبلی حفظ شد.')}renderAccounting()});
+document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{
+ const id=Number(b.dataset.journalDelete),target=journalEntries.find(x=>x.id===id);if(!target||target.sourceKey)return;
+ if(!confirm('این سند حسابداری حذف شود؟'))return;
+ const next=journalEntries.filter(x=>x.id!==id);
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
+ catch(error){return alert('حذف یا همگام‌سازی سند انجام نشد؛ سند قبلی حفظ شد.')}
+ try{renderAccounting()}catch(error){console.error('Manual journal deleted but accounting view refresh failed',error)}
+});
 }
 $('fsRefresh').onclick=fsRender;
 $('fsCloseYear').onclick=fsCloseYear;
@@ -442,7 +458,29 @@ $('fsAsOf').value=todayJalali();
 $('addJournalLine').onclick=()=>addJournalLine();
 $('ledgerAccount').addEventListener('change',renderAccounting);
 $('addLedgerAccount').onclick=()=>{const code=prompt('کد حساب (۳ تا ۸ رقم):');if(code===null)return;const c=faDigits(code).trim();if(!/^\d{3,8}$/.test(c)||chartAccounts.some(a=>a.code===c))return alert('کد حساب نامعتبر یا تکراری است.');const name=prompt('عنوان حساب:');if(name===null)return;const n=name.trim();if(!n||chartAccounts.some(a=>a.name===n))return alert('عنوان خالی یا تکراری است.');const type=prompt('ماهیت حساب را وارد کن: دارایی، بدهی، حقوق مالکانه، درآمد یا هزینه','دارایی');if(type===null)return;const types={'دارایی':'asset','بدهی':'liability','حقوق مالکانه':'equity','درآمد':'revenue','هزینه':'expense'},t=types[type.trim()];if(!t)return alert('ماهیت حساب معتبر نیست.');const next=[...chartAccounts,{code:c,name:n,type:t}];try{localStorage.setItem(CHARTKEY,JSON.stringify(next));chartAccounts=next}catch(error){return alert('حساب جدید ذخیره نشد؛ کدینگ قبلی حفظ شد.')}renderAccounting()};
-$('journalForm').addEventListener('submit',e=>{e.preventDefault();const date=jalaliToIso($('journalDate').value),description=$('journalDescription').value.trim(),reference=$('journalRef').value.trim(),rows=[...document.querySelectorAll('.journal-line')];if(!date||!description)return alert('تاریخ و شرح سند را درست وارد کن.');if(rows.length<2)return alert('هر سند حداقل دو ردیف دارد.');const lines=[];for(const row of rows){const accountCode=row.querySelector('.j-account').value,debit=Number(faDigits(row.querySelector('.j-debit').value||'0')),credit=Number(faDigits(row.querySelector('.j-credit').value||'0'));if(!chartAccounts.some(a=>a.code===accountCode)||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||((debit>0)===(credit>0)))return alert('هر ردیف باید یک حساب و فقط یکی از مبلغ بدهکار یا بستانکار معتبر داشته باشد.');lines.push({accountCode,debit,credit})}const d=journalTotal(lines,'debit'),c=journalTotal(lines,'credit');if(d===null||c===null)return alert('جمع بدهکار یا بستانکار از محدوده عدد صحیح امن خارج است. مبلغ‌ها را کاهش بده.');if(d<=0||d!==c)return alert('سند متوازن نیست؛ جمع بدهکار و بستانکار باید برابر و بیشتر از صفر باشد.');const previous=journalEntries,editing=editingJournalId!==null,target=editing?journalEntries.find(v=>Number(v.id)===editingJournalId):null;if(editing&&(!target||target.sourceKey))return alert('سند دستی برای ویرایش در دسترس نیست.');const next=editing?journalEntries.map(v=>Number(v.id)===editingJournalId?{...v,date,description,reference,lines}:v):[...journalEntries,{id:nextRecordId(journalEntries),date,description,reference,lines}];try{localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}catch(error){journalEntries=previous;return alert('ذخیره سند انجام نشد؛ اطلاعات قبلی حفظ شد. فضای ذخیره‌سازی دستگاه را بررسی کن.')}cancelJournalEdit();renderAccounting();alert(editing?'تغییرات سند حسابداری ذخیره شد.':'سند حسابداری متوازن ثبت شد.')});
+$('journalForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const date=jalaliToIso($('journalDate').value),description=$('journalDescription').value.trim(),reference=$('journalRef').value.trim(),rows=[...document.querySelectorAll('.journal-line')];
+ if(!date||!description)return alert('تاریخ و شرح سند را درست وارد کن.');
+ if(rows.length<2)return alert('هر سند حداقل دو ردیف دارد.');
+ const lines=[];
+ for(const row of rows){
+  const accountCode=row.querySelector('.j-account').value,debit=Number(faDigits(row.querySelector('.j-debit').value||'0')),credit=Number(faDigits(row.querySelector('.j-credit').value||'0'));
+  if(!chartAccounts.some(a=>a.code===accountCode)||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||((debit>0)===(credit>0)))return alert('هر ردیف باید یک حساب و فقط یکی از مبلغ بدهکار یا بستانکار معتبر داشته باشد.');
+  lines.push({accountCode,debit,credit});
+ }
+ const d=journalTotal(lines,'debit'),c=journalTotal(lines,'credit');
+ if(d===null||c===null)return alert('جمع بدهکار یا بستانکار از محدوده عدد صحیح امن خارج است. مبلغ‌ها را کاهش بده.');
+ if(d<=0||d!==c)return alert('سند متوازن نیست؛ جمع بدهکار و بستانکار باید برابر و بیشتر از صفر باشد.');
+ const editing=editingJournalId!==null,target=editing?journalEntries.find(v=>Number(v.id)===editingJournalId):null;
+ if(editing&&(!target||target.sourceKey))return alert('سند دستی برای ویرایش در دسترس نیست.');
+ const next=editing?journalEntries.map(v=>Number(v.id)===editingJournalId?{...v,date,description,reference,lines}:v):[...journalEntries,{id:nextRecordId(journalEntries),date,description,reference,lines}];
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
+ catch(error){return alert('ثبت یا همگام‌سازی سند انجام نشد؛ فرم و اطلاعات قبلی حفظ شدند. خطا را برطرف کن و دوباره تلاش کن.')}
+ cancelJournalEdit();
+ try{renderAccounting()}catch(error){console.error('Manual journal saved but accounting view refresh failed',error)}
+ alert(editing?'تغییرات سند حسابداری ذخیره شد.':'سند حسابداری متوازن ثبت شد.');
+});
 $('journalCancelEdit').onclick=cancelJournalEdit;
 $('journalDate').value=todayJalali();addJournalLine();addJournalLine();renderAccounting();
 
