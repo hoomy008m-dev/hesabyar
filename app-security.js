@@ -22,7 +22,7 @@ $('unlockForm').addEventListener('submit',async e=>{e.preventDefault();const rem
 $('setPinBtn').onclick=async()=>{if(!crypto.subtle)return alert('برای ذخیره امن رمز، مرورگر باید از Web Crypto در بستر HTTPS پشتیبانی کند.');const old=readPinConfig();if(old){const current=prompt('رمز فعلی را وارد کن:');if(current===null)return;if(!(await verifyPin(current)))return alert('رمز فعلی درست نیست.')}const pin=prompt('رمز جدید ۶ تا ۱۲ رقمی را وارد کن:');if(pin===null)return;if(!/^\d{6,12}$/.test(pin))return alert('برای امنیت بیشتر، رمز جدید باید حداقل ۶ رقم و حداکثر ۱۲ رقم باشد.');const confirmPin=prompt('رمز را دوباره وارد کن:');if(confirmPin!==pin)return alert('تکرار رمز مطابقت ندارد.');try{const salt=randomSalt(),iterations=310000,hash=await pinDigest(pin,salt,iterations);localStorage.setItem(PINKEY,JSON.stringify({salt,hash,iterations,updatedAt:new Date().toISOString()}));renderSecurity();resetIdleLock();alert('رمز برنامه فعال شد. از این پس پس از ۵ دقیقه بی‌کاری یا خروج از برنامه قفل می‌شود.')}catch(err){alert('ذخیره رمز انجام نشد: '+err.message)}};
 $('lockNowBtn').onclick=()=>{if(!readPinConfig())return alert('ابتدا رمز برنامه را فعال کن.');showLock()};
 function collectLocalSnapshot(){const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!==PINKEY&&k!==INTERNALBACKUPKEY)data[k]=localStorage.getItem(k)}return data}
-function createInternalBackup(reason='ذخیره خودکار'){try{const data=collectLocalSnapshot();if(!Object.keys(data).length)return;let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]');if(!Array.isArray(list))list=[]}catch(e){}if(list[0]&&JSON.stringify(list[0].keys)===JSON.stringify(data))return;list.unshift({id:nextRecordId(list),createdAt:new Date().toISOString(),reason,keys:data});list=list.slice(0,10);localStorage.setItem(INTERNALBACKUPKEY,JSON.stringify(list));renderInternalBackups()}catch(e){console.warn('Internal backup unavailable',e)}}
+function createInternalBackup(reason='ذخیره خودکار'){try{const data=collectLocalSnapshot();if(!Object.keys(data).length)return true;let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]');if(!Array.isArray(list))list=[]}catch(e){}if(list[0]&&JSON.stringify(list[0].keys)===JSON.stringify(data))return true;list.unshift({id:nextRecordId(list),createdAt:new Date().toISOString(),reason,keys:data});list=list.slice(0,10);localStorage.setItem(INTERNALBACKUPKEY,JSON.stringify(list));renderInternalBackups();return true}catch(e){console.warn('Internal backup unavailable',e);return false}}
 async function restoreInternalBackup(id){
  let list=[];try{list=JSON.parse(localStorage.getItem(INTERNALBACKUPKEY)||'[]')}catch(e){}
  if(!Array.isArray(list))return alert('فهرست نسخه‌های داخلی خراب است؛ اطلاعات فعلی تغییری نکردند.');
@@ -34,7 +34,7 @@ async function restoreInternalBackup(id){
  if(!confirm('این نسخه جایگزین اطلاعات فعلی شود؟ ابتدا یک نسخه داخلی از وضعیت فعلی نگه‌داری می‌شود.'))return;
  const before=collectLocalSnapshot();
  try{
-  createInternalBackup('پیش از بازیابی');
+  if(createInternalBackup('پیش از بازیابی')===false)throw Error('ساخت نسخه پشتیبان پیش از بازیابی ناموفق بود؛ اطلاعات فعلی تغییری نکردند.');
   for(const k of Object.keys(before))if(!Object.prototype.hasOwnProperty.call(target,k))localStorage.removeItem(k);
   for(const [k,v] of entries)localStorage.setItem(k,v);
   await window.HesabyarVault?.flush?.();
