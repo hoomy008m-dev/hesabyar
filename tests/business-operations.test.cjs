@@ -371,7 +371,7 @@ test('custom active bank accounts can settle invoices and post balanced entries'
  const warehouse=api.createWarehouse({name:'انبار بانک سفارشی'});
  const bank=api.createBankAccount({name:'بانک اختصاصی تسویه',kind:'bank',accountCode:'1015'});
  const item=api.createGood({name:'کالای بانک اختصاصی',kind:'goods',price:100000,cost:30000,initialQty:5,warehouseId:warehouse.id});
- const sale=api.postInvoice({type:'sale',partyId:party.id,warehouseId:warehouse.id,date:'2025-12-15',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+ const sale=api.postInvoice({type:'sale',partyId:party.id,warehouseId:warehouse.id,date:'2026-12-15',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
  const initial=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
  assert.equal(initial.lines.find(x=>x.accountCode==='1015').debit,40000);
  const payment=api.settleInvoice(sale.id,60000,bank.accountCode,'1405/09/25');
@@ -457,7 +457,7 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
  const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'1018'});
  const item=api.createGood({name:'کالای جریان نقد',kind:'goods',price:100000,cost:25000,initialQty:4,warehouseId:warehouse.id});
  api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'2025-12-15',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
- const report=api.cashFlowSummary('2025-12-15','2025-12-15');
+ const report=api.cashFlowSummary('2026-12-15','2026-12-15');
  assert.equal(report.inflow,40000);
  assert.equal(report.outflow,0);
  assert.equal(report.net,40000);
