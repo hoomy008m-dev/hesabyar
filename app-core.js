@@ -526,7 +526,7 @@ function dateLabel(iso){return isoToJalali(iso)}
 function renderMissedReminderBanner(today){
  const home=$('homePanel');if(!home)return;let banner=$('missedReminderBanner');
  if(!banner){banner=document.createElement('div');banner.id='missedReminderBanner';banner.setAttribute('role','status');banner.style.cssText='margin:10px 0;padding:12px 14px;border:1px solid #8b6940;border-radius:13px;background:#302719;color:#f1d9a7;font-size:12px;line-height:1.9';const heading=home.querySelector('.heading');if(heading)heading.insertAdjacentElement('afterend',banner);else home.prepend(banner)}
- const missed=reminders.filter(r=>r&&typeof r.date==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(r.date)&&r.date<today);
+ const missed=reminders.filter(r=>r&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&r.date<today);
  banner.hidden=!missed.length;if(!missed.length)return;
  const titles=missed.slice(0,2).map(r=>String(r.title||'یادآوری بدون عنوان')).join('، '),count=new Intl.NumberFormat('fa-IR').format(missed.length);
  banner.textContent='یادآوری از دست‌رفته: '+count+' مورد · '+titles+(missed.length>2?' و موارد دیگر':'')+' · برای پیگیری، بخش یادآوری‌ها را باز کن.';
