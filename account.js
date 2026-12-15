@@ -66,8 +66,9 @@
   catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('signOut').addEventListener('click',async()=>{
+  stopAutomaticSync();
   try{if(current())await request('/auth/v1/logout',{method:'POST',token:current()})}catch(err){message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
-  finally{saveSession(null);renderSignedOut()}
+  finally{saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut()}
  });
  const vaultDatabase=()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open('hesabyar-secure-vault',1);
