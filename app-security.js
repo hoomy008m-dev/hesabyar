@@ -211,12 +211,12 @@ function syncAccountingSourcesInternal(){
   if(!a.createdAt){a.createdAt=(a.history&&a.history[0]&&accountingValidIsoDate(a.history[0].date)?a.history[0].date:asOf);assetsChanged=true}
   const oldHistory=JSON.stringify(a.history);a.history=accountingNormalizeHistory(a.history,a.createdAt,a.value,'دارایی '+String(a.title||a.id));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true
   const assetAsOf=a.disposal?a.disposal.date:asOf;
-  const effectiveHistory=accountingEffectiveHistory(a.history,asOf);if(!effectiveHistory.length)return;
+  const effectiveHistory=accountingEffectiveHistory(a.history,assetAsOf);if(!effectiveHistory.length)return;
   const effectiveAssetHistory=a.disposal?accountingEffectiveHistory(a.history,a.disposal.date):effectiveHistory;if(!effectiveAssetHistory.length)return;
   let previous=Math.round(Number(effectiveAssetHistory[0].value)||0);
   if(previous>0)add('asset:'+a.id,effectiveAssetHistory[0].date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:previous},{accountCode:equity,credit:previous}]);
   effectiveAssetHistory.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'افزایش ارزش دارایی · '+a.title,[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]);else if(delta<0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'کاهش ارزش دارایی · '+a.title,[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);previous=nextValue});
-  const current=accountingCurrentValue(a.value,a.history,asOf),currentAtAssetDate=a.disposal?accountingCurrentValue(a.value,a.history,a.disposal.date):current,delta=currentAtAssetDate-previous;
+  const current=accountingCurrentValue(a.value,a.history,assetAsOf),currentAtAssetDate=a.disposal?accountingCurrentValue(a.value,a.history,a.disposal.date):current,delta=currentAtAssetDate-previous;
   if(!a.disposal&&delta!==0){add('asset-current:'+a.id,asOf,'تعدیل ارزش دارایی · '+a.title,delta>0?[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]:[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);a.history.push({date:asOf,value:current,note:'تعدیل خودکار ارزش'});a.history.sort((x,y)=>x.date.localeCompare(y.date));assetsChanged=true}
   const life=Number(a.depreciationMonths)||0,cost=Number(a.depreciationCost!==undefined?a.depreciationCost:(a.history&&a.history[0]?a.history[0].value:0)),salvage=Number(a.salvageValue)||0;
   if(life>0){
