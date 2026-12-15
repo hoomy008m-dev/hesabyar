@@ -128,6 +128,8 @@ test('installment and bank reconciliation workflows are connected to the busines
   await expect(page.locator('#bizInvoiceList')).toContainText('مانده: ۶۰٬۰۰۰');
 
   const invoiceDate = await page.locator('#bizInvoiceDate').inputValue();
+  await expect(page.locator('#bizInstallmentInvoice option')).toHaveCount(2);
+  await page.locator('#bizInstallmentInvoice').selectOption({ index: 1 });
   await page.locator('#bizInstallmentCount').fill('2');
   await page.locator('#bizInstallmentDate').fill(invoiceDate);
   await page.locator('#bizInstallmentForm button[type="submit"]').click();
