@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection, answerInput, acceptConfirmation } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openSection, answerInput, acceptConfirmation, failNextJournalWrite, rawFinancialStorage } = require('./financial-workflow-helpers.cjs');
 
 test('manual journal keeps the form and rolls back when accounting sync fails', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
@@ -223,4 +223,31 @@ test('unknown account codes and invalid voucher dates block fiscal close', async
   await expect(page.locator('#fsBalanceSheet')).toContainText('کد حساب ناموجود');
   await expect(page.locator('#fsBalanceSheet')).toContainText('تاریخ سند نامعتبر');
   await expect(page.locator('#fsCloseYear')).toBeDisabled();
+});
+
+
+test('transaction form and transaction storage roll back when journal persistence fails', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  const before = await rawFinancialStorage(page);
+  await page.locator('#quickAdd').click();
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('25000');
+  await page.locator('#note').fill('E2E تراکنش با rollback');
+
+  await failNextJournalWrite(page);
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#amount')).not.toHaveValue('');
+  await expect(page.locator('#note')).toHaveValue('E2E تراکنش با rollback');
+  expect(await rawFinancialStorage(page)).toEqual(before);
+
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E تراکنش با rollback');
+  await expect(page.locator('#amount')).toHaveValue('');
+  const state = await page.evaluate(() => ({
+    items: JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]'),
+    journal: JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]')
+  }));
+  expect(state.items.filter(item => item.note === 'E2E تراکنش با rollback')).toHaveLength(1);
+  expect(state.journal.filter(entry => String(entry.sourceKey || '').startsWith('tx:'))).toHaveLength(1);
+  expect(pageErrors, 'transaction rollback and retry must not create runtime errors').toEqual([]);
 });
