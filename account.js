@@ -8,6 +8,7 @@
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
  const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.supabaseUrl||'')&&typeof cfg.supabaseAnonKey==='string'&&cfg.supabaseAnonKey.length>20;
  function message(text,error=false){status.textContent=text;status.dataset.state=error?'error':'ok'}
+ let refreshInFlight=null;
  async function request(path,{method='GET',body,token,headers={},retry=true}={}){
   if(!configured())throw Error('اتصال ابری هنوز پیکربندی نشده است. ابتدا URL و کلید عمومی پروژه را در cloud-config.js قرار بده.');
   const url=cfg.supabaseUrl.replace(/\/$/,'')+path;
@@ -18,15 +19,25 @@
    const session=readSession();
    if(session?.access_token&&session.access_token!==token)return request(path,{method,body,token:session.access_token,headers,retry:false});
    if(session?.refresh_token){
-    const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
-    const renewed=await refresh.json().catch(()=>({}));
-    if(refresh.ok&&renewed.access_token){saveSession(renewed);return request(path,{method,body,token:renewed.access_token,headers,retry:false})}
-    // A concurrent request may have rotated the refresh token while this request was in flight.
+    // Share one refresh request across concurrent 401 responses. Supabase rotates refresh tokens,
+    // so parallel refresh calls with the same token can invalidate one another.
+    if(!refreshInFlight){
+     refreshInFlight=(async()=>{
+      const refresh=await fetch(cfg.supabaseUrl.replace(/\\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+      const renewed=await refresh.json().catch(()=>({}));
+      if(refresh.ok&&renewed.access_token){saveSession(renewed);return {ok:true,session:renewed}}
+      return {ok:false,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
+     })().finally(()=>{refreshInFlight=null});
+    }
+    const outcome=await refreshInFlight;
+    if(outcome.ok)return request(path,{method,body,token:outcome.session.access_token,headers,retry:false});
+    // Another request may have completed a refresh just before this one joined the shared promise.
     const latest=readSession();
-    if(latest?.access_token&&latest.access_token!==session.access_token)return request(path,{method,body,token:latest.access_token,headers,retry:false});
-    const refreshCode=String(renewed.error||renewed.code||'').toLowerCase();
-    if(refresh.status===400&&['invalid_grant','refresh_token_not_found','invalid_refresh_token'].includes(refreshCode)){
-     saveSession(null);
+    if(latest?.access_token&&latest.access_token!==token)return request(path,{method,body,token:latest.access_token,headers,retry:false});
+    const refreshCode=String(outcome.data.error||outcome.data.code||'').toLowerCase();
+    if(outcome.status===400&&['invalid_grant','refresh_token_not_found','invalid_refresh_token'].includes(refreshCode)){
+     const stillSame=readSession()?.refresh_token===outcome.refreshToken;
+     if(stillSame)saveSession(null);
      throw Error('نشست حساب منقضی شده است؛ دوباره وارد حساب شو.');
     }
    }
