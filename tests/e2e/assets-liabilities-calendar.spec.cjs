@@ -168,8 +168,12 @@ test('fixed asset disposal stops future depreciation and posts proceeds, accumul
   await page.locator('#assetSalvageValue').fill('100');
   await page.locator('#assetForm button[type="submit"]').click();
   await expect(page.locator('#assetList')).toContainText('E2E دارایی واگذارشدنی');
+  const beforeFlush = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_assets_v1') || '[]'));
+  expect(beforeFlush.some(asset => asset.title === 'E2E دارایی واگذارشدنی'), 'asset must exist in the active vault state before flush').toBe(true);
   await page.clock.setFixedTime(new Date('2025-05-31T12:00:00'));
   await page.evaluate(() => window.HesabyarVault.flush());
+  const afterFlush = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_assets_v1') || '[]'));
+  expect(afterFlush.some(asset => asset.title === 'E2E دارایی واگذارشدنی'), 'asset must remain in the active vault state after flush').toBe(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
