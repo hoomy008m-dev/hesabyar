@@ -711,7 +711,7 @@ const closePreflight = new Function(closePreflightFn + ';return fsClosingPreflig
 
 test('year close: preflight blocks incomplete, unbalanced and unreconciled financial years', () => {
   const range = { from: '2025-03-21', to: '2026-03-20' };
-  const clean = { trial: { difference: 0 }, voucherIssues: [], cash: [], openingIssues: [] };
+  const clean = { trial: { difference: 0 }, voucherIssues: [], cash: [], openingIssues: [], balanceSheet: { difference: 0, invalid: false } };
   const balanced = { debit: 100, credit: 100, lines: [{ accountCode: '4001', debit: 100, credit: 0 }, { accountCode: '3101', debit: 0, credit: 100 }] };
   assert.equal(closePreflight(range, '2026-03-20', null, [], clean, balanced), '');
   assert.match(closePreflight(null, '2026-03-20', null, [], clean, balanced), /بازه/);
@@ -722,6 +722,8 @@ test('year close: preflight blocks incomplete, unbalanced and unreconciled finan
   assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, voucherIssues: [{ difference: 10 }] }, balanced), /نامتوازن/);
   assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, cash: [{ difference: 10 }] }, balanced), /مغایرت/);
   assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, openingIssues: ['invalid'] }, balanced), /مغایرت/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, balanceSheet: { difference: 100, invalid: false } }, balanced), /معادله ترازنامه/);
+  assert.match(closePreflight(range, '2026-03-20', null, [], { ...clean, balanceSheet: { difference: null, invalid: true } }, balanced), /معادله ترازنامه/);
   assert.match(closePreflight(range, '2026-03-20', null, [], clean, { ...balanced, debit: 90 }), /متوازن/);
   assert.match(closePreflight(range, '2026-03-20', null, [], clean, { ...balanced, lines: [] }), /گردش/);
 });
@@ -760,6 +762,7 @@ test('accounting reconciliation: balanced vouchers with unknown account codes ar
   assert.equal(result.voucherIssues.length, 1);
   assert.deepEqual(result.voucherIssues[0].unknownAccounts, ['9999']);
   assert.match(result.voucherIssues[0].description, /حساب ناموجود/);
+  assert.deepEqual(result.balanceSheet, { difference: -100, invalid: false });
 });
 
 const validIsoDateFn = extractFunction(read('app-security.js'), 'fsValidIsoDate');
