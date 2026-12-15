@@ -87,3 +87,26 @@ test('opening dates are editable, account rename preserves ledger identity, and 
   await expect(page.locator('#accountList')).toContainText('بانک جدید');
   expect(pageErrors, 'account lifecycle must not create runtime errors').toEqual([]);
 });
+
+test('debt form keeps one submit handler after repeated rerenders', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'debtsSection');
+  await page.evaluate(() => {
+    for (let i = 0; i < 6; i += 1) window.renderDebts();
+    window.__debtSubmitAlerts = [];
+    window.alert = message => window.__debtSubmitAlerts.push(String(message));
+  });
+
+  await page.locator('#debtPerson').fill('E2E طلب یکتا');
+  await page.locator('#debtAmount').fill('125000');
+  await page.locator('#debtForm button[type="submit"]').click();
+
+  await expect(page.locator('#debtList')).toContainText('E2E طلب یکتا');
+  const result = await page.evaluate(() => ({
+    alerts: window.__debtSubmitAlerts,
+    debts: JSON.parse(localStorage.getItem('hesabyar_debts_v1') || '[]')
+  }));
+  expect(result.alerts, 'a single submission must not trigger stale duplicate handlers').toEqual([]);
+  expect(result.debts.filter(debt => debt.person === 'E2E طلب یکتا')).toHaveLength(1);
+  expect(pageErrors, 'debt rerenders must not create runtime errors').toEqual([]);
+});
