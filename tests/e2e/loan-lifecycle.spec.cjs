@@ -164,5 +164,13 @@ test('loan installment rolls back loan and cash records when journal persistence
   expect(await financialState(page)).toEqual(before);
   expect(await rawFinancialStorage(page)).toEqual(storageBefore);
   await expectCashLedgerMatchesBalance(page, startingCash + principal);
-  expect(pageErrors, 'failed installment must not create runtime errors').toEqual([]);
+
+  await failNextJournalWrite(page);
+  await page.locator('#loanList [data-loan-settle]').click();
+  await answerInput(page, principal);
+  await acceptConfirmation(page);
+  expect(await financialState(page)).toEqual(before);
+  expect(await rawFinancialStorage(page)).toEqual(storageBefore);
+  await expectCashLedgerMatchesBalance(page, startingCash + principal);
+  expect(pageErrors, 'failed installment, prepayment, and settlement must not create runtime errors').toEqual([]);
 });
