@@ -562,7 +562,19 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
  }finally{global.jalaliToIso=originalDateConverter}
 });
 
-test('bank statement import rejects an identical full batch regardless of row order',()=>{\n const api=global.window.HesabyarBusiness;\n const bank=api.createBankAccount({name:'بانک تشخیص صورت‌حساب تکراری',kind:'bank',accountCode:'1021'});\n const first=[{date:'1405/09/24',amount:12000,reference:'BATCH-A',description:'واریز'},{date:'1405/09/25',amount:-7000,reference:'BATCH-B',description:'کارمزد'}];\n const imported=api.importBankStatement(bank.accountCode,first);\n assert.equal(imported.length,2);\n assert.throws(()=>api.importBankStatement(bank.accountCode,[first[1],first[0]]),/صورت‌حساب قبلاً/);\n assert.equal(api.bankReconciliationSummary(bank.accountCode).count,2);\n const changed=api.importBankStatement(bank.accountCode,[{...first[0],reference:'BATCH-A-REV',description:'واریز اصلاح‌شده'},first[1]]);\n assert.equal(changed.length,2);\n});\n\ntest('bank statement import rejects duplicate referenced rows across batches',()=>{
+test('bank statement import rejects an identical full batch regardless of row order',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک تشخیص صورت‌حساب تکراری',kind:'bank',accountCode:'1021'});
+ const first=[{date:'1405/09/24',amount:12000,reference:'BATCH-A',description:'واریز'},{date:'1405/09/25',amount:-7000,reference:'BATCH-B',description:'کارمزد'}];
+ const imported=api.importBankStatement(bank.accountCode,first);
+ assert.equal(imported.length,2);
+ assert.throws(()=>api.importBankStatement(bank.accountCode,[first[1],first[0]]),/صورت‌حساب قبلاً/);
+ assert.equal(api.bankReconciliationSummary(bank.accountCode).count,2);
+ const changed=api.importBankStatement(bank.accountCode,[{...first[0],reference:'BATCH-A-REV',description:'واریز اصلاح‌شده'},first[1]]);
+ assert.equal(changed.length,2);
+});
+
+test('bank statement import rejects duplicate referenced rows across batches',()=>{
  const api=global.window.HesabyarBusiness;
  const bank=api.createBankAccount({name:'بانک جلوگیری از ورود تکراری',kind:'bank',accountCode:'1020'});
  api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12000,reference:'DUP-REF-01'}]);
