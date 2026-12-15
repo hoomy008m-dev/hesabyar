@@ -327,3 +327,21 @@ test('bank accounts persist chart codes and received cheques follow a valid life
  assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1102').credit,5000);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/01'}),/مجاز نیست/);
 });
+
+test('bounced cheque cannot be reactivated without a new accounting recognition',()=>{
+ const api=global.window.HesabyarBusiness;
+ const party=api.createParty({name:'طرف چک برگشتی',type:'customer'});
+ const cheque=api.registerCheque({direction:'received',number:'RC-REOPEN',bankName:'بانک آزمون',partyId:party.id,amount:45000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
+ assert.throws(()=>api.transitionCheque(cheque.id,'received',{date:'1405/10/25'}),/مجاز نیست/);
+});
+test('returned incoming cheque reverses its receivable recognition',()=>{
+ const api=global.window.HesabyarBusiness;
+ const party=api.createParty({name:'طرف چک عودتی',type:'customer'});
+ const cheque=api.registerCheque({direction:'received',number:'RC-RETURN',bankName:'بانک آزمون',partyId:party.id,amount:56000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ const returned=api.transitionCheque(cheque.id,'returned',{date:'1405/10/24'});
+ assert.equal(returned.status,'returned');
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':returned');
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1101').debit,56000);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1102').credit,56000);
+});
