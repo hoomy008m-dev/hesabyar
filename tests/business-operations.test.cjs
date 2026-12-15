@@ -713,3 +713,21 @@ test('restaurant workflow persists tables and KOT lifecycle and settles once thr
  assert.equal(api.stockBalance(drink.id,warehouse.id),7);
  assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945}),/قبلاً/);
 });
+
+
+test('restaurant settlement recovers an existing invoice by stable order number without reposting stock',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری بازیابی رستوران',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار بازیابی رستوران'});
+ const good=api.createGood({name:'غذای بازیابی رستوران',kind:'goods',price:1000,cost:300,initialQty:5,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز بازیابی',area:'سالن',seats:2});
+ const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
+ const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready');
+ const expectedNumber='REST-'+order.number;
+ const alreadyPosted=api.postInvoice({type:'sale',number:expectedNumber,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
+ const stockAfterFirstPost=api.stockBalance(good.id,warehouse.id);
+ const recovered=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:0});
+ assert.equal(recovered.recovered,true);assert.equal(recovered.invoice.id,alreadyPosted.id);assert.equal(recovered.invoice.number,expectedNumber);
+ assert.equal(api.stockBalance(good.id,warehouse.id),stockAfterFirstPost);
+ assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
+});
