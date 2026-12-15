@@ -141,3 +141,30 @@ test('receivables aging ignores supplier and purchase invoices and groups custom
  assert.equal(result.total,300);
  assert.equal(result.details.length,2);
 });
+
+
+test('DB11405 production consumes weighted-cost materials and posts a balanced production voucher',()=>{
+ global.chartAccounts=[];
+ global.journalEntries=[];
+ const warehouse=core.createWarehouse({name:'کارگاه'});
+ const raw=core.createGood({name:'ماده اولیه',kind:'goods',price:150,cost:100,initialQty:10});
+ const finished=core.createGood({name:'محصول ساخته‌شده',kind:'goods',price:500,cost:0,initialQty:0});
+ const recipe=core.createRecipe({name:'فرمول آزمایشی',productId:finished.id,outputQty:1,components:[{goodsId:raw.id,quantity:2}]});
+ const result=core.postProduction({recipeId:recipe.id,warehouseId:warehouse.id,quantity:3,date:'2026-12-15',overhead:50,overheadAccount:'1001'});
+ assert.equal(result.rawCost,600);
+ assert.equal(result.totalCost,650);
+ assert.equal(core.stockBalance(raw.id,warehouse.id),4);
+ assert.equal(core.stockBalance(finished.id,warehouse.id),3);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:production:'+result.id);
+ assert.ok(voucher);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),650);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.credit,0),650);
+});
+
+test('production refuses to consume more materials than available in the selected warehouse',()=>{
+ const warehouse=core.createWarehouse({name:'انبار محدود'});
+ const raw=core.createGood({name:'ماده محدود',kind:'goods',price:100,cost:20,initialQty:1});
+ const finished=core.createGood({name:'محصول محدود',kind:'goods',price:200,cost:0,initialQty:0});
+ const recipe=core.createRecipe({productId:finished.id,outputQty:1,components:[{goodsId:raw.id,quantity:2}]});
+ assert.throws(()=>core.postProduction({recipeId:recipe.id,warehouseId:warehouse.id,quantity:1,date:'2026-12-15'}),/کافی نیست/);
+});
