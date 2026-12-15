@@ -31,7 +31,7 @@ async function migrateLegacyVaultToWorkspace(){
    if(targetReq.result){moved=targetReq.result;return}
    const legacyReq=store.get('primary');legacyReq.onsuccess=()=>{
     if(!legacyReq.result)return;
-    if(!confirm('اطلاعات رمزگذاری‌شده قدیمی این دستگاه هنوز به فضای مالی مشخصی متصل نیست. آیا آن را فقط به فضای مالی انتخاب‌شده منتقل کنیم؟ نسخه اصلی پس از انتقال موفق حذف می‌شود و سایر فضاها خالی و مستقل می‌مانند.')){tx.abort();return}
+    if(!confirm('اطلاعات رمزگذاری‌شده قدیمی این دستگاه هنوز به فضای مالی مشخصی متصل نیست. آیا آن را فقط به فضای مالی انتخاب‌شده منتقل کنیم؟ نسخه اصلی پس از انتقال موفق حذف می‌شود و سایر فضاها خالی و مستقل می‌مانند.'))return
     moved=legacyReq.result;store.put(moved,target);
     const deviceReq=store.get('device-key');deviceReq.onsuccess=()=>{if(deviceReq.result)store.put(deviceReq.result,currentDeviceKey());store.delete('primary');store.delete('device-key')};
    };
@@ -47,7 +47,6 @@ async function derive(pass,salt,iterations=ITER){
 }
 async function seal(obj,key){
  const iv=rand(12),plain=enc.encode(JSON.stringify(obj));
- // Keep every persisted envelope within the same limit enforced by openEnvelope.
  // AES-GCM appends a 16-byte authentication tag to the plaintext.
  if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات مخزن از سقف امن ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,plain);
@@ -99,7 +98,7 @@ function collectPlain(){
 async function makeBackup(storage,pass){
  const salt=rand(16),iv=rand(12),key=await derive(pass,salt,ITER);
  const payload={app:'hesabyar',version:2,createdAt:new Date().toISOString(),storage},plain=enc.encode(JSON.stringify(payload));
- if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات پشتیبان با سربار رمزگذاری از سقف امن ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
+ if(plain.length>50*1024*1024)throw Error('حجم اطلاعات برای ساخت فایل پشتیبان از ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,plain);
  const envelope={format:'hesabyar-encrypted-backup',version:2,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
  const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});

@@ -83,3 +83,30 @@ test('service worker uses a new cache namespace for the updated app shell', () =
   assert.ok(match, 'service worker cache namespace must be versioned');
   assert.ok(Number(match[1]) >= 205, 'updated app shell must use the refreshed cache namespace');
 });
+
+test('service worker fetches Supabase configuration network-first and refreshes its offline copy', async () => {
+  const harness = createHarness(async () => new Response('fresh cloud config', { status: 200 }));
+  let responsePromise;
+  harness.handlers.fetch({
+    request: { method: 'GET', mode: 'cors', url: scope + 'cloud-config.js' },
+    respondWith(value) { responsePromise = value; }
+  });
+  assert.ok(responsePromise, 'cloud config request must be intercepted');
+  const response = await responsePromise;
+  assert.equal(await response.text(), 'fresh cloud config');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await harness.store.get(scope + 'cloud-config.js').text(), 'fresh cloud config');
+});
+
+test('service worker falls back to cached Supabase configuration while offline', async () => {
+  const harness = createHarness(async () => { throw new Error('offline'); });
+  harness.store.set(scope + 'cloud-config.js', new Response('cached cloud config', { status: 200 }));
+  let responsePromise;
+  harness.handlers.fetch({
+    request: { method: 'GET', mode: 'cors', url: scope + 'cloud-config.js' },
+    respondWith(value) { responsePromise = value; }
+  });
+  assert.ok(responsePromise, 'cloud config request must be intercepted');
+  const response = await responsePromise;
+  assert.equal(await response.text(), 'cached cloud config');
+});
