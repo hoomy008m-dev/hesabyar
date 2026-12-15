@@ -454,6 +454,28 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
  assert.equal(again.matched,1);
 });
 
+test('ambiguous bank statement matches require explicit human selection',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری تطبیق دستی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار تطبیق دستی'});
+ const bank=api.createBankAccount({name:'بانک تطبیق دستی',kind:'bank',accountCode:'1019'});
+ const item=api.createGood({name:'کالای تطبیق دستی',kind:'goods',price:100000,cost:10000,initialQty:5,warehouseId:warehouse.id});
+ api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:25000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+ api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:25000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+ const statement=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:25000,reference:'AMB-1'},{date:'1405/09/24',amount:25000,reference:'AMB-2'}]);
+ const initial=api.reconcileBankStatement(bank.accountCode,statement[0].batchId);
+ assert.equal(initial.matched,0);
+ assert.equal(api.bankReconciliationCandidates(statement[0].id).length,2);
+ const first=api.bankReconciliationCandidates(statement[0].id)[0];
+ const afterFirst=api.matchBankStatementRow(statement[0].id,first.sourceKey);
+ assert.equal(afterFirst.matched,1);
+ const secondCandidates=api.bankReconciliationCandidates(statement[1].id);
+ assert.equal(secondCandidates.length,1);
+ api.matchBankStatementRow(statement[1].id,secondCandidates[0].sourceKey);
+ assert.equal(api.bankReconciliationSummary(bank.accountCode,statement[0].batchId).matched,2);
+ assert.throws(()=>api.matchBankStatementRow(statement[0].id,first.sourceKey),/پیدا نشد/);
+});
+
 test('cash flow report totals cash and active bank ledger movements by date',()=>{
  const api=global.window.HesabyarBusiness;
  const originalDateConverter=global.jalaliToIso;
