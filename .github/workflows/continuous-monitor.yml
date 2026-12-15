@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Check JavaScript syntax
         run: npm run test:syntax
       - name: Run financial and application regression suite
