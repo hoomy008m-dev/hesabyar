@@ -110,3 +110,45 @@ test('assets and long-term liabilities can reach zero without deleting their his
   await expect(page.locator('#liabilityList')).toContainText('E2E بدهی صفرشونده');
   expect(pageErrors, 'zero-balance lifecycle must not create runtime errors').toEqual([]);
 });
+
+
+test('straight-line asset depreciation posts balanced monthly vouchers and respects salvage value', async ({ page }) => {
+  await page.clock.install({ time: new Date('2025-04-30T12:00:00') });
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'assetsSection');
+
+  await page.locator('#assetTitle').fill('E2E دارایی مستهلک‌شونده');
+  await page.locator('#assetValue').fill('1000');
+  await page.locator('#assetLifeMonths').fill('3');
+  await page.locator('#assetSalvageValue').fill('100');
+  await page.locator('#assetForm button[type="submit"]').click();
+  await expect(page.locator('#assetList')).toContainText('E2E دارایی مستهلک‌شونده');
+
+  await page.clock.setFixedTime(new Date('2025-05-31T12:00:00'));
+  await page.evaluate(() => window.HesabyarVault.flush());
+
+  const result = await page.evaluate(() => {
+    const journal = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
+    const chart = JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]');
+    const rows = journal.filter(x => String(x.sourceKey || '').startsWith('asset-depreciation:'));
+    return {
+      rows,
+      expense: chart.find(x => x.code === '5201'),
+      accumulated: chart.find(x => x.code === '1291')
+    };
+  });
+
+  expect(result.rows).toHaveLength(2);
+  expect(result.rows.map(x => x.date)).toEqual(['2025-04-30', '2025-05-31']);
+  for (const voucher of result.rows) {
+    expect(voucher.lines).toEqual([
+      { accountCode: '5201', debit: 300, credit: 0 },
+      { accountCode: '1291', debit: 0, credit: 300 }
+    ]);
+    expect(voucher.lines.reduce((sum, line) => sum + line.debit, 0))
+      .toBe(voucher.lines.reduce((sum, line) => sum + line.credit, 0));
+  }
+  expect(result.expense?.type).toBe('expense');
+  expect(result.accumulated?.type).toBe('asset');
+  expect(pageErrors, 'depreciation must not cause runtime errors').toEqual([]);
+});
