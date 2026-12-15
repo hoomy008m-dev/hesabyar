@@ -201,7 +201,7 @@ function syncAccountingSources(){
  const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
  const state={chartAccounts:clone(chartAccounts),journalEntries:clone(journalEntries),assets:clone(assets),liabilities:clone(liabilities),debts:clone(debts),openingDates:clone(openingDates)};
  const keys=[CHARTKEY,JOURNALKEY,ASSETKEY,LIABILITYKEY,DEBTKEY,OPEN_DATE_KEY],before=keys.map(key=>localStorage.getItem(key));
- try{return syncAccountingSourcesInternal()}catch(error){
+ try{const result=syncAccountingSourcesInternal();if(typeof pendingAccountingBatch!=='undefined')pendingAccountingBatch=null;return result}catch(error){
   if(state.chartAccounts!==undefined)chartAccounts=state.chartAccounts;
   if(state.journalEntries!==undefined)journalEntries=state.journalEntries;
   if(state.assets!==undefined)assets=state.assets;
@@ -209,6 +209,7 @@ function syncAccountingSources(){
   if(state.debts!==undefined)debts=state.debts;
   if(state.openingDates!==undefined)openingDates=state.openingDates;
   for(let i=keys.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(keys[i]);else localStorage.setItem(keys[i],before[i])}catch(rollbackError){console.error('Accounting reconciliation rollback failed',rollbackError)}}
+  if(typeof accountingSaveInProgress!=='undefined'&&!accountingSaveInProgress&&typeof rollbackPendingAccountingBatch==='function')rollbackPendingAccountingBatch();
   throw error;
  }
 }
