@@ -99,7 +99,7 @@
 - ثبت وضعیت چک‌های دریافتی و پرداختی با کنترل انتقال وضعیت و ثبت سند شناسایی، وصول/پرداخت و برگشت.
 - خروجی CSV فاکتورها.
 
-این بخش، پیاده‌سازی عملیاتی نخست است؛ هنوز معادل کامل همه ۱۶۴ رویه ذخیره‌شده دیتابیس نیست. قابلیت‌های باقیمانده شامل کدینگ تفصیلی کامل و اسناد دستی پیشرفته، اتصال کامل چک به فاکتور و تسویه خودکار، بارکد و واحدهای چندگانه، لیست قیمت و تخفیف‌های پلکانی، سریال/ویژگی کالا، مراکز هزینه و پروژه، محاسبه خودکار بیمه/مالیات حقوق طبق مقررات و گزارش‌های رسمی مالیاتی است. تطبیق دستی موارد مبهم بانکی و جلوگیری از ورود مجدد ردیف‌های دارای شناسه یکتا نیز پیاده‌سازی شده‌اند.
+این بخش، پیاده‌سازی عملیاتی نخست است؛ هنوز معادل کامل همه ۱۶۴ رویه ذخیره‌شده دیتابیس نیست. قابلیت‌های باقیمانده شامل کدینگ تفصیلی کامل و اسناد دستی پیشرفته، اتصال کامل چک به فاکتور و تسویه خودکار، لیست قیمت و تخفیف‌های پلکانی، سریال/ویژگی کالا، مراکز هزینه و پروژه، محاسبه خودکار بیمه/مالیات حقوق طبق مقررات و گزارش‌های رسمی مالیاتی است. کد/بارکد یکتای کالا، جست‌وجوی بارکد در ورود فاکتور و تبدیل واحدهای جایگزین به واحد پایه در موجودی و بهای تمام‌شده اضافه شده‌اند. تطبیق دستی موارد مبهم بانکی و جلوگیری از ورود مجدد ردیف‌های دارای شناسه یکتا نیز پیاده‌سازی شده‌اند.
 
 ## اصول اقتباس
 
@@ -113,7 +113,7 @@
 
 The new business-operations.js module adds an operational first slice of the reference database domain:
 - Customer, supplier and combined business partners.
-- Product/service master data, units, prices, tax rate and opening stock.
+- Product/service master data, unique product codes/barcodes with invoice barcode lookup, base and alternate units converted to base stock quantities, prices, tax rate and opening stock.
 - Warehouses and quantity stock ledger with negative-stock protection.
 - Sales, purchases and both return document types.
 - Integer-money line calculations, discounts, VAT, initial settlement and outstanding balances.
@@ -125,4 +125,4 @@ The new business-operations.js module adds an operational first slice of the ref
 - Bank CSV statement import, exact date/amount matching against bank-ledger movements, duplicate source protection and unmatched-row reporting.
 - Cash-flow reporting across cash and active bank accounts, plus UI integration and browser regression coverage for installment and reconciliation workflows.
 
-This is an initial implementation, not a claim of full parity with the reference SQL Server product. Fixed assets and payroll are available in the core application; remaining reference-domain work includes full detailed general-ledger dimensions and advanced manual vouchers, advanced bank reconciliation audit trails and cheque-to-invoice settlement automation, barcode and multi-unit support, price lists and tiered discounts, serial/property tracking, cost centers/projects, statutory payroll calculations and official tax filings, plus full legacy database migration. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
+This is an initial implementation, not a claim of full parity with the reference SQL Server product. Fixed assets and payroll are available in the core application; remaining reference-domain work includes full detailed general-ledger dimensions and advanced manual vouchers, advanced bank reconciliation audit trails and cheque-to-invoice settlement automation, price lists and tiered discounts, serial/property tracking, cost centers/projects, statutory payroll calculations and official tax filings, plus full legacy database migration. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.

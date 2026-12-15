@@ -186,3 +186,37 @@ test('treasury UI exposes cheque return and reactivation lifecycle actions', asy
   await expect(page.locator('#bizChequeList')).toContainText('دریافت‌شده');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('barcode scanning and alternate invoice units update inventory in base units', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار واحدهای جایگزین');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری بارکد');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('قهوه کیلویی');
+  await page.locator('#bizGoodCode').fill('E2E-BARCODE-UNIT');
+  await page.locator('#bizGoodUnit').fill('گرم');
+  await page.locator('#bizGoodAltUnits').fill('کیلوگرم=1000');
+  await page.locator('#bizGoodPrice').fill('2');
+  await page.locator('#bizGoodCost').fill('1');
+  await page.locator('#bizGoodOpening').fill('5000');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار واحدهای جایگزین' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+  await page.locator('#bizInvoiceType').selectOption('sale');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری بارکد' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار واحدهای جایگزین' });
+  await page.locator('#bizInvoiceBarcode').fill('E2E-BARCODE-UNIT');
+  await page.locator('#bizInvoiceBarcode').press('Enter');
+  await expect(page.locator('.biz-line-good').first()).not.toHaveValue('');
+  await page.locator('.biz-line-unit').first().selectOption({ label: 'کیلوگرم' });
+  await page.locator('.biz-line-qty').first().fill('2');
+  await expect(page.locator('.biz-line-price').first()).toHaveValue('2000');
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('۴٬۰۰۰');
+  await expect(page.locator('#bizStockList')).toContainText('۳٬۰۰۰');
+  await page.evaluate(() => window.HesabyarVault.flush());
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
