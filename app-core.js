@@ -1043,7 +1043,7 @@ function renderDebts(skipSync=false){if(!skipSync&&typeof syncAccountingSources=
  renderDebts(true);renderAssets(true);renderIntegratedFinanceReport();
 });
 }
-$('debtForm').addEventListener('submit',e=>{
+$('debtForm').onsubmit=e=>{
  e.preventDefault();const amount=Number($('debtAmount').value),raw=$('debtDate').value.trim(),due=raw?jalaliToIso(raw):'',person=$('debtPerson').value.trim(),account=$('debtAccount').value,type=$('debtType').value;
  if(!Number.isSafeInteger(amount)||amount<=0)return alert('مبلغ باید عدد صحیح مثبت باشد.');
  if(raw&&!due)return alert('تاریخ سررسید معتبر نیست.');
@@ -1053,7 +1053,7 @@ $('debtForm').addEventListener('submit',e=>{
  catch(error){return alert('ثبت طلب/بدهی یا همگام‌سازی دفتر کل ناموفق بود؛ اطلاعات قبلی حفظ شد.')}
  $('debtPerson').value='';$('debtAmount').value='';$('debtDate').value='';$('debtNote').value='';
  renderDebts(true);renderAssets(true);
-});
+};
 
 
 
