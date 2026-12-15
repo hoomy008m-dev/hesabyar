@@ -876,6 +876,23 @@ test('accounting reconciliation: balanced vouchers with unknown account codes ar
   assert.deepEqual(result.balanceSheet, { difference: -100, invalid: false });
 });
 
+const closeConsistencySource = read('app-security.js');
+const closeConsistencyFn = extractFunction(closeConsistencySource, 'fsCloseIsConsistent');
+test('fiscal close consistency requires exactly one closing voucher dated at year end', () => {
+  const expectedLines = [{ accountCode: '4001', debit: 100, credit: 0 }, { accountCode: '3101', debit: 0, credit: 100 }];
+  const expected = { debit: 100, credit: 100, lines: expectedLines };
+  const makeCheck = entries => new Function(
+    'journalEntries','fsYearRange','fsClosingData',
+    closeConsistencyFn+';return fsCloseIsConsistent;'
+  )(entries, () => ({ from: '2025-03-21', to: '2026-03-20' }), () => expected);
+  assert.equal(makeCheck([{ sourceKey: 'closing:1404', date: '2026-03-20', lines: expectedLines }])(1404), true);
+  assert.equal(makeCheck([{ sourceKey: 'closing:1404', date: '2026-03-19', lines: expectedLines }])(1404), false);
+  assert.equal(makeCheck([
+    { sourceKey: 'closing:1404', date: '2026-03-20', lines: expectedLines },
+    { sourceKey: 'closing:1404', date: '2026-03-20', lines: expectedLines }
+  ])(1404), false);
+});
+
 const validIsoDateFn = extractFunction(read('app-security.js'), 'fsValidIsoDate');
 const validIsoDate = new Function('Date', validIsoDateFn + ';return fsValidIsoDate;')(Date);
 
