@@ -987,7 +987,7 @@ test('manual journal totals reject unsafe integer overflow instead of accepting 
 
 test('manual journal UI and submission both use safe aggregate validation', () => {
   assert.match(journalSource, /function updateJournalTotals\(\)[\s\S]*?journalTotal\(rows,'debit'\)[\s\S]*?journalTotal\(rows,'credit'\)/);
-  assert.match(journalSource, /const d=journalTotal\(lines,'debit'\),c=journalTotal\(lines,'credit'\);[\\s\\S]*?if\(d===null\|\|c===null\)/);
+  assert.match(journalSource, /const d=journalTotal\(lines,'debit'\),c=journalTotal\(lines,'credit'\);[\s\S]*?if\(d===null\|\|c===null\)/);
   assert.match(journalSource, /isOperationalCashAccount\(chartAccounts\.find/);
 });
 
