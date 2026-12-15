@@ -331,12 +331,13 @@ test('financial batch rollback restores every changed store and in-memory collec
     liabilities: [{ id: 8 }], chartAccounts: [{ code: '1001' }], journalEntries: [{ id: 9 }],
     openingBalances: { cash: 100 }, openingDates: { cash: '2026-01-01' }
   };
-  const storage = new Map(Object.entries(keys).map(([field, key]) => [key, JSON.stringify(initial[({
+  const fields = {
     KEY: 'items', CATKEY: 'categories', REMKEY: 'reminders', BUDKEY: 'budgets', GOALKEY: 'goals',
     CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
     DEBTKEY: 'debts', RECURKEY: 'recurring', ASSETKEY: 'assets', LIABILITYKEY: 'liabilities',
     CHARTKEY: 'chartAccounts', JOURNALKEY: 'journalEntries', OPENKEY: 'openingBalances', OPEN_DATE_KEY: 'openingDates'
-  })[field]])]));
+  };
+  const storage = new Map(Object.entries(keys).map(([field, key]) => [key, JSON.stringify(initial[fields[field]])]));
   const localStorage = {
     getItem(key) { return storage.has(key) ? storage.get(key) : null; },
     setItem(key, value) { storage.set(key, String(value)); },
