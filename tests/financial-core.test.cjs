@@ -1228,7 +1228,8 @@ test('generated accounting voucher IDs stay isolated from manually allocated pos
 test('transaction lifecycle: edits and deletions reconcile generated journal vouchers through the shared save path', () => {
   const save = extractFunction(core, 'save');
   assert.match(save, /syncAccountingSources\(\)/, 'every transaction save must regenerate source-linked vouchers');
-  assert.match(save, /localStorage\.setItem\(key,JSON\.stringify\(value\)\)/, 'transactions must persist before journal reconciliation');
+  assert.ok(save.includes('localStorage.setItem(key,JSON.stringify(value))'), 'transactions must persist before journal reconciliation');
+  assert.ok(save.indexOf('localStorage.setItem(key,JSON.stringify(value))') < save.indexOf('syncAccountingSources()'), 'journal reconciliation must run after transaction persistence');
 
   const editStart = core.indexOf('window.editTx=async id=>');
   const removeStart = core.indexOf('window.removeTx=async id=>', editStart);
