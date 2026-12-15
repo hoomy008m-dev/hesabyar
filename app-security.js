@@ -291,12 +291,15 @@ function fsValidIsoDate(date){
  return parsed.getUTCFullYear()===year&&parsed.getUTCMonth()===month-1&&parsed.getUTCDate()===day;
 }
 function fsReconciliation(asOf){
- const voucherIssues=[],trialDebits=[],trialCredits=[],cash=[];
+ const voucherIssues=[],trialDebits=[],trialCredits=[],cash=[],knownCodes=new Set(chartAccounts.map(a=>String(a.code)));
  journalEntries.filter(v=>v.date<=asOf).forEach(v=>{
-  const debit=journalTotal(v.lines||[],'debit'),credit=journalTotal(v.lines||[],'credit');
-  if(debit===null||credit===null){voucherIssues.push({date:v.date,description:(v.description||'سند بدون شرح')+' · مبلغ نامعتبر یا سرریز',difference:null});return}
+  const lines=Array.isArray(v.lines)?v.lines:[];
+  const unknownCodes=[...new Set(lines.filter(line=>!knownCodes.has(String(line&&line.accountCode))).map(line=>String(line&&line.accountCode)))];
+  if(unknownCodes.length)voucherIssues.push({id:v.id,date:v.date,description:(v.description||'سند بدون شرح')+' · کد حساب ناموجود: '+unknownCodes.join('، '),difference:null,unknownAccounts:unknownCodes});
+  const debit=journalTotal(lines,'debit'),credit=journalTotal(lines,'credit');
+  if(debit===null||credit===null){voucherIssues.push({id:v.id,date:v.date,description:(v.description||'سند بدون شرح')+' · مبلغ نامعتبر یا سرریز',difference:null});return}
   trialDebits.push(debit);trialCredits.push(credit);
-  if(debit!==credit)voucherIssues.push({date:v.date,description:v.description||'سند بدون شرح',difference:debit-credit});
+  if(debit!==credit)voucherIssues.push({id:v.id,date:v.date,description:v.description||'سند بدون شرح',difference:debit-credit});
  });
  const trialDebit=journalSignedTotal(trialDebits),trialCredit=journalSignedTotal(trialCredits),trialInvalid=trialDebit===null||trialCredit===null;
  accounts.forEach(name=>{
