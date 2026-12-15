@@ -114,7 +114,7 @@ test('business invoice posts stock and a balanced journal voucher atomically',as
 test('production recipe consumes raw materials, creates finished goods and posts production cost',()=>{
  const api=global.window.HesabyarBusiness;
  const warehouse=api.createWarehouse({name:'کارگاه تولید'});
- const raw=api.createGood({name:'ماده اولیه تولید',kind:'goods',unit:'کیلو',price:100,cost:50,taxRate:0,initialQty:20});
+ const raw=api.createGood({name:'ماده اولیه تولید',kind:'goods',unit:'کیلو',price:100,cost:50,taxRate:0,initialQty:20,warehouseId:warehouse.id});
  const finished=api.createGood({name:'محصول ساخته‌شده',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0});
  const recipe=api.createRecipe({name:'فرمول محصول',outputGoodId:finished.id,outputQuantity:1,inputs:[{goodsId:raw.id,quantity:2}]});
  const production=api.runProduction({recipeId:recipe.id,batchCount:3,warehouseId:warehouse.id,date:'1405/09/24',overhead:60,overheadAccount:'1001'});
