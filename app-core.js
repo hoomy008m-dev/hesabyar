@@ -410,7 +410,7 @@ function queueSecondaryRefresh(){
  };
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(flush);else setTimeout(flush,0);
 }
-let pendingAccountingBatch=null,accountingSaveInProgress=false;
+let pendingAccountingBatch=null,accountingSaveInProgress=false,accountingSyncSuppressed=false;
 function cloneFinancialValue(value){return value===undefined?undefined:JSON.parse(JSON.stringify(value))}
 function captureFinancialMemory(){
  return {
@@ -492,7 +492,9 @@ function save(extraEntries=[]){
   if(!restoreFinancialMemory(rollbackKeys,rollbackValues,pending&&pending.memoryBefore))alert('وضعیت قبلی مالی بازیابی نشد؛ برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
   pendingAccountingBatch=null;
  }
+ accountingSyncSuppressed=true;
  try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
+ finally{accountingSyncSuppressed=false}
  queueSecondaryRefresh();
  if(!persisted)alert('ثبت تراکنش یا همگام‌سازی دفتر حسابداری ناموفق بود؛ عملیات به وضعیت ذخیره‌شده قبلی بازگردانده شد. گزارش‌ها را تا رفع خطا مبنای تصمیم قرار نده.');
  return persisted;
