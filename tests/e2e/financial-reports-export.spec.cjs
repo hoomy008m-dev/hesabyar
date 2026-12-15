@@ -63,3 +63,58 @@ test('financial reports render, filter transactions, and export a readable CSV',
 
   expect(pageErrors, 'financial reports must not cause browser runtime errors').toEqual([]);
 });
+
+
+test('fiscal close is disabled when a balanced manual voucher references an unknown account', async ({ page }) => {
+  await page.addInitScript(() => {
+    const prompts = ['Hesabyar-E2E-Vault-2026!', 'Hesabyar-E2E-Vault-2026!'];
+    window.prompt = () => prompts.shift() || 'Hesabyar-E2E-Vault-2026!';
+    window.confirm = () => true;
+    window.alert = () => {};
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+
+  await page.locator('#quickAdd').click();
+  await page.locator('#date').fill('1404/05/01');
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('100000');
+  await page.locator('#note').fill('E2E درآمد سال مالی نامعتبر');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E درآمد سال مالی نامعتبر');
+
+  await page.evaluate(() => {
+    const journalKey = 'hesabyar_journal_entries_v1';
+    const chartKey = 'hesabyar_chart_accounts_v1';
+    const entries = JSON.parse(localStorage.getItem(journalKey) || '[]');
+    const chart = JSON.parse(localStorage.getItem(chartKey) || '[]');
+    const revenue = chart.find(account => account.type === 'revenue');
+    if (!revenue) throw new Error('Expected generated revenue account was not found');
+    const id = Math.max(0, ...entries.map(entry => Number(entry.id) || 0)) + 1;
+    entries.push({
+      id,
+      date: '2025-07-23',
+      description: 'E2E سند متوازن با کد حساب ناموجود',
+      lines: [
+        { accountCode: '999999', debit: 1, credit: 0 },
+        { accountCode: String(revenue.code), debit: 0, credit: 1 }
+      ]
+    });
+    localStorage.setItem(journalKey, JSON.stringify(entries));
+  });
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="accountingSection"]').click();
+  await expect(page.locator('#accountingSection')).toBeVisible();
+  await page.locator('#fsFrom').fill('1404/01/01');
+  await page.locator('#fsTo').fill('1404/12/29');
+  await page.locator('#fsAsOf').fill('1404/12/29');
+  await page.locator('#fsRefresh').click();
+
+  await expect(page.locator('#fsBalanceSheet')).toContainText('کد حساب ناموجود: 999999');
+  await expect(page.locator('#fsCloseYear')).toBeDisabled();
+});
