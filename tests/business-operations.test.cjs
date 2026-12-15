@@ -60,3 +60,60 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
  ];
  assert.equal(core.averageUnitCost('g1','w1',ledger),163);
 });
+
+
+test('VAT report nets sales and purchase returns against output and input VAT',()=>{
+ const rows=[
+  {status:'posted',type:'sale',date:'2026-12-01',net:1000,tax:100,total:1100,paid:0,due:1100},
+  {status:'posted',type:'sale_return',date:'2026-12-02',net:200,tax:20,total:220,paid:0,due:220},
+  {status:'posted',type:'purchase',date:'2026-12-03',net:500,tax:50,total:550,paid:0,due:550},
+  {status:'posted',type:'purchase_return',date:'2026-12-04',net:100,tax:10,total:110,paid:0,due:110}
+ ];
+ const report=core.vatSummary(rows,'2026-12-01','2026-12-31');
+ assert.equal(report.outputVat,80);
+ assert.equal(report.inputVat,40);
+ assert.equal(report.netVat,40);
+ assert.equal(report.invoiceCount,4);
+});
+
+test('inventory valuation uses warehouse-specific quantity and weighted average cost',()=>{
+ const goods=[{id:'g1',name:'کالا',kind:'goods',active:true}];
+ const warehouses=[{id:'w1',name:'اصلی'},{id:'w2',name:'دوم'}];
+ const ledger=[
+  {goodsId:'g1',warehouseId:'w1',quantity:2,unitCost:100},
+  {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
+  {goodsId:'g1',warehouseId:'w2',quantity:4,unitCost:50}
+ ];
+ const rows=core.inventoryValuation(goods,warehouses,ledger);
+ assert.equal(rows.length,2);
+ assert.equal(rows.find(x=>x.warehouseId==='w1').value,800);
+ assert.equal(rows.find(x=>x.warehouseId==='w2').value,200);
+});
+
+test('receivables aging groups outstanding sales by age and ignores purchases',()=>{
+ const invoices=[
+  {id:'a',number:'S-1',status:'posted',type:'sale',date:'2026-12-14',due:100,partyId:'p1'},
+  {id:'b',number:'S-2',status:'posted',type:'sale',date:'2026-11-20',due:200,partyId:'p1'},
+  {id:'c',number:'P-1',status:'posted',type:'purchase',date:'2026-10-01',due:500,partyId:'p2'},
+  {id:'d',number:'S-3',status:'posted',type:'sale',date:'2026-09-01',due:300,partyId:'p1'}
+ ];
+ const report=core.receivableAging(invoices,[{id:'p1',name:'مشتری'}],'2026-12-15');
+ assert.equal(report.groups.current,100);
+ assert.equal(report.groups['1-30'],200);
+ assert.equal(report.groups['90+'],300);
+ assert.equal(report.total,600);
+ assert.equal(report.details[1].partyName,'مشتری');
+});
+
+test('invoice summary nets returns and supports date filters',()=>{
+ const rows=[
+  {status:'posted',type:'sale',date:'2026-12-01',total:1000,paid:400,due:600},
+  {status:'posted',type:'sale_return',date:'2026-12-02',total:100,paid:0,due:100},
+  {status:'posted',type:'purchase',date:'2026-11-30',total:700,paid:200,due:500}
+ ];
+ const report=core.invoiceSummary(rows,'2026-12-01','2026-12-31');
+ assert.equal(report.netSales,900);
+ assert.equal(report.purchases,0);
+ assert.equal(report.count,2);
+ assert.equal(report.paid,400);
+});
