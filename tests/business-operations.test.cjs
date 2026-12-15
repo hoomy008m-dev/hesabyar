@@ -429,5 +429,5 @@ test('invoice installment schedule distributes remainder and settles through the
  const voucher=global.journalEntries.find(x=>x.sourceKey==='business:installment:'+result.payment.id);
  assert.equal(voucher.lines.find(x=>x.accountCode==='1016').debit,33334);
  assert.equal(voucher.lines.find(x=>x.accountCode==='1101').credit,33334);
- assert.equal(api.settleInstallment(schedule[0].id,bank.accountCode,'1405/10/01'),undefined);
+ assert.throws(()=>api.settleInstallment(schedule[0].id,bank.accountCode,'1405/10/01'),/قسط پرداخت‌نشده/);
 });
