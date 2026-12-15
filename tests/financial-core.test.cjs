@@ -319,18 +319,21 @@ const persistenceEnd = persistenceSource.indexOf('function saveReminders(){', pe
 const persistenceBlock = persistenceSource.slice(persistenceStart, persistenceEnd);
 test('financial batch rollback restores every changed store and in-memory collection', () => {
   const keys = {
-    KEY: 'items', CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
+    KEY: 'items', CATKEY: 'categories', REMKEY: 'reminders', BUDKEY: 'budgets', GOALKEY: 'goals',
+    CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
     DEBTKEY: 'debts', RECURKEY: 'recurring', ASSETKEY: 'assets', LIABILITYKEY: 'liabilities',
     CHARTKEY: 'chart', JOURNALKEY: 'journal', OPENKEY: 'opening', OPEN_DATE_KEY: 'openingDates'
   };
   const initial = {
-    items: [{ id: 1 }], checks: [{ id: 2 }], loans: [{ id: 3 }], accounts: ['cash'],
+    items: [{ id: 1 }], categories: ['food'], reminders: [{ id: 10 }], budgets: [{ id: 11 }], goals: [{ id: 12 }],
+    checks: [{ id: 2 }], loans: [{ id: 3 }], accounts: ['cash'],
     transfers: [{ id: 4 }], debts: [{ id: 5 }], recurring: [{ id: 6 }], assets: [{ id: 7 }],
     liabilities: [{ id: 8 }], chartAccounts: [{ code: '1001' }], journalEntries: [{ id: 9 }],
     openingBalances: { cash: 100 }, openingDates: { cash: '2026-01-01' }
   };
   const storage = new Map(Object.entries(keys).map(([field, key]) => [key, JSON.stringify(initial[({
-    KEY: 'items', CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
+    KEY: 'items', CATKEY: 'categories', REMKEY: 'reminders', BUDKEY: 'budgets', GOALKEY: 'goals',
+    CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
     DEBTKEY: 'debts', RECURKEY: 'recurring', ASSETKEY: 'assets', LIABILITYKEY: 'liabilities',
     CHARTKEY: 'chartAccounts', JOURNALKEY: 'journalEntries', OPENKEY: 'openingBalances', OPEN_DATE_KEY: 'openingDates'
   })[field]])]));
@@ -342,7 +345,8 @@ test('financial batch rollback restores every changed store and in-memory collec
   const scope = {
     ...keys, ...initial, localStorage, setTimeout() {}, alert() {}, console,
     mutate() {
-      this.items = [{ id: 101 }]; this.checks = [{ id: 102 }]; this.loans = [{ id: 103 }];
+      this.items = [{ id: 101 }]; this.categories = ['new-category']; this.reminders = [{ id: 110 }]; this.budgets = [{ id: 111 }]; this.goals = [{ id: 112 }];
+      this.checks = [{ id: 102 }]; this.loans = [{ id: 103 }];
       this.accounts = ['renamed']; this.transfers = [{ id: 104 }]; this.debts = [{ id: 105 }];
       this.recurring = [{ id: 106 }]; this.assets = [{ id: 107 }]; this.liabilities = [{ id: 108 }];
       this.chartAccounts = [{ code: '9999' }]; this.journalEntries = [{ id: 109 }];
@@ -357,7 +361,7 @@ test('financial batch rollback restores every changed store and in-memory collec
       };
     }
   };
-  const api = new Function('scope', 'with(scope){' + persistenceBlock + ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate(){items=[{id:101}];checks=[{id:102}];loans=[{id:103}];accounts=["renamed"];transfers=[{id:104}];debts=[{id:105}];recurring=[{id:106}];assets=[{id:107}];liabilities=[{id:108}];chartAccounts=[{code:"9999"}];journalEntries=[{id:109}];openingBalances={renamed:999};openingDates={renamed:"2026-12-01"}},snapshot(){return {items,checks,loans,accounts,transfers,debts,recurring,assets,liabilities,chartAccounts,journalEntries,openingBalances,openingDates}}};}')(scope);
+  const api = new Function('scope', 'with(scope){' + persistenceBlock + ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate(){items=[{id:101}];categories=['new-category'];reminders=[{id:110}];budgets=[{id:111}];goals=[{id:112}];checks=[{id:102}];loans=[{id:103}];accounts=["renamed"];transfers=[{id:104}];debts=[{id:105}];recurring=[{id:106}];assets=[{id:107}];liabilities=[{id:108}];chartAccounts=[{code:"9999"}];journalEntries=[{id:109}];openingBalances={renamed:999};openingDates={renamed:"2026-12-01"}},snapshot(){return {items,categories,reminders,budgets,goals,checks,loans,accounts,transfers,debts,recurring,assets,liabilities,chartAccounts,journalEntries,openingBalances,openingDates}}};}')(scope);
   api.persistJsonBatch([[keys.KEY, [{ id: 101 }]], [keys.LOANKEY, [{ id: 103 }]], [keys.JOURNALKEY, [{ id: 109 }]]]);
   api.mutate();
   assert.equal(api.rollbackPendingAccountingBatch(), true);
