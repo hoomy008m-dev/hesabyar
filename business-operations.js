@@ -38,7 +38,7 @@ function settleInvoice(invoiceId,amount,cashCode,dateText){const inv=invoices.fi
 function createBankAccount(d){
  const name=String(d.name||'').trim(),code=String(d.accountCode||'').trim(),kind=d.kind==='cash'?'cash':'bank';
  if(name.length<2||name.length>100)throw Error('نام حساب بانکی یا صندوق معتبر نیست.');
- if(!/^\\d{4,12}$/.test(code))throw Error('کد حساب دفتر کل باید بین ۴ تا ۱۲ رقم باشد.');
+ if(!/^\d{4,12}$/.test(code))throw Error('کد حساب دفتر کل باید بین ۴ تا ۱۲ رقم باشد.');
  if(banks.some(x=>x.accountCode===code))throw Error('این کد حساب قبلاً ثبت شده است.');
  ensureChart();if(!chartAccounts.some(x=>String(x.code)===code))chartAccounts.push({code,name,type:'asset',sourceKey:'business:treasury'});
  const row={id:makeId(),name,accountCode:code,kind,bankName:String(d.bankName||'').trim().slice(0,80),accountNumber:String(d.accountNumber||'').replace(/[^0-9]/g,'').slice(0,30),active:true,createdAt:new Date().toISOString()};
