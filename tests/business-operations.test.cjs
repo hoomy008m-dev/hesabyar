@@ -524,7 +524,7 @@ test('bank reconciliation never matches void journal vouchers',()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری سند ابطال‌شده',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار سند ابطال‌شده'});
- const bank=api.createBankAccount({name:'بانک سند ابطال‌شده',kind:'bank',accountCode:'1021'});
+ const bank=api.createBankAccount({name:'بانک سند ابطال‌شده',kind:'bank',accountCode:'987654321'});
  const item=api.createGood({name:'کالای سند ابطال‌شده',kind:'goods',price:80000,cost:20000,initialQty:2,warehouseId:warehouse.id});
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:30000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:80000}]});
  const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
@@ -570,7 +570,7 @@ test('bank statement import rejects an identical full batch regardless of row or
  assert.equal(imported.length,2);
  assert.throws(()=>api.importBankStatement(bank.accountCode,[first[1],first[0]]),/صورت‌حساب قبلاً/);
  assert.equal(api.bankReconciliationSummary(bank.accountCode).count,2);
- const changed=api.importBankStatement(bank.accountCode,[{...first[0],reference:'BATCH-A-REV',description:'واریز اصلاح‌شده'},first[1]]);
+ const changed=api.importBankStatement(bank.accountCode,[{...first[0],reference:'BATCH-A-REV',description:'واریز اصلاح‌شده'},{...first[1],reference:'BATCH-B-REV'}]);
  assert.equal(changed.length,2);
 });
 
