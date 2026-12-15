@@ -93,6 +93,7 @@
 - گزارش خلاصه خریدوفروش، مالیات خروجی/ورودی، ارزش موجودی به تفکیک انبار، سن مطالبات و جریان نقدی صندوق/بانک.
 - برنامه‌ریزی ۲ تا ۶۰ قسط برای مانده فاکتور، توزیع باقیمانده مبلغ بین اقساط، تسویه قسط با سند دوبل و همگام‌سازی اقساط هنگام تسویه عادی فاکتور.
 - ورود صورت‌حساب بانکی CSV، تطبیق خودکار فقط بر اساس تاریخ و مبلغ دقیق با گردش دفتر کل، انتخاب دستی سند در موارد مبهم، جلوگیری از تطبیق مجدد یک سند و نمایش موارد نامنطبق.
+- حذف اسناد ابطال‌شده از نامزدهای تطبیق خودکار و دستی؛ فیلتر سوابق ممیزی بر اساس حساب، نوع رویداد و بازه تاریخ، همراه با خروجی CSV از رویدادهای فیلترشده.
 - ثبت گردش موجودی با جلوگیری از موجودی منفی و ارزش‌گذاری میانگین موزون در سطح کالا/انبار.
 - تولید سند دوبل متوازن برای فاکتورها، مالیات، بهای تمام‌شده، موجودی اول دوره و تسویه‌ها؛ اسناد این ماژول در همگام‌سازی دفتر کل حفظ می‌شوند.
 - تعریف فرمول تولید، مصرف مواد اولیه، ثبت محصول ساخته‌شده، هزینه سربار و انتقال ارزش مواد به موجودی محصول نهایی.
@@ -123,6 +124,7 @@ The new business-operations.js module adds an operational first slice of the ref
 - Secure bootstrap loading, PWA precache and syntax/test-suite integration.
 - Invoice installment plans and settlement through balanced vouchers, including synchronization when invoices are settled outside the installment workflow.
 - Bank CSV statement import, exact date/amount matching against bank-ledger movements, duplicate source protection and unmatched-row reporting.
+- Exclude void vouchers from automatic and manual matches; filter append-only reconciliation audit events by account, event type and date range, with UTF-8 CSV export.
 - Cash-flow reporting across cash and active bank accounts, plus UI integration and browser regression coverage for installment and reconciliation workflows.
 
 This is an initial implementation, not a claim of full parity with the reference SQL Server product. Fixed assets and payroll are available in the core application; cost centers and projects are implemented with validation, budget/date metadata, transaction tagging and journal-line analytical dimensions. The dimension report now reads posted journal lines and exposes debit/credit and account-level totals; manual journal voucher entry/editing now supports per-line cost-center and project dimensions with validation and edit-state retention; richer drill-downs remain. Bank statement imports and automatic/manual matches now write append-only audit events with batch, row, account, amount, date and source references. Incoming and outgoing cheques may be linked to a compatible open invoice; receipt/issue updates the invoice balance and installment allocations, while bounce/return reverses the linked allocation and re-receipt/re-issue reapplies it without duplicating cash movement. Remaining reference-domain work includes richer reconciliation review screens, serial/property tracking, statutory payroll calculations and official tax filings, plus full legacy database migration. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
