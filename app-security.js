@@ -113,10 +113,8 @@ function accountingValidateBalanceRecords(rows,label){
   if(row.createdAt!==undefined&&!accountingValidIsoDate(row.createdAt))throw Error('تاریخ ثبت یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
   if(row.history!==undefined){
    if(!Array.isArray(row.history))throw Error('ساختار تاریخچه یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
-   const dates=new Set();
    for(const entry of row.history){
-    if(!entry||typeof entry!=='object'||Array.isArray(entry)||!accountingValidIsoDate(entry.date)||(typeof entry.value!=='number'&&typeof entry.value!=='string')||typeof entry.value==='string'&&!entry.value.trim()||!Number.isSafeInteger(Number(entry.value))||Number(entry.value)<0||dates.has(entry.date))throw Error('تاریخچه یکی از رکوردهای '+label+' دارای تاریخ تکراری یا مبلغ نامعتبر است؛ سابقه مالی حفظ شد.');
-    dates.add(entry.date);
+    if(!entry||typeof entry!=='object'||Array.isArray(entry)||!accountingValidIsoDate(entry.date)||(typeof entry.value!=='number'&&typeof entry.value!=='string')||typeof entry.value==='string'&&!entry.value.trim()||!Number.isSafeInteger(Number(entry.value))||Number(entry.value)<0)throw Error('تاریخچه یکی از رکوردهای '+label+' دارای تاریخ یا مبلغ نامعتبر است؛ سابقه مالی حفظ شد.');
    }
   }
  }
