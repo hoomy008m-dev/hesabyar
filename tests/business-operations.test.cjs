@@ -452,14 +452,18 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
 
 test('cash flow report totals cash and active bank ledger movements by date',()=>{
  const api=global.window.HesabyarBusiness;
- const customer=api.createParty({name:'مشتری جریان نقد',type:'customer'});
- const warehouse=api.createWarehouse({name:'انبار جریان نقد'});
- const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'1018'});
- const item=api.createGood({name:'کالای جریان نقد',kind:'goods',price:100000,cost:25000,initialQty:4,warehouseId:warehouse.id});
- const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'2399-12-31',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
- const report=api.cashFlowSummary(invoice.date,invoice.date);
- assert.equal(report.inflow,40000);
- assert.equal(report.outflow,0);
- assert.equal(report.net,40000);
- assert.equal(report.accounts.find(x=>x.accountCode==='1018').net,40000);
+ const originalDateConverter=global.jalaliToIso;
+ global.jalaliToIso=()=> '2099-12-31';
+ try{
+  const customer=api.createParty({name:'مشتری جریان نقد',type:'customer'});
+  const warehouse=api.createWarehouse({name:'انبار جریان نقد'});
+  const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'1018'});
+  const item=api.createGood({name:'کالای جریان نقد',kind:'goods',price:100000,cost:25000,initialQty:4,warehouseId:warehouse.id});
+  const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/12/29',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+  const report=api.cashFlowSummary(invoice.date,invoice.date);
+  assert.equal(report.inflow,40000);
+  assert.equal(report.outflow,0);
+  assert.equal(report.net,40000);
+  assert.equal(report.accounts.find(x=>x.accountCode==='1018').net,40000);
+ }finally{global.jalaliToIso=originalDateConverter}
 });
