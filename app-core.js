@@ -1123,13 +1123,14 @@ function loanOutstanding(l,asOf=todayIso()){
  if(!Number.isSafeInteger(principal)||principal<=0||!Number.isInteger(months)||months<1||months>600||!validDate(l&&l.startDate)||!validDate(asOf)||l&&l.payments!==undefined&&!Array.isArray(l.payments)||l&&l.prepayments!==undefined&&!Array.isArray(l.prepayments))return null;
  if(payments.some(p=>{
   if(!p||!validDate(p.date)||p.date<l.startDate)return true;
-  const number=Number(p.number),amount=Number(p.amount),paidPrincipal=Number(p.principal),interest=Number(p.interest);
-  return !Number.isInteger(number)||number<1||number>months||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(paidPrincipal)||paidPrincipal<0||!Number.isSafeInteger(interest)||interest<0||amount!==paidPrincipal+interest||!Number.isSafeInteger(paidPrincipal+interest);
+  const hasNumber=p.number!==undefined&&p.number!==null&&p.number!=='';
+  const number=hasNumber?Number(p.number):null,paidPrincipal=Number(p.principal),interest=p.interest===undefined?0:Number(p.interest),amount=p.amount===undefined?paidPrincipal+interest:Number(p.amount);
+  return (hasNumber&&(!Number.isInteger(number)||number<1||number>months))||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(paidPrincipal)||paidPrincipal<0||!Number.isSafeInteger(interest)||interest<0||amount!==paidPrincipal+interest||!Number.isSafeInteger(paidPrincipal+interest);
  }))return null;
  if(prepayments.some(p=>{
   if(!p||!validDate(p.date)||p.date<l.startDate)return true;
-  const amount=Number(p.amount),after=Number(p.afterNumber);
-  return !Number.isSafeInteger(amount)||amount<=0||!Number.isInteger(after)||after<0||after>=months;
+  const amount=Number(p.amount),hasAfter=p.afterNumber!==undefined&&p.afterNumber!==null&&p.afterNumber!=='',after=hasAfter?Number(p.afterNumber):null;
+  return !Number.isSafeInteger(amount)||amount<=0||(hasAfter&&(!Number.isInteger(after)||after<0||after>=months));
  }))return null;
  if(l.settlement){
   const date=l.settlement.date,amount=Number(l.settlement.principal);
