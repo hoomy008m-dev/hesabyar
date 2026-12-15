@@ -677,9 +677,13 @@ window.removeTx=async id=>{
     nextDebts=debts.map(z=>Number(z.id)===Number(d.id)?nextDebt:z);
    }
   }
-  try{persistJsonBatch([[KEY,nextItems],[DEBTKEY,nextDebts]])}
-  catch(error){return alert('حذف تراکنش ذخیره نشد؛ سوابق قبلی حفظ شد.')}
-  items=nextItems;debts=nextDebts;save();
+  const previousDebts=debts;
+  items=nextItems;debts=nextDebts;
+  if(!save(nextDebts===previousDebts?[]:[[DEBTKEY,nextDebts]])){
+   debts=previousDebts;
+   try{render();renderSmartTxSuggestions();queueSecondaryRefresh()}
+   catch(error){console.error('Hesabyar rollback render failed',error);alert('اطلاعات قبلی بازگردانده شد، اما به‌روزرسانی صفحه با خطا روبه‌رو شد؛ صفحه را بازخوانی کن.')}
+  }
  }finally{
   removingTransactionIds.delete(numericId);
  }
