@@ -53,7 +53,7 @@ function createEmployee(d){
 function postPayroll(d){
  const employee=employees.find(x=>x.id===d.employeeId&&x.active!==false),period=String(d.period||'').trim(),date=validDate(d.date)?d.date:toIso(d.date);
  if(!employee)throw Error('کارکن انتخاب‌شده معتبر نیست.');
- if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(period))throw Error('دوره حقوق باید به شکل سال-ماه باشد.');
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period))throw Error('دوره حقوق باید به شکل سال-ماه باشد.');
  if(!validDate(date))throw Error('تاریخ ثبت حقوق معتبر نیست.');
  if(payroll.some(x=>x.employeeId===employee.id&&x.period===period&&x.status==='posted'))throw Error('حقوق این کارکن برای این دوره قبلاً ثبت شده است.');
  const base=money(d.base===undefined?employee.baseSalary:d.base),allowances=money(d.allowances||0),overtime=money(d.overtime||0),bonus=money(d.bonus||0),deductions=money(d.deductions||0);
