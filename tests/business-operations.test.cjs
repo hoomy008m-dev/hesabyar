@@ -50,3 +50,13 @@ test('purchase voucher balances inventory, input VAT, cash and payable',()=>{
 test('voucher creation rejects unbalanced journal entries',()=>{
  assert.throws(()=>core.makeVoucher({voucherId:'bad',date:'2026-12-15',description:'bad',sourceKey:'business:bad',lines:[{accountCode:'1001',debit:100},{accountCode:'4001',credit:90}]}),/توازن/);
 });
+
+
+test('moving weighted-average inventory cost uses current ledger balance',()=>{
+ const ledger=[
+  {goodsId:'g1',warehouseId:'w1',quantity:2,unitCost:100},
+  {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
+  {goodsId:'g1',warehouseId:'w1',quantity:-1,unitCost:150}
+ ];
+ assert.equal(core.averageUnitCost('g1','w1',ledger),175);
+});
