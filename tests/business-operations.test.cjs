@@ -493,3 +493,12 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
   assert.equal(report.accounts.find(x=>x.accountCode==='1018').net,40000);
  }finally{global.jalaliToIso=originalDateConverter}
 });
+
+test('bank statement import rejects duplicate referenced rows across batches',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک جلوگیری از ورود تکراری',kind:'bank',accountCode:'1020'});
+ api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12000,reference:'DUP-REF-01'}]);
+ assert.throws(()=>api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12000,reference:'DUP-REF-01'}]),/ردیف تکراری/);
+ const second=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12000,reference:'DUP-REF-02'}]);
+ assert.equal(second.length,1);
+});
