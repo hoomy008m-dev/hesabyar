@@ -109,3 +109,24 @@ test('business invoice posts stock and a balanced journal voucher atomically',as
  assert.equal(api.partyBalances().find(x=>x.party.id===customer.id).receivable,0);
  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,0);
 });
+
+
+test('production recipe consumes raw materials, creates finished goods and posts production cost',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'کارگاه تولید'});
+ const raw=api.createGood({name:'ماده اولیه تولید',kind:'goods',unit:'کیلو',price:100,cost:50,taxRate:0,initialQty:20});
+ const finished=api.createGood({name:'محصول ساخته‌شده',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0});
+ const recipe=api.createRecipe({name:'فرمول محصول',outputGoodId:finished.id,outputQuantity:1,inputs:[{goodsId:raw.id,quantity:2}]});
+ const production=api.runProduction({recipeId:recipe.id,batchCount:3,warehouseId:warehouse.id,date:'1405/09/24',overhead:60,overheadAccount:'1001'});
+ assert.equal(production.quantity,3);
+ assert.equal(production.materialCost,300);
+ assert.equal(production.totalCost,360);
+ assert.equal(api.stockBalance(raw.id,warehouse.id),14);
+ assert.equal(api.stockBalance(finished.id,warehouse.id),3);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:production:'+production.id);
+ assert.ok(voucher);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1302').debit,360);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1301').credit,300);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1001').credit,60);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+});
