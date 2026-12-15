@@ -113,15 +113,7 @@ test('fiscal close is disabled when a balanced manual voucher references an unkn
 
 
 test('operational transaction report and general-ledger profit differ transparently for manual vouchers', async ({ page }) => {
-  await page.addInitScript(() => {
-    const prompts = ['Hesabyar-E2E-Vault-2026!', 'Hesabyar-E2E-Vault-2026!'];
-    window.prompt = () => prompts.shift() || 'Hesabyar-E2E-Vault-2026!';
-    window.confirm = () => true;
-    window.alert = () => {};
-  });
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
-  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const pageErrors = await startFinancialApp(page);
   await page.locator('#quickAdd').click();
   await page.locator('#type').selectOption('income');
   await page.locator('#amount').fill('1000');
