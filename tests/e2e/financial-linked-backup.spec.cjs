@@ -49,9 +49,11 @@ test('encrypted backup restores check and loan records after their real UI workf
 
   await createLoan(page, { title: 'E2E وام برای پشتیبان', principal: 120000, months: 12 });
   await page.locator('#loanList [data-loan-pay]').click();
-  await answerInput(page, 10000);
+  // Pay half of the 10,000-toman first installment so the restored schedule
+  // must retain a genuine partial-payment state.
+  await answerInput(page, 5000);
   await expect(page.locator('#loanList')).toContainText('اقساط پرداخت‌شده');
-  const originalState = await expectCashLedgerMatchesBalance(page, 610000);
+  const originalState = await expectCashLedgerMatchesBalance(page, 615000);
   await page.evaluate(() => window.HesabyarVault.flush());
 
   const backupBytes = await backUp(page);
@@ -84,7 +86,7 @@ test('encrypted backup restores check and loan records after their real UI workf
   const restoredLoanId = restoredState.loans[0].id;
   await page.locator('#loanList [data-loan-schedule]').click();
   await expect(page.locator(`#loanSchedule-${restoredLoanId}`)).toContainText('پرداخت جزئی');
-  await expectCashLedgerMatchesBalance(page, 610000);
+  await expectCashLedgerMatchesBalance(page, 615000);
 
   await page.evaluate(() => window.HesabyarVault.flush());
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -95,6 +97,6 @@ test('encrypted backup restores check and loan records after their real UI workf
   expect(afterReload.checks).toEqual(originalState.checks);
   expect(afterReload.loans).toEqual(originalState.loans);
   expect(afterReload.transactions).toEqual(originalState.transactions);
-  await expectCashLedgerMatchesBalance(page, 610000);
+  await expectCashLedgerMatchesBalance(page, 615000);
   expect(pageErrors, 'financial backup restore must not create runtime errors').toEqual([]);
 });
