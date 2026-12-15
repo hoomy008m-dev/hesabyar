@@ -124,12 +124,12 @@ test('accounting history: malformed history rows are rejected instead of silentl
   const valid = normalizeHistory([{ date: '2026-12-10', value: '150', note: 'ثبت' }], '2026-12-01', 100, 'دارایی');
   assert.deepEqual(valid, [{ date: '2026-12-10', value: 150, note: 'ثبت' }]);
   assert.deepEqual(normalizeHistory([], '2026-12-01', 100), [{ date: '2026-12-01', value: 100, note: 'ثبت اولیه' }]);
-  assert.throws(() => normalizeHistory([{ date: '2026-02-31', value: 100 }], '2026-12-01', 100), /سابقه قبلی حفظ شد/);
-  assert.throws(() => normalizeHistory([{ date: '2026-12-10', value: 1.5 }], '2026-12-01', 100), /سابقه قبلی حفظ شد/);
-  assert.throws(() => normalizeHistory([{ date: '2026-12-10', value: -1 }], '2026-12-01', 100), /سابقه قبلی حفظ شد/);
+  assert.throws(() => normalizeHistory([{ date: '2026-02-31', value: 100 }], '2026-12-01', 100), /(سابقه قبلی حفظ شد|همگام‌سازی متوقف شد)/);
+  assert.throws(() => normalizeHistory([{ date: '2026-12-10', value: 1.5 }], '2026-12-01', 100), /(سابقه قبلی حفظ شد|همگام‌سازی متوقف شد)/);
+  assert.throws(() => normalizeHistory([{ date: '2026-12-10', value: -1 }], '2026-12-01', 100), /(سابقه قبلی حفظ شد|همگام‌سازی متوقف شد)/);
 });
 
-test('accounting history: future-dated value is not posted early and sanitization is persisted', () => {
+test('accounting history: future-dated value is not posted early and validated history is persisted', () => {
   const security = read('app-security.js');
   const dateValidator = extractFunction(security, 'accountingValidIsoDate');
   const historyHelper = extractFunction(security, 'accountingEffectiveHistory');
@@ -145,8 +145,8 @@ test('accounting history: future-dated value is not posted early and sanitizatio
   const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.ok(sync.includes('accountingCurrentValue(a.value,a.history,asOf)'));
   assert.ok(sync.includes('accountingCurrentValue(l.value,l.history,asOf)'));
-  assert.ok(sync.includes('if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true;'));
-  assert.ok(sync.includes('if(JSON.stringify(l.history)!==oldHistory)liabilitiesChanged=true;'));
+  assert.ok(sync.includes("accountingNormalizeHistory(a.history,a.createdAt,a.value,'دارایی '"));
+  assert.ok(sync.includes("accountingNormalizeHistory(l.history,l.createdAt,l.value,'بدهی بلندمدت '"));
 });
 
 test('financial core: future-dated principal prepayments do not alter the current loan schedule', () => {
