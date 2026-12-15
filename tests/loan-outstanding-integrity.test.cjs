@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
-const match = core.match(/function loanOutstanding\(l,asOf=todayIso\(\)\)\{[^\n]+\}/);
+const match = core.match(/function loanOutstanding\(l,asOf=todayIso\(\)\)\{[\s\S]*?\n\}/);
 assert.ok(match, 'loanOutstanding must exist');
 
 function safeIntegerSum(values) {

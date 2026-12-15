@@ -31,7 +31,7 @@ async function migrateLegacyVaultToWorkspace(){
    if(targetReq.result){moved=targetReq.result;return}
    const legacyReq=store.get('primary');legacyReq.onsuccess=()=>{
     if(!legacyReq.result)return;
-    if(!confirm('اطلاعات رمزگذاری‌شده قدیمی این دستگاه هنوز به فضای مالی مشخصی متصل نیست. آیا آن را فقط به فضای مالی انتخاب‌شده منتقل کنیم؟ نسخه اصلی پس از انتقال موفق حذف می‌شود و سایر فضاها خالی و مستقل می‌مانند.'))return; // Preserve the legacy vault when the user declines migration.
+    if(!confirm('اطلاعات رمزگذاری‌شده قدیمی این دستگاه هنوز به فضای مالی مشخصی متصل نیست. آیا آن را فقط به فضای مالی انتخاب‌شده منتقل کنیم؟ نسخه اصلی پس از انتقال موفق حذف می‌شود و سایر فضاها خالی و مستقل می‌مانند.'))return
     moved=legacyReq.result;store.put(moved,target);
     const deviceReq=store.get('device-key');deviceReq.onsuccess=()=>{if(deviceReq.result)store.put(deviceReq.result,currentDeviceKey());store.delete('primary');store.delete('device-key')};
    };
@@ -47,6 +47,8 @@ async function derive(pass,salt,iterations=ITER){
 }
 async function seal(obj,key){
  const iv=rand(12),plain=enc.encode(JSON.stringify(obj));
+ // AES-GCM appends a 16-byte authentication tag to the plaintext.
+ if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات مخزن از سقف امن ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,plain);
  return {format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:window.__hesabyarVaultSalt,iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
 }
@@ -67,7 +69,7 @@ async function persistNow(){
  const target=revision, snap=snapshot();
  chain=chain.catch(()=>{}).then(async()=>{
   const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
-  await vaultSet(env,activeVaultKey||currentVaultKey()); savedRevision=target;
+  await vaultSet(env,activeVaultKey||currentVaultKey()); savedRevision=target;window.dispatchEvent(new Event('hesabyar:data-changed'));
  });
  await chain;
  if(revision!==savedRevision)await persistNow();
@@ -96,7 +98,7 @@ function collectPlain(){
 async function makeBackup(storage,pass){
  const salt=rand(16),iv=rand(12),key=await derive(pass,salt,ITER);
  const payload={app:'hesabyar',version:2,createdAt:new Date().toISOString(),storage},plain=enc.encode(JSON.stringify(payload));
- if(plain.length>50*1024*1024)throw Error('حجم اطلاعات برای ساخت فایل پشتیبان از ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
+ if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات برای ساخت فایل پشتیبان از ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,plain);
  const envelope={format:'hesabyar-encrypted-backup',version:2,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
  const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});
@@ -117,11 +119,15 @@ function blocked(message){
    const env=JSON.parse(await file.text());
    if(!env||env.format!=='hesabyar-encrypted-backup'||env.version!==2||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('این نسخه پشتیبان کامل و رمزگذاری‌شده حساب‌یار نیست.');
    if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات رمزگذاری فایل نامعتبر است.');
+    const saltBytes=unb64(env.salt),ivBytes=unb64(env.iv),cipherBytes=unb64(env.ciphertext);
+    if(saltBytes.length!==16||ivBytes.length!==12||cipherBytes.length<16||cipherBytes.length>50*1024*1024+16)throw Error('طول داده‌های رمزگذاری‌شده فایل معتبر نیست.');
    const backupKey=await derive(backupPass,unb64(env.salt),env.iterations);
    let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv),tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},backupKey,unb64(env.ciphertext))}catch{throw Error('گذرواژه فایل اشتباه است یا فایل آسیب دیده است.')}
    const payload=JSON.parse(dec.decode(bytes)),storage=payload&&payload.storage;
-   if(!payload||payload.app!=='hesabyar'||!storage||typeof storage!=='object'||Array.isArray(storage))throw Error('اطلاعات فایل پشتیبان معتبر نیست.');
-   for(const [k,val] of Object.entries(storage)){if(!k.startsWith('hesabyar_')||k===PIN_KEY||typeof val!=='string')throw Error('یکی از بخش‌های فایل پشتیبان ساختار معتبری ندارد.')}
+   if(!payload||payload.app!=='hesabyar'||payload.version!==2||!storage||typeof storage!=='object'||Array.isArray(storage))throw Error('اطلاعات فایل پشتیبان معتبر نیست.');
+   const storageEntries=Object.entries(storage);
+   if(!storageEntries.length||storageEntries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان معتبر نیست.');
+   for(const [k,val] of storageEntries){if(typeof k!=='string'||!k.startsWith('hesabyar_')||k===PIN_KEY||typeof val!=='string')throw Error('یکی از بخش‌های فایل پشتیبان ساختار معتبری ندارد.');try{JSON.parse(val)}catch{throw Error('محتوای یکی از بخش‌های فایل پشتیبان خراب است؛ مخزن فعلی تغییری نکرد.')}}
    const salt=rand(16),iv=rand(12),key=await derive(newPass,salt,ITER);
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
@@ -208,6 +214,6 @@ window.HesabyarVault={
  async unlock(){if(active)return true;return false}
 };
 window.addEventListener('pageshow',event=>{if(event.persisted){const vault=window.HesabyarVault;Promise.resolve(vault?.flush?.()).catch(error=>{alert('ذخیره اطلاعات پیش از تغییر فضای مالی ناموفق بود. نسخه قبلی دست‌نخورده باقی مانده است. '+(error.message||''))}).finally(()=>location.reload())}});
-(async()=>{try{await initialize();await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./enhancements.js');await loadScript('./financial-calendar.js')}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
+(async()=>{try{await initialize();await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./financial-intelligence.js');await loadScript('./enhancements.js');await loadScript('./financial-calendar.js');await loadScript('./business-operations.js')}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
 function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('بارگذاری فایل برنامه ناموفق بود: '+src));document.body.appendChild(s)})}
 })();

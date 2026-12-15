@@ -18,9 +18,15 @@ function goalStats(source){
  return {rows,target,saved,remaining:target===null||saved===null?null:Math.max(0,target-saved),percent:target===null||saved===null?null:target?Math.min(100,Math.round(saved/target*100)):0,completed:rows.filter(g=>g.complete).length};
 }
 function snapshot(){
- const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
- const tx=(Array.isArray(items)?items:[]).filter(x=>x&&validIso(x.date)&&Number.isSafeInteger(Number(x.amount))&&Number(x.amount)>0&&['income','expense'].includes(x.type)&&x.debtId==null);
+ const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();
+ if(storedGoals.some(g=>!g||typeof g.title!=='string'||!Number.isSafeInteger(Number(g.target))||Number(g.target)<=0||!Number.isSafeInteger(Number(g.saved))||Number(g.saved)<0))return {error:'اطلاعات یکی از اهداف پس‌انداز معتبر نیست؛ برای جلوگیری از جمع ناقص، تحلیل متوقف شد.'};
+ const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
+ const candidates=(Array.isArray(items)?items:[]).filter(x=>x&&['income','expense'].includes(x.type)&&x.debtId==null);
+ if(candidates.some(x=>!validIso(x.date)))return {error:'تاریخ یک تراکنش درآمد یا هزینه معتبر نیست؛ تا اصلاح داده‌ها تحلیل مالی قابل تأیید نیست.'};
  const inRange=(x,a,b)=>x.date>=a&&x.date<=b;
+ const relevant=candidates.filter(x=>inRange(x,priorStart,today));
+ if(relevant.some(x=>!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<=0))return {error:'مبلغ یک تراکنش درآمد یا هزینه در بازه تحلیل معتبر نیست؛ برای جلوگیری از گزارش ناقص، تحلیل متوقف شد.'};
+ const tx=relevant;
  const sum=(arr,type)=>safeSum(arr.filter(x=>x.type===type).map(x=>Number(x.amount)));
  const current=tx.filter(x=>inRange(x,start,today)),previous=tx.filter(x=>inRange(x,priorStart,priorEnd));
  const income=sum(current,'income'),expense=sum(current,'expense'),prevIncome=sum(previous,'income'),prevExpense=sum(previous,'expense');if([income,expense,prevIncome,prevExpense].some(x=>x===null))return {error:'مجموع تراکنش‌ها خارج از محدوده محاسبات امن است.'};
@@ -29,15 +35,18 @@ function snapshot(){
  const top=cats.sort((a,b)=>b[1]-a[1])[0]||null;
  const balances=(Array.isArray(accounts)?accounts:[]).map(a=>({name:a,balance:typeof window.accountBalance==='function'?window.accountBalance(a):null}));
  const cash=safeSum(balances.map(x=>x.balance));if(cash===null)return {error:'مانده یک یا چند حساب قابل محاسبه نیست؛ ابتدا داده‌های حساب را بررسی کن.'};
- const monthlyExpense=expense,monthlyIncome=income,net=income-expense;
+ const monthlyExpense=expense,monthlyIncome=income,net=safeSum([income,-expense]);if(net===null)return {error:'برآیند درآمد و هزینه از محدوده امن محاسبات خارج شده است.'};
  const dailyExpense=expense/30,dailyIncome=income/30;
  const projection=cash+(dailyIncome-dailyExpense)*30;if(!Number.isFinite(projection)||Math.abs(projection)>Number.MAX_SAFE_INTEGER)return {error:'برآورد نقدینگی خارج از محدوده محاسبات امن است.'};
  const latestExpenses=current.filter(x=>x.type==='expense').sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
  const last=latestExpenses[0]||null,baseline=latestExpenses.slice(1).map(x=>Number(x.amount)).sort((a,b)=>a-b);
  const median=baseline.length?(baseline.length%2?baseline[(baseline.length-1)/2]:baseline[baseline.length/2-1]+(baseline[baseline.length/2]-baseline[baseline.length/2-1])/2):0;
  const anomaly=last&&baseline.length>=4&&median>0&&Number(last.amount)>=Math.max(median*2.5,median+100000);
- const pendingChecks=(Array.isArray(checks)?checks:[]).filter(x=>x&&x.status==='pending'&&x.date>=today&&x.date<=shift(today,30));
- const dueReminders=(Array.isArray(reminders)?reminders:[]).filter(x=>x&&x.date>=today&&x.date<=shift(today,30));
+ const pendingCheckRows=(Array.isArray(checks)?checks:[]).filter(x=>x&&x.status==='pending');
+ const reminderRows=Array.isArray(reminders)?reminders:[];
+ if(pendingCheckRows.some(x=>!validIso(x.date))||reminderRows.some(x=>!x||!validIso(x.date)))return {error:'تاریخ یک چک پرداخت‌نشده یا یادآوری معتبر نیست؛ سررسیدها قابل گزارش دقیق نیستند.'};
+ const pendingChecks=pendingCheckRows.filter(x=>x.date>=today&&x.date<=shift(today,30));
+ const dueReminders=reminderRows.filter(x=>x.date>=today&&x.date<=shift(today,30));
  return {today,start,priorStart,priorEnd,current,previous,income,expense,prevIncome,prevExpense,net,cash,balances,top,dailyExpense,dailyIncome,projection,last,median,anomaly,pendingChecks,dueReminders,goalSummary};
 }
 function pctChange(now,before){if(!before)return now?null:0;return (now-before)/Math.abs(before)*100}
@@ -82,6 +91,7 @@ function mount(){
  const ask=()=>{$('fiAnswer').textContent=answer($('fiQuestion').value)};
  $('fiAskButton').addEventListener('click',ask);$('fiQuestion').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});section.querySelectorAll('[data-fi-q]').forEach(b=>b.addEventListener('click',()=>{$('fiQuestion').value=b.dataset.fiQ;ask()}));
  run();window.HesabyarIntelligence={snapshot,analyze,answer,refresh:run};window.dispatchEvent(new Event('hesabyar:financial-intelligence-mounted'));
+ let refreshTimer=0;window.addEventListener('hesabyar:data-changed',()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(run,160)});
  window.addEventListener('hesabyar:app-rendered',run);
  window.addEventListener('hesabyar:goals-updated',run);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});

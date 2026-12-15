@@ -23,7 +23,7 @@
   const p2=prompt('گذرواژه را دوباره وارد کن:');if(p2===null)return;if(p!==p2)throw Error('گذرواژه‌ها یکسان نیستند.');
   const salt=random(16),iv=random(12),iterations=310000,key=await derive(p,salt,iterations);
   const plain=enc.encode(JSON.stringify(currentBackup()));
-  if(plain.length>50*1024*1024)throw Error('حجم اطلاعات برای پشتیبان‌گیری بیش از ۵۰ مگابایت است.');
+  if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات پشتیبان با سربار رمزگذاری از سقف امن ۵۰ مگابایت بیشتر است.');
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},key,plain);
   const envelope={format:'hesabyar-encrypted-backup',version:2,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
   const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.hesabyar.encrypted+json'});
@@ -57,7 +57,7 @@
    const before={};
    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'){const v=localStorage.getItem(k);if(v!==null)before[k]=v}}
    try{
-    if(typeof createInternalBackup==='function')createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده');
+    if(typeof createInternalBackup==='function'&&createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده')===false)throw Error('ساخت نسخه پشتیبان داخلی پیش از بازیابی ناموفق بود؛ اطلاعات فعلی تغییری نکردند.');
     const preRestore=localStorage.getItem('hesabyar_internal_backups_v1');
     for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
     for(const [k,v] of entries)localStorage.setItem(k,v);

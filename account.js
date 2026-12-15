@@ -8,6 +8,7 @@
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
  const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.supabaseUrl||'')&&typeof cfg.supabaseAnonKey==='string'&&cfg.supabaseAnonKey.length>20;
  function message(text,error=false){status.textContent=text;status.dataset.state=error?'error':'ok'}
+ let refreshInFlight=null;
  async function request(path,{method='GET',body,token,headers={},retry=true}={}){
   if(!configured())throw Error('اتصال ابری هنوز پیکربندی نشده است. ابتدا URL و کلید عمومی پروژه را در cloud-config.js قرار بده.');
   const url=cfg.supabaseUrl.replace(/\/$/,'')+path;
@@ -16,10 +17,34 @@
   const data=await response.json().catch(()=>({}));
   if(response.status===401&&retry){
    const session=readSession();
+   if(session?.access_token&&session.access_token!==token)return request(path,{method,body,token:session.access_token,headers,retry:false});
    if(session?.refresh_token){
-    const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
-    const renewed=await refresh.json().catch(()=>({}));
-    if(refresh.ok&&renewed.access_token){saveSession(renewed);return request(path,{method,body,token:renewed.access_token,headers,retry:false})}
+    // Share one refresh request across concurrent 401 responses. Supabase rotates refresh tokens,
+    // so parallel refresh calls with the same token can invalidate one another.
+    if(!refreshInFlight){
+     refreshInFlight=(async()=>{
+      const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+      const renewed=await refresh.json().catch(()=>({}));
+      if(refresh.ok&&renewed.access_token){
+       // Do not let a late response from a previous user overwrite a newly signed-in session.
+       const latest=readSession();
+       if(latest?.refresh_token!==session.refresh_token)return {ok:false,superseded:true,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
+       saveSession(renewed);return {ok:true,session:renewed};
+      }
+      return {ok:false,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
+     })().finally(()=>{refreshInFlight=null});
+    }
+    const outcome=await refreshInFlight;
+    if(outcome.ok)return request(path,{method,body,token:outcome.session.access_token,headers,retry:false});
+    // Another request may have completed a refresh just before this one joined the shared promise.
+    const latest=readSession();
+    if(latest?.access_token&&latest.access_token!==token)return request(path,{method,body,token:latest.access_token,headers,retry:false});
+    const refreshCode=String(outcome.data.error||outcome.data.code||'').toLowerCase();
+    if(outcome.status===400&&['invalid_grant','refresh_token_not_found','invalid_refresh_token'].includes(refreshCode)){
+     const stillSame=readSession()?.refresh_token===outcome.refreshToken;
+     if(stillSame)saveSession(null);
+     throw Error('نشست حساب منقضی شده است؛ دوباره وارد حساب شو.');
+    }
    }
   }
   if(!response.ok){const error=Error(data.msg||data.message||data.error_description||data.error||'درخواست ناموفق بود ('+response.status+').');error.status=response.status;throw error;}
@@ -66,8 +91,9 @@
   catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('signOut').addEventListener('click',async()=>{
+  stopAutomaticSync();
   try{if(current())await request('/auth/v1/logout',{method:'POST',token:current()})}catch(err){message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
-  finally{saveSession(null);renderSignedOut()}
+  finally{saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut()}
  });
  const vaultDatabase=()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open('hesabyar-secure-vault',1);
@@ -165,11 +191,12 @@
  });
 
 
- let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
+ let autoSyncTimer=null,autoSyncWakeTimer=null,autoSyncBusy=false,autoSyncPending=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
  const stableValue=value=>Array.isArray(value)?value.map(stableValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])])):value;
  const fingerprint=value=>value?JSON.stringify(stableValue(value)):'';
  async function automaticSyncTick(){
-  if(!autoSyncTimer||autoSyncBusy||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
+  if(!autoSyncTimer||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
+  if(autoSyncBusy){autoSyncPending=true;return;}
   autoSyncBusy=true;
   try{
    const id=await workspaceId(),role=await activeRole(id);
@@ -227,6 +254,7 @@
    const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
    if(!result.length){
     const latest=await remoteVault(id);
+    autoSyncNeedsReview=true;
     autoSyncBaseline={workspace:id,local:autoSyncBaseline.local,remote:fingerprint(latest?.envelope),revision:latest?.revision||0};
     $('syncStatus').textContent='تعارض نسخه شناسایی شد؛ نسخه ابری تغییر کرده و ارسال خودکار متوقف شد.';
     return;
@@ -234,11 +262,23 @@
    autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:Number(autoSyncBaseline.revision)+1};
    $('syncStatus').textContent='تغییرات به‌طور خودکار همگام‌سازی شد.';
   }catch(error){$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
-  finally{autoSyncBusy=false}
+  finally{
+   autoSyncBusy=false;
+   if(autoSyncPending){
+    autoSyncPending=false;
+    if(autoSyncTimer&&!document.hidden&&navigator.onLine){
+     if(autoSyncWakeTimer)clearTimeout(autoSyncWakeTimer);
+     autoSyncWakeTimer=setTimeout(()=>{autoSyncWakeTimer=null;automaticSyncTick()},250);
+    }
+   }
+  }
  }
  function stopAutomaticSync(){
   if(autoSyncTimer)clearInterval(autoSyncTimer);
+  if(autoSyncWakeTimer)clearTimeout(autoSyncWakeTimer);
+  autoSyncWakeTimer=null;
   autoSyncTimer=null;
+  autoSyncPending=false;
   autoSyncBaseline=null;
   autoSyncNeedsReview=false;
  }
@@ -249,6 +289,11 @@
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)automaticSyncTick()});
  window.addEventListener('online',automaticSyncTick);
+ window.addEventListener('hesabyar:data-changed',()=>{
+  if(!autoSyncTimer||document.hidden||!navigator.onLine)return;
+  if(autoSyncWakeTimer)clearTimeout(autoSyncWakeTimer);
+  autoSyncWakeTimer=setTimeout(()=>{autoSyncWakeTimer=null;automaticSyncTick()},900);
+ });
  async function remoteVault(id){
   const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
   return rows[0]||null;

@@ -32,10 +32,21 @@ test('payment reminders and balanced manual journal vouchers persist through enc
   await page.locator('#menuToggle').click();
   await page.locator('#appDrawer [data-target="accountingSection"]').click();
   await expect(page.locator('#journalLines .journal-line')).toHaveCount(2);
+  const manualAccounts = await page.evaluate(() => {
+    const chart = JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]');
+    return {
+      receivable: String(chart.find(account => account.sourceKey === 'system:receivable')?.code || ''),
+      equity: String(chart.find(account => account.sourceKey === 'system:equity')?.code || '')
+    };
+  });
+  expect(manualAccounts.receivable).not.toBe('');
+  expect(manualAccounts.equity).not.toBe('');
+  await expect(page.locator('#journalLines .journal-line').first().locator('.j-account option[value="1001"]')).toBeDisabled();
+  await expect(page.locator('#journalLines .journal-line').first().locator('.j-account option[value="1002"]')).toBeDisabled();
   await page.locator('#journalDate').fill(await page.locator('#date').inputValue());
   await page.locator('#journalDescription').fill('E2E سند دستی متوازن');
-  await page.locator('#journalLines .journal-line').nth(0).locator('.j-account').selectOption('1001');
-  await page.locator('#journalLines .journal-line').nth(1).locator('.j-account').selectOption('1002');
+  await page.locator('#journalLines .journal-line').nth(0).locator('.j-account').selectOption(manualAccounts.receivable);
+  await page.locator('#journalLines .journal-line').nth(1).locator('.j-account').selectOption(manualAccounts.equity);
   await page.locator('#journalLines .journal-line').nth(0).locator('.j-debit').fill('500000');
   await page.locator('#journalLines .journal-line').nth(1).locator('.j-credit').fill('499000');
   await expect(page.locator('#journalTotals')).toContainText('نامتوازن');

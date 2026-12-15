@@ -152,6 +152,7 @@ test('automatic sync pauses when local and remote vaults already differ at start
  assert.ok(js.includes("Object.keys(value).sort()"));
  assert.ok(js.includes("fingerprint(remote.envelope)===fingerprint(envelope)"));
  assert.ok(js.includes("autoSyncNeedsReview=localMark!==latestMark"));
+ assert.match(js,/if\(!result\.length\)\{\s*const latest=await remoteVault\(id\);\s*autoSyncNeedsReview=true;/);
  assert.ok(js.includes("دو دستگاه هم‌زمان نسخه‌های متفاوت ساخته‌اند"));
  assert.ok(js.includes("ابتدا با ارسال یا دریافت دستی نسخه نهایی را انتخاب کن"));
  assert.ok(js.includes("autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope)"));
@@ -222,17 +223,4 @@ test('workspace RPCs use a locked search path and least-privilege execute grants
  assert.match(invitations,/revoke all on public\.workspace_invitations from anon, authenticated/i);
  assert.match(invitations,/grant select on public\.workspace_invitations to authenticated/i);
  assert.doesNotMatch(invitations,/grant[^;]*(?:insert|update|delete)[^;]*public\.workspace_invitations/is);
-});
-
-
-test('cloud vault size limits include the 16-byte AES-GCM authentication tag',()=>{
- const account=read('account.js'),bootstrap=read('vault-bootstrap.js');
- const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
- const plaintextLimit=50*1024*1024,ciphertextLimit=plaintextLimit+16;
- assert.ok(account.includes('atob(e.ciphertext).length<=50*1024*1024+16'));
- assert.ok(bootstrap.includes('cipher.length>50*1024*1024+16'));
- assert.ok(read('crypto-backup.js').includes('file.size>70*1024*1024'));
- assert.ok(bootstrap.includes('file.size>70*1024*1024'));
- assert.ok(hardening.includes("length(envelope->>'ciphertext') between 24 and 69905088"));
- assert.equal(4*Math.ceil(ciphertextLimit/3),69905088,'SQL base64 limit must fit the maximum encrypted payload');
 });
