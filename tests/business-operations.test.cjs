@@ -229,7 +229,7 @@ test('DB11405 receivables aging groups posted customer sales and excludes purcha
 test('received cheque lifecycle posts recognition, bank clearing and bounced reversal vouchers',()=>{
  const api=global.window.HesabyarBusiness;
  const party=api.createParty({name:'صاحب چک دریافتی',type:'customer'});
- const bank=api.createBankAccount({name:'حساب جاری آزمایشی',kind:'bank',accountCode:'1003',bankName:'بانک آزمایشی',accountNumber:'123456'});
+ const bank=api.createBankAccount({name:'حساب جاری آزمایشی',kind:'bank',accountCode:'1004',bankName:'بانک آزمایشی',accountNumber:'123456'});
  const cheque=api.registerCheque({direction:'received',number:'RC-100',bankName:'بانک صادرکننده',partyId:party.id,amount:250000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
  assert.equal(cheque.status,'received');
  const recognition=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':received');
@@ -238,7 +238,7 @@ test('received cheque lifecycle posts recognition, bank clearing and bounced rev
  const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/10/24',accountCode:bank.accountCode});
  assert.equal(cleared.status,'cleared');
  const clearing=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':cleared');
- assert.equal(clearing.lines.find(x=>x.accountCode==='1003').debit,250000);
+ assert.equal(clearing.lines.find(x=>x.accountCode==='1004').debit,250000);
  assert.equal(clearing.lines.find(x=>x.accountCode==='1102').credit,250000);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/25'}),/مجاز نیست/);
 });
