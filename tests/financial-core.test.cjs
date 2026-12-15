@@ -1347,6 +1347,27 @@ test('opening-date reconciliation offsets pre-opening cash activity without dupl
   assert.deepEqual(result.reconciliation.balanceSheet, { difference: 0, invalid: false });
 });
 
+test('opening-date reconciliation preserves loan cash movements after the cutoff', () => {
+  const result = reconcileGeneratedJournal({
+    todayIso: '2026-12-15',
+    accounts: ['cash'],
+    openingBalances: { cash: 500 },
+    openingDates: { cash: '2026-12-05' },
+    loans: [{
+      id: 21, account: 'cash', direction: 'borrowed', principal: 1000, annualRate: 12, months: 12,
+      startDate: '2026-12-01',
+      payments: [{ id: 22, number: 1, date: '2026-12-06', principal: 80, interest: 20, amount: 100 }],
+      prepayments: [], settlement: null
+    }],
+    items: [{ id: 23, account: 'cash', type: 'expense', amount: 20, date: '2026-12-06', loanId: 21 }]
+  });
+  assert.deepEqual(result.reconciliation.cash, []);
+  assert.deepEqual(result.reconciliation.balanceSheet, { difference: 0, invalid: false });
+  assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'opening-history:cash').length, 1);
+  assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'loan-open:21').length, 1);
+  assert.equal(result.journalEntries.filter(entry => entry.sourceKey === 'loan-payment:21:22').length, 1);
+});
+
 test('opening-date reconciliation keeps transfers balanced when accounts have different opening dates', () => {
   const result = reconcileGeneratedJournal({
     todayIso: '2026-12-15',
