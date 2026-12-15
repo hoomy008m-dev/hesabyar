@@ -40,3 +40,29 @@ test('vault envelope refuses data larger than its reader accepts', async () => {
   await assert.rejects(seal({}, {}), /۵۰ مگابایت/);
   assert.equal(encryptCalled, false, 'oversized vault data must be rejected before encryption');
 });
+
+test('encrypted backup importer accepts the size range produced by maximum-size exports', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'crypto-backup.js'), 'utf8');
+  const start = source.indexOf('async function decryptFile(file){');
+  const end = source.indexOf('\n async function triggerExistingRestore', start);
+  assert.notEqual(start, -1, 'backup decrypt function must exist');
+  assert.notEqual(end, -1, 'backup restore function must follow decrypt');
+  const decryptFile = vm.runInNewContext('(' + source.slice(start, end) + ')');
+  await assert.rejects(
+    decryptFile({ size: 51 * 1024 * 1024, text: async () => '{}' }),
+    /ساختار فایل رمزگذاری‌شده معتبر نیست/
+  );
+});
+
+test('encrypted backup importer rejects files larger than its documented 70 MB envelope limit', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'crypto-backup.js'), 'utf8');
+  const start = source.indexOf('async function decryptFile(file){');
+  const end = source.indexOf('\n async function triggerExistingRestore', start);
+  const decryptFile = vm.runInNewContext('(' + source.slice(start, end) + ')');
+  let fileRead = false;
+  await assert.rejects(
+    decryptFile({ size: 70 * 1024 * 1024 + 1, text: async () => { fileRead = true; return '{}'; } }),
+    /۷۰ مگابایت/
+  );
+  assert.equal(fileRead, false, 'oversized backup must be rejected before reading it');
+});
