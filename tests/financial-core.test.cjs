@@ -427,7 +427,7 @@ function reconcileGeneratedJournal(data) {
     chartAccounts,journalEntries,data.items||[],data.transfers||[],data.openingBalances||{},data.openingDates||{},data.debts||[],
     data.accounts||['cash'],data.loans||[],[],[],()=>data.todayIso||'2026-12-15',
     new Function(extractFunction(security,'accountingValidIsoDate')+';return accountingValidIsoDate;')(),
-    new Function('accountingValidIsoDate',extractFunction(security,'accountingValidIsoDate')+';'+extractFunction(security,'accountingValidateBalanceRecords')+';return accountingValidateBalanceRecords;')(new Function(extractFunction(security,'accountingValidIsoDate')+';return accountingValidIsoDate;')()),
+    new Function(extractFunction(security,'accountingValidateBalanceRecords')+';return accountingValidateBalanceRecords;')(),
     new Function(extractFunction(security,'accountingGeneratedVoucherId')+';return accountingGeneratedVoucherId;')(),
     name=>ensure('cash:'+name,'نقد و بانک · '+name,'asset',name==='نقدی'?1001:1010),
     (key,name,type,base)=>ensure(key,name,type,base),
@@ -1276,7 +1276,7 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
 
   const security = read('app-security.js');
   const sync = extractFunction(security, 'syncAccountingSourcesInternal');
-  assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\|\|String\(v\.sourceKey\)\.startsWith\('business:'\)\)/, 'manual and closing vouchers must survive source reconciliation');
+  assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\|\|String\(v\.sourceKey\)\.startsWith\('business:'\)\)/, 'manual, closing and business vouchers must survive source reconciliation');
   assert.match(sync, /const manual=journalEntries\.filter[\s\S]*?next=\[\.\.\.manual,\.\.\.generated\]/, 'source-generated vouchers must be rebuilt from current financial records, removing stale entries after deletion');
 });
 
