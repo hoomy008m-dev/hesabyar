@@ -1417,7 +1417,7 @@ test('encrypted vault write failures are surfaced to the user', () => {
 });
 
 
-test('accounting balance records reject malformed identities, values and ambiguous history before journal generation', () => {
+test('accounting balance records reject malformed identities, values and history before journal generation', () => {
   const security = read('app-security.js');
   const validatorSource = extractFunction(security, 'accountingValidateBalanceRecords');
   const dateValidatorSource = extractFunction(security, 'accountingValidIsoDate');
