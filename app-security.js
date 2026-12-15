@@ -210,6 +210,7 @@ function syncAccountingSourcesInternal(){
  (assets||[]).forEach(a=>{
   if(!a.createdAt){a.createdAt=(a.history&&a.history[0]&&accountingValidIsoDate(a.history[0].date)?a.history[0].date:asOf);assetsChanged=true}
   const oldHistory=JSON.stringify(a.history);a.history=accountingNormalizeHistory(a.history,a.createdAt,a.value,'دارایی '+String(a.title||a.id));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true
+  const assetAsOf=a.disposal?a.disposal.date:asOf;
   const effectiveHistory=accountingEffectiveHistory(a.history,asOf);if(!effectiveHistory.length)return;
   const effectiveAssetHistory=a.disposal?accountingEffectiveHistory(a.history,a.disposal.date):effectiveHistory;if(!effectiveAssetHistory.length)return;
   let previous=Math.round(Number(effectiveAssetHistory[0].value)||0);
