@@ -82,7 +82,8 @@ function mount(){
  const ask=()=>{$('fiAnswer').textContent=answer($('fiQuestion').value)};
  $('fiAskButton').addEventListener('click',ask);$('fiQuestion').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});section.querySelectorAll('[data-fi-q]').forEach(b=>b.addEventListener('click',()=>{$('fiQuestion').value=b.dataset.fiQ;ask()}));
  run();window.HesabyarIntelligence={snapshot,analyze,answer,refresh:run};window.dispatchEvent(new Event('hesabyar:financial-intelligence-mounted'));
- let refreshTimer=0;window.addEventListener('hesabyar:data-changed',()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(run,160)});\n window.addEventListener('hesabyar:app-rendered',run);
+ let refreshTimer=0;window.addEventListener('hesabyar:data-changed',()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(run,160)});
+ window.addEventListener('hesabyar:app-rendered',run);
  window.addEventListener('hesabyar:goals-updated',run);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)run()});
 }
