@@ -431,3 +431,21 @@ test('invoice installment schedule distributes remainder and settles through the
  assert.equal(voucher.lines.find(x=>x.accountCode==='1101').credit,33334);
  assert.throws(()=>api.settleInstallment(schedule[0].id,bank.accountCode,'1405/10/01'),/قسط پرداخت‌نشده/);
 });
+
+
+test('bank statement reconciliation matches exact dated ledger movements once',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری مغایرت بانکی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار مغایرت بانکی'});
+ const bank=api.createBankAccount({name:'بانک مغایرت',kind:'bank',accountCode:'1017'});
+ const item=api.createGood({name:'کالای مغایرت',kind:'goods',price:120000,cost:30000,initialQty:3,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:50000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:120000}]});
+ const statement=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:50000,reference:'TRX-1'},{date:'1405/09/25',amount:-9000,reference:'FEE-1'}]);
+ const result=api.reconcileBankStatement(bank.accountCode,statement[0].batchId);
+ assert.equal(result.count,2);
+ assert.equal(result.matched,1);
+ assert.equal(result.unmatched,1);
+ assert.equal(result.unmatchedRows[0].reference,'FEE-1');
+ const again=api.reconcileBankStatement(bank.accountCode,statement[0].batchId);
+ assert.equal(again.matched,1);
+});
