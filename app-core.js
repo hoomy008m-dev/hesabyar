@@ -791,7 +791,7 @@ $('csvImportFile').onchange=async e=>{
   const ids=new Set(items.map(x=>Number(x.id)));let id=Date.now();const nextItems=[...items],nextCategories=[...categories],nextAccounts=[...accounts];
   fresh.forEach(x=>{while(ids.has(id))id++;x.id=id++;ids.add(x.id);nextItems.push(x);if(!nextCategories.includes(x.category))nextCategories.push(x.category);if(!nextAccounts.includes(x.account))nextAccounts.push(x.account)});
   try{persistJsonBatch([[KEY,nextItems],[CATKEY,nextCategories],[ACCKEY,nextAccounts]])}catch(storageError){throw Error('ذخیره گروهی تراکنش‌ها، دسته‌بندی‌ها و حساب‌ها ناموفق بود؛ هیچ بخشی از اطلاعات تغییر نکرد.')}
-  items=nextItems;categories=nextCategories;accounts=nextAccounts;save();renderCategories();renderAccounts();alert(fmt(fresh.length)+' تراکنش اضافه شد. '+(duplicate?fmt(duplicate)+' مورد تکراری نادیده گرفته شد.':''));
+  items=nextItems;categories=nextCategories;accounts=nextAccounts;if(!save())return;renderCategories();renderAccounts();alert(fmt(fresh.length)+' تراکنش اضافه شد. '+(duplicate?fmt(duplicate)+' مورد تکراری نادیده گرفته شد.':''));
  }catch(err){alert('ورود فایل انجام نشد: '+err.message)}finally{e.target.value=''}
 };
 function financialRecordIntegrityIssues(loanRows,journalRows){
