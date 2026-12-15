@@ -31,7 +31,7 @@
   alert('فایل پشتیبان رمزگذاری‌شده ساخته شد. گذرواژه را جداگانه و امن نگه دار؛ بدون آن بازیابی ممکن نیست.');
  }
  async function decryptFile(file){
-  if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۵۰ مگابایت است.');
+  if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
   const env=JSON.parse(await file.text());
   if(!env||env.format!=='hesabyar-encrypted-backup'||![1,2].includes(env.version)||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('ساختار فایل رمزگذاری‌شده معتبر نیست.');
   if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات مشتق‌سازی کلید نامعتبر است.');
