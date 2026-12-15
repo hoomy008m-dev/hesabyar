@@ -700,11 +700,10 @@ test('restaurant workflow persists tables and KOT lifecycle and settles once thr
  const table=api.createDiningTable({name:'میز ۱',area:'سالن',seats:4});
  const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:2,unitPrice:1200},{goodsId:drink.id,quantity:1,unitPrice:500}]});
  assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'occupied');
- const [ticket]=api.sendRestaurantOrderToKitchen(order.id);
- assert.equal(ticket.status,'queued');
+ const tickets=api.sendRestaurantOrderToKitchen(order.id);
+ assert.equal(tickets.length,2);assert.ok(tickets.every(ticket=>ticket.status==='queued'));
  assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
- api.updateKitchenTicket(ticket.id,'preparing');
- api.updateKitchenTicket(ticket.id,'ready');
+ for(const ticket of tickets){api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready')}
  const settled=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:3490,cashCode:'1001'});
  assert.equal(settled.invoice.type,'sale');
  assert.equal(settled.invoice.total,3490);
