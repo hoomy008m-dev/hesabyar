@@ -451,7 +451,7 @@ document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{
  if(!confirm('این سند حسابداری حذف شود؟'))return;
  const previous=journalEntries,next=journalEntries.filter(x=>x.id!==id);
  accountingSaveInProgress=true;
- try{journalEntries=next;persistJsonBatch([[JOURNALKEY,next]]);syncAccountingSources();accountingSaveInProgress=false}
+ try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources();accountingSaveInProgress=false}
  catch(error){accountingSaveInProgress=false;rollbackPendingAccountingBatch();journalEntries=previous;return alert('حذف یا همگام‌سازی سند انجام نشد؛ سند قبلی حفظ شد.')}
  try{renderAccounting(true)}catch(error){console.error('Manual journal deleted but accounting view refresh failed',error)}
 });
