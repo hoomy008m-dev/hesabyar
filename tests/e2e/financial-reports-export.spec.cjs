@@ -157,6 +157,11 @@ test('operational transaction report and general-ledger profit differ transparen
   await page.locator('#journalSubmitBtn').click();
   await expect(page.locator('#journalList')).toContainText('E2E درآمد فقط در دفتر کل');
 
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="reportsSection"]').click();
+  const reportDate = await page.locator('#date').inputValue();
+  await page.locator('#reportFrom').fill(reportDate);
+  await page.locator('#reportTo').fill(reportDate);
   const totals = await page.evaluate(() => {
     const report = window.getFilteredReport();
     const operationalIncome = report.rows.filter(row => row.type === 'income' && row.debtId == null)
@@ -171,9 +176,6 @@ test('operational transaction report and general-ledger profit differ transparen
   });
   expect(totals.operationalIncome).toBe(1000);
   expect(totals.ledgerIncome).toBe(1100);
-
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="reportsSection"]').click();
   await expect(page.locator('#reportsSection')).toContainText('گزارش‌های عملیاتی تراکنش‌ها');
   await expect(page.locator('#reportsSection')).toContainText('اسناد دستی دفتر کل در ارقام این بخش وارد نمی‌شوند');
   await expect(page.locator('#accountingSection')).toContainText('صورت‌های مالی این بخش بر مبنای اسناد دفتر کل هستند');
