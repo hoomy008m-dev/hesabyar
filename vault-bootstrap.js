@@ -111,7 +111,7 @@ function blocked(message){
   try{
    const file=document.getElementById('vaultRecoveryFile').files[0],backupPass=document.getElementById('vaultBackupPass').value,newPass=document.getElementById('vaultNewPass').value,newPass2=document.getElementById('vaultNewPass2').value;
    if(!file)throw Error('ابتدا فایل پشتیبان را انتخاب کن.');
-   if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۵۰ مگابایت است.');
+   if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
    if(newPass.length<12)throw Error('گذرواژه جدید باید حداقل ۱۲ نویسه داشته باشد.');
    if(newPass!==newPass2)throw Error('تکرار گذرواژه جدید یکسان نیست.');
    const env=JSON.parse(await file.text());
