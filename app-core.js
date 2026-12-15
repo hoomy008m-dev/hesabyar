@@ -699,7 +699,7 @@ if($('splitToggle').checked){const rows=[...document.querySelectorAll('.split-ro
 else{const amount=Number(faDigits($('amount').value).replace(/,/g,'')),category=$('category').value;if(!Number.isSafeInteger(amount)||amount<=0)return alert('مبلغ معتبر وارد کنید.');records=[{id:0,type,amount,category,account,date:iso,note}]}
 if(records.some(r=>items.some(x=>x.type===r.type&&x.amount===r.amount&&x.category===r.category&&(x.account||'نقدی')===r.account&&x.date===r.date&&(x.note||'')===r.note))&&!await appConfirm('تراکنشی مشابه از قبل وجود دارد. با این حال ثبت شود؟'))return;
 if(records.length>1&&records.every(r=>r.splitGroupId!==undefined)){const group=nextRecordId(items,records.length);records.forEach((r,index)=>{r.id=group+index;r.splitGroupId=group})}else records[0].id=nextRecordId(items);
-items.push(...records);resetTransactionForm();save()});
+items.push(...records);if(!save())return;resetTransactionForm()});
 function resetTransactionForm(){editingTransactionId=null;$('txForm').reset();$('date').value=todayJalali();$('splitToggle').checked=false;$('splitPanel').hidden=true;$('splitRows').innerHTML='';$('category').closest('.field').hidden=false;$('amount').readOnly=false;$('amount').value='';$('note').value='';$('txForm').querySelector('button[type="submit"]').textContent='＋ ثبت تراکنش';$('txForm').querySelector('[data-cancel-tx-edit]')?.remove();const h=$('addTransaction').querySelector('.heading h2');if(h)h.textContent='ثبت تراکنش جدید';renderSmartTxSuggestions()}
 function cancelTransactionEdit(){resetTransactionForm();showPage('transactionsSection')}
 let searchRenderFrame=0;
