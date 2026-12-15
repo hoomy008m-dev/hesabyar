@@ -85,15 +85,16 @@
 ماژول `business-operations.js` اکنون به راه‌انداز امن برنامه و کش آفلاین PWA متصل است و داده‌ها را در کلیدهای مخزن رمزگذاری‌شده نگه می‌دارد. قابلیت‌های اجرایی فعلی:
 
 - تعریف اشخاص با نقش مشتری، تأمین‌کننده یا هر دو.
-- تعریف کالا و خدمت، کد، واحد، قیمت، بهای اولیه، نرخ مالیات و موجودی اول دوره در انبار انتخابی.
+- تعریف کالا و خدمت با گروه منوی رستورانی، تفکیک ماده اولیه/محصول نهایی، کد، واحد، قیمت، بهای اولیه، نرخ مالیات و موجودی اول دوره در انبار انتخابی.
 - تعریف چند انبار، انتقال موجودی بین انبارها، شمارش و اصلاح کسری/اضافی و ثبت فاکتور فروش، خرید و برگشت.
-- ثبت تسویه نقدی/بانکی اولیه و تسویه‌های بعدی و محاسبه مانده اشخاص.
+- تعریف حساب‌های خزانه/بانک با کد دفتر کل و ثبت دریافت و پرداخت چک؛ گردش چک شامل دریافت/صدور، واگذاری، وصول، برگشت و عودت همراه با اسناد دوبل متوازن و تاریخچه وضعیت.
 - ثبت گردش موجودی با جلوگیری از موجودی منفی و ارزش‌گذاری میانگین موزون در سطح کالا/انبار.
 - تولید سند دوبل متوازن برای فاکتورها، مالیات، بهای تمام‌شده، موجودی اول دوره و تسویه‌ها؛ اسناد این ماژول در همگام‌سازی دفتر کل حفظ می‌شوند.
 - تعریف فرمول تولید، مصرف مواد اولیه، ثبت محصول ساخته‌شده، هزینه سربار و انتقال ارزش مواد به موجودی محصول نهایی.
+- ثبت وضعیت چک‌های دریافتی و پرداختی با کنترل انتقال وضعیت و ثبت سند شناسایی، وصول/پرداخت و برگشت.
 - خروجی CSV فاکتورها.
 
-این بخش، پیاده‌سازی عملیاتی نخست است؛ هنوز معادل کامل همه ۱۶۴ رویه ذخیره‌شده دیتابیس نیست. قابلیت‌های باقیمانده شامل کدینگ تفصیلی کامل و اسناد دستی پیشرفته، مدیریت چک و مغایرت بانکی یکپارچه با فاکتور، بارکد و واحدهای چندگانه، لیست قیمت و تخفیف‌های پلکانی، سریال/ویژگی کالا، شعب و مراکز هزینه، پروژه و حقوق و دستمزد، فروش سریع/POS و گزارش‌های رسمی مالیاتی است.
+این بخش، پیاده‌سازی عملیاتی نخست است؛ هنوز معادل کامل همه ۱۶۴ رویه ذخیره‌شده دیتابیس نیست. قابلیت‌های باقیمانده شامل کدینگ تفصیلی کامل و اسناد دستی پیشرفته، مغایرت‌گیری بانکی، اتصال کامل چک به فاکتور و تسویه خودکار، بارکد و واحدهای چندگانه، لیست قیمت و تخفیف‌های پلکانی، سریال/ویژگی کالا، شعب و مراکز هزینه، پروژه و حقوق و دستمزد، فروش سریع/POS و گزارش‌های رسمی مالیاتی است.
 
 ## اصول اقتباس
 
@@ -112,7 +113,8 @@ The new business-operations.js module adds an operational first slice of the ref
 - Sales, purchases and both return document types.
 - Integer-money line calculations, discounts, VAT, initial settlement and outstanding balances.
 - Double-entry voucher generation and source-keyed persistence.
-- Weighted-average stock valuation and CSV invoice export.
+- Weighted-average stock valuation, manufacturing recipes and production cost posting.
+- Treasury account setup and incoming/outgoing cheque lifecycle with balanced accounting vouchers.
 - Secure bootstrap loading, PWA precache and syntax/test-suite integration.
 
-This is an initial implementation, not a claim of full parity with the reference SQL Server product. Payroll, fixed assets, production, tax filings, cheque workflows, detailed general ledger dimensions, and full legacy database migration still require schema-level mapping and implementation. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
+This is an initial implementation, not a claim of full parity with the reference SQL Server product. Payroll, fixed assets, bank reconciliation, full cheque-to-invoice settlement automation, tax filings, detailed general ledger dimensions, and full legacy database migration still require schema-level mapping and implementation. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
