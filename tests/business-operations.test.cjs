@@ -185,3 +185,84 @@ test('purchases route finished goods to their stock account and services to expe
  assert.equal(lines.find(x=>x.accountCode==='1302').debit,800);
  assert.equal(lines.find(x=>x.accountCode==='5001').debit,200);
 });
+
+
+test('DB11405 VAT and invoice summaries net returns within a selected date range',()=>{
+ const rows=[
+  {status:'posted',type:'sale',date:'2026-12-01',net:1000,tax:100,total:1100,paid:500,due:600},
+  {status:'posted',type:'sale_return',date:'2026-12-02',net:200,tax:20,total:220,paid:0,due:220},
+  {status:'posted',type:'purchase',date:'2026-12-03',net:400,tax:40,total:440,paid:440,due:0},
+  {status:'posted',type:'purchase_return',date:'2026-12-04',net:100,tax:10,total:110,paid:0,due:110},
+  {status:'posted',type:'sale',date:'2026-11-30',net:9000,tax:900,total:9900,paid:0,due:9900}
+ ];
+ const vat=core.vatSummary(rows,'2026-12-01','2026-12-31');
+ const summary=core.invoiceSummary(rows,'2026-12-01','2026-12-31');
+ assert.equal(vat.outputVat,80);assert.equal(vat.inputVat,30);assert.equal(vat.netVat,50);
+ assert.equal(summary.netSales,880);assert.equal(summary.netPurchases,330);assert.equal(summary.count,4);
+});
+
+test('DB11405 inventory valuation is warehouse-specific and uses weighted average cost',()=>{
+ const ledger=[
+  {goodsId:'g',warehouseId:'w1',quantity:2,unitCost:100},
+  {goodsId:'g',warehouseId:'w1',quantity:2,unitCost:200},
+  {goodsId:'g',warehouseId:'w2',quantity:3,unitCost:50}
+ ];
+ const rows=core.inventoryValuation([{id:'g',name:'کالا',kind:'goods'}],[{id:'w1',name:'انبار ۱'},{id:'w2',name:'انبار ۲'}],ledger);
+ assert.equal(rows.find(x=>x.warehouseId==='w1').unitCost,150);
+ assert.equal(rows.find(x=>x.warehouseId==='w1').value,600);
+ assert.equal(rows.find(x=>x.warehouseId==='w2').value,150);
+});
+
+test('DB11405 receivables aging groups posted customer sales and excludes purchases',()=>{
+ const rows=[
+  {status:'posted',type:'sale',date:'2026-12-15',due:100,number:'S1',partyName:'مشتری'},
+  {status:'posted',type:'sale',date:'2026-11-01',due:200,number:'S2',partyName:'مشتری'},
+  {status:'posted',type:'purchase',date:'2026-10-01',due:900,number:'P1',partyName:'تأمین‌کننده'}
+ ];
+ const aging=core.receivableAging(rows,'2026-12-15');
+ assert.equal(aging.groups.current,100);
+ assert.equal(aging.groups['31-60'],200);
+ assert.equal(aging.total,300);
+ assert.equal(aging.details.length,2);
+});
+
+test('received cheque lifecycle posts recognition, bank clearing and bounced reversal vouchers',()=>{
+ const api=global.window.HesabyarBusiness;
+ const party=api.createParty({name:'صاحب چک دریافتی',type:'customer'});
+ const bank=api.createBankAccount({name:'حساب جاری آزمایشی',kind:'bank',accountCode:'1003',bankName:'بانک آزمایشی',accountNumber:'123456'});
+ const cheque=api.registerCheque({direction:'received',number:'RC-100',bankName:'بانک صادرکننده',partyId:party.id,amount:250000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ assert.equal(cheque.status,'received');
+ const recognition=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':received');
+ assert.equal(recognition.lines.find(x=>x.accountCode==='1102').debit,250000);
+ assert.equal(recognition.lines.find(x=>x.accountCode==='1101').credit,250000);
+ const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/10/24',accountCode:bank.accountCode});
+ assert.equal(cleared.status,'cleared');
+ const clearing=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':cleared');
+ assert.equal(clearing.lines.find(x=>x.accountCode==='1003').debit,250000);
+ assert.equal(clearing.lines.find(x=>x.accountCode==='1102').credit,250000);
+ assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/25'}),/مجاز نیست/);
+});
+
+test('issued cheque bounce reverses the original payable recognition',()=>{
+ const api=global.window.HesabyarBusiness;
+ const party=api.createParty({name:'ذی‌نفع چک پرداختی',type:'supplier'});
+ const cheque=api.registerCheque({direction:'issued',number:'IS-200',bankName:'بانک صادرکننده',partyId:party.id,amount:90000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ const original=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':issued');
+ assert.equal(original.lines.find(x=>x.accountCode==='2002').debit,90000);
+ assert.equal(original.lines.find(x=>x.accountCode==='2101').credit,90000);
+ const bounced=api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
+ assert.equal(bounced.status,'bounced');
+ const reversal=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced');
+ assert.equal(reversal.lines.find(x=>x.accountCode==='2101').debit,90000);
+ assert.equal(reversal.lines.find(x=>x.accountCode==='2002').credit,90000);
+});
+
+
+test('customer price groups select item-specific prices with safe fallback',()=>{
+ const api=global.window.HesabyarBusiness;
+ const wholesale=api.createParty({name:'مشتری عمده آزمایش',type:'customer',priceGroup:'wholesale'});
+ const item=api.createGood({name:'کالای دارای قیمت گروهی',kind:'goods',price:100,priceRetail:95,priceWholesale:80,priceAgent:70,cost:40});
+ assert.equal(core.priceFor(item,wholesale),80);
+ assert.equal(core.priceFor(item,{priceGroup:'agent'}),70);
+ assert.equal(core.priceFor(item,{priceGroup:'consumer'}),100);
+});
