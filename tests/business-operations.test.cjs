@@ -1,9 +1,18 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-global.window={};
-global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
+global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
+const storage=new Map();
+global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
 global.document={readyState:'loading',addEventListener(){}};
+global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2002',name:'پرداختنی',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
+global.journalEntries=[];
+global.syncAccountingSources=()=>true;
+global.todayJalali=()=> '1405/09/24';
+global.jalaliToIso=()=> '2026-12-15';
+global.todayIso=()=> '2026-12-15';
+global.fmt=n=>String(n);
+global.alert=()=>{};
 const core=require('../business-operations.js');
 
 test('invoice totals include quantity, discount and VAT with integer money',()=>{
@@ -78,4 +87,25 @@ test('purchase return creates supplier receivable and reduces inventory',()=>{
  assert.equal(credit,990);
  assert.equal(lines.find(x=>x.accountCode==='1101').debit,690);
  assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
+});
+
+
+test('business invoice posts stock and a balanced journal voucher atomically',async()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمایشی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار اصلی'});
+ const good=api.createGood({name:'کالای آزمایشی',kind:'goods',unit:'عدد',price:150,cost:100,taxRate:0,initialQty:10});
+ assert.equal(api.stockBalance(good.id,warehouse.id),10);
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:100,cashCode:'1001',lines:[{goodsId:good.id,quantity:2,unitPrice:150,discount:0}]});
+ assert.equal(invoice.total,300);
+ assert.equal(invoice.due,200);
+ assert.equal(api.stockBalance(good.id,warehouse.id),8);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);
+ assert.ok(voucher);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),500);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.credit,0),500);
+ const payment=api.settleInvoice(invoice.id,200,'1001','1405/09/24');
+ assert.equal(payment.amount,200);
+ assert.equal(api.partyBalances().find(x=>x.party.id===customer.id).receivable,0);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,0);
 });
