@@ -90,7 +90,7 @@
  }
  function validEnvelope(e){
   if(!e||e.format!=='hesabyar-vault'||e.version!==1||e.algorithm!=='AES-256-GCM'||e.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(e.iterations)||e.iterations<200000||e.iterations>1000000||typeof e.salt!=='string'||typeof e.iv!=='string'||typeof e.ciphertext!=='string')return false;
-  try{return atob(e.salt).length===16&&atob(e.iv).length===12&&atob(e.ciphertext).length>=16&&atob(e.ciphertext).length<=50*1024*1024}catch{return false}
+  try{return atob(e.salt).length===16&&atob(e.iv).length===12&&atob(e.ciphertext).length>=16&&atob(e.ciphertext).length<=50*1024*1024+16}catch{return false}
  }
  async function workspaceId(){
   const rows=await request('/rest/v1/workspaces?select=id&order=created_at.asc',{token:current()});
