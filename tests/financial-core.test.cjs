@@ -354,10 +354,10 @@ test('financial batch rollback restores every changed store and in-memory collec
     },
     snapshot() {
       return {
-        items:this.items,checks:this.checks,loans:this.loans,accounts:this.accounts,transfers:this.transfers,
-        debts:this.debts,recurring:this.recurring,assets:this.assets,liabilities:this.liabilities,
-        chartAccounts:this.chartAccounts,journalEntries:this.journalEntries,
-        openingBalances:this.openingBalances,openingDates:this.openingDates
+        items:this.items,categories:this.categories,reminders:this.reminders,budgets:this.budgets,goals:this.goals,
+        checks:this.checks,loans:this.loans,accounts:this.accounts,transfers:this.transfers,debts:this.debts,
+        recurring:this.recurring,assets:this.assets,liabilities:this.liabilities,chartAccounts:this.chartAccounts,
+        journalEntries:this.journalEntries,openingBalances:this.openingBalances,openingDates:this.openingDates
       };
     }
   };
