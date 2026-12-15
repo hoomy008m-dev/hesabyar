@@ -54,7 +54,7 @@ self.addEventListener('fetch',event=>{
    try{
     const response=await fetch(request,{cache:'no-store'});
     if(response.ok){
-     if(response.type==='basic')cache.put(request,response.clone()).catch(()=>{});
+     cache.put(request,response.clone()).catch(()=>{});
      return response;
     }
     return await cache.match(request)||response;
