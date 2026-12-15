@@ -153,3 +153,31 @@ test('installment and bank reconciliation workflows are connected to the busines
   await expect(page.locator('#bizReconciliationList')).toContainText('1 تطبیق‌یافته');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('treasury UI exposes cheque return and reactivation lifecycle actions', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizPartyName').fill('مشتری چرخه چک');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+
+  await page.locator('#bizChequeDirection').selectOption('received');
+  await page.locator('#bizChequeNumber').fill('E2E-RETURN-01');
+  await page.locator('#bizChequeBank').fill('بانک آزمون');
+  await page.locator('#bizChequeParty').selectOption({ label: 'مشتری چرخه چک' });
+  await page.locator('#bizChequeAmount').fill('45000');
+  await page.locator('#bizChequeForm button[type="submit"]').click();
+  const returnedCheque = page.locator('#bizChequeList [data-status="returned"]').first();
+  await expect(returnedCheque).toBeVisible();
+  await returnedCheque.click();
+  await expect(page.locator('#bizChequeList')).toContainText('عودت‌شده');
+
+  await page.locator('#bizChequeNumber').fill('E2E-BOUNCE-02');
+  await page.locator('#bizChequeForm button[type="submit"]').click();
+  await page.locator('#bizChequeList [data-status="bounced"]').last().click();
+  await expect(page.locator('#bizChequeList')).toContainText('برگشتی');
+  await page.locator('#bizChequeList [data-status="received"]').click();
+  await expect(page.locator('#bizChequeList')).toContainText('دریافت‌شده');
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
