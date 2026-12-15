@@ -251,3 +251,46 @@ test('transaction form and transaction storage roll back when journal persistenc
   expect(state.journal.filter(entry => String(entry.sourceKey || '').startsWith('tx:'))).toHaveLength(1);
   expect(pageErrors, 'transaction rollback and retry must not create runtime errors').toEqual([]);
 });
+
+
+test('manual journal deletion restores the voucher when accounting sync fails', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'accountingSection');
+  await page.evaluate(() => {
+    const chart = JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]');
+    const receivable = chart.find(account => account.sourceKey === 'system:receivable');
+    const equity = chart.find(account => account.sourceKey === 'system:equity');
+    const entries = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
+    const id = Math.max(0, ...entries.map(entry => Number(entry.id) || 0)) + 1;
+    entries.push({
+      id, date: '2026-12-15', description: 'E2E سند برای حذف اتمیک',
+      lines: [
+        { accountCode: String(receivable.code), debit: 100, credit: 0 },
+        { accountCode: String(equity.code), debit: 0, credit: 100 }
+      ]
+    });
+    localStorage.setItem('hesabyar_journal_entries_v1', JSON.stringify(entries));
+  });
+  await page.evaluate(() => window.HesabyarVault.flush());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'accountingSection');
+  await expect(page.locator('#journalList')).toContainText('E2E سند برای حذف اتمیک');
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]'));
+
+  await page.evaluate(() => {
+    window.__originalAccountingSync = window.syncAccountingSourcesInternal;
+    window.syncAccountingSourcesInternal = () => { throw new Error('injected manual journal delete failure'); };
+  });
+  await page.locator('#journalList [data-journal-delete]').click();
+  let entries = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]'));
+  expect(entries).toEqual(before);
+  await expect(page.locator('#journalList')).toContainText('E2E سند برای حذف اتمیک');
+
+  await page.evaluate(() => { window.syncAccountingSourcesInternal = window.__originalAccountingSync; });
+  await page.locator('#journalList [data-journal-delete]').click();
+  entries = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]'));
+  expect(entries.some(entry => entry.description === 'E2E سند برای حذف اتمیک')).toBe(false);
+  expect(pageErrors, 'manual journal delete rollback must not create runtime errors').toEqual([]);
+});
