@@ -311,19 +311,19 @@ test('branches employees and payroll produce a balanced accrued salary voucher',
 test('bank accounts persist chart codes and received cheques follow a valid lifecycle',()=>{
  const api=global.window.HesabyarBusiness;
  const party=api.createParty({name:'طرف حساب چک آزمون',type:'customer'});
- const bank=api.createBankAccount({name:'حساب بانکی آزمون',kind:'bank',accountCode:'1003',bankName:'بانک آزمون',accountNumber:'123456'});
- assert.equal(bank.accountCode,'1003');
+ const bank=api.createBankAccount({name:'حساب بانکی آزمون',kind:'bank',accountCode:'1004',bankName:'بانک آزمون',accountNumber:'123456'});
+ assert.equal(bank.accountCode,'1004');
  const savedChart=JSON.parse(storage.get('hesabyar_chart_accounts_v1'));
- assert.ok(savedChart.some(x=>String(x.code)==='1003'));
+ assert.ok(savedChart.some(x=>String(x.code)==='1004'));
  const cheque=api.registerCheque({direction:'received',number:'CHK-E2E-1',bankName:'بانک آزمون',partyId:party.id,amount:5000,issueDate:'1405/09/24',dueDate:'1405/09/30'});
  const receivedVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':received');
  assert.equal(receivedVoucher.lines.find(x=>x.accountCode==='1102').debit,5000);
  const deposited=api.transitionCheque(cheque.id,'deposited',{date:'1405/09/25'});
  assert.equal(deposited.status,'deposited');
- const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/09/30',accountCode:'1003'});
+ const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/09/30',accountCode:'1004'});
  assert.equal(cleared.status,'cleared');
  const clearVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':cleared');
- assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1003').debit,5000);
+ assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1004').debit,5000);
  assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1102').credit,5000);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/01'}),/مجاز نیست/);
 });
