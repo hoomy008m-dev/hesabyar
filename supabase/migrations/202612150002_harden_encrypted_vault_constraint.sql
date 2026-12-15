@@ -26,7 +26,7 @@ alter table public.encrypted_vaults
       and length(envelope->>'iv') = 16
       and envelope->>'iv' ~ '^[A-Za-z0-9+/]{16}$'
       and jsonb_typeof(envelope->'ciphertext') = 'string'
-      and length(envelope->>'ciphertext') between 24 and 69905068
+      and length(envelope->>'ciphertext') between 24 and 69905088
       and mod(length(envelope->>'ciphertext'),4) = 0
       and envelope->>'ciphertext' ~ '^[A-Za-z0-9+/]+={0,2}$'
     ) is true

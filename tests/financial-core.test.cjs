@@ -1039,7 +1039,9 @@ test('generated accounting voucher IDs stay isolated from manually allocated pos
 test('transaction lifecycle: edits and deletions reconcile generated journal vouchers through the shared save path', () => {
   const save = extractFunction(core, 'save');
   assert.match(save, /syncAccountingSources\(\)/, 'every transaction save must regenerate source-linked vouchers');
-  assert.match(save, /localStorage\.setItem\(KEY,JSON\.stringify\(items\)\)/, 'transactions must persist before journal reconciliation');
+  assert.match(save, /const writes=\[\[KEY,items\],\.\.\.extraEntries\]/, 'transaction and linked records must share one commit path');
+  assert.match(save, /writes\.forEach\(\(\[key,value\]\)=>localStorage\.setItem\(key,JSON\.stringify\(value\)\)\)/, 'all commit records must persist before journal reconciliation');
+  assert.match(save, /for\(let i=writes\.length-1;i>=0;i--\)/, 'a failed journal reconciliation must roll back every record in the commit');
 
   const editStart = core.indexOf('window.editTx=async id=>');
   const removeStart = core.indexOf('window.removeTx=async id=>', editStart);
@@ -1052,7 +1054,7 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
   assert.ok(submitStart >= 0 && resetStart > submitStart, 'transaction form submit handler must exist');
   const submitHandler = core.slice(submitStart, resetStart);
   assert.match(submitHandler, /if\(editingTransactionId!==null\)[\s\S]*?save\(\)/, 'successful edits must use the shared save path');
-  assert.match(removeHandler, /save\(\)/, 'successful deletions must use the shared save path');
+  assert.match(removeHandler, /save\(nextDebts===previousDebts\?\[\]:\[\[DEBTKEY,nextDebts\]\]\)/, 'deletions and linked debt recalculations must use the shared save path');
   assert.match(editHandler, /x\.loanId\|\|x\.debtId\|\|x\.checkId/, 'linked financial transactions must not be edited outside their owning workflow');
   assert.match(removeHandler, /x\.loanId\|\|x\.checkId/, 'loan and check transactions must not be deleted outside their owning workflow');
 
