@@ -118,6 +118,20 @@ test('transfer form and both account balances roll back when accounting sync fai
   await expect(page.locator('#transferAmount')).toHaveValue('');
   transfers = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
   expect(transfers.filter(row => row.note === 'E2E انتقال اتمیک')).toHaveLength(1);
+
+  await page.evaluate(() => {
+    window.__originalAccountingSync = window.syncAccountingSourcesInternal;
+    window.syncAccountingSourcesInternal = () => { throw new Error('injected transfer delete sync failure'); };
+  });
+  await page.locator('#transferList [data-transfer-delete]').click();
+  await acceptConfirmation(page);
+  transfers = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
+  expect(transfers.filter(row => row.note === 'E2E انتقال اتمیک')).toHaveLength(1);
+  await page.evaluate(() => { window.syncAccountingSourcesInternal = window.__originalAccountingSync; });
+  await page.locator('#transferList [data-transfer-delete]').click();
+  await acceptConfirmation(page);
+  transfers = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
+  expect(transfers.filter(row => row.note === 'E2E انتقال اتمیک')).toHaveLength(0);
   expect(pageErrors, 'transfer rollback and retry must not create runtime errors').toEqual([]);
 });
 
