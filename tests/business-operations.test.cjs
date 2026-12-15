@@ -704,12 +704,12 @@ test('restaurant workflow persists tables and KOT lifecycle and settles once thr
  assert.equal(tickets.length,2);assert.ok(tickets.every(ticket=>ticket.status==='queued'));
  assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
  for(const ticket of tickets){api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready')}
- const settled=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:3490,cashCode:'1001'});
+ const settled=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945,cashCode:'1001'});
  assert.equal(settled.invoice.type,'sale');
- assert.equal(settled.invoice.total,3490);
+ assert.equal(settled.invoice.total,2945);
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
  assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'available');
  assert.equal(api.stockBalance(good.id,warehouse.id),6);
  assert.equal(api.stockBalance(drink.id,warehouse.id),7);
- assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:3490}),/قبلاً/);
+ assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945}),/قبلاً/);
 });
