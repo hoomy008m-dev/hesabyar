@@ -21,6 +21,14 @@
     const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
     const renewed=await refresh.json().catch(()=>({}));
     if(refresh.ok&&renewed.access_token){saveSession(renewed);return request(path,{method,body,token:renewed.access_token,headers,retry:false})}
+    // A concurrent request may have rotated the refresh token while this request was in flight.
+    const latest=readSession();
+    if(latest?.access_token&&latest.access_token!==session.access_token)return request(path,{method,body,token:latest.access_token,headers,retry:false});
+    const refreshCode=String(renewed.error||renewed.code||'').toLowerCase();
+    if(refresh.status===400&&['invalid_grant','refresh_token_not_found','invalid_refresh_token'].includes(refreshCode)){
+     saveSession(null);
+     throw Error('نشست حساب منقضی شده است؛ دوباره وارد حساب شو.');
+    }
    }
   }
   if(!response.ok){const error=Error(data.msg||data.message||data.error_description||data.error||'درخواست ناموفق بود ('+response.status+').');error.status=response.status;throw error;}
