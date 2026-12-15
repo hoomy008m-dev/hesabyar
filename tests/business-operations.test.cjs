@@ -134,3 +134,17 @@ test('production recipe consumes raw materials, creates finished goods and posts
  const saleVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
  assert.equal(saleVoucher.lines.find(x=>x.accountCode==='1302').credit,120);
 });
+
+
+test('warehouse transfer atomically decreases source and increases destination stock',()=>{
+ const api=global.window.HesabyarBusiness;
+ const source=api.createWarehouse({name:'انبار انتقال مبدأ'});
+ const target=api.createWarehouse({name:'انبار انتقال مقصد'});
+ const item=api.createGood({name:'کالای قابل انتقال',kind:'goods',unit:'عدد',price:90,cost:30,taxRate:0,initialQty:10,warehouseId:source.id});
+ const transfer=api.transferStock({goodsId:item.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:4,date:'1405/09/24'});
+ assert.equal(transfer.quantity,4);
+ assert.equal(api.stockBalance(item.id,source.id),6);
+ assert.equal(api.stockBalance(item.id,target.id),4);
+ assert.equal(api.stockBalance(item.id),10);
+ assert.equal(transfer.value,120);
+});
