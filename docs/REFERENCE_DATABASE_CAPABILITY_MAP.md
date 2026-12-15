@@ -130,3 +130,7 @@ This is an initial implementation, not a claim of full parity with the reference
 ### Quantity-based product price tiers
 
 Product master data supports quantity breaks scoped to the existing customer price groups (consumer, retail, wholesale, agent). The highest eligible minimum-quantity threshold determines the unit price; alternate-unit sales evaluate the threshold in converted base units. Invoice and quick-sale editors recalculate the suggested price when customer, unit, or quantity changes. Invalid groups, duplicate thresholds, non-positive quantities, and invalid prices are rejected.
+
+ 
+## Cost centers and projects
+Hesabyar now supports separately identified cost centers and projects with unique optional codes, active-state validation, project budgets, date ranges and optional project-to-cost-center ownership. Posted invoices, production orders and payroll entries carry validated analytical dimension identifiers. A project may inherit its assigned cost center when no explicit center is selected; conflicting center/project combinations are rejected. Historical records are retained and no operational or accounting records are physically deleted.

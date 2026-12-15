@@ -546,3 +546,18 @@ test('quantity price tiers select the highest eligible threshold by customer gro
  assert.throws(()=>api.createGood({name:'پلکان تکراری',price:100,priceTiers:[{group:'retail',minQuantity:5,price:90},{group:'retail',minQuantity:5,price:80}]}),/تکراری/);
  assert.throws(()=>api.createGood({name:'پلکان نامعتبر',price:100,priceTiers:[{group:'vip',minQuantity:5,price:90}]}),/معتبر/);
 });
+
+test('cost centers and projects validate and persist analytical dimensions on invoices and production',()=>{
+ const api=global.window.HesabyarBusiness;
+ const center=api.createCostCenter({name:'مرکز هزینه عملیات',code:'CC-01'});
+ const project=api.createProject({name:'پروژه توسعه شعبه',code:'PR-01',costCenterId:center.id,budget:2500000,startDate:'1405/09/01',endDate:'1405/12/29'});
+ assert.equal(JSON.parse(localStorage.getItem('hesabyar_business_cost_centers_v1'))[0].id,center.id);
+ assert.equal(JSON.parse(localStorage.getItem('hesabyar_business_projects_v1'))[0].id,project.id);
+ const customer=api.createParty({name:'مشتری پروژه‌ای',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار پروژه‌ای'});
+ const good=api.createGood({name:'کالای پروژه‌ای',kind:'goods',price:1000,cost:300,initialQty:10,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',costCenterId:center.id,projectId:project.id,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
+ assert.equal(invoice.costCenterId,center.id);assert.equal(invoice.projectId,project.id);
+ assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',costCenterId:'missing',lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]}),/مرکز هزینه/);
+ assert.throws(()=>api.createProject({name:'پروژه بازه اشتباه',startDate:'1405/12/29',endDate:'1405/01/01'}),/بازه زمانی/);
+});
