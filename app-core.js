@@ -135,8 +135,40 @@ function renderAccounts(){
  $('budgetCategory').innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');
  ['transferFrom','transferTo','debtAccount','loanAccount','checkAccount','recAccount'].forEach(id=>{const el=$(id),prev=el.value;el.innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');if(accounts.includes(prev))el.value=prev});
  document.querySelectorAll('[data-opening]').forEach(btn=>btn.onclick=async()=>{const name=decodeURIComponent(btn.dataset.opening),raw=await appPrompt('موجودی اولیه حساب «'+name+'» به تومان (برای بدهی عدد منفی):',String(openingBalances[name]||0));if(raw===null)return;const value=Number(faDigits(raw).replace(/,/g,''));if(!Number.isSafeInteger(value))return alert('مبلغ باید عدد صحیح باشد.');const nextBalances={...openingBalances,[name]:value},nextDates={...openingDates,[name]:openingDates[name]||todayIso()};try{persistJsonBatch([[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates]])}catch(error){return alert('مانده افتتاحیه ذخیره نشد؛ مقدار قبلی حفظ شد.')}openingBalances=nextBalances;openingDates=nextDates;if(typeof syncAccountingSources==='function')try{syncAccountingSources()}catch(error){alert('مانده افتتاحیه ذخیره شد، اما دفتر حسابداری همگام نشد.')}renderAccounts();render()});
- document.querySelectorAll('[data-rename-account]').forEach(btn=>btn.onclick=async()=>{const old=decodeURIComponent(btn.dataset.renameAccount),raw=await appPrompt('نام جدید حساب:',old);if(raw===null)return;const name=raw.trim().slice(0,35);if(!name||accounts.includes(name))return alert('نام خالی یا تکراری است.');const nextAccounts=accounts.map(a=>a===old?name:a),nextItems=items.map(t=>(t.account||'نقدی')===old?{...t,account:name}:t),nextTransfers=transfers.map(t=>({...t,from:t.from===old?name:t.from,to:t.to===old?name:t.to})),nextDebts=debts.map(d=>d.account===old?{...d,account:name}:d),nextLoans=loans.map(l=>l.account===old?{...l,account:name}:l),nextChecks=checks.map(c=>c.account===old?{...c,account:name}:c),nextRecurring=recurring.map(r=>r.account===old?{...r,account:name}:r),nextBalances={...openingBalances,[name]:Number(openingBalances[old]||0)},nextDates={...openingDates,[name]:openingDates[old]||todayIso()};delete nextBalances[old];delete nextDates[old];try{persistJsonBatch([[CHECKKEY,nextChecks],[LOANKEY,nextLoans],[RECURKEY,nextRecurring],[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates],[TRANSFERKEY,nextTransfers],[DEBTKEY,nextDebts],[ACCKEY,nextAccounts],[KEY,nextItems]])}catch(error){return alert('تغییر نام حساب ذخیره نشد؛ همه اطلاعات قبلی حفظ شد.')}accounts=nextAccounts;items=nextItems;transfers=nextTransfers;debts=nextDebts;loans=nextLoans;checks=nextChecks;recurring=nextRecurring;openingBalances=nextBalances;openingDates=nextDates;save()});
- document.querySelectorAll('[data-delete-account]').forEach(btn=>btn.onclick=async()=>{const name=decodeURIComponent(btn.dataset.deleteAccount);if(accounts.length<=1)return alert('حداقل یک حساب باید باقی بماند.');const used=items.some(t=>(t.account||'نقدی')===name)||transfers.some(t=>t.from===name||t.to===name)||debts.some(d=>d.account===name)||loans.some(l=>l.account===name)||checks.some(c=>c.account===name)||recurring.some(r=>r.account===name);if(used||Number(openingBalances[name]||0)!==0)return alert('این حساب گردش مالی یا موجودی دارد؛ برای حفظ سوابق ابتدا وابستگی‌های آن را تعیین تکلیف کن.');if(!await appConfirm('حساب «'+name+'» حذف شود؟'))return;const nextAccounts=accounts.filter(a=>a!==name),nextBalances={...openingBalances},nextDates={...openingDates};delete nextBalances[name];delete nextDates[name];try{persistJsonBatch([[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates],[ACCKEY,nextAccounts]])}catch(error){return alert('حذف حساب ذخیره نشد؛ اطلاعات قبلی حفظ شد.')}accounts=nextAccounts;openingBalances=nextBalances;openingDates=nextDates;save()});
+ document.querySelectorAll('[data-rename-account]').forEach(btn=>btn.onclick=async()=>{
+  const old=decodeURIComponent(btn.dataset.renameAccount),raw=await appPrompt('نام جدید حساب:',old);if(raw===null)return;
+  const name=raw.trim().slice(0,35);if(!name||accounts.includes(name))return alert('نام خالی یا تکراری است.');
+  const oldCash=chartAccounts.find(a=>a.sourceKey==='cash:'+old),newCash=chartAccounts.find(a=>a.sourceKey==='cash:'+name);
+  if(oldCash&&newCash)return alert('برای نام جدید یک سرفصل نقد/بانک قدیمی وجود دارد؛ ابتدا سوابق آن را تعیین تکلیف کن تا دفتر کل دوپاره نشود.');
+  const nextAccounts=accounts.map(a=>a===old?name:a),nextItems=items.map(t=>(t.account||'نقدی')===old?{...t,account:name}:t),
+   nextTransfers=transfers.map(t=>({...t,from:t.from===old?name:t.from,to:t.to===old?name:t.to})),
+   nextDebts=debts.map(d=>d.account===old?{...d,account:name}:d),nextLoans=loans.map(l=>l.account===old?{...l,account:name}:l),
+   nextChecks=checks.map(c=>c.account===old?{...c,account:name}:c),nextRecurring=recurring.map(r=>r.account===old?{...r,account:name}:r),
+   nextBalances={...openingBalances,[name]:Number(openingBalances[old]||0)},nextDates={...openingDates,[name]:openingDates[old]||todayIso()},
+   nextChartAccounts=oldCash?chartAccounts.map(a=>a===oldCash?{...a,sourceKey:'cash:'+name,name:'نقد و بانک · '+name}:a):chartAccounts;
+  delete nextBalances[old];delete nextDates[old];
+  try{persistJsonBatch([[CHECKKEY,nextChecks],[LOANKEY,nextLoans],[RECURKEY,nextRecurring],[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates],[TRANSFERKEY,nextTransfers],[DEBTKEY,nextDebts],[ACCKEY,nextAccounts],[KEY,nextItems],[CHARTKEY,nextChartAccounts]])}
+  catch(error){return alert('تغییر نام حساب ذخیره نشد؛ همه اطلاعات قبلی حفظ شد.')}
+  accounts=nextAccounts;items=nextItems;transfers=nextTransfers;debts=nextDebts;loans=nextLoans;checks=nextChecks;recurring=nextRecurring;
+  openingBalances=nextBalances;openingDates=nextDates;chartAccounts=nextChartAccounts;
+  if(!save())return;
+ });
+ document.querySelectorAll('[data-delete-account]').forEach(btn=>btn.onclick=async()=>{
+  const name=decodeURIComponent(btn.dataset.deleteAccount);if(accounts.length<=1)return alert('حداقل یک حساب باید باقی بماند.');
+  const cashCode=chartAccounts.find(a=>a.sourceKey==='cash:'+name);
+  const usedInJournal=!!cashCode&&journalEntries.some(v=>(v.lines||[]).some(line=>String(line.accountCode)===String(cashCode.code)));
+  const used=items.some(t=>(t.account||'نقدی')===name)||transfers.some(t=>t.from===name||t.to===name)||debts.some(d=>d.account===name)||
+   loans.some(l=>l.account===name)||checks.some(c=>c.account===name)||recurring.some(r=>r.account===name)||usedInJournal;
+  if(used||Number(openingBalances[name]||0)!==0)return alert('این حساب گردش مالی، سند حسابداری یا موجودی دارد؛ برای حفظ سوابق ابتدا وابستگی‌های آن را تعیین تکلیف کن.');
+  if(!await appConfirm('حساب «'+name+'» حذف شود؟'))return;
+  const nextAccounts=accounts.filter(a=>a!==name),nextBalances={...openingBalances},nextDates={...openingDates},
+   nextChartAccounts=chartAccounts.filter(a=>a.sourceKey!=='cash:'+name);
+  delete nextBalances[name];delete nextDates[name];
+  try{persistJsonBatch([[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates],[ACCKEY,nextAccounts],[CHARTKEY,nextChartAccounts]])}
+  catch(error){return alert('حذف حساب ذخیره نشد؛ اطلاعات قبلی حفظ شد.')}
+  accounts=nextAccounts;openingBalances=nextBalances;openingDates=nextDates;chartAccounts=nextChartAccounts;
+  if(!save())return;
+ });
  renderStatement();
 }
 $('addAccount').onclick=async()=>{
