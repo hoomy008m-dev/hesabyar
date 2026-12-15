@@ -118,3 +118,63 @@ test('fiscal close is disabled when a balanced manual voucher references an unkn
   await expect(page.locator('#fsBalanceSheet')).toContainText('کد حساب ناموجود: 999999');
   await expect(page.locator('#fsCloseYear')).toBeDisabled();
 });
+
+
+test('operational transaction report and general-ledger profit differ transparently for manual vouchers', async ({ page }) => {
+  await page.addInitScript(() => {
+    const prompts = ['Hesabyar-E2E-Vault-2026!', 'Hesabyar-E2E-Vault-2026!'];
+    window.prompt = () => prompts.shift() || 'Hesabyar-E2E-Vault-2026!';
+    window.confirm = () => true;
+    window.alert = () => {};
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await page.locator('#quickAdd').click();
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('1000');
+  await page.locator('#note').fill('E2E درآمد عملیاتی');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E درآمد عملیاتی');
+
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="accountingSection"]').click();
+  const codes = await page.evaluate(() => {
+    const chart = JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]');
+    return {
+      receivable: String(chart.find(account => account.sourceKey === 'system:receivable')?.code || ''),
+      revenue: String(chart.find(account => account.type === 'revenue')?.code || '')
+    };
+  });
+  expect(codes.receivable).not.toBe('');
+  expect(codes.revenue).not.toBe('');
+  await page.locator('#journalDate').fill(await page.locator('#date').inputValue());
+  await page.locator('#journalDescription').fill('E2E درآمد فقط در دفتر کل');
+  await page.locator('#journalLines .journal-line').nth(0).locator('.j-account').selectOption(codes.receivable);
+  await page.locator('#journalLines .journal-line').nth(0).locator('.j-debit').fill('100');
+  await page.locator('#journalLines .journal-line').nth(1).locator('.j-account').selectOption(codes.revenue);
+  await page.locator('#journalLines .journal-line').nth(1).locator('.j-credit').fill('100');
+  await page.locator('#journalSubmitBtn').click();
+  await expect(page.locator('#journalList')).toContainText('E2E درآمد فقط در دفتر کل');
+
+  const totals = await page.evaluate(() => {
+    const report = window.getFilteredReport();
+    const operationalIncome = report.rows.filter(row => row.type === 'income' && row.debtId == null)
+      .reduce((sum, row) => sum + Number(row.amount), 0);
+    const chart = JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]');
+    const revenueCodes = new Set(chart.filter(account => account.type === 'revenue').map(account => String(account.code)));
+    const entries = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
+    const ledgerIncome = entries.flatMap(entry => entry.lines || [])
+      .filter(line => revenueCodes.has(String(line.accountCode)))
+      .reduce((sum, line) => sum + Number(line.credit || 0) - Number(line.debit || 0), 0);
+    return { operationalIncome, ledgerIncome };
+  });
+  expect(totals.operationalIncome).toBe(1000);
+  expect(totals.ledgerIncome).toBe(1100);
+
+  await page.locator('#menuToggle').click();
+  await page.locator('#appDrawer [data-target="reportsSection"]').click();
+  await expect(page.locator('#reportsSection')).toContainText('گزارش‌های عملیاتی تراکنش‌ها');
+  await expect(page.locator('#reportsSection')).toContainText('اسناد دستی دفتر کل در ارقام این بخش وارد نمی‌شوند');
+  await expect(page.locator('#accountingSection')).toContainText('صورت‌های مالی این بخش بر مبنای اسناد دفتر کل هستند');
+});
