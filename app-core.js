@@ -1126,7 +1126,7 @@ function loanSchedule(l,asOf=todayIso()){
 function loanOutstanding(l,asOf=todayIso()){
  const principal=Number(l&&l.principal),months=l&&l.months!==undefined?Number(l.months):null;
  const payments=Array.isArray(l&&l.payments)?l.payments:[],prepayments=Array.isArray(l&&l.prepayments)?l.prepayments:[];
- const validDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
+ const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
  const startDate=l&&l.startDate;
  if(!Number.isSafeInteger(principal)||principal<=0||months!==null&&(!Number.isInteger(months)||months<1||months>600)||startDate!==undefined&&!validDate(startDate)||!validDate(asOf)||l&&l.payments!==undefined&&!Array.isArray(l.payments)||l&&l.prepayments!==undefined&&!Array.isArray(l.prepayments))return null;
  if(payments.some(p=>{
