@@ -565,7 +565,7 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
 test('bank statement import rejects an identical full batch regardless of row order',()=>{
  const api=global.window.HesabyarBusiness;
  const bank=api.createBankAccount({name:'بانک تشخیص صورت‌حساب تکراری',kind:'bank',accountCode:'1021'});
- const first=[{date:'1405/09/24',amount:12000,reference:'BATCH-A',description:'واریز'},{date:'1405/09/25',amount:-7000,reference:'BATCH-B',description:'کارمزد'}];
+ const first=[{date:'1405/09/24',amount:12000,description:'واریز'},{date:'1405/09/25',amount:-7000,description:'کارمزد'}];
  const imported=api.importBankStatement(bank.accountCode,first);
  assert.equal(imported.length,2);
  assert.throws(()=>api.importBankStatement(bank.accountCode,[first[1],first[0]]),/صورت‌حساب قبلاً/);
