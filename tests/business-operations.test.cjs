@@ -311,19 +311,19 @@ test('branches employees and payroll produce a balanced accrued salary voucher',
 test('bank accounts persist chart codes and received cheques follow a valid lifecycle',()=>{
  const api=global.window.HesabyarBusiness;
  const party=api.createParty({name:'طرف حساب چک آزمون',type:'customer'});
- const bank=api.createBankAccount({name:'حساب بانکی آزمون',kind:'bank',accountCode:'1004',bankName:'بانک آزمون',accountNumber:'123456'});
- assert.equal(bank.accountCode,'1004');
+ const bank=api.createBankAccount({name:'حساب بانکی آزمون',kind:'bank',accountCode:'1005',bankName:'بانک آزمون',accountNumber:'123456'});
+ assert.equal(bank.accountCode,'1005');
  const savedChart=JSON.parse(storage.get('hesabyar_chart_accounts_v1'));
- assert.ok(savedChart.some(x=>String(x.code)==='1004'));
+ assert.ok(savedChart.some(x=>String(x.code)==='1005'));
  const cheque=api.registerCheque({direction:'received',number:'CHK-E2E-1',bankName:'بانک آزمون',partyId:party.id,amount:5000,issueDate:'1405/09/24',dueDate:'1405/09/30'});
  const receivedVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':received');
  assert.equal(receivedVoucher.lines.find(x=>x.accountCode==='1102').debit,5000);
  const deposited=api.transitionCheque(cheque.id,'deposited',{date:'1405/09/25'});
  assert.equal(deposited.status,'deposited');
- const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/09/30',accountCode:'1004'});
+ const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/09/30',accountCode:'1005'});
  assert.equal(cleared.status,'cleared');
  const clearVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':cleared');
- assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1004').debit,5000);
+ assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1005').debit,5000);
  assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1102').credit,5000);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/01'}),/مجاز نیست/);
 });
@@ -357,4 +357,53 @@ test('quick sale applies customer group price and posts immediate settlement',()
  assert.equal(sale.paid,80000);
  assert.equal(sale.due,0);
  assert.equal(sale.cashCode,'1001');
+});
+
+
+test('custom active bank accounts can settle invoices and post balanced entries',()=>{
+ const api=global.window.HesabyarBusiness;
+ const party=api.createParty({name:'مشتری بانک سفارشی',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده بانک سفارشی',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار بانک سفارشی'});
+ const bank=api.createBankAccount({name:'بانک اختصاصی تسویه',kind:'bank',accountCode:'1015'});
+ const item=api.createGood({name:'کالای بانک اختصاصی',kind:'goods',price:100000,cost:30000,initialQty:5,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',partyId:party.id,warehouseId:warehouse.id,date:'1405/09/24',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+ const initial=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.equal(initial.lines.find(x=>x.accountCode==='1015').debit,40000);
+ const payment=api.settleInvoice(sale.id,60000,bank.accountCode,'1405/09/25');
+ assert.equal(payment.cashCode,'1015');
+ const settlement=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+ assert.equal(settlement.lines.find(x=>x.accountCode==='1015').debit,60000);
+ assert.equal(settlement.lines.find(x=>x.accountCode==='1101').credit,60000);
+});
+
+
+test('bounced cheques can be re-received or reissued with a new balanced voucher',()=>{
+ const api=global.window.Hesabyar;
+ const customer=api.createParty({name:'مشتری چک برگشتی',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده چک برگشتی',type:'supplier'});
+ const received=api.registerCheque({direction:'received',number:'RC-RE-1',bankName:'بانک',partyId:customer.id,amount:70000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ api.transitionCheque(received.id,'bounced',{date:'1405/10/24'});
+ const reReceived=api.transitionCheque(received.id,'received',{date:'1405/10/25'});
+ assert.equal(reReceived.status,'received');
+ const reReceiveVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+received.id+':re-received:2');
+ assert.equal(reReceiveVoucher.lines.find(x=>x.accountCode==='1102').debit,70000);
+ assert.equal(reReceiveVoucher.lines.find(x=>x.accountCode==='1101').credit,70000);
+
+ const issued=api.registerCheque({direction:'issued',number:'IS-RE-1',bankName:'بانک',partyId:supplier.id,amount:50000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ api.transitionCheque(issued.id,'bounced',{date:'1405/10/24'});
+ const reIssued=api.transitionCheque(issued.id,'issued',{date:'1405/10/25'});
+ assert.equal(reIssued.status,'issued');
+ const reIssueVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+issued.id+':re-issued:2');
+ assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2002').debit,50000);
+ assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2101').credit,50000);
+});
+
+test('cheque direction must match the counterparty role and treasury accounts must be assets',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده نقش چک',type:'supplier'});
+ const customer=api.createParty({name:'مشتری نقش چک',type:'customer'});
+ assert.throws(()=>api.registerCheque({direction:'received',number:'BAD-1',bankName:'بانک',partyId:supplier.id,amount:1000,issueDate:'1405/09/24',dueDate:'1405/10/24'}),/نقش طرف حساب/);
+ assert.throws(()=>api.registerCheque({direction:'issued',number:'BAD-2',bankName:'بانک',partyId:customer.id,amount:1000,issueDate:'1405/09/24',dueDate:'1405/10/24'}),/نقش طرف حساب/);
+ assert.throws(()=>api.createBankAccount({name:'حساب بدهی اشتباه',kind:'bank',accountCode:'2002'}),/نوع دارایی/);
 });
