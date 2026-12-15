@@ -203,6 +203,8 @@ test('local encrypted vault and device key are scoped to the authenticated works
  assert.ok(js.includes("pre-recovery:'+targetKey"),'previous vault backup before recovery replacement');
  assert.ok(js.includes('if(hasExisting&&!confirm('),'explicit confirmation before replacing an existing vault');
  assert.ok(js.includes('legacyVault=rawGet(VAULT_KEY)'),'legacy localStorage vault is included in recovery confirmation');
+ assert.ok(js.includes('vaultCompareAndSet(vaultEnv,targetKey,existingVault||null)'),'recovery uses atomic compare-and-set');
+ assert.ok(js.includes('vaultCompareAndSet(env,activeVaultKey,null)'),'first vault creation cannot overwrite another tab');
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
 

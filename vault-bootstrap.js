@@ -155,7 +155,7 @@ function blocked(message){
    const targetKey=activeVaultKey||currentVaultKey(),existingVault=await vaultGet(targetKey),legacyVault=rawGet(VAULT_KEY),hasExisting=!!existingVault||legacyVault!==null;
    if(hasExisting&&!confirm('در این فضای مالی از قبل یک مخزن رمزگذاری‌شده وجود دارد. آیا مطمئنی نسخه فعلی با اطلاعات فایل پشتیبان جایگزین شود؟ نسخه قبلی ابتدا به‌عنوان پشتیبان داخلی نگهداری می‌شود.'))throw Error('بازیابی لغو شد؛ مخزن فعلی دست‌نخورده باقی ماند.');
    if(existingVault)await vaultSet(existingVault,'pre-recovery:'+targetKey+':'+Date.now());else if(legacyVault!==null)await vaultSet(legacyVault,'pre-recovery:'+targetKey+':'+Date.now());
-   await vaultSet(vaultEnv,targetKey);lastPersistedEnvelope=copy(vaultEnv);const saved=await vaultGet(targetKey),savedCheck=await openEnvelope(saved,newPass);if(JSON.stringify(savedCheck.storage)!==JSON.stringify(storage))throw Error('بررسی ذخیره مخزن بازیابی‌شده ناموفق بود.');
+   const replaced=await vaultCompareAndSet(vaultEnv,targetKey,existingVault||null);if(!replaced)throw Error('مخزن در تب دیگری تغییر کرده است؛ بازیابی بدون جایگزینی متوقف شد. صفحه را تازه‌سازی و وضعیت را دوباره بررسی کن.');lastPersistedEnvelope=copy(vaultEnv);const saved=await vaultGet(targetKey),savedCheck=await openEnvelope(saved,newPass);if(JSON.stringify(savedCheck.storage)!==JSON.stringify(storage))throw Error('بررسی ذخیره مخزن بازیابی‌شده ناموفق بود.');
    for(const k of rawKeys().reverse()){if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}rawRemove(VAULT_KEY);
    status.textContent='بازیابی موفق بود؛ برنامه دوباره بارگذاری می‌شود.';
    setTimeout(()=>location.reload(),500);
@@ -218,7 +218,7 @@ async function initialize(){
  if(JSON.stringify(check.storage)!==JSON.stringify(plain))throw Error('آزمون صحت رمزگذاری ناموفق بود؛ اطلاعات قبلی دست‌نخورده باقی ماند.');
  await makeBackup(plain,backupPass);
  if(!confirm('فایل پشتیبان رمزگذاری‌شده دانلود شد؟ گذرواژه فایل پشتیبان با گذرواژه مخزن متفاوت است؛ هر دو را جداگانه و امن نگه دار. تا وقتی فایل را در محل امنی نگه نداشته‌ای، تأیید نکن.'))throw Error('مهاجرت انجام نشد؛ اطلاعات قبلی حذف نشده‌اند.');
- await vaultSet(env);lastPersistedEnvelope=copy(env);
+ const created=await vaultCompareAndSet(env,activeVaultKey,null);if(!created)throw Error('هم‌زمان در تب دیگری مخزن حساب‌یار ساخته شده است؛ هیچ داده‌ای جایگزین نشد. صفحه را تازه‌سازی کن و با مخزن موجود ادامه بده.');lastPersistedEnvelope=copy(env);
  const persisted=await vaultGet();
  const verify=await openEnvelope(persisted,pass);
  if(JSON.stringify(verify.storage)!==JSON.stringify(plain))throw Error('بررسی مخزن ذخیره‌شده ناموفق بود؛ داده‌های اصلی هنوز حذف نشده‌اند.');
