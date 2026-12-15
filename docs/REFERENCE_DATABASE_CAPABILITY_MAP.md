@@ -90,14 +90,16 @@
 - فروش سریع صندوق (POS) با قیمت گروهی مشتری، سبد چندقلمی، کنترل موجودی و تسویه فوری.
 - تعریف حساب‌های خزانه/بانک با کد دفتر کل و ثبت دریافت و پرداخت چک؛ گردش چک شامل دریافت/صدور، واگذاری، وصول، برگشت و عودت همراه با اسناد دوبل متوازن و تاریخچه وضعیت.
 - مدیریت شعب، اتصال انبار و کارکن به شعبه، ثبت پرونده کارکن و حقوق ماهانه با تفکیک ناخالص، کسورات و خالص پرداختنی.
-- گزارش خلاصه خریدوفروش، مالیات خروجی/ورودی، ارزش موجودی به تفکیک انبار و سن مطالبات.
+- گزارش خلاصه خریدوفروش، مالیات خروجی/ورودی، ارزش موجودی به تفکیک انبار، سن مطالبات و جریان نقدی صندوق/بانک.
+- برنامه‌ریزی ۲ تا ۶۰ قسط برای مانده فاکتور، توزیع باقیمانده مبلغ بین اقساط، تسویه قسط با سند دوبل و همگام‌سازی اقساط هنگام تسویه عادی فاکتور.
+- ورود صورت‌حساب بانکی CSV، تطبیق خودکار فقط بر اساس تاریخ و مبلغ دقیق با گردش دفتر کل، جلوگیری از تطبیق مجدد یک سند و نمایش موارد نامنطبق.
 - ثبت گردش موجودی با جلوگیری از موجودی منفی و ارزش‌گذاری میانگین موزون در سطح کالا/انبار.
 - تولید سند دوبل متوازن برای فاکتورها، مالیات، بهای تمام‌شده، موجودی اول دوره و تسویه‌ها؛ اسناد این ماژول در همگام‌سازی دفتر کل حفظ می‌شوند.
 - تعریف فرمول تولید، مصرف مواد اولیه، ثبت محصول ساخته‌شده، هزینه سربار و انتقال ارزش مواد به موجودی محصول نهایی.
 - ثبت وضعیت چک‌های دریافتی و پرداختی با کنترل انتقال وضعیت و ثبت سند شناسایی، وصول/پرداخت و برگشت.
 - خروجی CSV فاکتورها.
 
-این بخش، پیاده‌سازی عملیاتی نخست است؛ هنوز معادل کامل همه ۱۶۴ رویه ذخیره‌شده دیتابیس نیست. قابلیت‌های باقیمانده شامل کدینگ تفصیلی کامل و اسناد دستی پیشرفته، مغایرت‌گیری بانکی، اتصال کامل چک به فاکتور و تسویه خودکار، بارکد و واحدهای چندگانه، لیست قیمت و تخفیف‌های پلکانی، سریال/ویژگی کالا، مراکز هزینه و پروژه، محاسبه خودکار بیمه/مالیات حقوق طبق مقررات و گزارش‌های رسمی مالیاتی است.
+این بخش، پیاده‌سازی عملیاتی نخست است؛ هنوز معادل کامل همه ۱۶۴ رویه ذخیره‌شده دیتابیس نیست. قابلیت‌های باقیمانده شامل کدینگ تفصیلی کامل و اسناد دستی پیشرفته، تطبیق بانکی نیمه‌خودکار با تأیید انسانی برای موارد مبهم، اتصال کامل چک به فاکتور و تسویه خودکار، بارکد و واحدهای چندگانه، لیست قیمت و تخفیف‌های پلکانی، سریال/ویژگی کالا، مراکز هزینه و پروژه، محاسبه خودکار بیمه/مالیات حقوق طبق مقررات و گزارش‌های رسمی مالیاتی است.
 
 ## اصول اقتباس
 
@@ -119,5 +121,8 @@ The new business-operations.js module adds an operational first slice of the ref
 - Weighted-average stock valuation, manufacturing recipes and production cost posting.
 - Treasury account setup and incoming/outgoing cheque lifecycle with balanced accounting vouchers.
 - Secure bootstrap loading, PWA precache and syntax/test-suite integration.
+- Invoice installment plans and settlement through balanced vouchers, including synchronization when invoices are settled outside the installment workflow.
+- Bank CSV statement import, exact date/amount matching against bank-ledger movements, duplicate source protection and unmatched-row reporting.
+- Cash-flow reporting across cash and active bank accounts, plus UI integration and browser regression coverage for installment and reconciliation workflows.
 
-This is an initial implementation, not a claim of full parity with the reference SQL Server product. Payroll, fixed assets, bank reconciliation, full cheque-to-invoice settlement automation, tax filings, detailed general ledger dimensions, and full legacy database migration still require schema-level mapping and implementation. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
+This is an initial implementation, not a claim of full parity with the reference SQL Server product. Fixed assets and payroll are available in the core application; remaining reference-domain work includes full detailed general-ledger dimensions and advanced manual vouchers, human-reviewed reconciliation for ambiguous bank matches, cheque-to-invoice settlement automation, barcode and multi-unit support, price lists and tiered discounts, serial/property tracking, cost centers/projects, statutory payroll calculations and official tax filings, plus full legacy database migration. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
