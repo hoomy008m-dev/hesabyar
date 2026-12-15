@@ -5,7 +5,7 @@
   "description": "Hesabyar PWA quality and financial regression tests",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "test:syntax": "node --check app-core.js && node --check app-security.js && node --check crypto-backup.js && node --check vault-bootstrap.js && node --check enhancements.js && node --check financial-intelligence.js && node --check financial-calendar.js && node --check account.js && node --check cloud-config.js && node --check sw.js",
+    "test:syntax": "node --check app-core.js && node --check app-security.js && node --check crypto-backup.js && node --check vault-bootstrap.js && node --check enhancements.js && node --check financial-intelligence.js && node --check financial-calendar.js && node --check business-operations.js && node --check account.js && node --check cloud-config.js && node --check sw.js",
     "test:e2e": "playwright test"
   },
   "engines": {
