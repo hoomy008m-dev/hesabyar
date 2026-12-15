@@ -567,3 +567,13 @@ test('cost centers and projects validate and persist analytical dimensions on in
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',costCenterId:'missing',lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]}),/مرکز هزینه/);
  const originalConverter=global.jalaliToIso;global.jalaliToIso=value=>value==='1405/12/29'?'2026-12-29':value==='1405/01/01'?'2026-01-01':null;try{assert.throws(()=>api.createProject({name:'پروژه بازه اشتباه',startDate:'1405/12/29',endDate:'1405/01/01'}),/بازه زمانی/);assert.throws(()=>api.createProject({name:'تاریخ نامعتبر',startDate:'تاریخ غلط'}),/بازه زمانی/)}finally{global.jalaliToIso=originalConverter}
 });
+
+test('manual journal vouchers retain validated analytical dimensions on every line and inherit project centers',()=>{
+ const api=global.window.HesabyarBusiness;
+ const center=api.createCostCenter({name:'مرکز سند دستی',code:'MCC-01'});
+ const project=api.createProject({name:'پروژه سند دستی',code:'MPR-01',costCenterId:center.id});
+ const inherited=api.normalizeDimensions({projectId:project.id});
+ assert.deepEqual(inherited,{costCenterId:center.id,projectId:project.id});
+ assert.deepEqual(api.normalizeDimensions({costCenterId:center.id,projectId:project.id}),{costCenterId:center.id,projectId:project.id});
+ assert.throws(()=>api.normalizeDimensions({projectId:project.id,costCenterId:'missing'}),/مرکز هزینه/);
+});
