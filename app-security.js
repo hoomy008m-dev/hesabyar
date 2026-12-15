@@ -112,6 +112,7 @@ function accountingValidateBalanceRecords(rows,label){
   ids.add(row.id);
   if((typeof row.value!=='number'&&typeof row.value!=='string')||typeof row.value==='string'&&!row.value.trim()||!Number.isSafeInteger(Number(row.value))||Number(row.value)<0)throw Error('مبلغ یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
   if(row.createdAt!==undefined&&!accountingValidIsoDate(row.createdAt))throw Error('تاریخ ثبت یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
+  if(row.disposal!==undefined&&(!row.disposal||typeof row.disposal!=='object'||Array.isArray(row.disposal)||!accountingValidIsoDate(row.disposal.date)||!Number.isSafeInteger(Number(row.disposal.proceeds))||Number(row.disposal.proceeds)<0||typeof row.disposal.account!=='string'||!row.disposal.account.trim()))throw Error('اطلاعات خروج یکی از دارایی‌ها نامعتبر است؛ سند حسابداری ساخته نشد.');
   if(row.history!==undefined){
    if(!Array.isArray(row.history))throw Error('ساختار تاریخچه یکی از رکوردهای '+label+' معتبر نیست؛ سابقه مالی حفظ شد.');
    for(const entry of row.history){
@@ -136,6 +137,7 @@ function syncAccountingSourcesInternal(){
  if(debts.some(d=>d.account!==undefined&&d.account!==null&&!accounts.includes(d.account)||d.createdAt&&!validDate(d.createdAt)))throw Error('طلب یا بدهی به حساب ناموجود یا تاریخ نامعتبر متصل است.');
  if(!Array.isArray(loans)||loans.some(l=>{if(!l||!['borrowed','lent'].includes(l.direction)||!accounts.includes(l.account)||!Number.isSafeInteger(Number(l.principal))||Number(l.principal)<=0||!Number.isFinite(Number(l.annualRate))||Number(l.annualRate)<0||Number(l.annualRate)>100||!Number.isInteger(Number(l.months))||Number(l.months)<1||Number(l.months)>600||!validDate(l.startDate)||!Array.isArray(l.payments||[])||!Array.isArray(l.prepayments||[])||l.fee!==undefined&&(!Number.isSafeInteger(Number(l.fee))||Number(l.fee)<0))return true;const payments=l.payments||[],prepayments=l.prepayments||[];if(payments.some(p=>!p||!Number.isInteger(Number(p.number))||Number(p.number)<1||Number(p.number)>Number(l.months)||!validDate(p.date)||p.date<l.startDate||!Number.isSafeInteger(Number(p.principal))||Number(p.principal)<0||!Number.isSafeInteger(Number(p.interest))||Number(p.interest)<0||!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||Number(p.amount)!==Number(p.principal)+Number(p.interest)))return true;if(prepayments.some(p=>!p||!validDate(p.date)||p.date<l.startDate||!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||!Number.isInteger(Number(p.afterNumber))||Number(p.afterNumber)<0||Number(p.afterNumber)>=Number(l.months)))return true;return typeof loanOutstanding==='function'&&loanOutstanding(l,asOf)===null}))throw Error('جزئیات وام، پرداخت قسط، پیش‌پرداخت یا تسویه نامعتبر است؛ سند حسابداری ساخته نشد.');
  accountingValidateBalanceRecords(assets,'دارایی‌ها');
+ if(assets.some(a=>a.disposal&&(a.disposal.date<(a.createdAt||'0000-01-01')||a.disposal.date>asOf||!accounts.includes(a.disposal.account)||a.history.some(h=>h.date>a.disposal.date&&h.type!=='custody'))))throw Error('تاریخ، حساب یا تاریخچهٔ خروج یکی از دارایی‌ها نامعتبر است؛ سند حسابداری ساخته نشد.');
  accountingValidateBalanceRecords(liabilities,'بدهی‌های بلندمدت');
 
  const generated=[];
@@ -208,22 +210,39 @@ function syncAccountingSourcesInternal(){
  (assets||[]).forEach(a=>{
   if(!a.createdAt){a.createdAt=(a.history&&a.history[0]&&accountingValidIsoDate(a.history[0].date)?a.history[0].date:asOf);assetsChanged=true}
   const oldHistory=JSON.stringify(a.history);a.history=accountingNormalizeHistory(a.history,a.createdAt,a.value,'دارایی '+String(a.title||a.id));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true
-  const effectiveHistory=accountingEffectiveHistory(a.history,asOf);if(!effectiveHistory.length)return;
+  const assetAsOf=a.disposal?a.disposal.date:asOf;
+  const effectiveHistory=accountingEffectiveHistory(a.history,assetAsOf);if(!effectiveHistory.length)return;
   let previous=Math.round(Number(effectiveHistory[0].value)||0);
   if(previous>0)add('asset:'+a.id,effectiveHistory[0].date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:previous},{accountCode:equity,credit:previous}]);
   effectiveHistory.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'افزایش ارزش دارایی · '+a.title,[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]);else if(delta<0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'کاهش ارزش دارایی · '+a.title,[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);previous=nextValue});
-  const current=accountingCurrentValue(a.value,a.history,asOf),delta=current-previous;
-  if(delta!==0){add('asset-current:'+a.id,asOf,'تعدیل ارزش دارایی · '+a.title,delta>0?[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]:[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);a.history.push({date:asOf,value:current,note:'تعدیل خودکار ارزش'});a.history.sort((x,y)=>x.date.localeCompare(y.date));assetsChanged=true}
+  const current=accountingCurrentValue(a.value,a.history,assetAsOf),delta=current-previous;
+  if(!a.disposal&&delta!==0){add('asset-current:'+a.id,asOf,'تعدیل ارزش دارایی · '+a.title,delta>0?[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]:[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);a.history.push({date:asOf,value:current,note:'تعدیل خودکار ارزش'});a.history.sort((x,y)=>x.date.localeCompare(y.date));assetsChanged=true}
   const life=Number(a.depreciationMonths)||0,cost=Number(a.depreciationCost!==undefined?a.depreciationCost:(a.history&&a.history[0]?a.history[0].value:0)),salvage=Number(a.salvageValue)||0;
   if(life>0){
    if(!Number.isInteger(life)||life<1||life>600||!Number.isSafeInteger(cost)||cost<=0||!Number.isSafeInteger(salvage)||salvage<0||salvage>=cost)throw Error('پارامترهای استهلاک دارایی '+String(a.title||a.id)+' نامعتبر است؛ ثبت سند متوقف شد.');
    const start=a.createdAt||effectiveHistory[0].date,parts=start.split('-').map(Number),startDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
-   const asOfDate=new Date(asOf+'T12:00:00'),monthEnd=new Date(asOfDate.getFullYear(),asOfDate.getMonth()+1,0).getDate(),elapsed=Math.max(0,Math.min(life,(asOfDate.getFullYear()-startDate.getUTCFullYear())*12+asOfDate.getMonth()-startDate.getUTCMonth()+(asOfDate.getDate()===monthEnd?1:0)));
+   const asOfDate=new Date(assetAsOf+'T12:00:00'),monthEnd=new Date(asOfDate.getFullYear(),asOfDate.getMonth()+1,0).getDate(),elapsed=Math.max(0,Math.min(life,(asOfDate.getFullYear()-startDate.getUTCFullYear())*12+asOfDate.getMonth()-startDate.getUTCMonth()+(asOfDate.getDate()===monthEnd?1:0)));
    const base=cost-salvage,monthly=Math.floor(base/life),remainder=base%life;
    for(let period=1;period<=elapsed;period++){
     const monthIndex=startDate.getUTCMonth()+period-1,year=startDate.getUTCFullYear()+Math.floor(monthIndex/12),month=monthIndex%12,day=new Date(Date.UTC(year,month+1,0)).getUTCDate(),date=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
     const amount=monthly+(period<=remainder?1:0);if(amount>0)add('asset-depreciation:'+a.id+':'+period,date,'استهلاک ماهانه · '+a.title,[{accountCode:depreciationExpense,debit:amount},{accountCode:accumulatedDepreciation,credit:amount}],String(a.id));
    }
+  }
+  if(a.disposal){
+   const gross=accountingCurrentValue(a.value,a.history,a.disposal.date);
+   const elapsedLife=life>0?Math.max(0,Math.min(life,(new Date(a.disposal.date+'T12:00:00').getFullYear()-new Date((a.createdAt||effectiveHistory[0].date)+'T12:00:00').getFullYear())*12+new Date(a.disposal.date+'T12:00:00').getMonth()-new Date((a.createdAt||effectiveHistory[0].date)+'T12:00:00').getMonth()+(new Date(a.disposal.date+'T12:00:00').getDate()===new Date(new Date(a.disposal.date+'T12:00:00').getFullYear(),new Date(a.disposal.date+'T12:00:00').getMonth()+1,0).getDate()?1:0))):0;
+   const base=life>0?cost-salvage:0,monthly=life>0?Math.floor(base/life):0,remainder=life>0?base%life:0,accumulated=life>0?Math.min(base,monthly*elapsedLife+Math.min(elapsedLife,remainder)):0,book=gross-accumulated,proceeds=Number(a.disposal.proceeds);
+   if(!Number.isSafeInteger(gross)||gross<=0||!Number.isSafeInteger(accumulated)||book<0)throw Error('ارزش دفتری دارایی '+a.title+' برای خروج معتبر نیست؛ ابتدا ارزش‌گذاری را اصلاح کن.');
+   const gain=proceeds>book?proceeds-book:0,loss=book>proceeds?book-proceeds:0;
+   const gainAccount=gain?accountingSystemCode('system:asset-disposal-gain','سود فروش دارایی ثابت','revenue',4201):null;
+   const lossAccount=loss?accountingSystemCode('system:asset-disposal-loss','زیان فروش و اسقاط دارایی ثابت','expense',5301):null;
+   const lines=[];
+   if(proceeds)lines.push({accountCode:cash(a.disposal.account),debit:proceeds});
+   if(accumulated)lines.push({accountCode:accumulatedDepreciation,debit:accumulated});
+   if(loss)lines.push({accountCode:lossAccount,debit:loss});
+   lines.push({accountCode:fixedAsset,credit:gross});
+   if(gain)lines.push({accountCode:gainAccount,credit:gain});
+   add('asset-disposal:'+a.id,a.disposal.date,(proceeds?'فروش / واگذاری دارایی · ':'اسقاط و خروج دارایی · ')+a.title,lines,String(a.id));
   }
  });
  if(assetsChanged)localStorage.setItem(ASSETKEY,JSON.stringify(assets));

@@ -135,3 +135,11 @@ Product master data supports quantity breaks scoped to the existing customer pri
  
 ## Cost centers and projects
 Hesabyar now supports separately identified cost centers and projects with unique optional codes, active-state validation, project budgets, date ranges and optional project-to-cost-center ownership. Posted invoices, production orders and payroll entries carry validated analytical dimension identifiers. A project may inherit its assigned cost center when no explicit center is selected; conflicting center/project combinations are rejected. Manual journal voucher lines can also be tagged independently with a cost center and project; project-owned cost centers are inherited when omitted, conflicting or inactive dimensions are rejected, and dimensions are retained when a manual voucher is edited. Historical records are retained and no operational or accounting records are physically deleted.
+
+
+### تکمیل چرخه دارایی ثابت — خروج و واگذاری
+- ثبت خروج/فروش دارایی با تاریخ، مبلغ دریافتی و حساب دریافت وجه.
+- محاسبه ارزش دفتری در تاریخ خروج با لحاظ استهلاک انباشته تا همان تاریخ؛ توقف استهلاک پس از خروج.
+- تولید سند خودکار متوازن شامل وجه دریافتی، استهلاک انباشته، بهای دارایی و سود/زیان واگذاری؛ کلید یکتای سند مانع ثبت تکراری می‌شود.
+- دارایی واگذار‌شده در ارزش خالص دارایی‌ها منظور نمی‌شود و سابقه آن برای ممیزی حفظ می‌شود.
+- ثبت خروج برگشت‌ناپذیر از رابط کاربری؛ برای اصلاح، گردش اصلاحی مستقل لازم است.
