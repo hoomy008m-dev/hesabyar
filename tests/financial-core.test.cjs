@@ -314,63 +314,69 @@ test('financial intelligence: empty or malformed savings goals return a safe zer
 });
 
 const persistenceSource = read('app-core.js');
-const persistenceStart = persistenceSource.indexOf('let pendingAccountingBatch=null,accountingSaveInProgress=false;');
-const persistenceEnd = persistenceSource.indexOf('function saveReminders(){', persistenceStart);
-const persistenceBlock = persistenceSource.slice(persistenceStart, persistenceEnd);
+const persistenceFunctions = [
+  extractFunction(persistenceSource, 'cloneFinancialValue'),
+  extractFunction(persistenceSource, 'captureFinancialMemory'),
+  extractFunction(persistenceSource, 'restoreFinancialMemory'),
+  extractFunction(persistenceSource, 'rollbackPendingAccountingBatch'),
+  extractFunction(persistenceSource, 'persistJsonBatch')
+].join('\n');
 test('financial batch rollback restores every changed store and in-memory collection', () => {
   const keys = {
-    KEY: 'items', CATKEY: 'categories', REMKEY: 'reminders', BUDKEY: 'budgets', GOALKEY: 'goals',
-    CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
-    DEBTKEY: 'debts', RECURKEY: 'recurring', ASSETKEY: 'assets', LIABILITYKEY: 'liabilities',
-    CHARTKEY: 'chart', JOURNALKEY: 'journal', OPENKEY: 'opening', OPEN_DATE_KEY: 'openingDates'
+    KEY:'items',CATKEY:'categories',REMKEY:'reminders',BUDKEY:'budgets',GOALKEY:'goals',
+    CHECKKEY:'checks',LOANKEY:'loans',ACCKEY:'accounts',TRANSFERKEY:'transfers',DEBTKEY:'debts',
+    RECURKEY:'recurring',ASSETKEY:'assets',LIABILITYKEY:'liabilities',CHARTKEY:'chart',
+    JOURNALKEY:'journal',OPENKEY:'opening',OPEN_DATE_KEY:'openingDates'
   };
   const initial = {
-    items: [{ id: 1 }], categories: ['food'], reminders: [{ id: 10 }], budgets: [{ id: 11 }], goals: [{ id: 12 }],
-    checks: [{ id: 2 }], loans: [{ id: 3 }], accounts: ['cash'],
-    transfers: [{ id: 4 }], debts: [{ id: 5 }], recurring: [{ id: 6 }], assets: [{ id: 7 }],
-    liabilities: [{ id: 8 }], chartAccounts: [{ code: '1001' }], journalEntries: [{ id: 9 }],
-    openingBalances: { cash: 100 }, openingDates: { cash: '2026-01-01' }
+    items:[{id:1}],categories:['food'],reminders:[{id:10}],budgets:[{id:11}],goals:[{id:12}],
+    checks:[{id:2}],loans:[{id:3}],accounts:['cash'],transfers:[{id:4}],debts:[{id:5}],
+    recurring:[{id:6}],assets:[{id:7}],liabilities:[{id:8}],chartAccounts:[{code:'1001'}],
+    journalEntries:[{id:9}],openingBalances:{cash:100},openingDates:{cash:'2026-01-01'}
   };
-  const fields = {
-    KEY: 'items', CATKEY: 'categories', REMKEY: 'reminders', BUDKEY: 'budgets', GOALKEY: 'goals',
-    CHECKKEY: 'checks', LOANKEY: 'loans', ACCKEY: 'accounts', TRANSFERKEY: 'transfers',
-    DEBTKEY: 'debts', RECURKEY: 'recurring', ASSETKEY: 'assets', LIABILITYKEY: 'liabilities',
-    CHARTKEY: 'chartAccounts', JOURNALKEY: 'journalEntries', OPENKEY: 'openingBalances', OPEN_DATE_KEY: 'openingDates'
+  const fieldForKey = {
+    items:'items',categories:'categories',reminders:'reminders',budgets:'budgets',goals:'goals',
+    checks:'checks',loans:'loans',accounts:'accounts',transfers:'transfers',debts:'debts',
+    recurring:'recurring',assets:'assets',liabilities:'liabilities',chart:'chartAccounts',
+    journal:'journalEntries',opening:'openingBalances',openingDates:'openingDates'
   };
-  const storage = new Map(Object.entries(keys).map(([field, key]) => [key, JSON.stringify(initial[fields[field]])]));
+  const storage = new Map(Object.entries(keys).map(([field,key])=>[key,JSON.stringify(initial[fieldForKey[key]])]));
   const localStorage = {
-    getItem(key) { return storage.has(key) ? storage.get(key) : null; },
-    setItem(key, value) { storage.set(key, String(value)); },
-    removeItem(key) { storage.delete(key); }
+    getItem(key){return storage.has(key)?storage.get(key):null;},
+    setItem(key,value){storage.set(key,String(value));},
+    removeItem(key){storage.delete(key);}
   };
-  const scope = {
-    ...keys, ...initial, localStorage, setTimeout() {}, alert() {}, console,
-    mutate() {
-      this.items = [{ id: 101 }]; this.categories = ['new-category']; this.reminders = [{ id: 110 }]; this.budgets = [{ id: 111 }]; this.goals = [{ id: 112 }];
-      this.checks = [{ id: 102 }]; this.loans = [{ id: 103 }];
-      this.accounts = ['renamed']; this.transfers = [{ id: 104 }]; this.debts = [{ id: 105 }];
-      this.recurring = [{ id: 106 }]; this.assets = [{ id: 107 }]; this.liabilities = [{ id: 108 }];
-      this.chartAccounts = [{ code: '9999' }]; this.journalEntries = [{ id: 109 }];
-      this.openingBalances = { renamed: 999 }; this.openingDates = { renamed: '2026-12-01' };
-    },
-    snapshot() {
-      return {
-        items:this.items,categories:this.categories,reminders:this.reminders,budgets:this.budgets,goals:this.goals,
-        checks:this.checks,loans:this.loans,accounts:this.accounts,transfers:this.transfers,debts:this.debts,
-        recurring:this.recurring,assets:this.assets,liabilities:this.liabilities,chartAccounts:this.chartAccounts,
-        journalEntries:this.journalEntries,openingBalances:this.openingBalances,openingDates:this.openingDates
-      };
-    }
-  };
-  const api = new Function('scope', 'with(scope){' + persistenceBlock + ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate(){items=[{id:101}];categories=['new-category'];reminders=[{id:110}];budgets=[{id:111}];goals=[{id:112}];checks=[{id:102}];loans=[{id:103}];accounts=["renamed"];transfers=[{id:104}];debts=[{id:105}];recurring=[{id:106}];assets=[{id:107}];liabilities=[{id:108}];chartAccounts=[{code:"9999"}];journalEntries=[{id:109}];openingBalances={renamed:999};openingDates={renamed:"2026-12-01"}},snapshot(){return {items,categories,reminders,budgets,goals,checks,loans,accounts,transfers,debts,recurring,assets,liabilities,chartAccounts,journalEntries,openingBalances,openingDates}}};}')(scope);
-  api.persistJsonBatch([[keys.KEY, [{ id: 101 }]], [keys.LOANKEY, [{ id: 103 }]], [keys.JOURNALKEY, [{ id: 109 }]]]);
+  const names = [
+    'items','categories','reminders','budgets','goals','checks','loans','accounts','transfers','debts',
+    'recurring','assets','liabilities','chartAccounts','journalEntries','openingBalances','openingDates'
+  ];
+  const values = names.map(name=>initial[name]);
+  const params = [
+    'KEY','CATKEY','REMKEY','BUDKEY','GOALKEY','CHECKKEY','LOANKEY','ACCKEY','TRANSFERKEY','DEBTKEY',
+    'RECURKEY','ASSETKEY','LIABILITYKEY','CHARTKEY','JOURNALKEY','OPENKEY','OPEN_DATE_KEY',
+    ...names,'localStorage','setTimeout','alert','console'
+  ];
+  const mutate = names.map(name=>name+'='+({
+    items:'[{id:101}]',categories:"['new-category']",reminders:'[{id:110}]',budgets:'[{id:111}]',goals:'[{id:112}]',
+    checks:'[{id:102}]',loans:'[{id:103}]',accounts:"['renamed']",transfers:'[{id:104}]',debts:'[{id:105}]',
+    recurring:'[{id:106}]',assets:'[{id:107}]',liabilities:'[{id:108}]',chartAccounts:"[{code:'9999'}]",
+    journalEntries:'[{id:109}]',openingBalances:"{renamed:999}",openingDates:"{renamed:'2026-12-01'}"
+  })[name]).join(';');
+  const snapshot = 'return {'+names.map(name=>name+':'+name).join(',')+'}';
+  const factory = new Function(...params,
+    'let pendingAccountingBatch=null;'+persistenceFunctions+
+    ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate(){'+mutate+'},snapshot(){'+snapshot+'}};'
+  );
+  const api = factory(...Object.values(keys),...values,localStorage,()=>{},()=>{},console);
+  api.persistJsonBatch([[keys.KEY,[{id:101}]],[keys.LOANKEY,[{id:103}]],[keys.JOURNALKEY,[{id:109}]]]);
   api.mutate();
-  assert.equal(api.rollbackPendingAccountingBatch(), true);
-  assert.deepEqual(api.snapshot(), initial);
-  assert.equal(localStorage.getItem(keys.KEY), JSON.stringify(initial.items));
-  assert.equal(localStorage.getItem(keys.LOANKEY), JSON.stringify(initial.loans));
-  assert.equal(localStorage.getItem(keys.JOURNALKEY), JSON.stringify(initial.journalEntries));
+  assert.equal(api.rollbackPendingAccountingBatch(),true);
+  assert.deepEqual(api.snapshot(),initial);
+  assert.equal(localStorage.getItem(keys.KEY),JSON.stringify(initial.items));
+  assert.equal(localStorage.getItem(keys.LOANKEY),JSON.stringify(initial.loans));
+  assert.equal(localStorage.getItem(keys.JOURNALKEY),JSON.stringify(initial.journalEntries));
 });
+
 
 const balanceFunctions = extractFunction(core, 'moneyValue') + ';' + extractFunction(core, 'safeIntegerSum') + ';' + extractFunction(core, 'safeSignedIntegerSum') + ';' + extractFunction(core, 'loanOutstanding') + ';' + extractFunction(core, 'loanCashForAccount') + ';' + extractFunction(core, 'accountBalance');
 function makeBalanceApi(data) {
