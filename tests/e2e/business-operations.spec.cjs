@@ -75,6 +75,14 @@ test('DB11405 business workflows create balanced sales, stock and production rec
   await expect(page.locator('#bizProductionList')).toContainText('P-000001');
   await expect(page.locator('#bizStockList')).toContainText('۲');
 
+  // Quick-sale POS uses the customer's price group and settles immediately.
+  await page.locator('#bizQuickSaleParty').selectOption({ label: 'مشتری آزمون حساب‌یار' });
+  await page.locator('#bizQuickSaleWarehouse').selectOption({ label: 'انبار آزمون بازرگانی' });
+  await page.locator('.biz-quick-good').first().selectOption({ index: 1 });
+  await page.locator('.biz-quick-qty').first().fill('1');
+  await page.locator('#bizQuickSaleForm button[type="submit"]').click();
+  await expect(page.locator('#bizQuickSaleList')).toContainText('B-000002');
+
   // The encrypted vault flush and browser reload must preserve the business ledgers.
   await page.evaluate(() => window.HesabyarVault.flush());
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -83,5 +91,6 @@ test('DB11405 business workflows create balanced sales, stock and production rec
   await openSection(page, 'businessSection');
   await expect(page.locator('#bizInvoiceList')).toContainText('B-000001');
   await expect(page.locator('#bizProductionList')).toContainText('P-000001');
+  await expect(page.locator('#bizQuickSaleList')).toContainText('B-000002');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
