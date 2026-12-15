@@ -69,12 +69,12 @@ async function persistNow(){
  const target=revision, snap=snapshot();
  chain=chain.catch(()=>{}).then(async()=>{
   const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
-  await vaultSet(env,activeVaultKey||currentVaultKey()); savedRevision=target;
+  await vaultSet(env,activeVaultKey||currentVaultKey()); savedRevision=target;window.dispatchEvent(new Event('hesabyar:data-changed'));
  });
  await chain;
  if(revision!==savedRevision)await persistNow();
 }
-function schedule(){revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350);window.dispatchEvent(new Event('hesabyar:data-changed'))}
+function schedule(){revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350)}
 function keysForStorage(){
  const keys=Object.keys(data);
  for(const k of rawKeys()){if(k&&k!==VAULT_KEY&&!keys.includes(k))keys.push(k)}
