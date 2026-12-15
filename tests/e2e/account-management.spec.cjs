@@ -17,7 +17,7 @@ test('opening dates are editable, account rename preserves ledger identity, and 
   }));
   expect(accountState.openingDates['بانک قدیم']).toBe('2025-03-21');
 
-  await page.locator('#accountList .metric').filter({ hasText: 'بانک قدیم' }).locator('[data-opening]').click();
+  await page.locator('#accountList .tx').filter({ hasText: 'بانک قدیم' }).locator('[data-opening]').click();
   await answerInput(page, '0');
   await answerInput(page, '1404/02/01');
   accountState = await page.evaluate(() => ({
@@ -55,7 +55,7 @@ test('opening dates are editable, account rename preserves ledger identity, and 
     window.__originalAccountingSync = window.syncAccountingSourcesInternal;
     window.syncAccountingSourcesInternal = () => { throw new Error('injected account rename sync failure'); };
   });
-  await page.locator('#accountList .metric').filter({ hasText: 'بانک قدیم' }).locator('[data-rename-account]').click();
+  await page.locator('#accountList .tx').filter({ hasText: 'بانک قدیم' }).locator('[data-rename-account]').click();
   await answerInput(page, 'بانک موقت');
   await expect(page.locator('#accountList')).toContainText('بانک قدیم');
   await expect(page.locator('#accountList')).not.toContainText('بانک موقت');
@@ -68,7 +68,7 @@ test('opening dates are editable, account rename preserves ledger identity, and 
   expect(rolledBack.chart.some(account => account.sourceKey === 'cash:بانک قدیم')).toBe(true);
   await page.evaluate(() => { window.syncAccountingSourcesInternal = window.__originalAccountingSync; });
 
-  await page.locator('#accountList .metric').filter({ hasText: 'بانک قدیم' }).locator('[data-rename-account]').click();
+  await page.locator('#accountList .tx').filter({ hasText: 'بانک قدیم' }).locator('[data-rename-account]').click();
   await answerInput(page, 'بانک جدید');
   await expect(page.locator('#accountList')).toContainText('بانک جدید');
   await expect(page.locator('#accountList')).not.toContainText('بانک قدیم');
@@ -83,7 +83,7 @@ test('opening dates are editable, account rename preserves ledger identity, and 
   expect(renamed.chart.some(account => account.sourceKey === 'cash:بانک قدیم')).toBe(false);
   expect(renamed.entries.some(entry => (entry.lines || []).some(line => String(line.accountCode) === before.cashCode))).toBe(true);
 
-  await page.locator('#accountList .metric').filter({ hasText: 'بانک جدید' }).locator('[data-delete-account]').click();
+  await page.locator('#accountList .tx').filter({ hasText: 'بانک جدید' }).locator('[data-delete-account]').click();
   await expect(page.locator('#accountList')).toContainText('بانک جدید');
   expect(pageErrors, 'account lifecycle must not create runtime errors').toEqual([]);
 });
