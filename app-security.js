@@ -252,6 +252,7 @@ function fsClosingData(year){
  let revenue=0,expense=0;
  movements.forEach(x=>{
   const net=x.debit-x.credit;
+  if(!Number.isSafeInteger(net))throw Error('مانده یکی از حساب‌های سال مالی از محدوده عدد صحیح امن خارج است؛ بستن سال متوقف شد.');
   if(x.account.type==='revenue'){
    revenues.push(-net);
    if(net<0)lines.push({accountCode:x.account.code,debit:Math.round(-net),credit:0});
@@ -263,7 +264,7 @@ function fsClosingData(year){
   }
  });
  revenue=journalSignedTotal(revenues);expense=journalSignedTotal(expenses);if(revenue===null||expense===null)return null;
- const profit=Math.round(revenue-expense);
+ const profit=revenue-expense;if(!Number.isSafeInteger(profit))return null;
  const retained=accountingEnsureAccount('system:retained-earnings','سود و زیان انباشته','equity',3101);
  if(profit>0)lines.push({accountCode:retained,debit:0,credit:profit});
  else if(profit<0)lines.push({accountCode:retained,debit:-profit,credit:0});
