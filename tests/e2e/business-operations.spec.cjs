@@ -125,7 +125,7 @@ test('installment and bank reconciliation workflows are connected to the busines
   await page.locator('.biz-line-qty').first().fill('1');
   await page.locator('#bizInvoicePaid').fill('40000');
   await page.locator('#bizInvoiceForm button[type="submit"]').click();
-  await expect(page.locator('#bizInvoiceList')).toContainText('مانده: 60000');
+  await expect(page.locator('#bizInvoiceList')).toContainText('مانده: ۶۰٬۰۰۰');
 
   const invoiceDate = await page.locator('#bizInvoiceDate').inputValue();
   await page.locator('#bizInstallmentCount').fill('2');
@@ -136,7 +136,7 @@ test('installment and bank reconciliation workflows are connected to the busines
 
   await page.evaluate(() => { window.prompt = () => '1017'; });
   await page.locator('[data-biz-installment]').first().click();
-  await expect(page.locator('#bizInvoiceList')).toContainText('مانده: 30000');
+  await expect(page.locator('#bizInvoiceList')).toContainText('مانده: ۳۰٬۰۰۰');
 
   await page.locator('#bizReconcileBank').selectOption('1017');
   await page.locator('#bizStatementRows').fill(invoiceDate + ',40000,E2E-REF,واریز اولیه');

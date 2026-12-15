@@ -120,7 +120,8 @@ test('straight-line asset depreciation posts balanced monthly vouchers and respe
   await page.locator('#assetTitle').fill('E2E دارایی مستهلک‌شونده');
   await page.locator('#assetValue').fill('1000');
   await page.locator('#assetLifeMonths').fill('3');
-  await page.locator('#assetSalvageValue').fill('100');
+  await page.locator('#assetSalvageValue').fill('');
+  await page.locator('#assetSalvageValue').pressSequentially('100');
   await page.locator('#assetForm button[type="submit"]').click();
   await expect(page.locator('#assetList')).toContainText('E2E دارایی مستهلک‌شونده');
 
