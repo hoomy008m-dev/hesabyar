@@ -7,7 +7,7 @@ returns bytea
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $hesabyar$
 declare
   crypto_schema text;
   result bytea;
@@ -26,14 +26,14 @@ begin
     into result using byte_count;
   return result;
 end;
-$;
+$hesabyar$;
 
 create or replace function public.hesabyar_pgcrypto_digest(data text, algorithm text)
 returns bytea
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $hesabyar$
 declare
   crypto_schema text;
   result bytea;
@@ -52,7 +52,7 @@ begin
     into result using data, algorithm;
   return result;
 end;
-$;
+$hesabyar$;
 
 revoke all on function public.hesabyar_pgcrypto_random_bytes(integer) from public, anon, authenticated;
 revoke all on function public.hesabyar_pgcrypto_digest(text, text) from public, anon, authenticated;
