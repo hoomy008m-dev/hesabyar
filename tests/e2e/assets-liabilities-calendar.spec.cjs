@@ -173,9 +173,12 @@ test('fixed asset disposal stops future depreciation and posts proceeds, accumul
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await openSection(page, 'assetsSection');
-  page.once('dialog', dialog => dialog.accept('500'));
-  page.once('dialog', dialog => dialog.accept('نقدی'));
-  page.once('dialog', dialog => dialog.accept());
+  const dialogAnswers = ['500', 'نقدی', true];
+  page.on('dialog', async dialog => {
+    const answer = dialogAnswers.shift();
+    if (answer === true) await dialog.accept();
+    else await dialog.accept(answer);
+  });
   await page.locator('[data-adispose]').click();
   await expect(page.locator('#assetList')).toContainText('واگذار شده');
   const result = await page.evaluate(() => {
