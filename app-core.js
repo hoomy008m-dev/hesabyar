@@ -1064,8 +1064,10 @@ $('debtForm').onsubmit=e=>{
 function loanRateMonthly(l){return Number(l.annualRate)/1200}
 function loanInstallment(l){const r=loanRateMonthly(l),p=Number(l.principal),n=Number(l.months);if(l.interestMethod==='flat')return p/n+p*r;return r===0?p/n:p*r/(1-Math.pow(1+r,-n))}
 function loanSchedule(l,asOf=todayIso()){
+ if(!l||loanOutstanding(l,asOf)===null)return [];
  let balance=Number(l.principal);
- const rate=loanRateMonthly(l),rows=[],prepayments=(Array.isArray(l.prepayments)?l.prepayments:[]).filter(p=>p.date&&p.date<=asOf);
+ const scheduleAsOf=l.settlement&&l.settlement.date<=asOf?l.settlement.date:asOf;
+ const rate=loanRateMonthly(l),rows=[],prepayments=(Array.isArray(l.prepayments)?l.prepayments:[]).filter(p=>p.date<=scheduleAsOf);
  const prepaymentTotals=new Map(),paymentsByNumber=new Map();
  let firstPrepaymentAfter=Infinity,hasUnpaidPartialPayment=false;
  for(const p of prepayments){
@@ -1075,7 +1077,7 @@ function loanSchedule(l,asOf=todayIso()){
   prepaymentTotals.set(after,nextTotal);
   if(!Number.isNaN(after)&&after<firstPrepaymentAfter)firstPrepaymentAfter=after;
  }
- for(const p of (Array.isArray(l.payments)?l.payments:[]).filter(p=>!p.date||p.date<=asOf)){
+ for(const p of (Array.isArray(l.payments)?l.payments:[]).filter(p=>p.date<=scheduleAsOf)){
   if(p.extraPrincipal)continue;
   const number=Number(p.number);
   if(!paymentsByNumber.has(number))paymentsByNumber.set(number,[]);
@@ -1087,6 +1089,7 @@ function loanSchedule(l,asOf=todayIso()){
   balance-=extra;
   if(balance<=0)break;
   const date=addMonth(l.startDate,i,l.startDate),remainingPeriods=l.months-i+1;
+  if(l.settlement&&l.settlement.date<=asOf&&date>l.settlement.date)break;
   const recast=firstPrepaymentAfter<i||hasUnpaidPartialPayment,flat=l.interestMethod==='flat';
   let interest,principal;
   if(flat){
