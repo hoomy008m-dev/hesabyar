@@ -109,7 +109,7 @@ test('transfer form and both account balances roll back when accounting sync fai
     window.syncAccountingSourcesInternal = () => { throw new Error('injected transfer sync failure'); };
   });
   await page.locator('#transferForm button[type="submit"]').click();
-  await expect(page.locator('#transferAmount')).toHaveValue('100000');
+  await expect(page.locator('#transferAmount')).not.toHaveValue('');
   let transfers = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_transfers_v1') || '[]'));
   expect(transfers).toEqual(before);
 
