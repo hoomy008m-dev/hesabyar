@@ -166,7 +166,7 @@
  });
 
 
- let autoSyncTimer=null,autoSyncBusy=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
+ let autoSyncTimer=null,autoSyncWakeTimer=null,autoSyncBusy=false,autoSyncBaseline=null,autoSyncNeedsReview=false;
  const stableValue=value=>Array.isArray(value)?value.map(stableValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stableValue(value[key])])):value;
  const fingerprint=value=>value?JSON.stringify(stableValue(value)):'';
  async function automaticSyncTick(){
@@ -240,6 +240,8 @@
  }
  function stopAutomaticSync(){
   if(autoSyncTimer)clearInterval(autoSyncTimer);
+  if(autoSyncWakeTimer)clearTimeout(autoSyncWakeTimer);
+  autoSyncWakeTimer=null;
   autoSyncTimer=null;
   autoSyncBaseline=null;
   autoSyncNeedsReview=false;
@@ -251,6 +253,11 @@
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)automaticSyncTick()});
  window.addEventListener('online',automaticSyncTick);
+ window.addEventListener('hesabyar:data-changed',()=>{
+  if(!autoSyncTimer||document.hidden||!navigator.onLine)return;
+  if(autoSyncWakeTimer)clearTimeout(autoSyncWakeTimer);
+  autoSyncWakeTimer=setTimeout(()=>{autoSyncWakeTimer=null;automaticSyncTick()},900);
+ });
  async function remoteVault(id){
   const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
   return rows[0]||null;
