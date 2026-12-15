@@ -70,6 +70,7 @@ async function createCheck(page, { direction, number, person = 'طرف حساب 
 
 async function createLoan(page, { title, principal, annualRate = 0, months = 12, direction = 'borrowed' }) {
   await openSection(page, 'loansSection');
+  await page.evaluate(() => { window.__testAlerts = []; window.alert = message => window.__testAlerts.push(String(message)); });
   await page.locator('#loanDirection').selectOption(direction);
   await page.locator('#loanTitle').fill(title);
   await page.locator('#loanPrincipal').fill(String(principal));
@@ -78,7 +79,12 @@ async function createLoan(page, { title, principal, annualRate = 0, months = 12,
   await page.locator('#loanStart').fill(await page.locator('#date').inputValue());
   await page.locator('#loanAccount').selectOption('نقدی');
   await page.locator('#loanForm button[type="submit"]').click();
-  await expect(page.locator('#loanList')).toContainText(title);
+  try {
+    await expect(page.locator('#loanList')).toContainText(title);
+  } catch (error) {
+    const alerts = await page.evaluate(() => window.__testAlerts || []);
+    throw new Error('Loan creation did not complete. Alerts: ' + alerts.join(' | ') + ' · ' + error.message);
+  }
 }
 
 function parseLocalizedNumber(text) {
