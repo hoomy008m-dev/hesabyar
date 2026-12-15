@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
 
 test('non-cash assets, long-term liabilities and dynamic finance pages survive encrypted reload', async ({ page }) => {
   const pageErrors = [];
@@ -56,19 +57,8 @@ test('non-cash assets, long-term liabilities and dynamic finance pages survive e
 
 
 test('assets and long-term liabilities can reach zero without deleting their history', async ({ page }) => {
-  const pageErrors = [];
-  await page.addInitScript(() => {
-    const prompts = ['Hesabyar-E2E-Vault-2026!', 'Hesabyar-E2E-Vault-2026!'];
-    window.prompt = () => prompts.shift() || 'Hesabyar-E2E-Vault-2026!';
-    window.confirm = () => true;
-    window.alert = () => {};
-  });
-  page.on('pageerror', error => pageErrors.push(error.message));
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
-  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="assetsSection"]').click();
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'assetsSection');
 
   await page.locator('#assetTitle').fill('E2E دارایی صفرشونده');
   await page.locator('#assetValue').fill('1000');
