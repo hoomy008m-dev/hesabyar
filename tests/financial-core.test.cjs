@@ -116,6 +116,19 @@ test('accounting history: future-dated asset and liability values are excluded f
   assert.ok(sync.includes('const asOf=todayIso()'));
 });
 
+test('accounting history: malformed history rows are rejected instead of silently discarded', () => {
+  const security = read('app-security.js');
+  const validator = extractFunction(security, 'accountingValidIsoDate');
+  const normalize = extractFunction(security, 'accountingNormalizeHistory');
+  const normalizeHistory = new Function('todayIso', validator + ';' + normalize + ';return accountingNormalizeHistory;')(() => '2026-12-15');
+  const valid = normalizeHistory([{ date: '2026-12-10', value: '150', note: 'ثبت' }], '2026-12-01', 100, 'دارایی');
+  assert.deepEqual(valid, [{ date: '2026-12-10', value: 150, note: 'ثبت' }]);
+  assert.deepEqual(normalizeHistory([], '2026-12-01', 100), [{ date: '2026-12-01', value: 100, note: 'ثبت اولیه' }]);
+  assert.throws(() => normalizeHistory([{ date: '2026-02-31', value: 100 }], '2026-12-01', 100), /سابقه قبلی حفظ شد/);
+  assert.throws(() => normalizeHistory([{ date: '2026-12-10', value: 1.5 }], '2026-12-01', 100), /سابقه قبلی حفظ شد/);
+  assert.throws(() => normalizeHistory([{ date: '2026-12-10', value: -1 }], '2026-12-01', 100), /سابقه قبلی حفظ شد/);
+});
+
 test('accounting history: future-dated value is not posted early and sanitization is persisted', () => {
   const security = read('app-security.js');
   const dateValidator = extractFunction(security, 'accountingValidIsoDate');
