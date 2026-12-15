@@ -165,3 +165,13 @@ test('inventory count adjustment updates quantity and posts gain or shortage vou
  assert.equal(lossVoucher.lines.find(x=>x.accountCode==='5001').debit,10);
  assert.equal(lossVoucher.lines.find(x=>x.accountCode==='1301').credit,10);
 });
+
+
+test('purchases route finished goods to their stock account and services to expense',()=>{
+ const lines=core.voucherLines('purchase',1100,300,'1001',1000,100,0,{}, {'1302':800},200);
+ const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
+ assert.equal(debit,1100);
+ assert.equal(credit,1100);
+ assert.equal(lines.find(x=>x.accountCode==='1302').debit,800);
+ assert.equal(lines.find(x=>x.accountCode==='5001').debit,200);
+});
