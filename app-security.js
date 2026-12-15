@@ -117,16 +117,17 @@ function syncAccountingSourcesInternal(){
    const credit= x&&x.credit!==undefined ? Number(x.credit) : 0;
    const accountCode=String(x&&x.accountCode);
    const accountExists=chartAccounts.some(a=>String(a.code)===accountCode);
-   if(!accountExists||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0)===(credit>0)){
+   if(!accountExists||!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0&&credit>0)){
     const detail={accountCode,debit,credit,accountExists,knownCodes:chartAccounts.map(a=>String(a.code))};
     console.error('Hesabyar invalid generated journal line',key,detail);
     throw Error('ردیف نامعتبر در سند خودکار '+key+'؛ حساب یا مبلغ نیازمند اصلاح است.');
    }
    return {accountCode,debit,credit};
   });
-  const debit=journalTotal(normalized,'debit'),credit=journalTotal(normalized,'credit');
+  const balancedLines=normalized.filter(line=>line.debit!==0||line.credit!==0);
+  const debit=journalTotal(balancedLines,'debit'),credit=journalTotal(balancedLines,'credit');
   if(debit===null||credit===null||debit<=0||debit!==credit)throw Error('سند خودکار '+key+' متوازن نیست یا مبلغ آن از محدوده امن خارج شده است؛ همگام‌سازی متوقف شد.');
-  generated.push({id:accountingGeneratedVoucherId(generated.length),date,description,reference:reference||'',sourceKey:key,lines:normalized});
+  generated.push({id:accountingGeneratedVoucherId(generated.length),date,description,reference:reference||'',sourceKey:key,lines:balancedLines});
  };
  const cash=name=>accountingCashCode(name||'نقدی');
  const equity=accountingSystemCode('system:equity','سرمایه و مانده افتتاحیه','equity',3001);
@@ -161,6 +162,16 @@ function syncAccountingSourcesInternal(){
   (l.payments||[]).forEach((p,index)=>{const paid=Math.round(Number(p.amount)||((Number(p.principal)||0)+(Number(p.interest)||0))),interest=Math.min(paid,Math.max(0,Math.round(Number(p.interest)||0))),principal=Math.max(0,paid-interest);if(paid<=0)return;const lines=borrowed?[{accountCode:loanPayable,debit:principal},{accountCode:interestExpense,debit:interest},{accountCode:c,credit:paid}]:[{accountCode:c,debit:paid},{accountCode:loanReceivable,credit:principal},{accountCode:interestIncome,credit:interest}];add('loan-payment:'+esc(l.id)+':'+esc(p.id==null?index:p.id),p.date,'پرداخت قسط '+p.number+' · '+l.title,lines,String(l.id)+' / '+String(p.number))});
   (l.prepayments||[]).forEach((p,index)=>{const n=Math.round(Number(p.amount)||0);if(n>0)add('loan-prepay:'+esc(l.id)+':'+(p.id==null?index:p.id),p.date,'پرداخت اضافه اصل · '+l.title,borrowed?[{accountCode:loanPayable,debit:n},{accountCode:c,credit:n}]:[{accountCode:c,debit:n},{accountCode:loanReceivable,credit:n}])});
   if(l.settlement){const n=Math.round(Number(l.settlement.principal)||0);if(n>0)add('loan-settlement:'+l.id,l.settlement.date,'تسویه اصل وام · '+l.title,borrowed?[{accountCode:loanPayable,debit:n},{accountCode:c,credit:n}]:[{accountCode:c,debit:n},{accountCode:loanReceivable,credit:n}])}
+ });
+ (accounts||[]).forEach(name=>{
+  const openingDate=openingDates[name]||'0000-01-01',accountCode=String(cash(name));
+  if(!accountingValidIsoDate(openingDate))throw Error('تاریخ افتتاحیه حساب '+name+' معتبر نیست؛ همگام‌سازی دفتر کل متوقف شد.');
+  const priorLines=generated.filter(v=>v.date<openingDate).flatMap(v=>v.lines||[]).filter(line=>String(line.accountCode)===accountCode);
+  const priorBalance=journalSignedTotal(priorLines.map(line=>Number(line.debit||0)-Number(line.credit||0)));
+  if(priorBalance===null)throw Error('گردش پیش از تاریخ افتتاحیه حساب '+name+' از محدوده امن خارج است؛ همگام‌سازی متوقف شد.');
+  const adjustment=-priorBalance;
+  if(!adjustment)return;
+  add('opening-history:'+name,openingDate,'تعدیل گردش پیش از افتتاحیه · '+name,adjustment>0?[{accountCode,debit:adjustment},{accountCode:equity,credit:adjustment}]:[{accountCode:equity,debit:-adjustment},{accountCode,credit:-adjustment}]);
  });
  let assetsChanged=false;
  (assets||[]).forEach(a=>{
@@ -201,7 +212,7 @@ function syncAccountingSources(){
  const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
  const state={chartAccounts:clone(chartAccounts),journalEntries:clone(journalEntries),assets:clone(assets),liabilities:clone(liabilities),debts:clone(debts),openingDates:clone(openingDates)};
  const keys=[CHARTKEY,JOURNALKEY,ASSETKEY,LIABILITYKEY,DEBTKEY,OPEN_DATE_KEY],before=keys.map(key=>localStorage.getItem(key));
- try{return syncAccountingSourcesInternal()}catch(error){
+ try{const result=syncAccountingSourcesInternal();if(typeof pendingAccountingBatch!=='undefined')pendingAccountingBatch=null;return result}catch(error){
   if(state.chartAccounts!==undefined)chartAccounts=state.chartAccounts;
   if(state.journalEntries!==undefined)journalEntries=state.journalEntries;
   if(state.assets!==undefined)assets=state.assets;
@@ -209,6 +220,7 @@ function syncAccountingSources(){
   if(state.debts!==undefined)debts=state.debts;
   if(state.openingDates!==undefined)openingDates=state.openingDates;
   for(let i=keys.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(keys[i]);else localStorage.setItem(keys[i],before[i])}catch(rollbackError){console.error('Accounting reconciliation rollback failed',rollbackError)}}
+  if(typeof accountingSaveInProgress!=='undefined'&&!accountingSaveInProgress&&typeof rollbackPendingAccountingBatch==='function')rollbackPendingAccountingBatch();
   throw error;
  }
 }
@@ -302,7 +314,8 @@ function fsReconciliation(asOf){
  accounts.forEach(name=>{
   const code=chartAccounts.find(a=>a.sourceKey==='cash:'+name);
   if(!code)return;
-  const ledger=fsAccountMovements('0000-01-01',asOf,true).find(x=>x.account.code===code.code);
+  const from=fsValidIsoDate(openingDates[name])&&openingDates[name]>asOf?openingDates[name]:'0000-01-01';
+  const ledger=fsAccountMovements(from,asOf,true).find(x=>x.account.code===code.code);
   const ledgerBalance=ledger?(Number.isSafeInteger(ledger.debit)&&Number.isSafeInteger(ledger.credit)?ledger.debit-ledger.credit:null):0;
   const operational=accountBalance(name,asOf);
   const difference=Number.isSafeInteger(operational)&&Number.isSafeInteger(ledgerBalance)?Math.round(ledgerBalance-operational):null;

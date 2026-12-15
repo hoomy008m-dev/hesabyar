@@ -323,6 +323,63 @@ function makeBalanceApi(data) {
     );
 }
 
+function reconcileGeneratedJournal(data) {
+  const security=read('app-security.js');
+  const sync=extractFunction(security,'syncAccountingSourcesInternal');
+  const chartAccounts=[],stored=new Map();
+  const ensure=(sourceKey,name,type,base)=>{
+    const found=chartAccounts.find(account=>account.sourceKey===sourceKey);
+    if(found)return found.code;
+    let code=String(base);
+    while(chartAccounts.some(account=>String(account.code)===code))code=String(Number(code)+1);
+    chartAccounts.push({code,name,type,sourceKey});
+    return code;
+  };
+  const storage={
+    getItem(key){return stored.has(key)?stored.get(key):null},
+    setItem(key,value){stored.set(key,String(value))}
+  };
+  const journalEntries=[];
+  const syncAccountingSourcesInternal=new Function(
+    'chartAccounts','journalEntries','items','transfers','openingBalances','openingDates','debts','accounts','loans','assets','liabilities',
+    'todayIso','accountingValidIsoDate','accountingGeneratedVoucherId','accountingCashCode','accountingSystemCode','accountingCategoryCode',
+    'journalTotal','journalSignedTotal','loanOutstanding','esc','localStorage','ASSETKEY','LIABILITYKEY','DEBTKEY','OPEN_DATE_KEY','JOURNALKEY','CHARTKEY','console',
+    sync+';syncAccountingSourcesInternal();return {journalEntries,chartAccounts};'
+  )(
+    chartAccounts,journalEntries,data.items||[],data.transfers||[],data.openingBalances||{},data.openingDates||{},data.debts||[],
+    data.accounts||['cash'],data.loans||[],[],[],()=>data.todayIso||'2026-12-15',
+    new Function(extractFunction(security,'accountingValidIsoDate')+';return accountingValidIsoDate;')(),
+    new Function(extractFunction(security,'accountingGeneratedVoucherId')+';return accountingGeneratedVoucherId;')(),
+    name=>ensure('cash:'+name,'نقد و بانک · '+name,'asset',name==='نقدی'?1001:1010),
+    (key,name,type,base)=>ensure(key,name,type,base),
+    (type,category)=>ensure('category:'+type+':'+category,category,type==='income'?'revenue':'expense',type==='income'?4200:5200),
+    new Function(extractFunction(security,'journalTotal')+';return journalTotal;')(),
+    new Function(extractFunction(security,'journalSignedTotal')+';return journalSignedTotal;')(),
+    ()=>0,value=>String(value),storage,'assets','liabilities','debts','opening-dates','journal','chart',console
+  );
+  const journalTotal=new Function(extractFunction(security,'journalTotal')+';return journalTotal;')();
+  const journalSignedTotal=new Function(extractFunction(security,'journalSignedTotal')+';return journalSignedTotal;')();
+  const movements=new Function(
+    'journalEntries','chartAccounts','journalSignedTotal',
+    extractFunction(security,'fsAccountMovements')+';return fsAccountMovements;'
+  )(syncAccountingSourcesInternal.journalEntries,syncAccountingSourcesInternal.chartAccounts,journalSignedTotal);
+  const balance=makeBalanceApi(data);
+  const reconciliation=new Function(
+    'journalEntries','accounts','chartAccounts','journalTotal','journalSignedTotal','fsAccountMovements','accountBalance',
+    'openingBalances','openingDates','fsValidIsoDate',
+    extractFunction(security,'fsReconciliation')+';return fsReconciliation;'
+  )(
+    syncAccountingSourcesInternal.journalEntries,data.accounts||['cash'],syncAccountingSourcesInternal.chartAccounts,journalTotal,journalSignedTotal,
+    movements,balance.accountBalance,data.openingBalances||{},data.openingDates||{},
+    new Function(extractFunction(security,'fsValidIsoDate')+';return fsValidIsoDate;')()
+  );
+  return {
+    journalEntries:syncAccountingSourcesInternal.journalEntries,
+    chartAccounts:syncAccountingSourcesInternal.chartAccounts,
+    reconciliation:reconciliation(data.todayIso||'2026-12-15')
+  };
+}
+
 test('account balance: string amounts are added numerically, not concatenated', () => {
   const api = makeBalanceApi({
     openingBalances: { cash: '500' }, openingDates: { cash: '2026-01-01' },
@@ -355,6 +412,42 @@ test('account balance: loan principal and repayments are counted once with corre
   ]});
   assert.equal(api.accountBalance('cash'), 800);
   assert.equal(api.accountBalance('bank'), -400);
+});
+
+test('account balance: loan interest cash flow is counted once for borrowed and lent loans', () => {
+  for (const direction of ['borrowed','lent']) {
+    const loanId=direction==='borrowed'?11:12;
+    const income=direction==='lent';
+    const api=makeBalanceApi({
+      accounts:['cash'],openingBalances:{cash:2000},openingDates:{cash:'2026-01-01'},
+      loans:[{
+        id:loanId,account:'cash',direction,principal:1000,annualRate:12,months:12,startDate:'2026-12-01',
+        payments:[{id:loanId+100,number:1,date:'2026-12-05',principal:80,interest:20,amount:100}],
+        prepayments:[],settlement:null
+      }],
+      items:[{id:loanId+200,account:'cash',type:income?'income':'expense',amount:20,date:'2026-12-05',loanId}]
+    });
+    assert.equal(api.accountBalance('cash'),income?1100:2900);
+  }
+});
+
+test('loan interest is posted once in the installment voucher and matches the cash balance', () => {
+  const result=reconcileGeneratedJournal({
+    accounts:['cash'],openingBalances:{cash:2000},openingDates:{cash:'2026-01-01'},
+    loans:[{
+      id:8,account:'cash',direction:'borrowed',principal:1000,annualRate:12,months:12,startDate:'2026-12-01',
+      payments:[{id:81,number:1,date:'2026-12-05',principal:80,interest:20,amount:100}],
+      prepayments:[],settlement:null
+    }],
+    items:[{id:82,account:'cash',type:'expense',amount:20,date:'2026-12-05',loanId:8}]
+  });
+  assert.deepEqual(result.reconciliation.cash,[]);
+  assert.equal(result.journalEntries.filter(entry=>entry.sourceKey==='loan-payment:8:81').length,1);
+  assert.equal(result.journalEntries.some(entry=>entry.sourceKey==='tx:82'),false);
+  const cashCode=result.chartAccounts.find(account=>account.sourceKey==='cash:cash').code;
+  const cashBalance=result.journalEntries.flatMap(entry=>entry.lines).filter(line=>line.accountCode===cashCode)
+    .reduce((sum,line)=>sum+Number(line.debit||0)-Number(line.credit||0),0);
+  assert.equal(cashBalance,2900);
 });
 
 test('account balance: invalid legacy amount fails closed instead of poisoning the total', () => {
@@ -570,6 +663,62 @@ test('account opening date: balances and statements exclude earlier activity but
   assert.match(html, /انتقال از bank/);
   assert.match(html, /انتقال به bank/);
   assert.doesNotMatch(html, /NaN|Infinity/);
+});
+
+test('accounting reconciliation: pre-opening activity is offset without discarding history', () => {
+  const result=reconcileGeneratedJournal({
+    accounts:['cash'],openingBalances:{cash:500},openingDates:{cash:'2026-12-05'},
+    items:[{id:1,account:'cash',type:'income',amount:1000,date:'2026-12-01',category:'sales'}]
+  });
+  assert.deepEqual(result.reconciliation.cash,[]);
+  assert.equal(result.reconciliation.trial.difference,0);
+  assert.equal(result.journalEntries.filter(entry=>entry.sourceKey==='tx:1').length,1);
+  const adjustment=result.journalEntries.find(entry=>entry.sourceKey==='opening-history:cash');
+  assert.ok(adjustment,'historical cash movement must be offset at the opening date');
+  assert.equal(adjustment.date,'2026-12-05');
+  assert.equal(adjustment.lines.find(line=>line.accountCode===result.chartAccounts.find(account=>account.sourceKey==='cash:cash').code).credit,1000);
+  const zeroBalance=reconcileGeneratedJournal({
+    accounts:['cash'],openingDates:{cash:'2026-12-05'},
+    items:[{id:2,account:'cash',type:'income',amount:1000,date:'2026-12-01',category:'sales'}]
+  });
+  assert.deepEqual(zeroBalance.reconciliation.cash,[]);
+  assert.equal(zeroBalance.journalEntries.filter(entry=>entry.sourceKey==='tx:2').length,1);
+});
+
+test('accounting reconciliation: an account is zero before its opening date despite older history', () => {
+  const result=reconcileGeneratedJournal({
+    todayIso:'2026-12-04',accounts:['cash'],openingBalances:{cash:500},openingDates:{cash:'2026-12-05'},
+    items:[{id:1,account:'cash',type:'income',amount:1000,date:'2026-12-01',category:'sales'}]
+  });
+  assert.deepEqual(result.reconciliation.cash,[]);
+  assert.equal(result.reconciliation.trial.difference,0);
+});
+
+test('accounting reconciliation: distinct opening dates preserve transfer and loan balances', () => {
+  const result=reconcileGeneratedJournal({
+    accounts:['cash','bank'],openingBalances:{cash:500,bank:200},
+    openingDates:{cash:'2026-12-05',bank:'2026-12-07'},
+    items:[{id:1,account:'cash',type:'income',amount:1000,date:'2026-12-01',category:'sales'}],
+    transfers:[{id:2,from:'cash',to:'bank',amount:100,date:'2026-12-06'}],
+    loans:[{
+      id:3,account:'bank',direction:'borrowed',principal:400,annualRate:0,months:12,startDate:'2026-12-03',
+      payments:[{id:31,number:1,date:'2026-12-04',principal:50,interest:0,amount:50}],
+      prepayments:[{id:32,date:'2026-12-08',amount:25,afterNumber:1}],
+      settlement:{date:'2026-12-10',principal:325}
+    }]
+  });
+  assert.deepEqual(result.reconciliation.cash,[]);
+  assert.equal(result.reconciliation.trial.difference,0);
+  const sources=result.journalEntries.map(entry=>entry.sourceKey);
+  for(const source of ['transfer:2','loan-open:3','loan-payment:3:31','loan-prepay:3:32','loan-settlement:3','opening-history:cash','opening-history:bank']) {
+    assert.equal(sources.filter(key=>key===source).length,1,source+' must be generated once');
+  }
+  const cashCode=result.chartAccounts.find(account=>account.sourceKey==='cash:cash').code;
+  const bankCode=result.chartAccounts.find(account=>account.sourceKey==='cash:bank').code;
+  const ledgerBalance=code=>result.journalEntries.flatMap(entry=>entry.lines).filter(line=>line.accountCode===code)
+    .reduce((sum,line)=>sum+Number(line.debit||0)-Number(line.credit||0),0);
+  assert.equal(ledgerBalance(cashCode),400);
+  assert.equal(ledgerBalance(bankCode),-150);
 });
 
 test('account date boundary: future transactions, transfers and loan starts do not affect current or monthly statements', () => {
@@ -1039,7 +1188,9 @@ test('generated accounting voucher IDs stay isolated from manually allocated pos
 test('transaction lifecycle: edits and deletions reconcile generated journal vouchers through the shared save path', () => {
   const save = extractFunction(core, 'save');
   assert.match(save, /syncAccountingSources\(\)/, 'every transaction save must regenerate source-linked vouchers');
-  assert.match(save, /localStorage\.setItem\(KEY,JSON\.stringify\(items\)\)/, 'transactions must persist before journal reconciliation');
+  assert.match(save, /const writes=\[\[KEY,items\],\.\.\.extraEntries\]/, 'linked records must share the transaction commit path');
+  assert.match(save, /writes\.forEach\(\(\[key,value\]\)=>localStorage\.setItem\(key,JSON\.stringify\(value\)\)\)/, 'all commit records must persist before journal reconciliation');
+  assert.match(save, /restoreFinancialMemory\(rollbackKeys,rollbackValues\)/, 'failed reconciliation must restore linked in-memory records');
 
   const editStart = core.indexOf('window.editTx=async id=>');
   const removeStart = core.indexOf('window.removeTx=async id=>', editStart);
@@ -1060,6 +1211,69 @@ test('transaction lifecycle: edits and deletions reconcile generated journal vou
   const sync = extractFunction(security, 'syncAccountingSourcesInternal');
   assert.match(sync, /const manual=journalEntries\.filter\(v=>!v\.sourceKey\|\|String\(v\.sourceKey\)\.startsWith\('closing:'\)\)/, 'manual and closing vouchers must survive source reconciliation');
   assert.match(sync, /const manual=journalEntries\.filter[\s\S]*?next=\[\.\.\.manual,\.\.\.generated\]/, 'source-generated vouchers must be rebuilt from current financial records, removing stale entries after deletion');
+});
+
+test('linked financial commit restores every record after storage or journal failure', () => {
+  const save=extractFunction(core,'save');
+  const restore=extractFunction(core,'restoreFinancialMemory');
+  for(const failure of ['checks','journal']) {
+    const stored=new Map([
+      ['transactions',JSON.stringify([{id:1}])],
+      ['checks',JSON.stringify([{id:1,status:'pending'}])],
+      ['loans',JSON.stringify([{id:1,payments:[]}])]
+    ]);
+    let failed=false;
+    const context={
+      KEY:'transactions',CHECKKEY:'checks',LOANKEY:'loans',ACCKEY:'accounts',
+      TRANSFERKEY:'transfers',DEBTKEY:'debts',OPENKEY:'opening',OPEN_DATE_KEY:'dates',
+      items:[{id:2}],checks:[{id:2,status:'cleared'}],loans:[{id:1,payments:[{id:3}]}],
+      nextChecks:[{id:1,status:'cleared'}],nextLoans:[{id:1,payments:[{id:3}]}],pendingAccountingBatch:null,accountingSaveInProgress:false,
+      localStorage:{
+        getItem(key){return stored.get(key)||null},
+        setItem(key,value){
+          if(failure==='checks'&&!failed&&key==='checks'){failed=true;throw new Error('injected storage failure')}
+          stored.set(key,String(value));
+        },
+        removeItem(key){stored.delete(key)}
+      },
+      syncAccountingSources(){if(failure==='journal')throw new Error('injected journal failure')},
+      render(){},renderSmartTxSuggestions(){},queueSecondaryRefresh(){},alert(){},console:{error(){}}
+    };
+    vm.runInNewContext(restore+';'+save,context);
+    assert.equal(vm.runInNewContext('save([[CHECKKEY,nextChecks],[LOANKEY,nextLoans]])',context),false);
+    assert.equal(stored.get('transactions'),JSON.stringify([{id:1}]));
+    assert.equal(stored.get('checks'),JSON.stringify([{id:1,status:'pending'}]));
+    assert.equal(JSON.stringify(context.items),JSON.stringify([{id:1}]));
+    assert.equal(JSON.stringify(context.checks),JSON.stringify([{id:1,status:'pending'}]));
+    assert.equal(JSON.stringify(context.loans),JSON.stringify([{id:1,payments:[]}]));
+  }
+});
+
+test('standalone accounting-sync failure rolls back a pending loan batch', () => {
+  const stored=new Map([
+    ['transactions',JSON.stringify([{id:2}])],
+    ['loans',JSON.stringify([{id:1,payments:[{id:3}]}])]
+  ]);
+  const before=[JSON.stringify([{id:1}]),JSON.stringify([{id:1,payments:[]}])];
+  const context={
+    KEY:'transactions',CHECKKEY:'checks',LOANKEY:'loans',ACCKEY:'accounts',
+    TRANSFERKEY:'transfers',DEBTKEY:'debts',OPENKEY:'opening',OPEN_DATE_KEY:'dates',
+    items:[{id:2}],checks:[],loans:[{id:1,payments:[{id:3}]}],
+    accounts:['cash'],transfers:[],debts:[],openingBalances:{cash:0},openingDates:{cash:'2026-01-01'},
+    pendingAccountingBatch:{keys:['transactions','loans'],before},
+    localStorage:{
+      getItem(key){return stored.get(key)||null},
+      setItem(key,value){stored.set(key,String(value))},
+      removeItem(key){stored.delete(key)}
+    },
+    alert(){},console:{error(){}}
+  };
+  vm.runInNewContext(extractFunction(core,'restoreFinancialMemory')+';'+extractFunction(core,'rollbackPendingAccountingBatch'),context);
+  assert.equal(vm.runInNewContext('rollbackPendingAccountingBatch()',context),true);
+  assert.equal(stored.get('transactions'),before[0]);
+  assert.equal(stored.get('loans'),before[1]);
+  assert.equal(JSON.stringify(context.items),before[0]);
+  assert.equal(JSON.stringify(context.loans),before[1]);
 });
 
 
