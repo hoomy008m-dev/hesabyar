@@ -449,3 +449,17 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
  const again=api.reconcileBankStatement(bank.accountCode,statement[0].batchId);
  assert.equal(again.matched,1);
 });
+
+test('cash flow report totals cash and active bank ledger movements by date',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری جریان نقد',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار جریان نقد'});
+ const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'1018'});
+ const item=api.createGood({name:'کالای جریان نقد',kind:'goods',price:100000,cost:25000,initialQty:4,warehouseId:warehouse.id});
+ api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
+ const report=api.cashFlowSummary('1405/09/24','1405/09/24');
+ assert.equal(report.inflow,40000);
+ assert.equal(report.outflow,0);
+ assert.equal(report.net,40000);
+ assert.equal(report.accounts.find(x=>x.accountCode==='1018').net,40000);
+});
