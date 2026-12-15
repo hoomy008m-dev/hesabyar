@@ -67,7 +67,7 @@ test('DB11405 business workflows create balanced sales, stock and production rec
   await page.locator('#bizRecipeForm button[type="submit"]').click();
   await expect(page.locator('#bizProductionRecipe')).toContainText('فرمول محصول نهایی آزمون');
 
-  await page.locator('#bizProductionRecipe').selectOption({ label: /فرمول محصول نهایی آزمون/ });
+  await page.locator('#bizProductionRecipe').selectOption({ index: 1 });
   await page.locator('#bizProductionWarehouse').selectOption({ label: 'انبار آزمون بازرگانی' });
   await page.locator('#bizProductionBatches').fill('2');
   await page.locator('#bizProductionOverhead').fill('40');
