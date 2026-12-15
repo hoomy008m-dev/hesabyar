@@ -210,17 +210,17 @@ function syncAccountingSourcesInternal(){
  (assets||[]).forEach(a=>{
   if(!a.createdAt){a.createdAt=(a.history&&a.history[0]&&accountingValidIsoDate(a.history[0].date)?a.history[0].date:asOf);assetsChanged=true}
   const oldHistory=JSON.stringify(a.history);a.history=accountingNormalizeHistory(a.history,a.createdAt,a.value,'دارایی '+String(a.title||a.id));if(JSON.stringify(a.history)!==oldHistory)assetsChanged=true
-  const assetAsOf=a.disposal?a.disposal.date:asOf;
-  const effectiveHistory=accountingEffectiveHistory(a.history,assetAsOf);if(!effectiveHistory.length)return;
-  let previous=Math.round(Number(effectiveHistory[0].value)||0);
-  if(previous>0)add('asset:'+a.id,effectiveHistory[0].date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:previous},{accountCode:equity,credit:previous}]);
-  effectiveHistory.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'افزایش ارزش دارایی · '+a.title,[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]);else if(delta<0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'کاهش ارزش دارایی · '+a.title,[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);previous=nextValue});
-  const current=accountingCurrentValue(a.value,a.history,assetAsOf),delta=current-previous;
+  const effectiveHistory=accountingEffectiveHistory(a.history,asOf);if(!effectiveHistory.length)return;
+  const effectiveAssetHistory=a.disposal?accountingEffectiveHistory(a.history,a.disposal.date):effectiveHistory;if(!effectiveAssetHistory.length)return;
+  let previous=Math.round(Number(effectiveAssetHistory[0].value)||0);
+  if(previous>0)add('asset:'+a.id,effectiveAssetHistory[0].date,'ثبت دارایی · '+a.title,[{accountCode:fixedAsset,debit:previous},{accountCode:equity,credit:previous}]);
+  effectiveAssetHistory.slice(1).forEach((h,index)=>{const nextValue=Math.round(Number(h.value)||0),delta=nextValue-previous;if(delta>0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'افزایش ارزش دارایی · '+a.title,[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]);else if(delta<0)add('asset-adjust:'+esc(a.id)+':'+(index+1),h.date,'کاهش ارزش دارایی · '+a.title,[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);previous=nextValue});
+  const current=accountingCurrentValue(a.value,a.history,asOf),currentAtAssetDate=a.disposal?accountingCurrentValue(a.value,a.history,a.disposal.date):current,delta=currentAtAssetDate-previous;
   if(!a.disposal&&delta!==0){add('asset-current:'+a.id,asOf,'تعدیل ارزش دارایی · '+a.title,delta>0?[{accountCode:fixedAsset,debit:delta},{accountCode:equity,credit:delta}]:[{accountCode:equity,debit:-delta},{accountCode:fixedAsset,credit:-delta}]);a.history.push({date:asOf,value:current,note:'تعدیل خودکار ارزش'});a.history.sort((x,y)=>x.date.localeCompare(y.date));assetsChanged=true}
   const life=Number(a.depreciationMonths)||0,cost=Number(a.depreciationCost!==undefined?a.depreciationCost:(a.history&&a.history[0]?a.history[0].value:0)),salvage=Number(a.salvageValue)||0;
   if(life>0){
    if(!Number.isInteger(life)||life<1||life>600||!Number.isSafeInteger(cost)||cost<=0||!Number.isSafeInteger(salvage)||salvage<0||salvage>=cost)throw Error('پارامترهای استهلاک دارایی '+String(a.title||a.id)+' نامعتبر است؛ ثبت سند متوقف شد.');
-   const start=a.createdAt||effectiveHistory[0].date,parts=start.split('-').map(Number),startDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
+   const start=a.createdAt||effectiveAssetHistory[0].date,parts=start.split('-').map(Number),startDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
    const asOfDate=new Date(assetAsOf+'T12:00:00'),monthEnd=new Date(asOfDate.getFullYear(),asOfDate.getMonth()+1,0).getDate(),elapsed=Math.max(0,Math.min(life,(asOfDate.getFullYear()-startDate.getUTCFullYear())*12+asOfDate.getMonth()-startDate.getUTCMonth()+(asOfDate.getDate()===monthEnd?1:0)));
    const base=cost-salvage,monthly=Math.floor(base/life),remainder=base%life;
    for(let period=1;period<=elapsed;period++){
