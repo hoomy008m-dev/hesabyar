@@ -618,6 +618,26 @@ test('quantity price tiers select the highest eligible threshold by customer gro
  assert.throws(()=>api.createGood({name:'پلکان نامعتبر',price:100,priceTiers:[{group:'vip',minQuantity:5,price:90}]}),/معتبر/);
 });
 
+test('serial tracked goods receive unique serials, issue them on sale and restore them on sales return',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده سریال',type:'supplier'});
+ const customer=api.createParty({name:'مشتری سریال',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار سریال'});
+ const good=api.createGood({name:'دستگاه سریال‌دار',kind:'goods',trackSerials:true,price:200000,cost:120000,warehouseId:warehouse.id});
+ assert.equal(good.trackSerials,true);
+ assert.throws(()=>api.postInvoice({type:'purchase',partyId:supplier.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unitPrice:120000}]}),/شماره سریال/);
+ const purchase=api.postInvoice({type:'purchase',partyId:supplier.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unitPrice:120000,serialNumbers:['SN-001','SN-002']}]});
+ assert.equal(purchase.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).length,2);
+ assert.throws(()=>api.postInvoice({type:'purchase',partyId:supplier.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:1,unitPrice:120000,serialNumbers:['sn-001']}]}),/قبلاً/);
+ assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['UNKNOWN']}]}),/پیدا نشد/);
+ const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
+ assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'sold');
+ assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]}),/موجود نیست/);
+ const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
+ assert.equal(returned.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'in_stock');
+ assert.deepEqual(api.serialHistory(good.id,'SN-001').map(x=>x.action),['purchase','sale','sale_return']);
+});
+ 
 test('cost centers and projects validate and persist analytical dimensions on invoices and production',()=>{
  const api=global.window.HesabyarBusiness;
  const center=api.createCostCenter({name:'مرکز هزینه عملیات',code:'CC-01'});
