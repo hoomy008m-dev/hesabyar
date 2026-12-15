@@ -13,7 +13,7 @@ permissions:
 # Keep each validation run independent. A newer commit must not cancel an
 # in-flight browser regression suite before its results and diagnostics exist.
 concurrency:
-  group: hesabyar-quality-${{ github.workflow }}-${{ github.ref }}
+  group: hesabyar-quality-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
