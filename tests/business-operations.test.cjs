@@ -266,3 +266,28 @@ test('customer price groups select item-specific prices with safe fallback',()=>
  assert.equal(core.priceFor(item,{priceGroup:'agent'}),70);
  assert.equal(core.priceFor(item,{priceGroup:'consumer'}),100);
 });
+
+
+test('DB11405 branch and payroll records persist with balanced salary vouchers',()=>{
+ global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'2002',name:'پرداختنی',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
+ global.journalEntries=[];
+ const api=global.window.HesabyarBusiness;
+ const branch=api.createBranch({name:'شعبه آزمون',code:'BR-TEST'});
+ const employee=api.createEmployee({name:'کارمند آزمون',code:'EMP-TEST',baseSalary:1000000,branchId:branch.id});
+ const payroll=api.postPayroll({employeeId:employee.id,period:'2026-12',date:'2026-12-15',allowances:100000,overtime:50000,bonus:0,deductions:150000});
+ assert.equal(employee.branchId,branch.id);
+ assert.equal(payroll.gross,1150000);
+ assert.equal(payroll.net,1000000);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:payroll:'+payroll.id);
+ assert.ok(voucher);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),1150000);
+ assert.equal(voucher.lines.reduce((n,x)=>n+x.credit,0),1150000);
+ assert.throws(()=>api.postPayroll({employeeId:employee.id,period:'2026-12',date:'2026-12-16'}),/قبلاً ثبت/);
+});
+
+test('DB11405 payroll rejects invalid period and deductions above gross',()=>{
+ const api=global.window.HesabyarBusiness;
+ const employee=api.createEmployee({name:'کارمند اعتبارسنجی',code:'EMP-VALID',baseSalary:1000});
+ assert.throws(()=>api.postPayroll({employeeId:employee.id,period:'2026-13',date:'2026-12-15'}),/دوره حقوق/);
+ assert.throws(()=>api.postPayroll({employeeId:employee.id,period:'2026-11',date:'2026-12-15',deductions:1001}),/کسورات/);
+});
