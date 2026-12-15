@@ -416,7 +416,7 @@ function fsCloseYear(){
  const next=[...journalEntries,{id,date:range.to,description:'سند اختتامیه سال مالی '+year,reference:'اختتامیه '+year,sourceKey:'closing:'+year,lines:data.lines}];
  try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
  catch(error){return alert('ثبت یا همگام‌سازی سند اختتامیه ناموفق بود؛ سال مالی باز ماند و وضعیت قبلی بازگردانده شد.')}
- renderAccounting();alert('سند اختتامیه سال '+year+' ثبت شد.');
+ renderAccounting(true);alert('سند اختتامیه سال '+year+' ثبت شد.');
 }
 function fsReopenYear(){
  const year=Number(faDigits($('fsFrom').value).split(/[\\/. -]/)[0]),closings=journalEntries.filter(v=>v.sourceKey==='closing:'+year);
@@ -427,7 +427,7 @@ function fsReopenYear(){
  const next=journalEntries.filter(x=>x.sourceKey!=='closing:'+year);
  try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
  catch(error){return alert('بازگشایی یا همگام‌سازی ناموفق بود؛ سند اختتامیه حفظ شد و سال بسته ماند.')}
- renderAccounting();alert('سال مالی بازگشایی شد.');
+ renderAccounting(true);alert('سال مالی بازگشایی شد.');
 }
 
 let editingJournalId=null;
@@ -450,7 +450,7 @@ document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{
  const next=journalEntries.filter(x=>x.id!==id);
  try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
  catch(error){return alert('حذف یا همگام‌سازی سند انجام نشد؛ سند قبلی حفظ شد.')}
- try{renderAccounting()}catch(error){console.error('Manual journal deleted but accounting view refresh failed',error)}
+ try{renderAccounting(true)}catch(error){console.error('Manual journal deleted but accounting view refresh failed',error)}
 });
 }
 $('fsRefresh').onclick=fsRender;
@@ -483,7 +483,7 @@ $('journalForm').addEventListener('submit',e=>{
  try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources()}
  catch(error){return alert('ثبت یا همگام‌سازی سند انجام نشد؛ فرم و اطلاعات قبلی حفظ شدند. خطا را برطرف کن و دوباره تلاش کن.')}
  cancelJournalEdit();
- try{renderAccounting()}catch(error){console.error('Manual journal saved but accounting view refresh failed',error)}
+ try{renderAccounting(true)}catch(error){console.error('Manual journal saved but accounting view refresh failed',error)}
  alert(editing?'تغییرات سند حسابداری ذخیره شد.':'سند حسابداری متوازن ثبت شد.');
 });
 $('journalCancelEdit').onclick=cancelJournalEdit;
