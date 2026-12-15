@@ -77,7 +77,8 @@ function init(){
  }
  function move(delta){month+=delta;if(month<1){month=12;year--}if(month>12){month=1;year++}selected=toIso(year,month,1);render()}
  $('calPrev').onclick=()=>move(-1);$('calNext').onclick=()=>move(1);$('calToday').onclick=()=>{const p=window.todayJalali().split('/').map(Number);year=p[0];month=p[1];selected=window.todayIso();render()};
- let refreshTimer=0;window.addEventListener('hesabyar:data-changed',()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(render,120)});\n window.addEventListener('hesabyar:calendar-refresh',render);
+ let refreshTimer=0;window.addEventListener('hesabyar:data-changed',()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(render,120)});
+  window.addEventListener('hesabyar:calendar-refresh',render);
  document.querySelectorAll('.nav-link[data-target="financialCalendarSection"],.mobile-nav-item[data-mobile-target="financialCalendarSection"]').forEach(btn=>btn.addEventListener('click',render));
  window.addEventListener('pageshow',render);
  render();
