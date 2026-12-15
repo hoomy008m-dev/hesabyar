@@ -368,23 +368,34 @@ function queueSecondaryRefresh(){
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(flush);else setTimeout(flush,0);
 }
 let pendingAccountingBatch=null,accountingSaveInProgress=false;
-function restoreFinancialMemory(keys,values){
+function cloneFinancialValue(value){return value===undefined?undefined:JSON.parse(JSON.stringify(value))}
+function captureFinancialMemory(){
+ return {
+  items:cloneFinancialValue(items),checks:cloneFinancialValue(checks),loans:cloneFinancialValue(loans),
+  accounts:cloneFinancialValue(accounts),transfers:cloneFinancialValue(transfers),debts:cloneFinancialValue(debts),
+  recurring:cloneFinancialValue(recurring),assets:cloneFinancialValue(assets),liabilities:cloneFinancialValue(liabilities),
+  chartAccounts:cloneFinancialValue(chartAccounts),journalEntries:cloneFinancialValue(journalEntries),
+  openingBalances:cloneFinancialValue(openingBalances),openingDates:cloneFinancialValue(openingDates)
+ };
+}
+function restoreFinancialMemory(keys,values,memoryBefore){
+ if(memoryBefore){
+  try{
+   items=cloneFinancialValue(memoryBefore.items);checks=cloneFinancialValue(memoryBefore.checks);loans=cloneFinancialValue(memoryBefore.loans);
+   accounts=cloneFinancialValue(memoryBefore.accounts);transfers=cloneFinancialValue(memoryBefore.transfers);debts=cloneFinancialValue(memoryBefore.debts);
+   recurring=cloneFinancialValue(memoryBefore.recurring);assets=cloneFinancialValue(memoryBefore.assets);liabilities=cloneFinancialValue(memoryBefore.liabilities);
+   chartAccounts=cloneFinancialValue(memoryBefore.chartAccounts);journalEntries=cloneFinancialValue(memoryBefore.journalEntries);
+   openingBalances=cloneFinancialValue(memoryBefore.openingBalances);openingDates=cloneFinancialValue(memoryBefore.openingDates);
+   return true;
+  }catch(error){console.error('Financial in-memory rollback failed',error);return false}
+ }
  const restored=new Map(keys.map((key,index)=>[key,values[index]]));
  const restore=(key,fallback)=>{if(!restored.has(key))return fallback;const value=restored.get(key);return value===null?fallback:JSON.parse(value)};
  try{
-  items=restore(KEY,items);
-  checks=restore(CHECKKEY,checks);
-  loans=restore(LOANKEY,loans);
-  accounts=restore(ACCKEY,accounts);
-  transfers=restore(TRANSFERKEY,transfers);
-  debts=restore(DEBTKEY,debts);
-  recurring=restore(RECURKEY,recurring);
-  assets=restore(ASSETKEY,assets);
-  liabilities=restore(LIABILITYKEY,liabilities);
-  chartAccounts=restore(CHARTKEY,chartAccounts);
-  journalEntries=restore(JOURNALKEY,journalEntries);
-  openingBalances=restore(OPENKEY,openingBalances);
-  openingDates=restore(OPEN_DATE_KEY,openingDates);
+  items=restore(KEY,[]);checks=restore(CHECKKEY,checks);loans=restore(LOANKEY,loans);accounts=restore(ACCKEY,accounts);
+  transfers=restore(TRANSFERKEY,transfers);debts=restore(DEBTKEY,debts);recurring=restore(RECURKEY,recurring);
+  assets=restore(ASSETKEY,assets);liabilities=restore(LIABILITYKEY,liabilities);chartAccounts=restore(CHARTKEY,chartAccounts);
+  journalEntries=restore(JOURNALKEY,journalEntries);openingBalances=restore(OPENKEY,openingBalances);openingDates=restore(OPEN_DATE_KEY,openingDates);
  }catch(error){console.error('Financial in-memory rollback failed',error);return false}
  return true;
 }
@@ -395,45 +406,44 @@ function rollbackPendingAccountingBatch(){
   try{if(batch.before[i]===null)localStorage.removeItem(batch.keys[i]);else localStorage.setItem(batch.keys[i],batch.before[i])}
   catch(error){restored=false;console.error('Financial storage rollback failed for '+batch.keys[i],error)}
  }
- if(!restoreFinancialMemory(batch.keys,batch.before))restored=false;
+ if(!restoreFinancialMemory(batch.keys,batch.before,batch.memoryBefore))restored=false;
  pendingAccountingBatch=null;
  if(!restored)alert('بازگردانی عملیات مالی کامل نشد. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
  return restored;
 }
 function persistJsonBatch(entries){
  pendingAccountingBatch=null;
- const before=entries.map(([key])=>localStorage.getItem(key));
+ const before=entries.map(([key])=>localStorage.getItem(key)),memoryBefore=captureFinancialMemory();
  try{
   entries.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));
-  const batch={keys:entries.map(([key])=>key),before};
+  const batch={keys:entries.map(([key])=>key),before,memoryBefore};
   pendingAccountingBatch=batch;
   setTimeout(()=>{if(pendingAccountingBatch===batch)pendingAccountingBatch=null},0);
   return true;
  }catch(error){
   for(let i=entries.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(entries[i][0]);else localStorage.setItem(entries[i][0],before[i])}catch(rollbackError){console.error('Financial storage rollback failed',rollbackError)}}
+  restoreFinancialMemory(entries.map(([key])=>key),before,memoryBefore);
   throw error;
  }
 }
 function save(extraEntries=[]){
  let persisted=true;
- const writes=[[KEY,items],...extraEntries];
- const previous=writes.map(([key])=>localStorage.getItem(key));
+ const writes=[[KEY,items],...extraEntries],previous=writes.map(([key])=>localStorage.getItem(key));
  try{
   writes.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));
   accountingSaveInProgress=true;
   if(typeof syncAccountingSources==='function')syncAccountingSources();
   accountingSaveInProgress=false;
  }catch(error){
-  accountingSaveInProgress=false;
-  persisted=false;console.error('Hesabyar transaction/accounting commit failed',error);
-  const rollback=new Map(writes.map(([key],index)=>[key,previous[index]]));
-  if(pendingAccountingBatch)pendingAccountingBatch.keys.forEach((key,index)=>rollback.set(key,pendingAccountingBatch.before[index]));
+  accountingSaveInProgress=false;persisted=false;console.error('Hesabyar transaction/accounting commit failed',error);
+  const pending=pendingAccountingBatch,rollback=new Map(writes.map(([key],index)=>[key,previous[index]]));
+  if(pending)pending.keys.forEach((key,index)=>rollback.set(key,pending.before[index]));
   const rollbackKeys=[...rollback.keys()],rollbackValues=[...rollback.values()];
   for(let i=rollbackKeys.length-1;i>=0;i--){
    try{if(rollbackValues[i]===null)localStorage.removeItem(rollbackKeys[i]);else localStorage.setItem(rollbackKeys[i],rollbackValues[i])}
    catch(rollbackError){console.error('Financial storage rollback failed for '+rollbackKeys[i],rollbackError);alert('ثبت مالی و بازگردانی خودکار هر دو با خطا روبه‌رو شدند. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.')}
   }
-  if(!restoreFinancialMemory(rollbackKeys,rollbackValues))alert('وضعیت قبلی مالی بازیابی نشد؛ برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
+  if(!restoreFinancialMemory(rollbackKeys,rollbackValues,pending&&pending.memoryBefore))alert('وضعیت قبلی مالی بازیابی نشد؛ برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
   pendingAccountingBatch=null;
  }
  try{render();renderSmartTxSuggestions()}catch(error){console.error('Hesabyar primary render failed',error)}
