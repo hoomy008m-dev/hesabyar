@@ -175,3 +175,52 @@ test('debt deletion restores the debt and linked payment when accounting sync fa
   expect(after.items.some(item => item.debtId != null)).toBe(false);
   expect(pageErrors, 'debt rollback and retry must not create runtime errors').toEqual([]);
 });
+
+
+test('unknown account codes and invalid voucher dates block fiscal close', async ({ page }) => {
+  await startFinancialApp(page);
+  await page.locator('#quickAdd').click();
+  await page.locator('#date').fill('1404/05/01');
+  await page.locator('#type').selectOption('income');
+  await page.locator('#amount').fill('100000');
+  await page.locator('#note').fill('E2E درآمد سال مالی');
+  await page.locator('#txForm button[type="submit"]').click();
+  await expect(page.locator('#registrationTxList')).toContainText('E2E درآمد سال مالی');
+
+  await openSection(page, 'accountingSection');
+  await page.evaluate(() => {
+    const chart = JSON.parse(localStorage.getItem('hesabyar_chart_accounts_v1') || '[]');
+    const revenue = chart.find(account => account.type === 'revenue');
+    const receivable = chart.find(account => account.sourceKey === 'system:receivable');
+    const equity = chart.find(account => account.sourceKey === 'system:equity');
+    const entries = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
+    const nextId = Math.max(0, ...entries.map(entry => Number(entry.id) || 0)) + 1;
+    entries.push({
+      id: nextId, date: '2025-08-01', description: 'سند با کد حساب ناموجود',
+      lines: [
+        { accountCode: '999999', debit: 100, credit: 0 },
+        { accountCode: String(revenue.code), debit: 0, credit: 100 }
+      ]
+    });
+    entries.push({
+      id: nextId + 1, date: '2026-99-99', description: 'سند با تاریخ نامعتبر',
+      lines: [
+        { accountCode: String(receivable.code), debit: 50, credit: 0 },
+        { accountCode: String(equity.code), debit: 0, credit: 50 }
+      ]
+    });
+    localStorage.setItem('hesabyar_journal_entries_v1', JSON.stringify(entries));
+  });
+  await page.evaluate(() => window.HesabyarVault.flush());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'accountingSection');
+  await page.locator('#fsFrom').fill('1404/01/01');
+  await page.locator('#fsTo').fill('1404/12/29');
+  await page.locator('#fsAsOf').fill('1404/12/29');
+  await page.locator('#fsRefresh').click();
+  await expect(page.locator('#fsBalanceSheet')).toContainText('کد حساب ناموجود');
+  await expect(page.locator('#fsBalanceSheet')).toContainText('تاریخ سند نامعتبر');
+  await expect(page.locator('#fsCloseYear')).toBeDisabled();
+});
