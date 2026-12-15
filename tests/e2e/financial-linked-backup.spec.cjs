@@ -71,6 +71,7 @@ test('encrypted backup restores check and loan records after their real UI workf
   expect(changedState.transactions).not.toEqual(originalState.transactions);
 
   await restore(page, backupBytes);
+  await openSection(page, 'loansSection');
   const restoredState = await financialState(page);
   expect(restoredState.checks).toEqual(originalState.checks);
   expect(restoredState.loans).toEqual(originalState.loans);
