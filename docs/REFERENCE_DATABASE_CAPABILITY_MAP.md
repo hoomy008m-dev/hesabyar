@@ -74,3 +74,17 @@
 - هر گردش مالی باید اتمیک باشد: سند، موجودی، مانده طرف حساب و پرداخت یا همگی ثبت شوند یا همگی rollback شوند.
 - حذف فیزیکی سوابق مالی ممنوع؛ اصلاح/ابطال باید تاریخچه و ردپای ممیزی را حفظ کند.
 - سازگاری با نسخه‌های قبلی vault و امکان مهاجرت برگشت‌پذیر الزامی است.
+
+## Implemented in Hesabyar (2026-12-15)
+
+The new business-operations.js module adds an operational first slice of the reference database domain:
+- Customer, supplier and combined business partners.
+- Product/service master data, units, prices, tax rate and opening stock.
+- Warehouses and quantity stock ledger with negative-stock protection.
+- Sales, purchases and both return document types.
+- Integer-money line calculations, discounts, VAT, initial settlement and outstanding balances.
+- Double-entry voucher generation and source-keyed persistence.
+- Weighted-average stock valuation and CSV invoice export.
+- Secure bootstrap loading, PWA precache and syntax/test-suite integration.
+
+This is an initial implementation, not a claim of full parity with the reference SQL Server product. Payroll, fixed assets, production, tax filings, cheque workflows, detailed general ledger dimensions, and full legacy database migration still require schema-level mapping and implementation. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
