@@ -653,7 +653,14 @@ function render(){
  renderAnalytics();renderHomeTrend();
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function refreshLinkedDebt(d,sourceItems=items){const linked=sourceItems.filter(t=>Number(t.debtId)===Number(d.id)),sum=values=>{let total=0;for(const value of values){const n=Number(value);if(!Number.isSafeInteger(n)||n<0||!Number.isSafeInteger(total+n))return null;total+=n}return total};if(linked.length||d.basePaid!==undefined){const linkedTotal=sum(linked.map(t=>moneyValue(t.amount))),paid=linkedTotal===null?null:sum([Number(d.basePaid||0),linkedTotal]);if(paid===null)return false;d.paid=paid}return true}
+function refreshLinkedDebt(d,sourceItems=items){
+ const linked=sourceItems.filter(t=>t&&Number(t.debtId)===Number(d.id));
+ let total=Number(d.basePaid===undefined?0:d.basePaid);
+ if(!Number.isSafeInteger(total)||total<0)return false;
+ for(const row of linked){const amount=Number(row.amount);if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(total+amount))return false;total+=amount}
+ if(linked.length||d.basePaid!==undefined)d.paid=total;
+ return true;
+}
 window.editTx=async id=>{const x=items.find(t=>Number(t.id)===Number(id));if(!x)return;if(x.splitGroupId)return alert('ویرایش تراکنش چندبخشی برای حفظ یکپارچگی گروه، فعلاً پشتیبانی نمی‌شود.');if(x.loanId||x.debtId||x.checkId)return alert('این تراکنش به وام، تسویه بدهی یا چک متصل است؛ برای جلوگیری از ناهماهنگی، از اینجا ویرایش نمی‌شود.');
 editingTransactionId=Number(x.id);$('type').value=x.type;$('amount').value=String(x.amount);$('amount').dispatchEvent(new Event('input',{bubbles:true}));$('category').value=x.category;$('account').value=x.account||accounts[0]||'نقدی';$('date').value=isoToJalali(x.date);$('note').value=x.note||'';$('splitToggle').checked=false;$('splitPanel').hidden=true;$('splitRows').innerHTML='';$('category').closest('.field').hidden=false;$('amount').readOnly=false;$('txForm').querySelector('button[type="submit"]').textContent='ذخیره تغییرات';const form=$('txForm');if(!form.querySelector('[data-cancel-tx-edit]')){const b=document.createElement('button');b.type='button';b.className='secondary';b.dataset.cancelTxEdit='1';b.textContent='انصراف از ویرایش';b.addEventListener('click',cancelTransactionEdit);form.lastElementChild.appendChild(b)}const h=$('addTransaction').querySelector('.heading h2');if(h)h.textContent='ویرایش تراکنش';showPage('addTransaction');$('amount').focus();};
 window.removeTx=async id=>{
@@ -1117,23 +1124,24 @@ function loanSchedule(l,asOf=todayIso()){
  return rows;
 }
 function loanOutstanding(l,asOf=todayIso()){
- const principal=Number(l&&l.principal),months=Number(l&&l.months);
+ const principal=Number(l&&l.principal),months=l&&l.months!==undefined?Number(l.months):null;
  const payments=Array.isArray(l&&l.payments)?l.payments:[],prepayments=Array.isArray(l&&l.prepayments)?l.prepayments:[];
- const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
- if(!Number.isSafeInteger(principal)||principal<=0||!Number.isInteger(months)||months<1||months>600||!validDate(l&&l.startDate)||!validDate(asOf)||l&&l.payments!==undefined&&!Array.isArray(l.payments)||l&&l.prepayments!==undefined&&!Array.isArray(l.prepayments))return null;
+ const validDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
+ const startDate=l&&l.startDate;
+ if(!Number.isSafeInteger(principal)||principal<=0||months!==null&&(!Number.isInteger(months)||months<1||months>600)||startDate!==undefined&&!validDate(startDate)||!validDate(asOf)||l&&l.payments!==undefined&&!Array.isArray(l.payments)||l&&l.prepayments!==undefined&&!Array.isArray(l.prepayments))return null;
  if(payments.some(p=>{
-  if(!p||!validDate(p.date)||p.date<l.startDate)return true;
-  const number=Number(p.number),amount=Number(p.amount),paidPrincipal=Number(p.principal),interest=Number(p.interest);
-  return !Number.isInteger(number)||number<1||number>months||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(paidPrincipal)||paidPrincipal<0||!Number.isSafeInteger(interest)||interest<0||amount!==paidPrincipal+interest||!Number.isSafeInteger(paidPrincipal+interest);
+  if(!p||!validDate(p.date)||startDate&&p.date<startDate)return true;
+  const number=p.number===undefined?null:Number(p.number),paidPrincipal=Number(p.principal),interest=p.interest===undefined?0:Number(p.interest),amount=p.amount===undefined?paidPrincipal+interest:Number(p.amount);
+  return number!==null&&(!Number.isInteger(number)||number<1||months!==null&&number>months)||!Number.isSafeInteger(paidPrincipal)||paidPrincipal<0||!Number.isSafeInteger(interest)||interest<0||!Number.isSafeInteger(amount)||amount<=0||amount!==paidPrincipal+interest;
  }))return null;
  if(prepayments.some(p=>{
-  if(!p||!validDate(p.date)||p.date<l.startDate)return true;
-  const amount=Number(p.amount),after=Number(p.afterNumber);
-  return !Number.isSafeInteger(amount)||amount<=0||!Number.isInteger(after)||after<0||after>=months;
+  if(!p||!validDate(p.date)||startDate&&p.date<startDate)return true;
+  const amount=Number(p.amount),after=p.afterNumber===undefined?null:Number(p.afterNumber);
+  return !Number.isSafeInteger(amount)||amount<=0||after!==null&&(!Number.isInteger(after)||after<0||months!==null&&after>=months);
  }))return null;
  if(l.settlement){
   const date=l.settlement.date,amount=Number(l.settlement.principal);
-  if(!validDate(date)||date<l.startDate||!Number.isSafeInteger(amount)||amount<=0)return null;
+  if(!validDate(date)||startDate&&date<startDate||!Number.isSafeInteger(amount)||amount<=0)return null;
   if(date<=asOf){
    const paidBefore=safeIntegerSum(payments.filter(p=>p.date<=date).map(p=>Number(p.principal)));
    const prepaidBefore=safeIntegerSum(prepayments.filter(p=>p.date<=date).map(p=>Number(p.amount)));
