@@ -45,6 +45,7 @@ test('opening dates are editable, account rename preserves ledger identity, and 
     return { cashCode: String(cash.code) };
   });
 
+  await page.evaluate(() => window.HesabyarVault.flush());
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
