@@ -231,6 +231,8 @@ test('cloud vault size limits include the 16-byte AES-GCM authentication tag',()
  const plaintextLimit=50*1024*1024,ciphertextLimit=plaintextLimit+16;
  assert.ok(account.includes('atob(e.ciphertext).length<=50*1024*1024+16'));
  assert.ok(bootstrap.includes('cipher.length>50*1024*1024+16'));
+ assert.ok(read('crypto-backup.js').includes('file.size>70*1024*1024'));
+ assert.ok(bootstrap.includes('file.size>70*1024*1024'));
  assert.ok(hardening.includes("length(envelope->>'ciphertext') between 24 and 69905088"));
  assert.equal(4*Math.ceil(ciphertextLimit/3),69905088,'SQL base64 limit must fit the maximum encrypted payload');
 });
