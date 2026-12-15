@@ -231,3 +231,50 @@ test('quick sale applies customer-group quantity price tiers as quantity changes
   await expect(page.locator('.biz-quick-price').first()).toHaveValue('900');await page.locator('.biz-quick-qty').first().fill('10');await expect(page.locator('.biz-quick-price').first()).toHaveValue('800');await page.locator('.biz-quick-qty').first().fill('20');await expect(page.locator('.biz-quick-price').first()).toHaveValue('700');
   await page.locator('#bizQuickSaleForm button[type="submit"]').click();await expect(page.locator('#bizQuickSaleList')).toContainText('مشتری عمده پلکانی');await page.evaluate(() => window.HesabyarVault.flush());expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('manual journal rows retain independent cost center and project dimensions', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  const createCenter = async (name, code) => {
+    await page.locator('#bizCostCenterName').fill(name);
+    await page.locator('#bizCostCenterCode').fill(code);
+    await page.locator('#bizCostCenterForm button[type="submit"]').click();
+    await expect(page.locator('#bizCostCenterList')).toContainText(name);
+  };
+  await createCenter('مرکز هزینه ردیف اول', 'E2E-CC-1');
+  await createCenter('مرکز هزینه پروژه', 'E2E-CC-2');
+
+  await page.locator('#bizProjectName').fill('پروژه ردیف دوم');
+  await page.locator('#bizProjectCode').fill('E2E-PR-2');
+  await page.locator('#bizProjectCostCenter').selectOption({ label: /مرکز هزینه پروژه/ });
+  await page.locator('#bizProjectForm button[type="submit"]').click();
+  await expect(page.locator('#bizProjectList')).toContainText('پروژه ردیف دوم');
+
+  await openSection(page, 'accountingSection');
+  await expect(page.locator('.j-cost-center').first().locator('option')).toContainText('مرکز هزینه ردیف اول');
+  await expect(page.locator('.j-project').first().locator('option')).toContainText('پروژه ردیف دوم');
+
+  const accountOptions = await page.locator('.j-account').first().locator('option').evaluateAll(options =>
+    options.filter(option => !option.disabled && option.value).map(option => option.value)
+  );
+  expect(accountOptions.length).toBeGreaterThan(1);
+  await page.locator('.j-account').nth(0).selectOption(accountOptions[0]);
+  await page.locator('.j-account').nth(1).selectOption(accountOptions[1]);
+  await page.locator('.j-debit').nth(0).fill('1000');
+  await page.locator('.j-credit').nth(1).fill('1000');
+  await page.locator('.j-cost-center').nth(0).selectOption({ label: /مرکز هزینه ردیف اول/ });
+  await page.locator('.j-project').nth(1).selectOption({ label: /پروژه ردیف دوم/ });
+  await page.locator('#journalDescription').fill('سند چندبعدی آزمون');
+  await page.locator('#journalForm button[type="submit"]').click();
+  await expect(page.locator('#journalList')).toContainText('سند چندبعدی آزمون');
+
+  await page.locator('#ledgerAccount').selectOption(accountOptions[0]);
+  await expect(page.locator('#ledgerRows')).toContainText('مرکز هزینه ردیف اول');
+  await expect(page.locator('#ledgerRows')).toContainText('پروژه ردیف دوم');
+  await page.locator('[data-journal-edit]').first().click();
+  await expect(page.locator('.j-cost-center').nth(0)).toHaveValue(/.+/);
+  await expect(page.locator('.j-project').nth(1)).toHaveValue(/.+/);
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
