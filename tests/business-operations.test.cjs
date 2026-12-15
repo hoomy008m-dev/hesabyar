@@ -567,3 +567,29 @@ test('cost centers and projects validate and persist analytical dimensions on in
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',costCenterId:'missing',lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]}),/مرکز هزینه/);
  const originalConverter=global.jalaliToIso;global.jalaliToIso=value=>value==='1405/12/29'?'2026-12-29':value==='1405/01/01'?'2026-01-01':null;try{assert.throws(()=>api.createProject({name:'پروژه بازه اشتباه',startDate:'1405/12/29',endDate:'1405/01/01'}),/بازه زمانی/);assert.throws(()=>api.createProject({name:'تاریخ نامعتبر',startDate:'تاریخ غلط'}),/بازه زمانی/)}finally{global.jalaliToIso=originalConverter}
 });
+
+
+test('ledger vouchers preserve line-level cost center and project dimensions for analytical reporting',()=>{
+ const api=global.window.HesabyarBusiness;
+ const center=api.createCostCenter({name:'مرکز هزینه دفتر کل',code:'GL-CC'});
+ const project=api.createProject({name:'پروژه دفتر کل',code:'GL-PR',costCenterId:center.id});
+ const customer=api.createParty({name:'مشتری دفتر کل',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار دفتر کل'});
+ const good=api.createGood({name:'کالای دفتر کل',kind:'goods',price:125000,cost:25000,initialQty:4,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',costCenterId:center.id,projectId:project.id,lines:[{goodsId:good.id,quantity:1,unitPrice:125000}]});
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);
+ assert.ok(voucher);
+ assert.ok(voucher.lines.length>=2);
+ assert.ok(voucher.lines.every(line=>line.costCenterId===center.id&&line.projectId===project.id));
+ const report=api.ledgerDimensionSummary('2026-01-01','2027-12-31');
+ const cc=report.costCenters.find(x=>x.id===center.id),pr=report.projects.find(x=>x.id===project.id);
+ assert.ok(cc&&pr);
+ assert.equal(cc.lineCount,voucher.lines.length);
+ assert.equal(pr.lineCount,voucher.lines.length);
+ assert.equal(cc.voucherCount,1);
+ assert.equal(pr.voucherCount,1);
+ assert.equal(cc.debit,cc.credit);
+ assert.equal(pr.debit,pr.credit);
+ assert.ok(cc.accounts.some(x=>x.accountCode==='4001'));
+ assert.throws(()=>api.resolveDimensions({costCenterId:'missing',projectId:project.id}),/مرکز هزینه/);
+});
