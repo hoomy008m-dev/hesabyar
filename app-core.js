@@ -146,7 +146,8 @@ function renderAccounts(){
  document.querySelectorAll('[data-rename-account]').forEach(btn=>btn.onclick=async()=>{
   const old=decodeURIComponent(btn.dataset.renameAccount),raw=await appPrompt('نام جدید حساب:',old);if(raw===null)return;
   const name=raw.trim().slice(0,35);if(!name||accounts.includes(name))return alert('نام خالی یا تکراری است.');
-  const oldCash=chartAccounts.find(a=>a.sourceKey==='cash:'+old),newCash=chartAccounts.find(a=>a.sourceKey==='cash:'+name);
+  const legacyCashCode=old==='نقدی'?'1001':old==='حساب بانکی'?'1002':'';
+  const oldCash=chartAccounts.find(a=>a.sourceKey==='cash:'+old)||chartAccounts.find(a=>!a.sourceKey&&legacyCashCode&&String(a.code)===legacyCashCode&&a.type==='asset'),newCash=chartAccounts.find(a=>a.sourceKey==='cash:'+name);
   if(oldCash&&newCash)return alert('برای نام جدید یک سرفصل نقد/بانک قدیمی وجود دارد؛ ابتدا سوابق آن را تعیین تکلیف کن تا دفتر کل دوپاره نشود.');
   const nextAccounts=accounts.map(a=>a===old?name:a),nextItems=items.map(t=>(t.account||'نقدی')===old?{...t,account:name}:t),
    nextTransfers=transfers.map(t=>({...t,from:t.from===old?name:t.from,to:t.to===old?name:t.to})),
@@ -163,14 +164,16 @@ function renderAccounts(){
  });
  document.querySelectorAll('[data-delete-account]').forEach(btn=>btn.onclick=async()=>{
   const name=decodeURIComponent(btn.dataset.deleteAccount);if(accounts.length<=1)return alert('حداقل یک حساب باید باقی بماند.');
-  const cashCode=chartAccounts.find(a=>a.sourceKey==='cash:'+name);
-  const usedInJournal=!!cashCode&&journalEntries.some(v=>(v.lines||[]).some(line=>String(line.accountCode)===String(cashCode.code)));
+  const legacyCashCode=name==='نقدی'?'1001':name==='حساب بانکی'?'1002':'';
+  const cashCode=chartAccounts.find(a=>a.sourceKey==='cash:'+name)||chartAccounts.find(a=>!a.sourceKey&&legacyCashCode&&String(a.code)===legacyCashCode&&a.type==='asset');
+  const cashCodes=new Set([cashCode&&String(cashCode.code),legacyCashCode].filter(Boolean));
+  const usedInJournal=journalEntries.some(v=>(v.lines||[]).some(line=>cashCodes.has(String(line.accountCode))));
   const used=items.some(t=>(t.account||'نقدی')===name)||transfers.some(t=>t.from===name||t.to===name)||debts.some(d=>d.account===name)||
    loans.some(l=>l.account===name)||checks.some(c=>c.account===name)||recurring.some(r=>r.account===name)||usedInJournal;
   if(used||Number(openingBalances[name]||0)!==0)return alert('این حساب گردش مالی، سند حسابداری یا موجودی دارد؛ برای حفظ سوابق ابتدا وابستگی‌های آن را تعیین تکلیف کن.');
   if(!await appConfirm('حساب «'+name+'» حذف شود؟'))return;
   const nextAccounts=accounts.filter(a=>a!==name),nextBalances={...openingBalances},nextDates={...openingDates},
-   nextChartAccounts=chartAccounts.filter(a=>a.sourceKey!=='cash:'+name);
+   nextChartAccounts=chartAccounts.filter(a=>a.sourceKey!=='cash:'+name&&!(cashCode&&!cashCode.sourceKey&&String(a.code)===String(cashCode.code)));
   delete nextBalances[name];delete nextDates[name];
   try{persistJsonBatch([[OPENKEY,nextBalances],[OPEN_DATE_KEY,nextDates],[ACCKEY,nextAccounts],[CHARTKEY,nextChartAccounts]])}
   catch(error){return alert('حذف حساب ذخیره نشد؛ اطلاعات قبلی حفظ شد.')}
