@@ -252,6 +252,37 @@ test('received cheque lifecycle posts recognition, bank clearing and bounced rev
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/25'}),/مجاز نیست/);
 });
 
+
+test('invoice-linked cheque settles receivable, allocates installments and reopens balance on bounce',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری تسویه با چک',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار تسویه چک'});
+ const item=api.createGood({name:'کالای فروش با چک',kind:'goods',price:120000,cost:30000,initialQty:4,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:item.id,quantity:1,unitPrice:120000}]});
+ const schedule=api.scheduleInstallments(invoice.id,2,'1405/10/01',30);
+ const cheque=api.registerCheque({direction:'received',number:'LINK-INV-01',bankName:'بانک مرتبط',partyId:customer.id,amount:30000,issueDate:'1405/09/24',dueDate:'1405/10/24',invoiceId:invoice.id});
+ assert.equal(cheque.invoiceId,invoice.id);
+ assert.equal(cheque.invoiceSettlementActive,true);
+ const settled=JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id);
+ assert.equal(settled.paid,30000);
+ assert.equal(settled.due,90000);
+ const firstInstallment=JSON.parse(global.localStorage.getItem('hesabyar_business_installments_v1')).find(x=>x.id===schedule[0].id);
+ assert.equal(firstInstallment.paid,30000);
+ const bounced=api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
+ assert.equal(bounced.invoiceSettlementActive,false);
+ const reopened=JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id);
+ assert.equal(reopened.paid,0);
+ assert.equal(reopened.due,120000);
+ const reversedInstallment=JSON.parse(global.localStorage.getItem('hesabyar_business_installments_v1')).find(x=>x.id===schedule[0].id);
+ assert.equal(reversedInstallment.paid,0);
+ const receivedAgain=api.transitionCheque(cheque.id,'received',{date:'1405/10/25'});
+ assert.equal(receivedAgain.invoiceSettlementActive,true);
+ const reSettled=JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id);
+ assert.equal(reSettled.paid,30000);
+ assert.equal(reSettled.due,90000);
+ assert.throws(()=>api.registerCheque({direction:'received',number:'LINK-INV-02',bankName:'بانک مرتبط',partyId:customer.id,amount:100000,issueDate:'1405/09/24',dueDate:'1405/10/24',invoiceId:invoice.id}),/مانده فاکتور/);
+});
+
 test('issued cheque bounce reverses the original payable recognition',()=>{
  const api=global.window.HesabyarBusiness;
  const party=api.createParty({name:'ذی‌نفع چک پرداختی',type:'supplier'});
@@ -461,6 +492,8 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
  assert.equal(result.unmatchedRows[0].reference,'FEE-1');
  const again=api.reconcileBankStatement(bank.accountCode,statement[0].batchId);
  assert.equal(again.matched,1);
+ const audit=api.bankReconciliationAuditLog(bank.accountCode,statement[0].batchId);
+ assert.deepEqual(audit.map(x=>x.action),['bank-statement.imported','bank-statement.auto-matched']);
 });
 
 test('ambiguous bank statement matches require explicit human selection',()=>{
@@ -482,6 +515,7 @@ test('ambiguous bank statement matches require explicit human selection',()=>{
  assert.equal(secondCandidates.length,1);
  api.matchBankStatementRow(statement[1].id,secondCandidates[0].sourceKey);
  assert.equal(api.bankReconciliationSummary(bank.accountCode,statement[0].batchId).matched,2);
+ assert.equal(api.bankReconciliationAuditLog(bank.accountCode,statement[0].batchId).filter(x=>x.action==='bank-statement.manually-matched').length,2);
  assert.throws(()=>api.matchBankStatementRow(statement[0].id,first.sourceKey),/پیدا نشد/);
 });
 
