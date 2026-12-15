@@ -298,12 +298,14 @@ test('manual journal deletion restores the voucher when accounting sync fails', 
     window.syncAccountingSourcesInternal = () => { throw new Error('injected manual journal delete failure'); };
   });
   await page.locator('#journalList [data-journal-delete]').click();
+  await acceptConfirmation(page);
   let entries = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]'));
   expect(entries).toEqual(before);
   await expect(page.locator('#journalList')).toContainText('E2E سند برای حذف اتمیک');
 
   await page.evaluate(() => { window.syncAccountingSourcesInternal = window.__originalAccountingSync; });
   await page.locator('#journalList [data-journal-delete]').click();
+  await acceptConfirmation(page);
   entries = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]'));
   expect(entries.some(entry => entry.description === 'E2E سند برای حذف اتمیک')).toBe(false);
   expect(pageErrors, 'manual journal delete rollback must not create runtime errors').toEqual([]);
