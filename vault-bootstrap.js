@@ -124,8 +124,10 @@ function blocked(message){
    const backupKey=await derive(backupPass,unb64(env.salt),env.iterations);
    let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv),tagLength:128,additionalData:enc.encode('hesabyar-backup-v2')},backupKey,unb64(env.ciphertext))}catch{throw Error('گذرواژه فایل اشتباه است یا فایل آسیب دیده است.')}
    const payload=JSON.parse(dec.decode(bytes)),storage=payload&&payload.storage;
-   if(!payload||payload.app!=='hesabyar'||!storage||typeof storage!=='object'||Array.isArray(storage))throw Error('اطلاعات فایل پشتیبان معتبر نیست.');
-   for(const [k,val] of Object.entries(storage)){if(!k.startsWith('hesabyar_')||k===PIN_KEY||typeof val!=='string')throw Error('یکی از بخش‌های فایل پشتیبان ساختار معتبری ندارد.')}
+   if(!payload||payload.app!=='hesabyar'||payload.version!==2||!storage||typeof storage!=='object'||Array.isArray(storage))throw Error('اطلاعات فایل پشتیبان معتبر نیست.');
+   const storageEntries=Object.entries(storage);
+   if(!storageEntries.length||storageEntries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان معتبر نیست.');
+   for(const [k,val] of storageEntries){if(typeof k!=='string'||!k.startsWith('hesabyar_')||k===PIN_KEY||typeof val!=='string')throw Error('یکی از بخش‌های فایل پشتیبان ساختار معتبری ندارد.');try{JSON.parse(val)}catch{throw Error('محتوای یکی از بخش‌های فایل پشتیبان خراب است؛ مخزن فعلی تغییری نکرد.')}}
    const salt=rand(16),iv=rand(12),key=await derive(newPass,salt,ITER);
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
