@@ -19,8 +19,12 @@ function goalStats(source){
 }
 function snapshot(){
  const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();const goalSummary=goalStats(storedGoals),today=isoNow(),start=shift(today,-29),priorStart=shift(today,-59),priorEnd=shift(today,-30);
- const tx=(Array.isArray(items)?items:[]).filter(x=>x&&validIso(x.date)&&Number.isSafeInteger(Number(x.amount))&&Number(x.amount)>0&&['income','expense'].includes(x.type)&&x.debtId==null);
+ const candidates=(Array.isArray(items)?items:[]).filter(x=>x&&['income','expense'].includes(x.type)&&x.debtId==null);
+ if(candidates.some(x=>!validIso(x.date)))return {error:'تاریخ یک تراکنش درآمد یا هزینه معتبر نیست؛ تا اصلاح داده‌ها تحلیل مالی قابل تأیید نیست.'};
  const inRange=(x,a,b)=>x.date>=a&&x.date<=b;
+ const relevant=candidates.filter(x=>inRange(x,priorStart,today));
+ if(relevant.some(x=>!Number.isSafeInteger(Number(x.amount))||Number(x.amount)<=0))return {error:'مبلغ یک تراکنش درآمد یا هزینه در بازه تحلیل معتبر نیست؛ برای جلوگیری از گزارش ناقص، تحلیل متوقف شد.'};
+ const tx=relevant;
  const sum=(arr,type)=>safeSum(arr.filter(x=>x.type===type).map(x=>Number(x.amount)));
  const current=tx.filter(x=>inRange(x,start,today)),previous=tx.filter(x=>inRange(x,priorStart,priorEnd));
  const income=sum(current,'income'),expense=sum(current,'expense'),prevIncome=sum(previous,'income'),prevExpense=sum(previous,'expense');if([income,expense,prevIncome,prevExpense].some(x=>x===null))return {error:'مجموع تراکنش‌ها خارج از محدوده محاسبات امن است.'};
