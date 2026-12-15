@@ -357,7 +357,7 @@ test('financial batch rollback restores every changed store and in-memory collec
       };
     }
   };
-  const api = new Function('scope', 'with(scope){' + persistenceBlock + ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate,snapshot};}')(scope);
+  const api = new Function('scope', 'with(scope){' + persistenceBlock + ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate(){items=[{id:101}];checks=[{id:102}];loans=[{id:103}];accounts=["renamed"];transfers=[{id:104}];debts=[{id:105}];recurring=[{id:106}];assets=[{id:107}];liabilities=[{id:108}];chartAccounts=[{code:"9999"}];journalEntries=[{id:109}];openingBalances={renamed:999};openingDates={renamed:"2026-12-01"}},snapshot(){return {items,checks,loans,accounts,transfers,debts,recurring,assets,liabilities,chartAccounts,journalEntries,openingBalances,openingDates}}};}')(scope);
   api.persistJsonBatch([[keys.KEY, [{ id: 101 }]], [keys.LOANKEY, [{ id: 103 }]], [keys.JOURNALKEY, [{ id: 109 }]]]);
   api.mutate();
   assert.equal(api.rollbackPendingAccountingBatch(), true);
