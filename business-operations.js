@@ -225,4 +225,5 @@ accounting.insertAdjacentElement('afterend',section);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureUI,{once:true});else ensureUI();
 window.HesabyarBusiness={refresh:render,createParty,createGood,createWarehouse,createBranch,createRecipe,postProduction,postInvoice,settleInvoice,stockBalance,partyBalances,inventoryValuation,vatSummary,invoiceSummary,receivableAging,exportCsv};
+if(typeof module!=='undefined'&&module.exports)module.exports={...Core,createParty,createGood,createWarehouse,createBranch,createRecipe,postProduction,postInvoice,settleInvoice,partyBalances,exportCsv};
 })();
