@@ -1222,7 +1222,7 @@ document.querySelectorAll('[data-cclear]').forEach(b=>b.onclick=async()=>{const 
 }
 $('assetForm').addEventListener('submit',e=>{
  e.preventDefault();const title=$('assetTitle').value.trim(),value=Number($('assetValue').value);
- if(!title||!Number.isSafeInteger(value)||value<=0)return alert('عنوان و ارزش اولیه معتبر و مثبت وارد کن.');
+ if(!title||!Number.isSafeInteger(value)||value<0)return alert('عنوان و ارزش اولیه معتبر و نامنفی وارد کن.');
  const next=[...assets,{id:nextRecordId(assets),title,value,note:$('assetNote').value.trim(),createdAt:todayIso(),history:[{date:todayIso(),value,note:'ثبت اولیه'}]}];
  try{persistJsonBatch([[ASSETKEY,next]]);assets=next;syncAccountingSources()}
  catch(error){rollbackPendingAccountingBatch();return alert('ثبت دارایی یا همگام‌سازی دفتر کل ناموفق بود؛ اطلاعات قبلی حفظ شد.')}
@@ -1230,7 +1230,7 @@ $('assetForm').addEventListener('submit',e=>{
 });
 $('liabilityForm').addEventListener('submit',e=>{
  e.preventDefault();const title=$('liabilityTitle').value.trim(),value=Number($('liabilityValue').value);
- if(!title||!Number.isSafeInteger(value)||value<=0)return alert('عنوان و مبلغ اولیه معتبر و مثبت وارد کن.');
+ if(!title||!Number.isSafeInteger(value)||value<0)return alert('عنوان و مبلغ اولیه معتبر و نامنفی وارد کن.');
  const next=[...liabilities,{id:nextRecordId(liabilities),title,value,createdAt:todayIso(),history:[{date:todayIso(),value,note:'ثبت اولیه'}]}];
  try{persistJsonBatch([[LIABILITYKEY,next]]);liabilities=next;syncAccountingSources()}
  catch(error){rollbackPendingAccountingBatch();return alert('ثبت بدهی یا همگام‌سازی دفتر کل ناموفق بود؛ اطلاعات قبلی حفظ شد.')}
