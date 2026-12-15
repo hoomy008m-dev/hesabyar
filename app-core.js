@@ -1112,7 +1112,40 @@ function loanSchedule(l,asOf=todayIso()){
  }
  return rows;
 }
-function loanOutstanding(l,asOf=todayIso()){const principal=Number(l&&l.principal);if(!Number.isSafeInteger(principal)||principal<0||l&&l.payments!==undefined&&!Array.isArray(l.payments)||l&&l.prepayments!==undefined&&!Array.isArray(l.prepayments))return null;const payments=Array.isArray(l.payments)?l.payments:[],prepayments=Array.isArray(l.prepayments)?l.prepayments:[],validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;if(!validDate(asOf)||payments.some(p=>!p||!validDate(p.date)||!Number.isSafeInteger(Number(p.principal))||Number(p.principal)<0)||prepayments.some(p=>!p||!validDate(p.date)||!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0))return null;if(l.settlement){const date=l.settlement.date,amount=Number(l.settlement.principal);if(!validDate(date)||!Number.isSafeInteger(amount)||amount<=0)return null;if(date<=asOf){const paidBefore=safeIntegerSum(payments.filter(p=>p&&p.date<=date).map(p=>Number(p.principal))),prepaidBefore=safeIntegerSum(prepayments.filter(p=>p&&p.date<=date).map(p=>Number(p.amount))),expected=paidBefore===null||prepaidBefore===null?null:safeSignedIntegerSum([principal,-paidBefore,-prepaidBefore]);if(expected===null||expected!==amount)return null}}const effectiveAsOf=l.settlement&&l.settlement.date<=asOf?l.settlement.date:asOf,prepaid=safeIntegerSum(prepayments.filter(p=>p&&p.date&&p.date<=effectiveAsOf).map(p=>Number(p.amount))),paid=safeIntegerSum(payments.filter(p=>p&&p.date&&p.date<=effectiveAsOf).map(p=>Number(p.principal))),settled=l.settlement&&l.settlement.date<=asOf?Number(l.settlement.principal):0;if(prepaid===null||paid===null||!Number.isSafeInteger(settled)||settled<0)return null;const reductions=safeSignedIntegerSum([prepaid,paid,settled]);if(reductions===null||reductions>principal)return null;return principal-reductions}
+function loanOutstanding(l,asOf=todayIso()){
+ const principal=Number(l&&l.principal),months=Number(l&&l.months);
+ const payments=Array.isArray(l&&l.payments)?l.payments:[],prepayments=Array.isArray(l&&l.prepayments)?l.prepayments:[];
+ const validDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'))&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value;
+ if(!Number.isSafeInteger(principal)||principal<=0||!Number.isInteger(months)||months<1||months>600||!validDate(l&&l.startDate)||!validDate(asOf)||l&&l.payments!==undefined&&!Array.isArray(l.payments)||l&&l.prepayments!==undefined&&!Array.isArray(l.prepayments))return null;
+ if(payments.some(p=>{
+  if(!p||!validDate(p.date)||p.date<l.startDate)return true;
+  const number=Number(p.number),amount=Number(p.amount),paidPrincipal=Number(p.principal),interest=Number(p.interest);
+  return !Number.isInteger(number)||number<1||number>months||!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(paidPrincipal)||paidPrincipal<0||!Number.isSafeInteger(interest)||interest<0||amount!==paidPrincipal+interest||!Number.isSafeInteger(paidPrincipal+interest);
+ }))return null;
+ if(prepayments.some(p=>{
+  if(!p||!validDate(p.date)||p.date<l.startDate)return true;
+  const amount=Number(p.amount),after=Number(p.afterNumber);
+  return !Number.isSafeInteger(amount)||amount<=0||!Number.isInteger(after)||after<0||after>=months;
+ }))return null;
+ if(l.settlement){
+  const date=l.settlement.date,amount=Number(l.settlement.principal);
+  if(!validDate(date)||date<l.startDate||!Number.isSafeInteger(amount)||amount<=0)return null;
+  if(date<=asOf){
+   const paidBefore=safeIntegerSum(payments.filter(p=>p.date<=date).map(p=>Number(p.principal)));
+   const prepaidBefore=safeIntegerSum(prepayments.filter(p=>p.date<=date).map(p=>Number(p.amount)));
+   const expected=paidBefore===null||prepaidBefore===null?null:safeSignedIntegerSum([principal,-paidBefore,-prepaidBefore]);
+   if(expected===null||expected!==amount)return null;
+  }
+ }
+ const effectiveAsOf=l.settlement&&l.settlement.date<=asOf?l.settlement.date:asOf;
+ const prepaid=safeIntegerSum(prepayments.filter(p=>p.date<=effectiveAsOf).map(p=>Number(p.amount)));
+ const paid=safeIntegerSum(payments.filter(p=>p.date<=effectiveAsOf).map(p=>Number(p.principal)));
+ const settled=l.settlement&&l.settlement.date<=asOf?Number(l.settlement.principal):0;
+ if(prepaid===null||paid===null||!Number.isSafeInteger(settled)||settled<0)return null;
+ const reductions=safeSignedIntegerSum([prepaid,paid,settled]);
+ if(reductions===null||reductions>principal)return null;
+ return principal-reductions;
+}
 function renderLoans(skipSync=false){
  if(!skipSync&&typeof syncAccountingSources==='function')syncAccountingSources();
  const today=todayIso(),loanViews=new Map();
