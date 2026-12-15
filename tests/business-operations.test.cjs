@@ -531,3 +531,18 @@ test('alternate invoice and POS units convert quantities and costs to the base s
  assert.throws(()=>api.createGood({name:'واحد تکراری',unit:'عدد',units:[{name:'عدد',factor:2}],price:10}),/معتبر/);
  assert.throws(()=>api.createGood({name:'ضریب نامعتبر',unit:'عدد',units:[{name:'کارتن',factor:0}],price:10}),/معتبر/);
 });
+
+
+test('quantity price tiers select the highest eligible threshold by customer group and base units',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری پلکانی',type:'customer',priceGroup:'wholesale'});
+ const retail=api.createParty({name:'مشتری خرده',type:'customer',priceGroup:'retail'});
+ const warehouse=api.createWarehouse({name:'انبار قیمت پلکانی'});
+ const good=api.createGood({name:'کالای پلکانی',unit:'عدد',units:[{name:'بسته',factor:6}],price:1000,priceRetail:950,priceWholesale:900,priceTiers:[{group:'wholesale',minQuantity:10,price:800},{group:'wholesale',minQuantity:20,price:700},{group:'retail',minQuantity:5,price:850}],initialQty:500,warehouseId:warehouse.id});
+ const low=api.quickSale({partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:9}]});assert.equal(low.lines[0].unitPrice,900);
+ const tier=api.quickSale({partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:20}]});assert.equal(tier.lines[0].unitPrice,700);
+ const packs=api.quickSale({partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unit:'بسته'}]});assert.equal(packs.lines[0].unitPrice,4800);assert.equal(packs.lines[0].baseQuantity,12);
+ const retailSale=api.quickSale({partyId:retail.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:5}]});assert.equal(retailSale.lines[0].unitPrice,850);
+ assert.throws(()=>api.createGood({name:'پلکان تکراری',price:100,priceTiers:[{group:'retail',minQuantity:5,price:90},{group:'retail',minQuantity:5,price:80}]}),/تکراری/);
+ assert.throws(()=>api.createGood({name:'پلکان نامعتبر',price:100,priceTiers:[{group:'vip',minQuantity:5,price:90}]}),/معتبر/);
+});

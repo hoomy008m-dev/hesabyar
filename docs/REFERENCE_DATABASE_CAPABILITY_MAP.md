@@ -126,3 +126,7 @@ The new business-operations.js module adds an operational first slice of the ref
 - Cash-flow reporting across cash and active bank accounts, plus UI integration and browser regression coverage for installment and reconciliation workflows.
 
 This is an initial implementation, not a claim of full parity with the reference SQL Server product. Fixed assets and payroll are available in the core application; remaining reference-domain work includes full detailed general-ledger dimensions and advanced manual vouchers, advanced bank reconciliation audit trails and cheque-to-invoice settlement automation, price lists and tiered discounts, serial/property tracking, cost centers/projects, statutory payroll calculations and official tax filings, plus full legacy database migration. The reference MDF/LDF files are not embedded into the application; only business-domain behavior is being reimplemented.
+
+### Quantity-based product price tiers
+
+Product master data supports quantity breaks scoped to the existing customer price groups (consumer, retail, wholesale, agent). The highest eligible minimum-quantity threshold determines the unit price; alternate-unit sales evaluate the threshold in converted base units. Invoice and quick-sale editors recalculate the suggested price when customer, unit, or quantity changes. Invalid groups, duplicate thresholds, non-positive quantities, and invalid prices are rejected.
