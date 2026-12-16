@@ -37,8 +37,19 @@
  }
  function normalizeMonth(v){if(typeof v!=='string')throw new TypeError('ماه نامعتبر است.');if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v)||/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(v))return v;throw new TypeError('ماه نامعتبر است.');}
  function jalaliMonthLength(jm){
-  const m=normalizeMonth(jm),month=Number(m.slice(5));if(month<=6)return 31;if(month<=11)return 30;
-  const year=Number(m.slice(0,4));const leap=((year+38)*31)%128<31;return leap?30:29;
+  const m=normalizeMonth(jm);if(!/^1[34]\\d{2}\\/(0[1-9]|1[0-2])$/.test(m))throw new TypeError('ماه شمسی معتبر نیست.');
+  const month=Number(m.slice(5));if(month<=6)return 31;if(month<=11)return 30;
+  const jy=Number(m.slice(0,4)),breaks=[-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
+  if(jy<breaks[0]||jy>=breaks[breaks.length-1])throw new RangeError('سال خارج از محدوده محاسبه تقویم شمسی است.');
+  const gy=jy+621;let leapJ=-14,jp=breaks[0],jm=0,jump=0;
+  for(let i=1;i<breaks.length;i++){jm=breaks[i];jump=jm-jp;if(jy<jm)break;leapJ+=Math.floor(jump/33)*8+Math.floor((jump%33)/4);jp=jm}
+  let n=jy-jp;leapJ+=Math.floor(n/33)*8+Math.floor(((n%33)+3)/4);
+  if(jump%33===4&&jump-n===4)leapJ++;
+  const leapG=Math.floor(gy/4)-Math.floor((Math.floor(gy/100)+1)*3/4)-150;
+  const march=20+leapJ-leapG;
+  if(jump-n<6)n=n-jump+Math.floor((jump+4)/33)*33;
+  let leap=((n+1)%33-1)%4;if(leap===-1)leap=4;
+  return leap===0?30:29;
  }
  function buildBudgetForecast(transactions,budgets,options={}){
   if(!Array.isArray(transactions)||!Array.isArray(budgets))throw new TypeError('تراکنش‌ها و بودجه‌ها باید آرایه باشند.');
