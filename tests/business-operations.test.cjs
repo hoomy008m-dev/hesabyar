@@ -1266,6 +1266,26 @@ test('batch-tracked purchase returns reverse the original supplier lots and enfo
  assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-SUPPLIER-1').quantity,2);
 });
  
+test('batch-tracked purchase returns preserve the historical cost of each original lot',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده بچ با بهای متفاوت',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار بهای متفاوت بچ'});
+ const item=api.createGood({name:'کالای بچ چند بهای',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ const purchase=api.postInvoice({type:'purchase',number:'PUR-MULTI-LOT-COST',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[
+  {goodsId:item.id,quantity:2,unitPrice:40,batchNumber:'LOT-COST-40',expiryDate:'2027-03-01'},
+  {goodsId:item.id,quantity:3,unitPrice:80,batchNumber:'LOT-COST-80',expiryDate:'2027-04-01'}
+ ]});
+ const returned=api.postInvoice({type:'purchase_return',number:'PUR-MULTI-LOT-COST-RETURN',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[
+  {goodsId:item.id,quantity:1,unitPrice:40,originalLineIndex:0},
+  {goodsId:item.id,quantity:2,unitPrice:80,originalLineIndex:1}
+ ]});
+ const movements=api.batchHistory(item.id,warehouse.id).filter(x=>x.invoiceId===returned.id);
+ assert.deepEqual(movements.map(x=>[x.batchNumber,x.quantity,x.costAmount]),[['LOT-COST-40',-1,40],['LOT-COST-80',-2,160]]);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+returned.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1301').credit,200);
+ assert.equal(voucher.lines.reduce((sum,x)=>sum+x.debit,0),voucher.lines.reduce((sum,x)=>sum+x.credit,0));
+});
+ 
 test('batch-tracked goods reject missing, expired and invalid-expiry receipt data',()=>{
  const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده کنترل بچ',type:'supplier'}),warehouse=api.createWarehouse({name:'انبار کنترل بچ'}),item=api.createGood({name:'کالای کنترل بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
  const base={type:'purchase',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:40}]};
