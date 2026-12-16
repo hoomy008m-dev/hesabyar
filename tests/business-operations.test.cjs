@@ -80,6 +80,11 @@ test('sales return creates customer refund liability and restores inventory cost
  assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
 });
 
+test('request payload canonicalization ignores object key order but preserves array order',()=>{
+ assert.equal(core.canonicalRequestJson({b:2,a:{y:4,x:3}}),core.canonicalRequestJson({a:{x:3,y:4},b:2}));
+ assert.notEqual(core.canonicalRequestJson({lines:[{goodsId:'a'},{goodsId:'b'}]}),core.canonicalRequestJson({lines:[{goodsId:'b'},{goodsId:'a'}]}));
+});
+ 
 test('legacy sale-return safeguard scopes candidates to warehouse and the latest preceding sale',()=>{
  const original={id:'sale-current',type:'sale',status:'posted',partyId:'customer-1',warehouseId:'warehouse-1',date:'2026-12-10',lines:[{goodsId:'good-1'}]};
  const unrelatedWarehouse={id:'legacy-other-warehouse',type:'sale_return',status:'posted',partyId:'customer-1',warehouseId:'warehouse-2',date:'2026-12-11',lines:[{goodsId:'good-1'}]};

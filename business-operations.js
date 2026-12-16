@@ -156,7 +156,7 @@ function transitionCheque(id,status,d){
  const event={status,date,accountCode,description:String(d.description||'').trim().slice(0,200),createdAt:new Date().toISOString()},updated={...cheque,status,accountCode:accountCode||cheque.accountCode,invoiceSettlementActive,invoiceInstallmentAllocations:invoiceState.allocations,history:[...cheque.history,event]},audit=createAuditEvent('cheque.status-changed',{chequeId:cheque.id,fromStatus:cheque.status,toStatus:status,invoiceId:cheque.invoiceId,amount:cheque.amount});
  atomicPersist({cheques:cheques.map(x=>x.id===id?updated:x),invoices:invoiceState.invoices,installments:invoiceState.installments,auditEvents:[...auditEvents,audit],voucher});return updated;
 }
-function businessRequestReplay(rows,requestId,payload,label){const key=String(requestId||'').trim();if(!key)return null;if(key.length<8||key.length>120)throw Error('شناسه درخواست '+label+' معتبر نیست.');const previous=rows.find(x=>x.requestId===key);if(!previous)return null;if(previous.requestPayload!==undefined&&JSON.stringify(previous.requestPayload)!==JSON.stringify(payload))throw Error('شناسه درخواست '+label+' قبلاً با اطلاعات متفاوت استفاده شده است.');return copy(previous)}
+function businessRequestReplay(rows,requestId,payload,label){const key=String(requestId||'').trim();if(!key)return null;if(key.length<8||key.length>120)throw Error('شناسه درخواست '+label+' معتبر نیست.');const previous=rows.find(x=>x.requestId===key);if(!previous)return null;if(previous.requestPayload!==undefined&&canonicalRequestJson(previous.requestPayload)!==canonicalRequestJson(payload))throw Error('شناسه درخواست '+label+' قبلاً با اطلاعات متفاوت استفاده شده است.');return copy(previous)}
 function transferStock(d){
  const good=goods.find(x=>x.id===d.goodsId&&x.kind==='goods'),from=warehouses.find(x=>x.id===d.fromWarehouseId),to=warehouses.find(x=>x.id===d.toWarehouseId),date=toIso(d.date),amount=quantity(d.quantity);
  if(!good)throw Error('کالای قابل انتقال معتبر نیست.');
@@ -234,6 +234,18 @@ function runProduction(d){
 }
 function partyBalances(){const map={};parties.forEach(p=>map[p.id]={party:p,receivable:0,payable:0});for(const inv of invoices.filter(x=>x.status==='posted')){const p=map[inv.partyId];if(!p)continue;if(inv.type==='sale')p.receivable+=inv.due;if(inv.type==='sale_return')p.payable+=inv.due;if(inv.type==='purchase')p.payable+=inv.due;if(inv.type==='purchase_return')p.receivable+=inv.due}return Object.values(map)}
 function exportCsv(){const rows=[['شماره','نوع','تاریخ','طرف حساب','انبار','خالص','مالیات','جمع','تسویه','مانده']];invoices.forEach(x=>rows.push([x.number,TYPES[x.type],x.date,x.partyName,x.warehouseName,x.net,x.tax,x.total,x.paid,x.due]));const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='hesabyar-business-invoices.csv';a.click();URL.revokeObjectURL(url)}
+function canonicalRequestJson(value){
+ const normalize=input=>{
+  if(Array.isArray(input))return input.map(normalize);
+  if(input&&typeof input==='object'){
+   const out={};
+   for(const key of Object.keys(input).sort())if(input[key]!==undefined)out[key]=normalize(input[key]);
+   return out;
+  }
+  return input;
+ };
+ return JSON.stringify(normalize(value));
+}
 function hasAmbiguousLegacySaleReturn(invoiceRows,originalInvoice,goodsId){
  if(!originalInvoice||!goodsId)return false;
  return (invoiceRows||[]).some(prior=>{
@@ -245,7 +257,7 @@ function hasAmbiguousLegacySaleReturn(invoiceRows,originalInvoice,goodsId){
   return latest.some(sale=>sale.id===originalInvoice.id);
  });
 }
-const Core={calculateInvoice,calcLine,priceFor,stockBalance,averageUnitCost,applyStockMovement,makeVoucher,voucherLines,partyBalances,priceFor,inventoryValuation,vatSummary,invoiceSummary,receivableAging,hasAmbiguousLegacySaleReturn};
+const Core={calculateInvoice,calcLine,priceFor,stockBalance,averageUnitCost,applyStockMovement,makeVoucher,voucherLines,partyBalances,priceFor,inventoryValuation,vatSummary,invoiceSummary,receivableAging,hasAmbiguousLegacySaleReturn,canonicalRequestJson};
 window.HesabyarBusinessCore=Core;if(typeof module!=='undefined'&&module.exports)module.exports=Core;
 function safeMoneySum(values){let total=0;for(const value of values){if(!Number.isSafeInteger(value)||value<0||!Number.isSafeInteger(total+value))throw Error('جمع گزارش از محدوده عدد صحیح امن خارج است.');total+=value}return total}
 function safeSignedSum(values){let total=0;for(const value of values){if(!Number.isSafeInteger(value)||!Number.isSafeInteger(total+value))throw Error('جمع گزارش از محدوده عدد صحیح امن خارج است.');total+=value}return total}
