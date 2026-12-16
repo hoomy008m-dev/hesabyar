@@ -15,7 +15,7 @@ const quantityOrZero=s=>{const n=Number(digits(s||0));if(!Number.isFinite(n)||n<
 const fmt=n=>typeof window.fmt==='function'?window.fmt(Math.round(n)):new Intl.NumberFormat('fa-IR').format(Math.round(n));
 const dateNow=()=>typeof todayJalali==='function'?todayJalali():new Date().toISOString().slice(0,10);
 const todayIsoSafe=()=>typeof todayIso==='function'?todayIso():new Date().toISOString().slice(0,10);
-const toIso=s=>typeof jalaliToIso==='function'?jalaliToIso(digits(s)):null;
+const toIso=s=>{const value=digits(s).trim();return validDate(value)?value:typeof jalaliToIso==='function'?jalaliToIso(value):null};
 const read=(key,fallback=[])=>{try{const x=JSON.parse(localStorage.getItem(key)||'null');return x===null?fallback:x}catch(e){return fallback}};
 const save=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 let reversals=read(K.reversals),parties=read(K.parties),goods=read(K.goods),warehouses=read(K.warehouses),invoices=read(K.invoices),stock=read(K.stock),payments=read(K.payments),transfers=read(K.transfers),adjustments=read(K.adjustments),banks=read(K.banks),cheques=read(K.cheques),recipes=read(K.recipes),productions=read(K.productions),branches=read(K.branches),employees=read(K.employees),payroll=read(K.payroll),installments=read(K.installments),reconciliations=read(K.reconciliations),costCenters=read(K.costCenters),projects=read(K.projects),auditEvents=read(K.auditEvents),serials=read(K.serials),purchaseOrders=read(K.purchaseOrders);
