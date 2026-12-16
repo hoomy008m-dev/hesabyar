@@ -691,6 +691,63 @@ test('manual journal vouchers retain validated analytical dimensions on every li
  assert.throws(()=>api.normalizeDimensions({projectId:project.id,costCenterId:'missing'}),/مرکز هزینه/);
 });
 
+test('restaurant workflow persists tables and KOT lifecycle and settles once through the sales ledger',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری رستوران',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار رستوران'});
+ const good=api.createGood({name:'غذای سفارش رستوران',kind:'goods',price:1200,cost:400,initialQty:8,warehouseId:warehouse.id});
+ const drink=api.createGood({name:'نوشیدنی سفارش رستوران',kind:'goods',price:500,cost:100,taxRate:9,initialQty:8,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز ۱',area:'سالن',seats:4});
+ const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:2,unitPrice:1200},{goodsId:drink.id,quantity:1,unitPrice:500}]});
+ assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'occupied');
+ const tickets=api.sendRestaurantOrderToKitchen(order.id);
+ assert.equal(tickets.length,2);assert.ok(tickets.every(ticket=>ticket.status==='queued'));
+ assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
+ for(const ticket of tickets){api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready')}
+ const settled=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945,cashCode:'1001'});
+ assert.equal(settled.invoice.type,'sale');
+ assert.equal(settled.invoice.total,2945);
+ assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
+ assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'available');
+ assert.equal(api.stockBalance(good.id,warehouse.id),6);
+ assert.equal(api.stockBalance(drink.id,warehouse.id),7);
+ assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945}),/قبلاً/);
+});
+
+
+test('restaurant settlement recovers an existing invoice by stable order number without reposting stock',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری بازیابی رستوران',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار بازیابی رستوران'});
+ const good=api.createGood({name:'غذای بازیابی رستوران',kind:'goods',price:1000,cost:300,initialQty:5,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز بازیابی',area:'سالن',seats:2});
+ const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
+ const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready');
+ const expectedNumber='REST-'+order.number;
+ const alreadyPosted=api.postInvoice({type:'sale',number:expectedNumber,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
+ const stockAfterFirstPost=api.stockBalance(good.id,warehouse.id);
+ const recovered=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:0});
+ assert.equal(recovered.recovered,true);assert.equal(recovered.invoice.id,alreadyPosted.id);assert.equal(recovered.invoice.number,expectedNumber);
+ assert.equal(api.stockBalance(good.id,warehouse.id),stockAfterFirstPost);
+ assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
+});
+
+
+test('restaurant order validates service type, warehouse and customer before accepting orders',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری اعتبارسنجی رستوران',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده اعتبارسنجی رستوران',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار اعتبارسنجی رستوران'});
+ const good=api.createGood({name:'قلم اعتبارسنجی رستوران',kind:'goods',price:100,cost:40,initialQty:5,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100}];
+ assert.throws(()=>api.openRestaurantOrder({serviceType:'unknown',warehouseId:warehouse.id,partyId:customer.id,lines:line}),/نوع سرویس/);
+ assert.throws(()=>api.openRestaurantOrder({serviceType:'takeaway',warehouseId:'missing-warehouse',partyId:customer.id,lines:line}),/انبار انتخاب‌شده/);
+ assert.throws(()=>api.openRestaurantOrder({serviceType:'delivery',warehouseId:warehouse.id,partyId:supplier.id,lines:line}),/طرف حساب سفارش/);
+ const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:warehouse.id,partyId:customer.id,lines:line});
+ assert.equal(order.serviceType,'takeaway');
+ assert.equal(order.partyId,customer.id);
+});
+
 test('bank statement CSV parser supports quoted commas, escaped quotes, BOM, headers and CRLF',()=>{
  const rows=global.window.HesabyarBusiness.parseBankStatementCsv('\uFEFFDate,Amount,Reference,Description\r\n1405/09/24,12500,TRX-1,"واریز، بابت سفارش, شعبه مرکزی"\r\n1405/09/25,-9000,TRX-2,"گزارش ""ویژه"" بانک"');
  assert.deepEqual(rows,[
