@@ -1061,8 +1061,32 @@ test('invoice reversal creates an immutable reversal record, balanced contra vou
  assert.equal(reversalVoucher.lines.reduce((sum,x)=>sum+x.debit,0),originalVoucher.lines.reduce((sum,x)=>sum+x.credit,0));
  assert.equal(reversalVoucher.lines.reduce((sum,x)=>sum+x.credit,0),originalVoucher.lines.reduce((sum,x)=>sum+x.debit,0));
  assert.deepEqual(reversalVoucher.lines.map(x=>[x.accountCode,x.debit,x.credit]),originalVoucher.lines.map(x=>[x.accountCode,x.credit,x.debit]));
- assert.throws(()=>api.reverseInvoice(purchase.id,{date:'1405/09/26'}),/پیدا نشد/);
+ assert.throws(()=>api.reverseInvoice(purchase.id,{date:'1405/09/26'}),/قبلاً سند معکوس ثبت شده است/);
  assert.equal(global.journalEntries.filter(x=>x.sourceKey.startsWith('business:invoice-reversal:')).length,1);
+});
+
+test('reversed invoices cannot be settled, returned, scheduled or linked to new cheques',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری قفل فاکتور معکوس',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار قفل فاکتور معکوس'});
+ const item=api.createGood({name:'کالای قفل فاکتور معکوس',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:3,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100}]});
+ api.reverseInvoice(sale.id,{date:'1405/09/25',requestId:'reverse-sale-lock-001'});
+ const stockBefore=api.stockBalance(item.id,warehouse.id),journalBefore=global.journalEntries.length;
+ const paymentsBefore=JSON.parse(storage.get('hesabyar_business_payments_v1')||'[]').length;
+ const installmentsBefore=JSON.parse(storage.get('hesabyar_business_installments_v1')||'[]').length;
+ const chequesBefore=JSON.parse(storage.get('hesabyar_business_cheques_v1')||'[]').length;
+ const reversalsBefore=JSON.parse(storage.get('hesabyar_business_reversals_v1')||'[]').length;
+ assert.throws(()=>api.settleInvoice(sale.id,1,'1001','1405/09/26'),/فاکتور ابطال‌شده/);
+ assert.throws(()=>api.scheduleInstallments(sale.id,2,'1405/09/26'),/فاکتور ابطال‌شده/);
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100,originalLineIndex:0}]}),/فاکتور ابطال‌شده/);
+ assert.throws(()=>api.registerCheque({direction:'received',number:'REV-LOCK-001',bankName:'بانک آزمون',partyId:customer.id,amount:1,issueDate:'1405/09/26',dueDate:'1405/09/27',invoiceId:sale.id}),/فاکتور ابطال‌شده/);
+ assert.equal(api.stockBalance(item.id,warehouse.id),stockBefore);
+ assert.equal(global.journalEntries.length,journalBefore);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')||'[]').length,paymentsBefore);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_installments_v1')||'[]').length,installmentsBefore);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_cheques_v1')||'[]').length,chequesBefore);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_reversals_v1')||'[]').length,reversalsBefore);
 });
 
 test('invoice reversal refuses paid and stock-inconsistent documents without mutating source records',()=>{
