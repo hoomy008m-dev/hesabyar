@@ -1233,7 +1233,7 @@ test('batch-tracked purchases retain expiry and sales consume earliest-expiry ba
  const purchase=(number,batchNumber,expiryDate,quantity)=>api.postInvoice({type:'purchase',number,date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity,unitPrice:40,batchNumber,expiryDate}]});
  purchase('BATCH-LATE','LOT-LATE','2027-01-30',4);
  purchase('BATCH-EARLY','LOT-EARLY','2026-12-30',2);
- const before=api.batchInventory(item.id,warehouse.id,'2026-12-16');
+ const before=api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16');
  assert.deepEqual(before.map(x=>x.batchNumber),['LOT-EARLY','LOT-LATE']);
  assert.equal(before[0].quantity,2);
  const sale=api.postInvoice({type:'sale',number:'BATCH-SALE',date:'2026-12-16',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:3,unitPrice:100}]});
@@ -1246,7 +1246,7 @@ test('batch-tracked purchases retain expiry and sales consume earliest-expiry ba
  const returnMovement=api.batchHistory(item.id,warehouse.id).find(x=>x.invoiceId===returned.id);
  assert.equal(returnMovement.batchNumber,'LOT-EARLY');
  assert.equal(returnMovement.quantity,1);
- assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-17').find(x=>x.batchNumber==='LOT-EARLY').quantity,1);
+ assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-EARLY').quantity,1);
 });
 
 test('batch-tracked goods reject missing, expired and invalid-expiry receipt data',()=>{
