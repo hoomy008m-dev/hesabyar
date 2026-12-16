@@ -1048,7 +1048,10 @@ test('invoice reversal creates an immutable reversal record, balanced contra vou
  const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:200}]});
  assert.equal(api.stockBalance(item.id,warehouse.id),2);
  const originalVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+purchase.id);
- const reversal=api.reverseInvoice(purchase.id,{date:'1405/09/25'});
+ const reversal=api.reverseInvoice(purchase.id,{date:'1405/09/25',requestId:'reverse-purchase-request-01'});
+ const replay=api.reverseInvoice(purchase.id,{date:'1405/09/25',requestId:'reverse-purchase-request-01'});
+ assert.equal(replay.id,reversal.id);
+ assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_reversals_v1'))[0].requestPayload.invoiceId,purchase.id);
  assert.equal(api.stockBalance(item.id,warehouse.id),0);
  const stored=JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===purchase.id);
  assert.equal(stored.status,'voided');assert.equal(stored.reversalId,reversal.id);
