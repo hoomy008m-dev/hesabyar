@@ -731,3 +731,19 @@ test('restaurant settlement recovers an existing invoice by stable order number 
  assert.equal(api.stockBalance(good.id,warehouse.id),stockAfterFirstPost);
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
 });
+
+
+test('restaurant order validates service type, warehouse and customer before accepting orders',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری اعتبارسنجی رستوران',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده اعتبارسنجی رستوران',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار اعتبارسنجی رستوران'});
+ const good=api.createGood({name:'قلم اعتبارسنجی رستوران',kind:'goods',price:100,cost:40,initialQty:5,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100}];
+ assert.throws(()=>api.openRestaurantOrder({serviceType:'unknown',warehouseId:warehouse.id,partyId:customer.id,lines:line}),/نوع سرویس/);
+ assert.throws(()=>api.openRestaurantOrder({serviceType:'takeaway',warehouseId:'missing-warehouse',partyId:customer.id,lines:line}),/انبار انتخاب‌شده/);
+ assert.throws(()=>api.openRestaurantOrder({serviceType:'delivery',warehouseId:warehouse.id,partyId:supplier.id,lines:line}),/طرف حساب سفارش/);
+ const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:warehouse.id,partyId:customer.id,lines:line});
+ assert.equal(order.serviceType,'takeaway');
+ assert.equal(order.partyId,customer.id);
+});
