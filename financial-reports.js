@@ -36,7 +36,7 @@
   for(const k of Object.keys(buckets))integer(buckets[k],'جمع سنی بدهی');
   return {asOf,buckets,rows};
  }
- function normalizeMonth(v){if(typeof v!=='string')throw new TypeError('ماه نامعتبر است.');if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v)||/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(v))return v;throw new TypeError('ماه نامعتبر است.');}
+ function normalizeMonth(v){if(typeof v!=='string')throw new TypeError('ماه نامعتبر است.');if(/^1[34]\d{2}-(0[1-9]|1[0-2])$/.test(v))return v.replace('-','/');if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v)||/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(v))return v;throw new TypeError('ماه نامعتبر است.');}
  function jalaliMonthLength(inputMonth){
   const m=normalizeMonth(inputMonth);if(!/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(m))throw new TypeError('ماه شمسی معتبر نیست.');
   const month=Number(m.slice(5));if(month<=6)return 31;if(month<=11)return 30;
