@@ -81,7 +81,7 @@ if(g.trackBatches){
  if(type==='purchase'){
   const batchNumber=String(line.batchNumber||'').trim(),expiryDate=line.expiryDate?toIso(line.expiryDate):null,manufacturedAt=line.manufacturedAt?toIso(line.manufacturedAt):null;
   if(!batchNumber||batchNumber.length>100||!validDate(expiryDate)||manufacturedAt&&!validDate(manufacturedAt)||manufacturedAt&&expiryDate<manufacturedAt||expiryDate<date)throw Error('برای کالای بچ‌دار، شماره بچ و تاریخ انقضای معتبر و بعد از تاریخ دریافت الزامی است.');
-  if(batchInventory(line.goodsId,warehouse.id,nextStock).some(b=>b.batchNumber.toLocaleLowerCase()===batchNumber.toLocaleLowerCase()))throw Error('شماره بچ در این کالا و انبار قبلاً ثبت شده است.');
+  if(nextStock.some(m=>m.goodsId===line.goodsId&&m.warehouseId===warehouse.id&&String(m.batchNumber||'').toLocaleLowerCase()===batchNumber.toLocaleLowerCase()))throw Error('شماره بچ در این کالا و انبار قبلاً ثبت شده است.');
   batchAllocations=[{batchNumber,expiryDate,manufacturedAt,quantity:line.baseQuantity??line.quantity}];
  }else if(type==='sale'){
   batchAllocations=allocateBatches(line.goodsId,warehouse.id,line.baseQuantity??line.quantity,date,nextStock);
