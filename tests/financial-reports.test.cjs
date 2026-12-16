@@ -20,6 +20,8 @@ test('cash flow and budget forecast respect the app Jalali month keys',()=>{
   const rows=R.buildBudgetForecast([{date:'2026-11-25',type:'expense',category:'اجاره',amount:100}],[{month:'1405/09',category:'اجاره',amount:500}],{month:'1405/09',asOf:'2026-11-25'});
   assert.equal(rows[0].spent,100);
   assert.equal(rows[0].projected,775);
+  const hyphenated=R.buildBudgetForecast([{date:'2026-11-25',type:'expense',category:'اجاره',amount:100}],[{month:'1405-09',category:'اجاره',amount:500}],{month:'1405-09',asOf:'2026-11-25'});
+  assert.equal(hyphenated[0].spent,100);
  } finally {
   if(oldIso===undefined)delete global.isoToJalali;else global.isoToJalali=oldIso;
   if(oldToday===undefined)delete global.todayJalali;else global.todayJalali=oldToday;
