@@ -379,6 +379,17 @@ test('invoice-linked cheque settles receivable, allocates installments and reope
  assert.equal(reSettled.paid,30000);
  assert.equal(reSettled.due,90000);
  assert.throws(()=>api.registerCheque({direction:'received',number:'LINK-INV-02',bankName:'بانک مرتبط',partyId:customer.id,amount:100000,issueDate:'1405/09/24',dueDate:'1405/10/24',invoiceId:invoice.id}),/مانده فاکتور/);
+ api.transitionCheque(cheque.id,'bounced',{date:'1405/10/26'});
+ const secondReopen=JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id);
+ assert.equal(secondReopen.paid,0);
+ assert.equal(secondReopen.due,120000);
+ const secondReversedInstallment=JSON.parse(global.localStorage.getItem('hesabyar_business_installments_v1')).find(x=>x.id===schedule[0].id);
+ assert.equal(secondReversedInstallment.paid,0);
+ const firstReversal=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced');
+ const secondReversal=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced:2');
+ assert.ok(firstReversal&&secondReversal);
+ assert.notEqual(firstReversal.id,secondReversal.id);
+ for(const voucher of [firstReversal,secondReversal])assert.equal(voucher.lines.reduce((sum,line)=>sum+line.debit,0),voucher.lines.reduce((sum,line)=>sum+line.credit,0));
 });
 
 test('issued cheque bounce reverses the original payable recognition',()=>{
