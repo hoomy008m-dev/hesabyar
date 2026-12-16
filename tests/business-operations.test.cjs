@@ -1067,7 +1067,7 @@ test('invoice reversal refuses paid and stock-inconsistent documents without mut
  const customer=api.createParty({name:'مشتری محافظت ابطال',type:'customer'});
  const supplier=api.createParty({name:'تأمین‌کننده محافظت ابطال',type:'supplier'});
  const warehouse=api.createWarehouse({name:'انبار محافظت ابطال'});
- const item=api.createGood({name:'کالای محافظت ابطال',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const item=api.createGood({name:'کالای محافظت ابطال',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:1,warehouseId:warehouse.id});
  const paidSale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:50,cashCode:'1001',lines:[{goodsId:item.id,quantity:1,unitPrice:100}]});
  assert.throws(()=>api.reverseInvoice(paidSale.id,{date:'1405/09/25'}),/تسویه یا پرداخت/);
  assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===paidSale.id).status,'posted');
