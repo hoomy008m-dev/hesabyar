@@ -64,7 +64,7 @@
   const day=options.day??Number(asOfJalali.slice(-2));
   if(!Number.isInteger(day)||day<1||day>days)throw new RangeError('روز گزارش خارج از ماه است.');
   const m=money(),spent=new Map();
-  for(const tx of transactions){if(!tx||tx.type!=='expense')continue;const txDate=date(tx.date,'تاریخ هزینه');if(monthKey(txDate)!==month)continue;const category=String(tx.category||'بدون دسته‌بندی'),amount=integer(tx.amount,'مبلغ هزینه');if(amount<0)throw new RangeError('مبلغ هزینه نمی‌تواند منفی باشد.');spent.set(category,m.add(spent.get(category)||0,amount))}
+  for(const tx of transactions){if(!tx||tx.type!=='expense')continue;const txDate=date(tx.date,'تاریخ هزینه');if(txDate>asOf||monthKey(txDate)!==month)continue;const category=String(tx.category||'بدون دسته‌بندی'),amount=integer(tx.amount,'مبلغ هزینه');if(amount<0)throw new RangeError('مبلغ هزینه نمی‌تواند منفی باشد.');spent.set(category,m.add(spent.get(category)||0,amount))}
   const budgetMap=new Map();for(const b of budgets){if(!b||normalizeMonth(String(b.month))!==month)continue;const cat=String(b.category||'').trim();if(!cat)continue;if(budgetMap.has(cat))throw new TypeError('بودجه تکراری برای دسته '+cat);const amount=integer(Number(b.amount),'بودجه');if(amount<0)throw new RangeError('بودجه منفی مجاز نیست.');budgetMap.set(cat,amount)}
   const categories=new Set([...budgetMap.keys(),...spent.keys()]);
   return [...categories].sort().map(category=>{const budget=budgetMap.get(category)??0,actual=spent.get(category)||0,projected=m.mulRatio(actual,days,day),variance=m.sub(budget,actual);return {category,budget,spent:actual,projected,variance,unbudgeted:!budgetMap.has(category),overBudget:actual>budget}});
