@@ -81,12 +81,16 @@ test('sales return creates customer refund liability and restores inventory cost
 });
 
 test('purchase return creates supplier receivable and reduces inventory',()=>{
- const lines=core.voucherLines('purchase_return',990,300,'1001',900,90,0);
+ const lines=core.voucherLines('purchase_return',990,300,'1001',900,90,800,{'1301':800},{'1301':900});
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
  assert.equal(debit,990);
  assert.equal(credit,990);
  assert.equal(lines.find(x=>x.accountCode==='1101').debit,690);
- assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
+ assert.equal(lines.find(x=>x.accountCode==='1301').credit,800);
+ assert.equal(lines.find(x=>x.accountCode==='5002').credit,100);
+ const loss=core.voucherLines('purchase_return',990,300,'1001',900,90,1000,{'1301':1000},{'1301':900});
+ assert.equal(loss.reduce((n,x)=>n+x.debit,0),1090);assert.equal(loss.reduce((n,x)=>n+x.credit,0),1090);
+ assert.equal(loss.find(x=>x.accountCode==='1301').credit,1000);assert.equal(loss.find(x=>x.accountCode==='5002').debit,100);
 });
 
 
@@ -916,4 +920,14 @@ test('production request ids reject changed payloads without changing stock twic
  const input={requestId:'production-payload-check-001',recipeId:recipe.id,batchCount:2,warehouseId:warehouse.id,date:'1405/09/24'};const first=api.runProduction(input);
  assert.throws(()=>api.runProduction({...input,batchCount:3}),/شناسه درخواست تولید قبلاً با اطلاعات متفاوت/);
  assert.equal(api.stockBalance(material.id,warehouse.id),16);assert.equal(api.stockBalance(output.id,warehouse.id),2);assert.equal(JSON.parse(storage.get('hesabyar_business_productions_v1')).filter(x=>x.requestId===input.requestId).length,1);assert.equal(first.quantity,2);
+});
+
+
+test('purchase return removes inventory at carrying cost and posts purchase price variance',()=>{
+ const api=global.window.HesabyarBusiness;const supplier=api.createParty({name:'تأمین‌کننده برگشت بهای تمام‌شده',type:'supplier'});const warehouse=api.createWarehouse({name:'انبار برگشت بهای تمام‌شده'});const good=api.createGood({name:'کالای برگشتی با اختلاف قیمت',kind:'goods',unit:'عدد',price:150,cost:100,taxRate:10,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',partyId:supplier.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:5,unitPrice:100}]});assert.equal(api.stockBalance(good.id,warehouse.id),5);
+ const returned=api.postInvoice({type:'purchase_return',partyId:supplier.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:2,unitPrice:120}]});
+ assert.equal(api.stockBalance(good.id,warehouse.id),3);const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+returned.id);assert.ok(voucher);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1301').credit,200);assert.equal(voucher.lines.find(x=>x.accountCode==='5002').credit,40);assert.equal(voucher.lines.find(x=>x.accountCode==='1401').credit,24);
+ assert.equal(voucher.lines.reduce((sum,x)=>sum+x.debit,0),264);assert.equal(voucher.lines.reduce((sum,x)=>sum+x.credit,0),264);assert.equal(purchase.status,'posted');
 });
