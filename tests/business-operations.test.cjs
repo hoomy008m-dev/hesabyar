@@ -1203,3 +1203,22 @@ test('sales order rejects fulfillment without sufficient stock and preserves the
  assert.throws(()=>api.fulfillSalesOrder(order.id,{paid:0,date:'1405/09/24'}),/کافی نیست/);const snapshot=api.salesOrderSnapshot().find(x=>x.id===order.id);
  assert.equal(snapshot.status,'fulfilling');assert.deepEqual(snapshot.fulfillPayload,{date:'1405/09/24',paid:0,cashCode:'1001'});assert.equal(api.stockBalance(item.id,warehouse.id),1);assert.throws(()=>api.cancelSalesOrder(order.id),/در حال تحویل/);
 });
+
+
+test('warehouse replenishment suggestions honor base-unit reorder points and target stock',()=>{
+ const api=global.window.HesabyarBusiness,warehouse=api.createWarehouse({name:'انبار نقطه سفارش'});
+ const item=api.createGood({name:'کالای نقطه سفارش',kind:'goods',unit:'عدد',price:100,cost:40,initialQty:8,reorderPoint:10,targetStock:25,warehouseId:warehouse.id});
+ const rows=api.replenishmentSuggestions();
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].goodsId,item.id);
+ assert.equal(rows[0].warehouseId,warehouse.id);
+ assert.equal(rows[0].onHand,8);
+ assert.equal(rows[0].reorderPoint,10);
+ assert.equal(rows[0].targetStock,25);
+ assert.equal(rows[0].suggestedQuantity,17);
+ assert.deepEqual(api.replenishmentSuggestions(warehouse.id),rows);
+ assert.throws(()=>api.replenishmentSuggestions('missing-warehouse'),/انبار انتخاب‌شده/);
+ assert.throws(()=>api.createGood({name:'حد و هدف نامعتبر',kind:'goods',unit:'عدد',price:1,reorderPoint:10,targetStock:9}),/موجودی هدف/);
+ api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:3,date:'1405/09/24',reason:'رسیدن موجودی به حد بالاتر'});
+ assert.equal(api.replenishmentSuggestions().length,0);
+});
