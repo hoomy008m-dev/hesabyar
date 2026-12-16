@@ -37,7 +37,7 @@
  }
  function normalizeMonth(v){if(typeof v!=='string')throw new TypeError('ماه نامعتبر است.');if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v)||/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(v))return v;throw new TypeError('ماه نامعتبر است.');}
  function jalaliMonthLength(jm){
-  const m=normalizeMonth(jm);if(!/^1[34]\d{2}\\/(0[1-9]|1[0-2])$/.test(m))throw new TypeError('ماه شمسی معتبر نیست.');
+  const m=normalizeMonth(jm);if(!/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(m))throw new TypeError('ماه شمسی معتبر نیست.');
   const month=Number(m.slice(5));if(month<=6)return 31;if(month<=11)return 30;
   const jy=Number(m.slice(0,4)),breaks=[-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
   if(jy<breaks[0]||jy>=breaks[breaks.length-1])throw new RangeError('سال خارج از محدوده محاسبه تقویم شمسی است.');
