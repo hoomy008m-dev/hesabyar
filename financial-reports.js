@@ -54,10 +54,14 @@
  }
  function buildBudgetForecast(transactions,budgets,options={}){
   if(!Array.isArray(transactions)||!Array.isArray(budgets))throw new TypeError('تراکنش‌ها و بودجه‌ها باید آرایه باشند.');
-  const today=localIsoDate(),month=normalizeMonth(options.month||today.slice(0,7));
-  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new TypeError('پیش‌بینی بودجه بر مبنای ماه میلادی ذخیره‌شده انجام می‌شود.');
-  const [year,mon]=month.split('-').map(Number),days=new Date(Date.UTC(year,mon,0)).getUTCDate();
-  const asOf=options.asOf?date(options.asOf,'تاریخ مبنا'):today;if(asOf.slice(0,7)!==month)throw new RangeError('تاریخ مبنا باید در ماه انتخاب‌شده باشد.');const day=options.day??Number(asOf.slice(-2));
+  const today=localIsoDate(),todayMonth=typeof root.todayJalali==='function'?root.todayJalali().slice(0,7):today.slice(0,7),month=normalizeMonth(options.month||todayMonth);
+  const jalali=/^1[34]\\d{2}\\/(0[1-9]|1[0-2])$/.test(month),gregorian=/^\\d{4}-(0[1-9]|1[0-2])$/.test(month);
+  if(!jalali&&!gregorian)throw new TypeError('ماه بودجه باید شمسی یا میلادی معتبر باشد.');
+  const days=jalali?jalaliMonthLength(month):new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).getUTCDate();
+  const asOf=options.asOf?date(options.asOf,'تاریخ مبنا'):today,asOfMonth=monthKey(asOf);
+  if(asOfMonth!==month)throw new RangeError('تاریخ مبنا باید در ماه انتخاب‌شده باشد.');
+  const asOfJalali=typeof root.isoToJalali==='function'?String(root.isoToJalali(asOf)):asOf;
+  const day=options.day??Number(asOfJalali.slice(-2));
   if(!Number.isInteger(day)||day<1||day>days)throw new RangeError('روز گزارش خارج از ماه است.');
   const m=money(),spent=new Map();
   for(const tx of transactions){if(!tx||tx.type!=='expense')continue;const txDate=date(tx.date,'تاریخ هزینه');if(monthKey(txDate)!==month)continue;const category=String(tx.category||'بدون دسته‌بندی'),amount=integer(tx.amount,'مبلغ هزینه');if(amount<0)throw new RangeError('مبلغ هزینه نمی‌تواند منفی باشد.');spent.set(category,m.add(spent.get(category)||0,amount))}
