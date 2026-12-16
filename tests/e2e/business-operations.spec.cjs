@@ -112,7 +112,7 @@ test('sales return UI requires and links the original invoice and line', async (
   await page.locator('#bizGoodOpening').fill('5');
   await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار برگشت متصل' });
   await page.locator('#bizGoodForm button[type="submit"]').click();
-  await expect(page.locator('#bizGoodList')).toContainText('کالای بچ‌دار برگشت خرید رابط');
+  await expect(page.locator('#bizGoodList')).toContainText('کالای برگشت متصل');
 
   await page.locator('#bizInvoiceType').selectOption('sale');
   await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری برگشت متصل' });
@@ -460,7 +460,7 @@ test('batch-tracked purchase return UI selects the original supplier invoice and
   await page.locator('.biz-line-batch').first().fill('LOT-UI-RETURN-1');
   await page.locator('.biz-line-expiry').first().fill('2027-03-01');
   await page.locator('#bizInvoiceForm button[type="submit"]').click();
-  await expect(page.locator('#bizInvoiceList')).toContainText('PUR-000001');
+  await expect(page.locator('#bizInvoiceList')).toContainText('B-000001');
 
   await page.locator('#bizInvoiceType').selectOption('purchase_return');
   await expect(page.locator('#bizOriginalInvoiceField')).toBeVisible();
@@ -479,7 +479,7 @@ test('batch-tracked purchase return UI selects the original supplier invoice and
   const result = await page.evaluate(() => {
     const invoices = JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]');
     const ledger = JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1') || '[]');
-    const original = invoices.find(row => row.type === 'purchase' && row.number === 'PUR-000001');
+    const original = invoices.find(row => row.type === 'purchase' && row.number === 'B-000001');
     const returned = invoices.find(row => row.type === 'purchase_return');
     const movement = ledger.find(row => row.type === 'purchase_return' && row.invoiceId === returned?.id);
     return { originalId: original?.id, returnedOriginalId: returned?.originalInvoiceId, movement };
