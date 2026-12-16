@@ -87,7 +87,6 @@ test('sales returns must reference the original sale, respect remaining line qua
  const warehouse=api.createWarehouse({name:'انبار برگشت متصل'});
  const item=api.createGood({name:'کالای دارای بهای تاریخی',kind:'goods',unit:'عدد',price:300,cost:100,taxRate:0,initialQty:10,warehouseId:warehouse.id});
  const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:300}]});
- console.log('SALE MOVEMENTS DEBUG',sale.id,sale.number,JSON.parse(global.localStorage.getItem('hesabyar_business_stock_ledger_v1')||'[]').filter(x=>x.invoiceId===sale.id||x.reference===sale.number));
  api.postInvoice({type:'purchase',date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:10,unitPrice:200}]});
  assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:300,originalLineIndex:0}]}),/فاکتور فروش اصلی/);
  const returned=api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:1,unitPrice:300,originalLineIndex:0}]});
