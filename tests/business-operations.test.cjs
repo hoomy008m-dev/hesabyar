@@ -481,7 +481,7 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری مغایرت بانکی',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار مغایرت بانکی'});
- const bank=api.createBankAccount({name:'بانک مغایرت',kind:'bank',accountCode:'991701'});
+ const bank=api.createBankAccount({name:'بانک مغایرت',kind:'bank',accountCode:'1017'});
  const item=api.createGood({name:'کالای مغایرت',kind:'goods',price:120000,cost:30000,initialQty:3,warehouseId:warehouse.id});
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:50000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:120000}]});
  const statement=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:50000,reference:'TRX-1'},{date:'1405/09/25',amount:-9000,reference:'FEE-1'}]);
@@ -551,7 +551,7 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
  try{
   const customer=api.createParty({name:'مشتری جریان نقد',type:'customer'});
   const warehouse=api.createWarehouse({name:'انبار جریان نقد'});
-  const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'991802'});
+  const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'1018'});
   const item=api.createGood({name:'کالای جریان نقد',kind:'goods',price:100000,cost:25000,initialQty:4,warehouseId:warehouse.id});
   const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/12/29',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
   const report=api.cashFlowSummary(invoice.date,invoice.date);
