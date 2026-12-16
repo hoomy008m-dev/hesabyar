@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const MAGIC='HESABYAR-CSV-V1',ITER=310000,MAX_BYTES=50*1024*1024,AAD='hesabyar-csv-v1';
- const enc=()=>new TextEncoder(),dec=()=>new TextDecoder('utf-8',{fatal:true});
+ const enc=()=>new TextEncoder(),dec=()=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
  function bytesToB64(bytes){
   let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
   if(typeof btoa==='function')return btoa(binary);
