@@ -427,3 +427,66 @@ test('sales order UI keeps drafts non-posting and fulfills exactly once through 
   await expect(page.locator('#bizInvoiceList')).toContainText('SI-SO-E2E-001');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('batch-tracked purchase return UI selects the original supplier invoice and line', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار برگشت خرید رابط');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('تأمین‌کننده برگشت خرید رابط');
+  await page.locator('#bizPartyType').selectOption('supplier');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('کالای بچ‌دار برگشت خرید رابط');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodUnit').fill('عدد');
+  await page.locator('#bizGoodCost').fill('40');
+  await page.locator('#bizGoodOpening').fill('0');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار برگشت خرید رابط' });
+  await page.locator('#bizGoodTrackBatches').check();
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizInvoiceType').selectOption('purchase');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'تأمین‌کننده برگشت خرید رابط' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار برگشت خرید رابط' });
+  await page.locator('.biz-line-good').first().selectOption({ label: 'کالای بچ‌دار برگشت خرید رابط' });
+  await page.locator('.biz-line-qty').first().fill('4');
+  await page.locator('.biz-line-price').first().fill('40');
+  await page.locator('.biz-line-batch').first().fill('LOT-UI-RETURN-1');
+  await page.locator('.biz-line-expiry').first().fill('2027-03-01');
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('PUR-000001');
+
+  await page.locator('#bizInvoiceType').selectOption('purchase_return');
+  await expect(page.locator('#bizOriginalInvoiceField')).toBeVisible();
+  await expect(page.locator('#bizOriginalInvoiceField')).toContainText('فاکتور خرید اصلی');
+  await page.locator('#bizOriginalInvoice').selectOption({ index: 1 });
+  await expect(page.locator('#bizInvoiceParty')).toHaveValue(await page.locator('#bizOriginalInvoice').inputValue().then(id => page.evaluate(id => {
+    const rows = JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]');
+    return rows.find(row => row.id === id)?.partyId;
+  }, id)));
+  await expect(page.locator('.biz-line-original').first()).toBeVisible();
+  await page.locator('.biz-line-original').first().selectOption({ index: 1 });
+  await page.locator('.biz-line-qty').first().fill('2');
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+
+  await expect(page.locator('#bizInvoiceList')).toContainText('برگشت از خرید');
+  const result = await page.evaluate(() => {
+    const invoices = JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]');
+    const ledger = JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1') || '[]');
+    const original = invoices.find(row => row.type === 'purchase' && row.number === 'PUR-000001');
+    const returned = invoices.find(row => row.type === 'purchase_return');
+    const movement = ledger.find(row => row.type === 'purchase_return' && row.invoiceId === returned?.id);
+    return { originalId: original?.id, returnedOriginalId: returned?.originalInvoiceId, movement };
+  });
+  expect(result.returnedOriginalId).toBe(result.originalId);
+  expect(result.movement).toMatchObject({
+    originalInvoiceId: result.originalId,
+    batchNumber: 'LOT-UI-RETURN-1',
+    quantity: -2,
+    costAmount: 80
+  });
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
