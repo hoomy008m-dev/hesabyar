@@ -283,3 +283,35 @@ test('quick sale applies customer-group quantity price tiers as quantity changes
   await expect(page.locator('.biz-quick-price').first()).toHaveValue('900');await page.locator('.biz-quick-qty').first().fill('10');await expect(page.locator('.biz-quick-price').first()).toHaveValue('800');await page.locator('.biz-quick-qty').first().fill('20');await expect(page.locator('.biz-quick-price').first()).toHaveValue('700');
   await page.locator('#bizQuickSaleForm button[type="submit"]').click();await expect(page.locator('#bizQuickSaleList')).toContainText('مشتری عمده پلکانی');await page.evaluate(() => window.HesabyarVault.flush());expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+test('posted purchase invoice can be reversed from the UI with a visible audit record', async ({ page }) => {
+  await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار آزمون ابطال');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('تأمین‌کننده آزمون ابطال');
+  await page.locator('#bizPartyType').selectOption('supplier');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای آزمون ابطال');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodUnit').fill('عدد');
+  await page.locator('#bizGoodPrice').fill('200');
+  await page.locator('#bizGoodCost').fill('100');
+  await page.locator('#bizGoodTax').fill('0');
+  await page.locator('#bizGoodOpening').fill('0');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار آزمون ابطال' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+  await page.locator('#bizInvoiceType').selectOption('purchase');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'تأمین‌کننده آزمون ابطال' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار آزمون ابطال' });
+  await page.locator('.biz-line-good').first().selectOption({ label: 'کالای آزمون ابطال' });
+  await page.locator('.biz-line-qty').first().fill('2');
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('B-000001');
+  await expect(page.locator('#bizStockList')).toContainText('۲');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-biz-reverse]').click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('باطل‌شده');
+  await expect(page.locator('#bizInvoiceList')).toContainText('REV-000001');
+  await expect(page.locator('#bizStockList')).toContainText('۰');
+});
