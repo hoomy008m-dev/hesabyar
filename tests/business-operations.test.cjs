@@ -1249,6 +1249,23 @@ test('batch-tracked purchases retain expiry and sales consume earliest-expiry ba
  assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-EARLY').quantity,1);
 });
 
+test('batch-tracked purchase returns reverse the original supplier lots and enforce received quantity',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت بچ',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت بچ'});
+ const item=api.createGood({name:'کالای بچ‌دار برگشت',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ const purchase=api.postInvoice({type:'purchase',number:'PUR-BATCH-RETURN',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:4,unitPrice:40,batchNumber:'LOT-SUPPLIER-1',expiryDate:'2027-03-01'}]});
+ const returned=api.postInvoice({type:'purchase_return',number:'PUR-BATCH-RETURN-1',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[{goodsId:item.id,quantity:2,unitPrice:40,originalLineIndex:0}]});
+ const movement=api.batchHistory(item.id,warehouse.id).find(x=>x.invoiceId===returned.id);
+ assert.equal(movement.batchNumber,'LOT-SUPPLIER-1');
+ assert.equal(movement.quantity,-2);
+ assert.equal(movement.originalInvoiceId,purchase.id);
+ assert.equal(movement.costAmount,80);
+ assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-SUPPLIER-1').quantity,2);
+ assert.throws(()=>api.postInvoice({type:'purchase_return',number:'PUR-BATCH-RETURN-2',date:'2026-12-17',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[{goodsId:item.id,quantity:3,unitPrice:40,originalLineIndex:0}]}),/مقدار برگشتی از مقدار خریداری‌شده بیشتر است/);
+ assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-SUPPLIER-1').quantity,2);
+});
+ 
 test('batch-tracked goods reject missing, expired and invalid-expiry receipt data',()=>{
  const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده کنترل بچ',type:'supplier'}),warehouse=api.createWarehouse({name:'انبار کنترل بچ'}),item=api.createGood({name:'کالای کنترل بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
  const base={type:'purchase',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:40}]};
