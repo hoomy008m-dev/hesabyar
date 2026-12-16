@@ -742,8 +742,8 @@ budgets.forEach(x=>lines.push(['بودجه','بودجه دسته',x.amount,'',x.
 reminders.forEach(x=>lines.push(['یادآوری','یادآوری',x.amount||'','',x.date,'',x.repeat==='monthly'?'ماهانه':'یک‌بار',x.title]));
 goals.forEach(x=>lines.push(['هدف پس‌انداز',x.title,x.target,x.saved,'','','فعال',x.date||'']));
 recurring.forEach(x=>lines.push(['تراکنش دوره‌ای',x.type==='income'?'درآمد':'هزینه',x.amount,'',x.nextDate,x.account,x.active?'فعال':'متوقف',x.title]));
-const csv='\uFEFF'+lines.map(row=>row.map(v=>{const value=String(v??''),safe=typeof v==='string'&&['=','+','-','@'].includes(value.charAt(0))?'\''+value:value;return '"'+safe.replace(/"/g,'""')+'"'}).join(',')).join('\r\n');download('hesabyar-full-export.csv',csv,'text/csv;charset=utf-8')};
-$('csvImportBtn').onclick=()=>$('csvImportFile').click();
+window.HesabyarCsvExport.exportRows(lines,'hesabyar-full-export').catch(e=>alert(e.message||'خروجی پشتیبان CSV انجام نشد.'))};
+$('csvImportFile').accept='.csv,.ofx,.qfx,.enc';$('csvImportBtn').onclick=()=>$('csvImportFile').click();
 function importDateToIso(raw){
  const s=faDigits(String(raw||'').trim()).replace(/[.]/g,'/');if(!s)return null;
  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const d=new Date(s+'T12:00:00');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?s:null}
@@ -772,8 +772,8 @@ function parseOfx(text){
 $('csvImportFile').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  try{
-  if(file.size>15*1024*1024)throw Error('حجم فایل بیش از ۱۵ مگابایت است.');
-  const raw=(await file.text()).replace(/^\uFEFF/,'');let imported=[];
+  const encrypted=/\.enc$/i.test(file.name);if(file.size>(encrypted?70:15)*1024*1024)throw Error('حجم فایل بیش از حد مجاز است.');
+  let raw=await file.text();if(encrypted){const password=prompt('گذرواژه فایل خروجی رمزگذاری‌شده را وارد کن:');if(password===null)return;raw=await window.HesabyarCsvCrypto.decryptText(raw,password)}raw=raw.replace(/^\uFEFF/,'');let imported=[];
   if(/\.ofx$|\.qfx$/i.test(file.name)||/<OFX>/i.test(raw)){
    imported=parseOfx(raw);
   }else{
