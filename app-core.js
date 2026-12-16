@@ -781,6 +781,7 @@ $('csvImportFile').onchange=async e=>{
    const norm=x=>String(x||'').trim().toLocaleLowerCase('fa').replace(/[\s_\-()（）]/g,'');
    const headers=rows.shift().map(norm),find=names=>headers.findIndex(h=>names.some(n=>h===norm(n)||h.includes(norm(n))));
    const section=find(['بخش','section']),typeCol=find(['نوع / عنوان','نوع','type','transaction type','دبیت/کردیت']),amountCol=find(['مبلغ یا اصل (تومان)','مبلغ','amount','value','transaction amount']),dateCol=find(['تاریخ','date','posted date']),accountCol=find(['حساب','account','account name']),categoryCol=find(['دسته‌بندی','دسته','category']),noteCol=find(['شرح','توضیحات','یادداشت','description','memo','payee','نام طرف حساب']);
+   const ignoredSections=section>=0?[...new Set(rows.map(r=>String(r[section]||'').trim()).filter(v=>v&&v!=='تراکنش'))]:[];
    if(amountCol<0||dateCol<0)throw Error('ستون مبلغ و تاریخ شناسایی نشد. عنوان ستون‌ها باید شامل Amount/مبلغ و Date/تاریخ باشد.');
    rows.forEach(r=>{
     if(section>=0&&String(r[section]||'').trim()!=='تراکنش')return;
@@ -805,7 +806,8 @@ $('csvImportFile').onchange=async e=>{
   const seen=new Set(items.map(signature)),fresh=[];let duplicate=0;
   imported.forEach(x=>{const k=signature(x);if(seen.has(k))duplicate++;else{seen.add(k);fresh.push(x)}});
   if(!fresh.length)return alert('تمام '+fmt(imported.length)+' ردیف واردشده تکراری هستند؛ داده‌ای اضافه نشد.');
-  if(!await appConfirm('پیش‌نمایش ورود اطلاعات\\nتراکنش شناسایی‌شده: '+fmt(imported.length)+'\\nتراکنش جدید: '+fmt(fresh.length)+'\\nتکراری: '+fmt(duplicate)+'\\n\\nاطلاعات جدید به حساب‌یار اضافه شوند؟'))return;
+  const scopeWarning=ignoredSections.length?'\\n\\nتوجه: این فایل بخش‌های دیگری هم دارد ('+ignoredSections.join('، ')+')؛ این ابزار فقط تراکنش‌ها را وارد می‌کند و آن بخش‌ها بازیابی نمی‌شوند. برای بازیابی کامل، از فایل پشتیبان اختصاصی استفاده کن.':'';
+  if(!await appConfirm('پیش‌نمایش ورود اطلاعات\\nتراکنش شناسایی‌شده: '+fmt(imported.length)+'\\nتراکنش جدید: '+fmt(fresh.length)+'\\nتکراری: '+fmt(duplicate)+scopeWarning+'\\n\\nاطلاعات جدید به حساب‌یار اضافه شوند؟'))return;
   const ids=new Set(items.map(x=>Number(x.id)));let id=Date.now();const nextItems=[...items],nextCategories=[...categories],nextAccounts=[...accounts];
   fresh.forEach(x=>{while(ids.has(id))id++;x.id=id++;ids.add(x.id);nextItems.push(x);if(!nextCategories.includes(x.category))nextCategories.push(x.category);if(!nextAccounts.includes(x.account))nextAccounts.push(x.account)});
   try{persistJsonBatch([[KEY,nextItems],[CATKEY,nextCategories],[ACCKEY,nextAccounts]])}catch(storageError){throw Error('ذخیره گروهی تراکنش‌ها، دسته‌بندی‌ها و حساب‌ها ناموفق بود؛ هیچ بخشی از اطلاعات تغییر نکرد.')}
