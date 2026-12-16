@@ -1,0 +1,56 @@
+/* Pure report calculations. Input amounts use HesabYar app base unit (Toman); dates are ISO YYYY-MM-DD. */
+(function(root){
+ 'use strict';
+ const money=()=>root.HesabyarMoney||((typeof require==='function')?require('./domain/money.js'):null);
+ function integer(v,label){if(!Number.isSafeInteger(v))throw new TypeError(label+' نامعتبر است.');return v}
+ function date(v,label){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v+'T12:00:00Z'))||new Date(v+'T12:00:00Z').toISOString().slice(0,10)!==v)throw new TypeError(label+' باید تاریخ معتبر ISO باشد.');return v}
+ function monthKey(v){date(v,'تاریخ');return v.slice(0,7)}
+ function buildCashFlow(transactions,options={}){
+  if(!Array.isArray(transactions))throw new TypeError('تراکنش‌ها باید آرایه باشند.');
+  const from=options.from?date(options.from,'از تاریخ'):null,to=options.to?date(options.to,'تا تاریخ'):null;
+  if(from&&to&&from>to)throw new RangeError('بازه گزارش معکوس است.');
+  const m=money(),groups=new Map();
+  for(const tx of transactions){
+   if(!tx||!['income','expense'].includes(tx.type))continue;
+   const d=date(tx.date,'تاریخ تراکنش');if(from&&d<from||to&&d>to)continue;
+   if(options.operationalOnly&&tx.debtId!=null)continue;
+   const amount=integer(tx.amount,'مبلغ تراکنش');if(amount<0)throw new RangeError('مبلغ تراکنش نمی‌تواند منفی باشد.');
+   const key=monthKey(d),g=groups.get(key)||{month:key,income:0,expense:0,net:0,count:0};
+   g[tx.type]=m.add(g[tx.type],amount);g.net=m.sub(g.income,g.expense);g.count++;groups.set(key,g);
+  }
+  return [...groups.values()].sort((a,b)=>a.month.localeCompare(b.month));
+ }
+ function buildDebtAging(debts,options={}){
+  if(!Array.isArray(debts))throw new TypeError('بدهی‌ها باید آرایه باشند.');
+  const asOf=date(options.asOf||new Date().toISOString().slice(0,10),'تاریخ مبنا'),buckets={current:0,due1to30:0,due31to60:0,due61to90:0,dueOver90:0,missingDueDate:0};
+  const rows=[];
+  for(const debt of debts){
+   if(!debt||debt.status==='settled'||debt.status==='paid')continue;
+   const amount=integer(Number(debt.remaining??debt.amount),'مانده بدهی');if(amount<0)throw new RangeError('مانده بدهی نمی‌تواند منفی باشد.');
+   if(!debt.dueDate&&!debt.due){buckets.missingDueDate+=amount;rows.push({id:debt.id,amount,age:null,bucket:'missingDueDate'});continue}
+   const due=date(debt.dueDate||debt.due,'سررسید'),days=Math.floor((Date.parse(asOf+'T00:00:00Z')-Date.parse(due+'T00:00:00Z'))/86400000);
+   const bucket=days<=0?'current':days<=30?'due1to30':days<=60?'due31to60':days<=90?'due61to90':'dueOver90';
+   buckets[bucket]+=amount;rows.push({id:debt.id,amount,age:Math.max(0,days),bucket});
+  }
+  for(const k of Object.keys(buckets))integer(buckets[k],'جمع سنی بدهی');
+  return {asOf,buckets,rows};
+ }
+ function normalizeMonth(v){if(typeof v!=='string')throw new TypeError('ماه نامعتبر است.');const m=v.replace('-','/');if(!/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(m))throw new TypeError('ماه شمسی معتبر نیست.');return m}
+ function jalaliMonthLength(jm){
+  const m=normalizeMonth(jm),month=Number(m.slice(5));if(month<=6)return 31;if(month<=11)return 30;
+  const year=Number(m.slice(0,4));const leap=((year+38)*31)%128<31;return leap?30:29;
+ }
+ function buildBudgetForecast(transactions,budgets,options={}){
+  if(!Array.isArray(transactions)||!Array.isArray(budgets))throw new TypeError('تراکنش‌ها و بودجه‌ها باید آرایه باشند.');
+  const month=normalizeMonth(options.month||new Date().toISOString().slice(0,7).replace('-','/')),monthIso=month.replace('/','-'),day=options.day||Number(options.asOf?.slice(-2))||1,days=jalaliMonthLength(month);
+  if(!Number.isInteger(day)||day<1||day>days)throw new RangeError('روز گزارش خارج از ماه است.');
+  const m=money(),spent=new Map();
+  for(const tx of transactions){if(!tx||tx.type!=='expense'||tx.date?.slice(0,7)!==monthIso)continue;const category=String(tx.category||'بدون دسته‌بندی');spent.set(category,m.add(spent.get(category)||0,integer(tx.amount,'مبلغ هزینه')))}
+  const budgetMap=new Map();for(const b of budgets){if(!b||String(b.month||month).replace('-','/')!==month)continue;const cat=String(b.category||'').trim();if(!cat)continue;if(budgetMap.has(cat))throw new TypeError('بودجه تکراری برای دسته '+cat);const amount=integer(b.amount,'بودجه');if(amount<0)throw new RangeError('بودجه منفی مجاز نیست.');budgetMap.set(cat,amount)}
+  const categories=new Set([...budgetMap.keys(),...spent.keys()]);
+  return [...categories].sort().map(category=>{const budget=budgetMap.get(category)??0,actual=spent.get(category)||0,projected=m.mulRatio(actual,days,day),variance=m.sub(budget,actual);return {category,budget,spent:actual,projected,variance,unbudgeted:!budgetMap.has(category),overBudget:actual>budget}});
+ }
+ const api=Object.freeze({buildCashFlow,buildDebtAging,buildBudgetForecast,jalaliMonthLength,normalizeMonth});
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+ root.HesabyarReports=api;
+})(typeof window!=='undefined'?window:globalThis);
