@@ -96,6 +96,46 @@ test('DB11405 business workflows create balanced sales, stock and production rec
 });
 
 
+test('sales return UI requires and links the original invoice and line', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار برگشت متصل');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری برگشت متصل');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای برگشت متصل');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('300');
+  await page.locator('#bizGoodCost').fill('100');
+  await page.locator('#bizGoodOpening').fill('5');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار برگشت متصل' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizInvoiceType').selectOption('sale');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری برگشت متصل' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار برگشت متصل' });
+  await page.locator('.biz-line-good').first().selectOption({ label: 'کالای برگشت متصل' });
+  await page.locator('.biz-line-qty').first().fill('2');
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('B-000001');
+
+  await page.locator('#bizInvoiceType').selectOption('sale_return');
+  await expect(page.locator('#bizOriginalInvoiceField')).toBeVisible();
+  await page.locator('#bizOriginalInvoice').selectOption({ index: 1 });
+  await expect(page.locator('#bizInvoiceParty')).toHaveValue(await page.locator('#bizOriginalInvoice').inputValue().then(async id => page.evaluate(id => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1')).find(x => x.id===id).partyId, id)));
+  await expect(page.locator('.biz-line-original').first()).toBeVisible();
+  await page.locator('.biz-line-original').first().selectOption({ index: 1 });
+  await page.locator('.biz-line-qty').first().fill('1');
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+
+  await expect(page.locator('#bizInvoiceList')).toContainText('برگشت از فروش');
+  await expect(page.locator('#bizStockList')).toContainText('۴');
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
+
+
 test('installment and bank reconciliation workflows are connected to the business UI', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await openSection(page, 'businessSection');
