@@ -1222,3 +1222,38 @@ test('warehouse replenishment suggestions honor base-unit reorder points and tar
  api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:3,date:'1405/09/24',reason:'رسیدن موجودی به حد بالاتر'});
  assert.equal(api.replenishmentSuggestions().filter(x=>x.goodsId===item.id).length,0);
 });
+
+
+test('batch-tracked purchases retain expiry and sales consume earliest-expiry batches first',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده بچ',type:'supplier'});
+ const customer=api.createParty({name:'مشتری بچ',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار بچ و انقضا'});
+ const item=api.createGood({name:'کالای دارای بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ const purchase=(number,batchNumber,expiryDate,quantity)=>api.postInvoice({type:'purchase',number,date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity,unitPrice:40,batchNumber,expiryDate}]});
+ purchase('BATCH-LATE','LOT-LATE','2027-01-30',4);
+ purchase('BATCH-EARLY','LOT-EARLY','2026-12-30',2);
+ const before=api.batchInventory(item.id,warehouse.id,'2026-12-16');
+ assert.deepEqual(before.map(x=>x.batchNumber),['LOT-EARLY','LOT-LATE']);
+ assert.equal(before[0].quantity,2);
+ const sale=api.postInvoice({type:'sale',number:'BATCH-SALE',date:'2026-12-16',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:3,unitPrice:100}]});
+ const saleMovements=api.batchHistory(item.id,warehouse.id).filter(x=>x.invoiceId===sale.id);
+ assert.deepEqual(saleMovements.map(x=>[x.batchNumber,x.quantity]),[['LOT-EARLY',-2],['LOT-LATE',-1]]);
+ const after=api.batchInventory(item.id,warehouse.id,'2026-12-16');
+ assert.equal(after.find(x=>x.batchNumber==='LOT-LATE').quantity,3);
+ assert.equal(after.some(x=>x.batchNumber==='LOT-EARLY'),false);
+ const returned=api.postInvoice({type:'sale_return',number:'BATCH-RETURN',date:'2026-12-17',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100,originalLineIndex:0}]});
+ const returnMovement=api.batchHistory(item.id,warehouse.id).find(x=>x.invoiceId===returned.id);
+ assert.equal(returnMovement.batchNumber,'LOT-EARLY');
+ assert.equal(returnMovement.quantity,1);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-17').find(x=>x.batchNumber==='LOT-EARLY').quantity,1);
+});
+
+test('batch-tracked goods reject missing, expired and invalid-expiry receipt data',()=>{
+ const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده کنترل بچ',type:'supplier'}),warehouse=api.createWarehouse({name:'انبار کنترل بچ'}),item=api.createGood({name:'کالای کنترل بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ const base={type:'purchase',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:40}]};
+ assert.throws(()=>api.postInvoice({...base,number:'BATCH-MISSING'}),/شماره بچ و تاریخ انقضای معتبر/);
+ assert.throws(()=>api.postInvoice({...base,number:'BATCH-EXPIRED',lines:[{...base.lines[0],batchNumber:'OLD',expiryDate:'2026-12-15'}]}),/شماره بچ و تاریخ انقضای معتبر/);
+ assert.throws(()=>api.postInvoice({...base,number:'BATCH-BAD-DATE',lines:[{...base.lines[0],batchNumber:'BAD',expiryDate:'not-a-date'}]}),/شماره بچ و تاریخ انقضای معتبر/);
+ assert.equal(api.stockBalance(item.id,warehouse.id),0);
+});
