@@ -17,6 +17,14 @@ function goalStats(source){
  const target=safeSum(rows.map(g=>g.target)),saved=safeSum(rows.map(g=>g.saved));
  return {rows,target,saved,remaining:target===null||saved===null?null:Math.max(0,target-saved),percent:target===null||saved===null?null:target?Math.min(100,Math.round(saved/target*100)):0,completed:rows.filter(g=>g.complete).length};
 }
+function scheduledMovements(today){
+ const end=shift(today,30);let incoming=0,outgoing=0,checks30=0,installments30=0;
+ const addTo=(kind,amount)=>{if(!Number.isSafeInteger(amount)||amount<0)return false;if(kind==='in')incoming+=amount;else outgoing+=amount;return Number.isSafeInteger(incoming)&&Number.isSafeInteger(outgoing)};
+ for(const c of (Array.isArray(checks)?checks:[])){if(!c||c.status!=='pending'||!validIso(c.date)||c.date<today||c.date>end)continue;const amount=Number(c.amount);if(!['received','issued'].includes(c.direction)||!addTo(c.direction==='received'?'in':'out',amount))return {error:'مبلغ یک چک پرداخت‌نشده معتبر نیست؛ برآورد نقدینگی متوقف شد.'};checks30++}
+ if(typeof window.loanSchedule==='function'){for(const l of (Array.isArray(loans)?loans:[])){if(!l||l.settlement)continue;let rows;try{rows=window.loanSchedule(l,today)}catch(e){return {error:'جدول اقساط یکی از وام‌ها قابل محاسبه نیست؛ برآورد نقدینگی متوقف شد.'}}
+  if(!Array.isArray(rows))continue;for(const r of rows){if(!r||r.paid||!validIso(r.date)||r.date>end)continue;const due=Math.round(Number(r.remainingDue));if(!Number.isSafeInteger(due)||due<0||!addTo(l.direction==='lent'?'in':'out',due))return {error:'مبلغ یک قسط وام معتبر نیست؛ برآورد نقدینگی متوقف شد.'};if(due>0)installments30++}}}
+ return {incoming,outgoing,checks30,installments30};
+}
 function snapshot(){
  const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();
  if(storedGoals.some(g=>!g||typeof g.title!=='string'||!Number.isSafeInteger(Number(g.target))||Number(g.target)<=0||!Number.isSafeInteger(Number(g.saved))||Number(g.saved)<0))return {error:'اطلاعات یکی از اهداف پس‌انداز معتبر نیست؛ برای جلوگیری از جمع ناقص، تحلیل متوقف شد.'};
@@ -37,7 +45,9 @@ function snapshot(){
  const cash=safeSum(balances.map(x=>x.balance));if(cash===null)return {error:'مانده یک یا چند حساب قابل محاسبه نیست؛ ابتدا داده‌های حساب را بررسی کن.'};
  const monthlyExpense=expense,monthlyIncome=income,net=safeSum([income,-expense]);if(net===null)return {error:'برآیند درآمد و هزینه از محدوده امن محاسبات خارج شده است.'};
  const dailyExpense=expense/30,dailyIncome=income/30;
- const projection=cash+(dailyIncome-dailyExpense)*30;if(!Number.isFinite(projection)||Math.abs(projection)>Number.MAX_SAFE_INTEGER)return {error:'برآورد نقدینگی خارج از محدوده محاسبات امن است.'};
+ const trendRows=current.filter(x=>x.checkId==null&&x.loanId==null),trendIncome=sum(trendRows,'income'),trendExpense=sum(trendRows,'expense');if(trendIncome===null||trendExpense===null)return {error:'برآورد نقدینگی خارج از محدوده محاسبات امن است.'};
+ const scheduled=scheduledMovements(today);if(scheduled.error)return {error:scheduled.error};
+ const projection=safeSum([cash,trendIncome,-trendExpense,scheduled.incoming,-scheduled.outgoing]);if(projection===null)return {error:'برآورد نقدینگی خارج از محدوده محاسبات امن است.'};
  const latestExpenses=current.filter(x=>x.type==='expense').sort((a,b)=>b.date.localeCompare(a.date)||Number(b.id)-Number(a.id));
  const last=latestExpenses[0]||null,baseline=latestExpenses.slice(1).map(x=>Number(x.amount)).sort((a,b)=>a-b);
  const median=baseline.length?(baseline.length%2?baseline[(baseline.length-1)/2]:baseline[baseline.length/2-1]+(baseline[baseline.length/2]-baseline[baseline.length/2-1])/2):0;
@@ -47,7 +57,7 @@ function snapshot(){
  if(pendingCheckRows.some(x=>!validIso(x.date))||reminderRows.some(x=>!x||!validIso(x.date)))return {error:'تاریخ یک چک پرداخت‌نشده یا یادآوری معتبر نیست؛ سررسیدها قابل گزارش دقیق نیستند.'};
  const pendingChecks=pendingCheckRows.filter(x=>x.date>=today&&x.date<=shift(today,30));
  const dueReminders=reminderRows.filter(x=>x.date>=today&&x.date<=shift(today,30));
- return {today,start,priorStart,priorEnd,current,previous,income,expense,prevIncome,prevExpense,net,cash,balances,top,dailyExpense,dailyIncome,projection,last,median,anomaly,pendingChecks,dueReminders,goalSummary};
+ return {today,start,priorStart,priorEnd,current,previous,income,expense,prevIncome,prevExpense,net,cash,balances,top,dailyExpense,dailyIncome,projection,scheduled,trendIncome,trendExpense,last,median,anomaly,pendingChecks,dueReminders,goalSummary};
 }
 function pctChange(now,before){if(!before)return now?null:0;return (now-before)/Math.abs(before)*100}
 function analyze(){
@@ -75,7 +85,7 @@ function answer(question){
  if(/بیشترین|بزرگ.?ترین|اصلی.?ترین/.test(q)&&/هزینه|خرج|دسته/.test(q))return s.top?'بیشترین هزینه ثبت‌شده در ۳۰ روز اخیر مربوط به «'+s.top[0]+'» و برابر '+fmt(s.top[1])+' تومان است.':'در ۳۰ روز اخیر هزینه‌ای برای دسته‌بندی ثبت نشده است.';
  if(/سررسید|چک|یادآور|یادآوری/.test(q))return 'در ۳۰ روز آینده '+fmt(s.pendingChecks.length)+' چک پرداخت‌نشده/دریافت‌نشده و '+fmt(s.dueReminders.length)+' یادآوری ثبت‌شده داری. این پاسخ فقط بر اساس موارد ثبت‌شده در برنامه است.';
  if(/مانده|موجودی|نقدینگی|حساب/.test(q))return 'مجموع مانده حساب‌ها طبق دفتر فعلی '+fmt(s.cash)+' تومان است.'+(s.balances.length?'\n'+s.balances.map(x=>'• '+x.name+': '+fmt(x.balance)+' تومان').join('\n'):'');
- if(/پیش.?بین|ماه بعد|آینده|آتی/.test(q))return 'برآورد ساده ۳۰ روز آینده: حدود '+fmt(s.projection)+' تومان مانده مجموع حساب‌ها. این عدد از میانگین درآمد و هزینه ثبت‌شده در ۳۰ روز اخیر محاسبه شده و فرض می‌کند همین الگو تکرار شود؛ چک‌ها، اقساط، رویدادهای ثبت‌نشده و تغییرات آینده را به‌طور خودکار پیش‌بینی نمی‌کند.';
+ if(/پیش.?بین|ماه بعد|آینده|آتی/.test(q))return 'برآورد ۳۰ روز آینده: حدود '+fmt(s.projection)+' تومان مانده مجموع حساب‌ها. این عدد از سه بخش ساخته شده است: مانده فعلی، الگوی درآمد و هزینه ۳۰ روز اخیر (بدون اقساط و چک‌ها) برابر '+fmt(s.trendIncome-s.trendExpense)+' تومان، و سررسیدهای مشخص: '+fmt(s.scheduled.incoming)+' تومان ورودی و '+fmt(s.scheduled.outgoing)+' تومان خروجی از '+fmt(s.scheduled.checks30)+' چک پرداخت‌نشده و '+fmt(s.scheduled.installments30)+' قسط. تراکنش‌های دوره‌ای ثبت‌نشده، رویدادهای ثبت‌نشده و تغییرات آینده در برآورد نیستند.';
  if(/برآیند|سود|زیان|خالص/.test(q))return 'برآیند درآمد و هزینه ثبت‌شده در ۳۰ روز اخیر '+(s.net<0?'منفی ':'مثبت ')+fmt(Math.abs(s.net))+' تومان است.';
  if(/درآمد|فروش|دریافت/.test(q)&&!/هزینه|خرج/.test(q))return 'درآمد ثبت‌شده در ۳۰ روز اخیر '+fmt(s.income)+' تومان است.';
  if(/هزینه|خرج|مصرف/.test(q))return 'هزینه ثبت‌شده در ۳۰ روز اخیر '+fmt(s.expense)+' تومان است.'+(s.top?' بیشترین دسته: '+s.top[0]+' ('+fmt(s.top[1])+' تومان).':'');
