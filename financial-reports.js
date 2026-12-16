@@ -5,6 +5,7 @@
  function integer(v,label){if(!Number.isSafeInteger(v))throw new TypeError(label+' نامعتبر است.');return v}
  function date(v,label){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v+'T12:00:00Z'))||new Date(v+'T12:00:00Z').toISOString().slice(0,10)!==v)throw new TypeError(label+' باید تاریخ معتبر ISO باشد.');return v}
  function monthKey(v){date(v,'تاریخ');return v.slice(0,7)}
+ function localIsoDate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
  function buildCashFlow(transactions,options={}){
   if(!Array.isArray(transactions))throw new TypeError('تراکنش‌ها باید آرایه باشند.');
   const from=options.from?date(options.from,'از تاریخ'):null,to=options.to?date(options.to,'تا تاریخ'):null;
@@ -22,7 +23,7 @@
  }
  function buildDebtAging(debts,options={}){
   if(!Array.isArray(debts))throw new TypeError('بدهی‌ها باید آرایه باشند.');
-  const asOf=date(options.asOf||new Date().toISOString().slice(0,10),'تاریخ مبنا'),buckets={current:0,due1to30:0,due31to60:0,due61to90:0,dueOver90:0,missingDueDate:0};
+  const asOf=date(options.asOf||localIsoDate(),'تاریخ مبنا'),buckets={current:0,due1to30:0,due31to60:0,due61to90:0,dueOver90:0,missingDueDate:0};
   const rows=[];
   for(const debt of debts){
    if(!debt||debt.status==='settled'||debt.status==='paid')continue;
@@ -53,13 +54,13 @@
  }
  function buildBudgetForecast(transactions,budgets,options={}){
   if(!Array.isArray(transactions)||!Array.isArray(budgets))throw new TypeError('تراکنش‌ها و بودجه‌ها باید آرایه باشند.');
-  const month=normalizeMonth(options.month||new Date().toISOString().slice(0,7));
+  const today=localIsoDate(),month=normalizeMonth(options.month||today.slice(0,7));
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new TypeError('پیش‌بینی بودجه بر مبنای ماه میلادی ذخیره‌شده انجام می‌شود.');
   const [year,mon]=month.split('-').map(Number),days=new Date(Date.UTC(year,mon,0)).getUTCDate();
-  const day=options.day||Number(options.asOf?.slice(-2))||new Date().getUTCDate();
+  const asOf=options.asOf?date(options.asOf,'تاریخ مبنا'):today;if(asOf.slice(0,7)!==month)throw new RangeError('تاریخ مبنا باید در ماه انتخاب‌شده باشد.');const day=options.day??Number(asOf.slice(-2));
   if(!Number.isInteger(day)||day<1||day>days)throw new RangeError('روز گزارش خارج از ماه است.');
   const m=money(),spent=new Map();
-  for(const tx of transactions){if(!tx||tx.type!=='expense'||typeof tx.date!=='string'||tx.date.slice(0,7)!==month)continue;const category=String(tx.category||'بدون دسته‌بندی');spent.set(category,m.add(spent.get(category)||0,integer(tx.amount,'مبلغ هزینه')))}
+  for(const tx of transactions){if(!tx||tx.type!=='expense')continue;const txDate=date(tx.date,'تاریخ هزینه');if(txDate.slice(0,7)!==month)continue;const category=String(tx.category||'بدون دسته‌بندی'),amount=integer(tx.amount,'مبلغ هزینه');if(amount<0)throw new RangeError('مبلغ هزینه نمی‌تواند منفی باشد.');spent.set(category,m.add(spent.get(category)||0,amount))}
   const budgetMap=new Map();for(const b of budgets){if(!b||b.month!==month)continue;const cat=String(b.category||'').trim();if(!cat)continue;if(budgetMap.has(cat))throw new TypeError('بودجه تکراری برای دسته '+cat);const amount=integer(Number(b.amount),'بودجه');if(amount<0)throw new RangeError('بودجه منفی مجاز نیست.');budgetMap.set(cat,amount)}
   const categories=new Set([...budgetMap.keys(),...spent.keys()]);
   return [...categories].sort().map(category=>{const budget=budgetMap.get(category)??0,actual=spent.get(category)||0,projected=m.mulRatio(actual,days,day),variance=m.sub(budget,actual);return {category,budget,spent:actual,projected,variance,unbudgeted:!budgetMap.has(category),overBudget:actual>budget}});
