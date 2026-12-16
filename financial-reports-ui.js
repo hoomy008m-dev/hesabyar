@@ -5,7 +5,7 @@
  function readAppData(){
   const storage=root.localStorage;
   const read=(key)=>{try{const v=storage.getItem(key);const x=v?JSON.parse(v):[];return Array.isArray(x)?x:[]}catch{return []}};
-  return {transactions:read('hesabyar_transactions'),debts:read('hesabyar_debts'),budgets:read('hesabyar_budgets')};
+  return {transactions:read('hesabyar_transactions_v1'),debts:read('hesabyar_debts_v1'),budgets:read('hesabyar_budgets_v1')};
  }
  function renderRows(rows,columns){
   return '<div class="table-wrap"><table><thead><tr>'+columns.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+columns.map(c=>'<td>'+esc(c.value(r))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
