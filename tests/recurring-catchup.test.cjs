@@ -77,7 +77,7 @@ test('inactive rules and future rules are left alone', () => {
 // This integration case deliberately uses the real Jalali date functions from
 // app-core.js instead of the injected daily-step stub used by the unit cases.
 const jalaliNames = ['isoToJalali', 'jalaliToIso', 'jalaliMonthShift', 'jalaliMonthLength', 'addMonth', 'addMonthGregorian', 'nextRecurringDate'];
-const faDigitsLine = /const faDigits=[^\\n]+/.exec(core);
+const faDigitsLine = /const faDigits=[^\n]+/.exec(core);
 assert.ok(faDigitsLine, 'faDigits must exist for Jalali recurrence integration');
 const jalaliApi = new Function(
   "const persianDateFmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});" +
