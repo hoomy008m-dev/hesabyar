@@ -1208,6 +1208,7 @@ test('sales order rejects fulfillment without sufficient stock and preserves the
 test('warehouse replenishment suggestions honor base-unit reorder points and target stock',()=>{
  const api=global.window.HesabyarBusiness,warehouse=api.createWarehouse({name:'انبار نقطه سفارش'});
  const item=api.createGood({name:'کالای نقطه سفارش',kind:'goods',unit:'عدد',price:100,cost:40,initialQty:8,reorderPoint:10,targetStock:25,warehouseId:warehouse.id});
+ api.createWarehouse({name:'انبار بدون گردش کالا'});
  const rows=api.replenishmentSuggestions().filter(x=>x.goodsId===item.id);
  assert.equal(rows.length,1);
  assert.equal(rows[0].warehouseId,warehouse.id);
