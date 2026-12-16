@@ -18,12 +18,12 @@ function goalStats(source){
  return {rows,target,saved,remaining:target===null||saved===null?null:Math.max(0,target-saved),percent:target===null||saved===null?null:target?Math.min(100,Math.round(saved/target*100)):0,completed:rows.filter(g=>g.complete).length};
 }
 function scheduledMovements(today){
- const end=shift(today,30);let incoming=0,outgoing=0,checks30=0,installments30=0;
+ const end=shift(today,30);let incoming=0,outgoing=0,checks30=0,installments30=0,overdueIncoming=0,overdueOutgoing=0,overdueInstallments=0;
  const addTo=(kind,amount)=>{if(!Number.isSafeInteger(amount)||amount<0)return false;if(kind==='in')incoming+=amount;else outgoing+=amount;return Number.isSafeInteger(incoming)&&Number.isSafeInteger(outgoing)};
  for(const c of (Array.isArray(checks)?checks:[])){if(!c||c.status!=='pending'||!validIso(c.date)||c.date<today||c.date>end)continue;const amount=Number(c.amount);if(!['received','issued'].includes(c.direction)||!addTo(c.direction==='received'?'in':'out',amount))return {error:'مبلغ یک چک پرداخت‌نشده معتبر نیست؛ برآورد نقدینگی متوقف شد.'};checks30++}
  if(typeof window.loanSchedule==='function'){for(const l of (Array.isArray(loans)?loans:[])){if(!l||l.settlement)continue;let rows;try{rows=window.loanSchedule(l,today)}catch(e){return {error:'جدول اقساط یکی از وام‌ها قابل محاسبه نیست؛ برآورد نقدینگی متوقف شد.'}}
-  if(!Array.isArray(rows))continue;for(const r of rows){if(!r||r.paid||!validIso(r.date)||r.date>end)continue;const due=Math.round(Number(r.remainingDue));if(!Number.isSafeInteger(due)||due<0||!addTo(l.direction==='lent'?'in':'out',due))return {error:'مبلغ یک قسط وام معتبر نیست؛ برآورد نقدینگی متوقف شد.'};if(due>0)installments30++}}}
- return {incoming,outgoing,checks30,installments30};
+  if(!Array.isArray(rows))continue;for(const r of rows){if(!r||r.paid||!validIso(r.date)||r.date>end)continue;const kind=l.direction==='lent'?'in':'out',due=Math.round(Number(r.remainingDue));if(!Number.isSafeInteger(due)||due<0||!addTo(kind,due))return {error:'مبلغ یک قسط وام معتبر نیست؛ برآورد نقدینگی متوقف شد.'};if(due>0){installments30++;if(r.date<today){if(kind==='in')overdueIncoming+=due;else overdueOutgoing+=due;if(!Number.isSafeInteger(overdueIncoming)||!Number.isSafeInteger(overdueOutgoing))return {error:'مجموع اقساط معوق از محدوده امن محاسبات خارج است.'};overdueInstallments++}}}}}
+ return {incoming,outgoing,checks30,installments30,overdueIncoming,overdueOutgoing,overdueInstallments,futureInstallments:installments30-overdueInstallments};
 }
 function snapshot(){
  const storedGoals=(()=>{try{const saved=JSON.parse(localStorage.getItem('hesabyar_goals_v1')||'[]');if(Array.isArray(saved))return saved}catch(e){}return typeof window.HesabyarGoals==='function'?window.HesabyarGoals():[]})();
@@ -75,6 +75,7 @@ function analyze(){
  if(s.goalSummary.rows.length)insights.push({level:'info',title:'وضعیت اهداف پس‌انداز',body:fmt(s.goalSummary.completed)+' هدف از '+fmt(s.goalSummary.rows.length)+' هدف تکمیل شده؛ '+fmt(s.goalSummary.remaining)+' تومان تا تکمیل مجموع اهداف باقی مانده است.'});
  if(s.cash<0)insights.push({level:'warn',title:'مانده مجموع حساب‌ها منفی است',body:'مجموع مانده محاسبه‌شده حساب‌ها '+fmt(s.cash)+' تومان است؛ حساب‌ها و تراکنش‌های اخیر را بررسی کن.'});
  if(s.pendingChecks.length||s.dueReminders.length)insights.push({level:'info',title:'سررسیدهای ثبت‌شده پیش رو',body:fmt(s.pendingChecks.length)+' چک و '+fmt(s.dueReminders.length)+' یادآوری در ۳۰ روز آینده ثبت شده است.'});
+ if(s.scheduled.overdueInstallments)insights.push({level:'warn',title:'اقساط معوق پرداخت‌نشده',body:fmt(s.scheduled.overdueInstallments)+' قسط با مجموع '+fmt(s.scheduled.overdueIncoming+s.scheduled.overdueOutgoing)+' تومان از تاریخ سررسید گذشته و هنوز پرداخت‌نشده در برنامه ثبت شده است؛ این مبلغ جدا از سررسیدهای ۳۰ روز آینده نمایش داده می‌شود.'});
  return {snapshot:s,insights};
 }
 function answer(question){
@@ -85,7 +86,7 @@ function answer(question){
  if(/بیشترین|بزرگ.?ترین|اصلی.?ترین/.test(q)&&/هزینه|خرج|دسته/.test(q))return s.top?'بیشترین هزینه ثبت‌شده در ۳۰ روز اخیر مربوط به «'+s.top[0]+'» و برابر '+fmt(s.top[1])+' تومان است.':'در ۳۰ روز اخیر هزینه‌ای برای دسته‌بندی ثبت نشده است.';
  if(/سررسید|چک|یادآور|یادآوری/.test(q))return 'در ۳۰ روز آینده '+fmt(s.pendingChecks.length)+' چک پرداخت‌نشده/دریافت‌نشده و '+fmt(s.dueReminders.length)+' یادآوری ثبت‌شده داری. این پاسخ فقط بر اساس موارد ثبت‌شده در برنامه است.';
  if(/مانده|موجودی|نقدینگی|حساب/.test(q))return 'مجموع مانده حساب‌ها طبق دفتر فعلی '+fmt(s.cash)+' تومان است.'+(s.balances.length?'\n'+s.balances.map(x=>'• '+x.name+': '+fmt(x.balance)+' تومان').join('\n'):'');
- if(/پیش.?بین|ماه بعد|آینده|آتی/.test(q))return 'برآورد ۳۰ روز آینده: حدود '+fmt(s.projection)+' تومان مانده مجموع حساب‌ها. این عدد از سه بخش ساخته شده است: مانده فعلی، الگوی درآمد و هزینه ۳۰ روز اخیر (بدون اقساط و چک‌ها) برابر '+fmt(s.trendIncome-s.trendExpense)+' تومان، و سررسیدهای مشخص: '+fmt(s.scheduled.incoming)+' تومان ورودی و '+fmt(s.scheduled.outgoing)+' تومان خروجی از '+fmt(s.scheduled.checks30)+' چک پرداخت‌نشده و '+fmt(s.scheduled.installments30)+' قسط. تراکنش‌های دوره‌ای ثبت‌نشده، رویدادهای ثبت‌نشده و تغییرات آینده در برآورد نیستند.';
+ if(/پیش.?بین|ماه بعد|آینده|آتی/.test(q))return 'برآورد ۳۰ روز آینده: حدود '+fmt(s.projection)+' تومان مانده مجموع حساب‌ها. این عدد از مانده فعلی، الگوی درآمد و هزینه ۳۰ روز اخیر (بدون اقساط و چک‌ها) برابر '+fmt(s.trendIncome-s.trendExpense)+' تومان، و تعهدات ثبت‌شده تشکیل شده است. اقساط معوق پرداخت‌نشده: '+fmt(s.scheduled.overdueIncoming)+' تومان ورودی و '+fmt(s.scheduled.overdueOutgoing)+' تومان خروجی ('+fmt(s.scheduled.overdueInstallments)+' قسط). سررسید اقساط در ۳۰ روز آینده: '+fmt(s.scheduled.incoming-s.scheduled.overdueIncoming)+' تومان ورودی و '+fmt(s.scheduled.outgoing-s.scheduled.overdueOutgoing)+' تومان خروجی. چک‌های پرداخت‌نشده در ۳۰ روز آینده: '+fmt(s.scheduled.checks30)+' فقره. تراکنش‌های دوره‌ای ثبت‌نشده، رویدادهای ثبت‌نشده و تغییرات آینده در برآورد نیستند.';
  if(/برآیند|سود|زیان|خالص/.test(q))return 'برآیند درآمد و هزینه ثبت‌شده در ۳۰ روز اخیر '+(s.net<0?'منفی ':'مثبت ')+fmt(Math.abs(s.net))+' تومان است.';
  if(/درآمد|فروش|دریافت/.test(q)&&!/هزینه|خرج/.test(q))return 'درآمد ثبت‌شده در ۳۰ روز اخیر '+fmt(s.income)+' تومان است.';
  if(/هزینه|خرج|مصرف/.test(q))return 'هزینه ثبت‌شده در ۳۰ روز اخیر '+fmt(s.expense)+' تومان است.'+(s.top?' بیشترین دسته: '+s.top[0]+' ('+fmt(s.top[1])+' تومان).':'');
