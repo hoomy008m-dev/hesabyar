@@ -999,3 +999,18 @@ test('purchase return removes inventory at carrying cost and posts purchase pric
  assert.equal(voucher.lines.find(x=>x.accountCode==='1301').credit,200);assert.equal(voucher.lines.find(x=>x.accountCode==='5002').credit,40);assert.equal(voucher.lines.find(x=>x.accountCode==='1401').credit,24);
  assert.equal(voucher.lines.reduce((sum,x)=>sum+x.debit,0),264);assert.equal(voucher.lines.reduce((sum,x)=>sum+x.credit,0),264);assert.equal(purchase.status,'posted');
 });
+
+test('partial sales returns allocate indivisible discounts cumulatively without exceeding original net',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری تخصیص تجمعی تخفیف',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار تخصیص تجمعی تخفیف'});
+ const item=api.createGood({name:'کالای تخفیف‌دار برگشتی',kind:'goods',unit:'عدد',price:300,cost:100,taxRate:0,initialQty:3,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:3,unitPrice:300,discount:1}]});
+ const discounts=[0,1,0],returns=[];
+ for(let index=0;index<discounts.length;index++)returns.push(api.postInvoice({type:'sale_return',date:`1405/09/${25+index}`,partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:1,unitPrice:300,discount:discounts[index],originalLineIndex:0}]}));
+ assert.deepEqual(returns.map(x=>x.lines[0].discount),discounts);
+ assert.equal(returns.reduce((sum,x)=>sum+x.net,0),sale.net);
+ assert.equal(returns.reduce((sum,x)=>sum+x.tax,0),sale.tax);
+ assert.equal(api.stockBalance(item.id,warehouse.id),3);
+ for(const invoice of returns){const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);assert.ok(voucher);assert.equal(voucher.lines.reduce((sum,x)=>sum+x.debit,0),voucher.lines.reduce((sum,x)=>sum+x.credit,0))}
+});
