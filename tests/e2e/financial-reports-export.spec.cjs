@@ -3,26 +3,11 @@ const { startFinancialApp, openSection } = require('./financial-workflow-helpers
 const fs = require('node:fs/promises');
 
 test('financial reports render, filter transactions, and export a readable CSV', async ({ page }) => {
-  const pageErrors = [];
-  await page.addInitScript(() => {
-    const prompts = [
-      'Hesabyar-E2E-Vault-2026!',
-      'Hesabyar-E2E-Vault-2026!',
-      'Hesabyar-E2E-Backup-2026!',
-      'Hesabyar-E2E-Backup-2026!'
-    ];
-    window.prompt = () => prompts.shift() || 'Hesabyar-E2E-Backup-2026!';
-    window.confirm = () => true;
-    window.alert = () => {};
-  });
-  page.on('pageerror', error => pageErrors.push(error.message));
-
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
-  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const pageErrors = await startFinancialApp(page);
 
   // Seed isolated synthetic income and expense records through the real UI.
   await page.locator('#quickAdd').click();
+  await expect(page.locator('#txForm')).toBeVisible();
   await page.locator('#type').selectOption('income');
   await page.locator('#amount').fill('900000');
   await page.locator('#note').fill('E2E گزارش درآمد');
