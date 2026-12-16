@@ -1257,3 +1257,37 @@ test('batch-tracked goods reject missing, expired and invalid-expiry receipt dat
  assert.throws(()=>api.postInvoice({...base,number:'BATCH-BAD-DATE',lines:[{...base.lines[0],batchNumber:'BAD',expiryDate:'not-a-date'}]}),/شماره بچ و تاریخ انقضای معتبر/);
  assert.equal(api.stockBalance(item.id,warehouse.id),0);
 });
+
+
+test('batch-tracked transfers preserve FEFO lot identity across warehouses',()=>{
+ const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده انتقال بچ',type:'supplier'}),source=api.createWarehouse({name:'انبار مبدأ بچ'}),target=api.createWarehouse({name:'انبار مقصد بچ'}),item=api.createGood({name:'کالای انتقال بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ for(const [batch,expiry,qty] of [['LOT-TRANSFER-LATE','2027-01-30',3],['LOT-TRANSFER-EARLY','2026-12-30',2]])api.postInvoice({type:'purchase',number:'PUR-'+batch,date:'2026-12-01',partyId:supplier.id,warehouseId:source.id,lines:[{goodsId:item.id,quantity:qty,unitPrice:40,batchNumber:batch,expiryDate:expiry}]});
+ const transfer=api.transferStock({goodsId:item.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:3,date:'2026-12-16'});
+ assert.deepEqual(transfer.batchAllocations.map(x=>[x.batchNumber,x.quantity]),[['LOT-TRANSFER-EARLY',2],['LOT-TRANSFER-LATE',1]]);
+ assert.equal(api.batchInventory(item.id,source.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-EARLY'),undefined);
+ assert.equal(api.batchInventory(item.id,target.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-EARLY').quantity,2);
+ assert.equal(api.batchInventory(item.id,target.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-LATE').quantity,1);
+});
+
+test('batch-tracked adjustments require lot data and consume valid lots by FEFO',()=>{
+ const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده اصلاح بچ',type:'supplier'}),warehouse=api.createWarehouse({name:'انبار اصلاح بچ'}),item=api.createGood({name:'کالای اصلاح بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ api.postInvoice({type:'purchase',number:'PUR-ADJ-LOT',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:3,unitPrice:40,batchNumber:'LOT-ADJ',expiryDate:'2027-01-30'}]});
+ assert.throws(()=>api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:1,date:'2026-12-16'}),/شماره بچ و تاریخ انقضای معتبر/);
+ api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:1,date:'2026-12-16',batchNumber:'LOT-ADJ-OPEN',expiryDate:'2027-02-28'});
+ const reduced=api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:-2,date:'2026-12-16'});
+ assert.deepEqual(reduced.batchAllocations.map(x=>x.batchNumber),['LOT-ADJ']);
+ assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-ADJ').quantity,1);
+});
+
+test('production consumes batch-tracked raw materials by FEFO and records the output lot',()=>{
+ const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده تولید بچ',type:'supplier'}),warehouse=api.createWarehouse({name:'انبار تولید بچ'}),raw=api.createGood({name:'ماده اولیه بچ‌دار',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true}),output=api.createGood({name:'محصول تولیدی بچ‌دار',kind:'goods',unit:'عدد',price:200,cost:0,trackBatches:true});
+ api.postInvoice({type:'purchase',number:'PUR-PROD-LOT',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:raw.id,quantity:3,unitPrice:40,batchNumber:'LOT-PROD',expiryDate:'2027-01-30'}]});
+ const recipe=api.createRecipe({name:'فرمول تولید بچ',outputGoodId:output.id,outputQuantity:1,inputs:[{goodsId:raw.id,quantity:2}]});
+ const production=api.runProduction({recipeId:recipe.id,batchCount:1,warehouseId:warehouse.id,date:'2026-12-16',outputBatchNumber:'LOT-OUTPUT',outputExpiryDate:'2027-03-16',outputManufacturedAt:'2026-12-16'});
+ const rawMovements=api.batchHistory(raw.id,warehouse.id).filter(x=>x.productionId===production.id);
+ assert.equal(rawMovements.length,1);
+ assert.equal(rawMovements[0].batchNumber,'LOT-PROD');
+ assert.equal(rawMovements[0].quantity,-2);
+ const outputBatch=api.batchInventory(output.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-OUTPUT');
+ assert.equal(outputBatch.quantity,1);
+});
