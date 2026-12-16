@@ -1376,3 +1376,34 @@ test('batch identifiers cannot be reused after the original lot is fully returne
  assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-UNIQUE-1')?.quantity??0,0);
  assert.throws(()=>api.postInvoice({type:'purchase',number:'PUR-BATCH-UNIQUE-2',date:'2026-12-17',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:25,batchNumber:'lot-unique-1',expiryDate:'2027-04-01'}]}),/شماره بچ در این کالا و انبار قبلاً ثبت شده است/);
 });
+
+
+test('failed journal persistence rolls back a multi-line batch purchase return completely',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده شکست ذخیره برگشت چندبچی',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار شکست ذخیره برگشت چندبچی'});
+ const first=api.createGood({name:'کالای اول شکست ذخیره بچ',kind:'goods',unit:'عدد',cost:10,trackBatches:true});
+ const second=api.createGood({name:'کالای دوم شکست ذخیره بچ',kind:'goods',unit:'عدد',cost:20,trackBatches:true});
+ const purchase=api.postInvoice({type:'purchase',number:'PUR-BATCH-ROLLBACK',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[
+  {goodsId:first.id,quantity:2,unitPrice:10,batchNumber:'LOT-ROLLBACK-1',expiryDate:'2027-03-01'},
+  {goodsId:second.id,quantity:2,unitPrice:20,batchNumber:'LOT-ROLLBACK-2',expiryDate:'2027-04-01'}
+ ]});
+ const keys=['hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_journal_entries_v1'];
+ const before=Object.fromEntries(keys.map(key=>[key,storage.get(key)]));
+ const journalBefore=global.journalEntries.map(x=>JSON.stringify(x));
+ const firstBalance=api.stockBalance(first.id,warehouse.id),secondBalance=api.stockBalance(second.id,warehouse.id);
+ const originalSetItem=global.localStorage.setItem;
+ global.localStorage.setItem=function(key,value){if(key==='hesabyar_journal_entries_v1')throw Error('simulated batch return journal persistence failure');return originalSetItem.call(this,key,value)};
+ try{
+  assert.throws(()=>api.postInvoice({type:'purchase_return',number:'PUR-BATCH-ROLLBACK-RETURN',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[
+   {goodsId:first.id,quantity:1,unitPrice:10,originalLineIndex:0},
+   {goodsId:second.id,quantity:1,unitPrice:20,originalLineIndex:1}
+  ]}),/simulated batch return journal persistence failure/);
+ }finally{global.localStorage.setItem=originalSetItem}
+ assert.equal(api.stockBalance(first.id,warehouse.id),firstBalance);
+ assert.equal(api.stockBalance(second.id,warehouse.id),secondBalance);
+ for(const key of keys)assert.equal(storage.get(key),before[key],key+' must be restored byte-for-byte');
+ assert.deepEqual(global.journalEntries.map(x=>JSON.stringify(x)),journalBefore);
+ assert.equal(api.batchHistory(first.id,warehouse.id).filter(x=>x.type==='purchase_return').length,0);
+ assert.equal(api.batchHistory(second.id,warehouse.id).filter(x=>x.type==='purchase_return').length,0);
+});
