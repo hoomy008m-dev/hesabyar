@@ -1393,7 +1393,8 @@ test('failed journal persistence rolls back a multi-line batch purchase return c
  const journalBefore=global.journalEntries.map(x=>JSON.stringify(x));
  const firstBalance=api.stockBalance(first.id,warehouse.id),secondBalance=api.stockBalance(second.id,warehouse.id);
  const originalSetItem=global.localStorage.setItem;
- global.localStorage.setItem=function(key,value){if(key==='hesabyar_journal_entries_v1')throw Error('simulated batch return journal persistence failure');return originalSetItem.call(this,key,value)};
+ let failJournalWrite=true;
+ global.localStorage.setItem=function(key,value){if(key==='hesabyar_journal_entries_v1'&&failJournalWrite){failJournalWrite=false;throw Error('simulated batch return journal persistence failure')}return originalSetItem.call(this,key,value)};
  try{
   assert.throws(()=>api.postInvoice({type:'purchase_return',number:'PUR-BATCH-ROLLBACK-RETURN',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[
    {goodsId:first.id,quantity:1,unitPrice:10,originalLineIndex:0},
