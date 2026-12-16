@@ -80,6 +80,26 @@ test('sales return creates customer refund liability and restores inventory cost
  assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
 });
 
+test('sales returns must reference the original sale, respect remaining line quantity and restore historical cost',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت متصل',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده تغییر بهای کالا',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت متصل'});
+ const item=api.createGood({name:'کالای دارای بهای تاریخی',kind:'goods',unit:'عدد',price:300,cost:100,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:300}]});
+ api.postInvoice({type:'purchase',date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:10,unitPrice:200}]});
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:300,originalLineIndex:0}]}),/فاکتور فروش اصلی/);
+ const returned=api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:1,unitPrice:300,originalLineIndex:0}]});
+ assert.equal(returned.originalInvoiceId,sale.id);
+ const movement=JSON.parse(global.localStorage.getItem('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
+ assert.equal(movement.unitCost,100);
+ assert.equal(movement.originalLineIndex,0);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+returned.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1301').debit,100);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='5102').credit,100);
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:2,unitPrice:300,originalLineIndex:0}]}),/مقدار برگشتی/);
+});
+ 
 test('purchase return creates supplier receivable and reduces inventory',()=>{
  const lines=core.voucherLines('purchase_return',990,300,'1001',900,90,800,{'1301':800},{'1301':900});
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
