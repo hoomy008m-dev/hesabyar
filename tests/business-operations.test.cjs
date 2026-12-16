@@ -198,6 +198,25 @@ test('installment settlement retries with the same request id return the origina
  const api=global.window.HesabyarBusiness;const customer=api.createParty({name:'مشتری قسط تکراری',type:'customer'});const warehouse=api.createWarehouse({name:'انبار قسط تکراری'});const good=api.createGood({name:'کالای قسط تکراری',kind:'goods',price:100,cost:40,initialQty:10,warehouseId:warehouse.id});const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});const schedule=api.scheduleInstallments(invoice.id,2,'1405/10/01',30);const first=api.settleInstallment(schedule[0].id,'1001','1405/10/01','installment-settle-retry-001');const second=api.settleInstallment(schedule[0].id,'1001','1405/10/01','installment-settle-retry-001');assert.equal(second.payment.id,first.payment.id);assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestId==='installment-settle-retry-001').length,1);assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,50);assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:installment:'+first.payment.id).length,1);assert.throws(()=>api.settleInstallment(schedule[0].id,'1002','1405/10/01','installment-settle-retry-001'),/اطلاعات متفاوت/);
 });
 
+test('production preserves indivisible total cost in stock valuation and later partial sales',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'انبار بهای غیرقابل تقسیم'});
+ const raw=api.createGood({name:'ماده با بهای صد',kind:'goods',unit:'عدد',cost:100,initialQty:1,warehouseId:warehouse.id});
+ const output=api.createGood({name:'محصول سه‌تایی',kind:'goods',unit:'عدد',cost:0,initialQty:0});
+ const recipe=api.createRecipe({name:'فرمول سه‌تایی',outputGoodId:output.id,outputQuantity:3,inputs:[{goodsId:raw.id,quantity:1}]});
+ const production=api.runProduction({recipeId:recipe.id,batchCount:1,warehouseId:warehouse.id,date:'1405/09/24'});
+ let ledger=JSON.parse(global.localStorage.getItem('hesabyar_business_stock_ledger_v1'));
+ assert.equal(production.totalCost,100);
+ assert.equal(core.stockLedgerValue(output.id,warehouse.id,ledger),100);
+ assert.equal(core.inventoryValuation([{id:output.id,name:output.name,kind:'goods'}],[{id:warehouse.id,name:warehouse.name}],ledger)[0].value,100);
+ const customer=api.createParty({name:'مشتری محصول سه‌تایی',type:'customer'});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:output.id,quantity:2,unitPrice:200}]});
+ ledger=JSON.parse(global.localStorage.getItem('hesabyar_business_stock_ledger_v1'));
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1302').credit,67);
+ assert.equal(core.stockLedgerValue(output.id,warehouse.id,ledger),33);
+});
+
 test('production recipe consumes raw materials, creates finished goods and posts production cost',()=>{
  const api=global.window.HesabyarBusiness;
  const warehouse=api.createWarehouse({name:'کارگاه تولید'});
