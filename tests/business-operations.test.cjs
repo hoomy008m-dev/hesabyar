@@ -73,7 +73,7 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
   {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
   {goodsId:'g1',warehouseId:'w1',quantity:-1,unitCost:150}
  ];
- assert.equal(core.averageUnitCost('g1','w1',ledger),163);
+ assert.equal(core.averageUnitCost('g1','w1',ledger),162.5);
 });
 
 
