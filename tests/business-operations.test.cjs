@@ -1291,3 +1291,15 @@ test('production consumes batch-tracked raw materials by FEFO and records the ou
  const outputBatch=api.batchInventory(output.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-OUTPUT');
  assert.equal(outputBatch.quantity,1);
 });
+
+
+test('invoice reversal restores the exact original batch identity and expiry',()=>{
+ const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده ابطال بچ',type:'supplier'}),customer=api.createParty({name:'مشتری ابطال بچ',type:'customer'}),warehouse=api.createWarehouse({name:'انبار ابطال بچ'}),item=api.createGood({name:'کالای ابطال بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ api.postInvoice({type:'purchase',number:'PUR-REV-LOT',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:3,unitPrice:40,batchNumber:'LOT-REV',expiryDate:'2027-01-30'}]});
+ const sale=api.postInvoice({type:'sale',number:'SALE-REV-LOT',date:'2026-12-16',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:100}]});
+ assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-REV').quantity,1);
+ api.reverseInvoice(sale.id,{date:'2026-12-17'});
+ const restored=api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-REV');
+ assert.equal(restored.quantity,3);
+ assert.equal(restored.expiryDate,'2027-01-30');
+});
