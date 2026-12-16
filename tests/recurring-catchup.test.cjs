@@ -97,5 +97,5 @@ test('catch-up advances monthly occurrences with the real Jalali calendar and or
   const posted = state.items.filter(x => x.recurringId === 7);
   assert.deepEqual(posted.map(x => jalaliApi.isoToJalali(x.recurringDate)),
     ['1405/01/31', '1405/02/31', '1405/03/31', '1405/04/31', '1405/05/31', '1405/06/31', '1405/07/30']);
-  assert.equal(jalaliApi.isoToJalali(state.recurring[0].nextDate), '1405/08/31');
+  assert.equal(jalaliApi.isoToJalali(state.recurring[0].nextDate), '1405/08/30');
 });
