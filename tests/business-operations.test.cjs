@@ -1364,3 +1364,15 @@ test('invoice reversal restores the exact original batch identity and expiry',()
  assert.equal(restored.quantity,3);
  assert.equal(restored.expiryDate,'2027-01-30');
 });
+
+
+test('batch identifiers cannot be reused after the original lot is fully returned',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده یکتایی بچ',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار یکتایی بچ'});
+ const item=api.createGood({name:'کالای یکتایی بچ',kind:'goods',unit:'عدد',cost:25,trackBatches:true});
+ const purchase=api.postInvoice({type:'purchase',number:'PUR-BATCH-UNIQUE-1',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:25,batchNumber:'LOT-UNIQUE-1',expiryDate:'2027-03-01'}]});
+ api.postInvoice({type:'purchase_return',number:'PUR-BATCH-UNIQUE-RETURN',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[{goodsId:item.id,quantity:1,unitPrice:25,originalLineIndex:0}]});
+ assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-UNIQUE-1')?.quantity??0,0);
+ assert.throws(()=>api.postInvoice({type:'purchase',number:'PUR-BATCH-UNIQUE-2',date:'2026-12-17',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:25,batchNumber:'lot-unique-1',expiryDate:'2027-04-01'}]}),/شماره بچ در این کالا و انبار قبلاً ثبت شده است/);
+});
