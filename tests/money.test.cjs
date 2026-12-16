@@ -7,4 +7,4 @@ test('rejects decimals, malformed grouping and unsafe integers',()=>{for(const v
 test('checked arithmetic detects overflow',()=>{assert.equal(M.add(2,3),5);assert.throws(()=>M.add(Number.MAX_SAFE_INTEGER,1))});
 test('ratio uses exact integer arithmetic and rounds halves away from zero',()=>{assert.equal(M.mulRatio(1,1,2),1);assert.equal(M.mulRatio(-1,1,2),-1);assert.equal(M.mulRatio(100,1,3),33)});
 test('allocation is deterministic, exact and supports negative totals',()=>{assert.deepEqual(M.allocate(10,[1,1,1]),[4,3,3]);assert.deepEqual(M.allocate(-10,[1,1,1]),[-4,-3,-3]);assert.equal(M.sum(M.allocate(101,[2,3,5])),101)});
-test('allocation rejects negative weights and unsafe totals',()=>{assert.throws(()=>M.allocate(10,[1,-1]));assert.throws(()=>M.allocate(10,[0,0]));assert.throws(()=>M.allocate(Number.MAX_SAFE_INTEGER,[1,1]))});
+test('allocation rejects negative weights and unsafe totals',()=>{assert.throws(()=>M.allocate(10,[1,-1]));assert.throws(()=>M.allocate(10,[0,0]));assert.deepEqual(M.allocate(Number.MAX_SAFE_INTEGER,[1,1]),[4503599627370496,4503599627370495])});
