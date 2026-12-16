@@ -496,7 +496,7 @@ test('a second bounced-cheque cycle preserves the first reversal voucher',()=>{
  const secondKey='business:cheque:'+cheque.id+':bounced:2';
  const secondVoucher=global.journalEntries.find(x=>x.sourceKey===secondKey);
  assert.ok(secondVoucher);assert.ok(global.journalEntries.some(x=>x.sourceKey===firstKey));
- assert.notEqual(secondVoucher.voucherId,firstVoucher.voucherId);
+ assert.notEqual(secondVoucher.id,firstVoucher.id);
  assert.equal(global.journalEntries.filter(x=>x.sourceKey===firstKey||x.sourceKey===secondKey).length,2);
 });
 
