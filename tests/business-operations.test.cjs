@@ -1286,6 +1286,30 @@ test('batch-tracked purchase returns preserve the historical cost of each origin
  assert.equal(voucher.lines.reduce((sum,x)=>sum+x.debit,0),voucher.lines.reduce((sum,x)=>sum+x.credit,0));
 });
  
+test('failed multi-line batch purchase return leaves invoices stock and journal unchanged',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت اتمیک',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت اتمیک'});
+ const first=api.createGood({name:'کالای اول برگشت اتمیک',kind:'goods',unit:'عدد',cost:10,trackBatches:true});
+ const second=api.createGood({name:'کالای دوم برگشت اتمیک',kind:'goods',unit:'عدد',cost:20,trackBatches:true});
+ const purchase=api.postInvoice({type:'purchase',number:'PUR-ATOMIC-RETURN',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[
+  {goodsId:first.id,quantity:2,unitPrice:10,batchNumber:'LOT-ATOMIC-1',expiryDate:'2027-03-01'},
+  {goodsId:second.id,quantity:2,unitPrice:20,batchNumber:'LOT-ATOMIC-2',expiryDate:'2027-04-01'}
+ ]});
+ const beforeInvoices=global.businessInvoices?.length??global.invoices?.length;
+ const beforeJournal=global.journalEntries.length;
+ const beforeFirst=api.stockBalance(first.id,warehouse.id),beforeSecond=api.stockBalance(second.id,warehouse.id);
+ assert.throws(()=>api.postInvoice({type:'purchase_return',number:'PUR-ATOMIC-RETURN-FAIL',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[
+  {goodsId:first.id,quantity:1,unitPrice:10,originalLineIndex:0},
+  {goodsId:second.id,quantity:3,unitPrice:20,originalLineIndex:1}
+ ]}),/مقدار برگشتی از مقدار خریداری‌شده بیشتر است/);
+ assert.equal(api.stockBalance(first.id,warehouse.id),beforeFirst);
+ assert.equal(api.stockBalance(second.id,warehouse.id),beforeSecond);
+ assert.equal(global.journalEntries.length,beforeJournal);
+ assert.equal(api.batchHistory(first.id,warehouse.id).filter(x=>x.type==='purchase_return').length,0);
+ assert.equal(api.batchHistory(second.id,warehouse.id).filter(x=>x.type==='purchase_return').length,0);
+});
+ 
 test('batch-tracked goods reject missing, expired and invalid-expiry receipt data',()=>{
  const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده کنترل بچ',type:'supplier'}),warehouse=api.createWarehouse({name:'انبار کنترل بچ'}),item=api.createGood({name:'کالای کنترل بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
  const base={type:'purchase',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:40}]};
