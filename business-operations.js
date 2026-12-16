@@ -231,7 +231,7 @@ function reverseInvoice(invoiceId,d={}){
  const reversalId=makeId(),number='REV-'+String(reversals.length+1).padStart(6,'0'),nextStock=stock.slice();
  for(const movement of movements){
   const amount=stockMovementCostAmount(movement),quantity=-Number(movement.quantity||0);
-  nextStock.splice(0,nextStock.length,...applyStockMovement(nextStock,{goodsId:movement.goodsId,warehouseId:movement.warehouseId,quantity,unitCost:Number(movement.unitCost||0),costAmount:amount,type:'invoice-reversal',date,reference:number,note:'ابطال فاکتور '+original.number,reversalOfInvoiceId:original.id,reversalId}));
+  nextStock.splice(0,nextStock.length,...applyStockMovement(nextStock,{goodsId:movement.goodsId,warehouseId:movement.warehouseId,quantity,unitCost:Number(movement.unitCost||0),costAmount:amount,type:'invoice-reversal',date,reference:number,note:'ابطال فاکتور '+original.number,reversalOfInvoiceId:original.id,reversalId,...(movement.batchNumber?{batchNumber:movement.batchNumber,expiryDate:movement.expiryDate||null,manufacturedAt:movement.manufacturedAt||null}:{}),...(movement.originalLineIndex!==undefined?{originalLineIndex:movement.originalLineIndex}:{})}));
  }
  const reverseLines=originalVoucher.lines.map(line=>({accountCode:line.accountCode,debit:Number(line.credit||0),credit:Number(line.debit||0),costCenterId:line.costCenterId??original.costCenterId??null,projectId:line.projectId??original.projectId??null}));
  const voucher=makeVoucher({voucherId:'biz-reversal-'+reversalId,date,description:'سند معکوس فاکتور '+original.number,lines:reverseLines,sourceKey:'business:invoice-reversal:'+reversalId,costCenterId:original.costCenterId||null,projectId:original.projectId||null});
