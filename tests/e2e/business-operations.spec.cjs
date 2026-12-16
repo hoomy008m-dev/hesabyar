@@ -117,7 +117,8 @@ test('sales return UI requires and links the original invoice and line', async (
   await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری برگشت متصل' });
   await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار برگشت متصل' });
   await page.locator('.biz-line-good').first().selectOption({ label: 'کالای برگشت متصل' });
-  await page.locator('.biz-line-qty').first().fill('2');
+  await page.locator('.biz-line-qty').first().fill('3');
+  await page.locator('.biz-line-discount').first().fill('1');
   await page.locator('#bizInvoiceForm button[type="submit"]').click();
   await expect(page.locator('#bizInvoiceList')).toContainText('B-000001');
 
@@ -131,7 +132,18 @@ test('sales return UI requires and links the original invoice and line', async (
   await page.locator('#bizInvoiceForm button[type="submit"]').click();
 
   await expect(page.locator('#bizInvoiceList')).toContainText('برگشت از فروش');
-  await expect(page.locator('#bizStockList')).toContainText('۴');
+  await expect(page.locator('#bizStockList')).toContainText('۳');
+
+  // Subsequent partial returns must allocate the original one-unit discount cumulatively.
+  for (const [expectedStock, expectedDiscount] of [['۴', '۱'], ['۵', '۰']]) {
+    await page.locator('#bizInvoiceType').selectOption('sale_return');
+    await page.locator('#bizOriginalInvoice').selectOption({ index: 1 });
+    await page.locator('.biz-line-original').first().selectOption({ index: 1 });
+    await page.locator('.biz-line-qty').first().fill('1');
+    await expect(page.locator('.biz-line-discount').first()).toHaveValue(expectedDiscount);
+    await page.locator('#bizInvoiceForm button[type="submit"]').click();
+    await expect(page.locator('#bizStockList')).toContainText(expectedStock);
+  }
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
 
