@@ -112,6 +112,7 @@ test('sales return UI requires and links the original invoice and line', async (
   await page.locator('#bizGoodOpening').fill('5');
   await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار برگشت متصل' });
   await page.locator('#bizGoodForm button[type="submit"]').click();
+  await expect(page.locator('#bizGoodList')).toContainText('کالای بچ‌دار برگشت خرید رابط');
 
   await page.locator('#bizInvoiceType').selectOption('sale');
   await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری برگشت متصل' });
@@ -442,7 +443,9 @@ test('batch-tracked purchase return UI selects the original supplier invoice and
   await page.locator('#bizGoodName').fill('کالای بچ‌دار برگشت خرید رابط');
   await page.locator('#bizGoodKind').selectOption('goods');
   await page.locator('#bizGoodUnit').fill('عدد');
+  await page.locator('#bizGoodPrice').fill('60');
   await page.locator('#bizGoodCost').fill('40');
+  await page.locator('#bizGoodTax').fill('0');
   await page.locator('#bizGoodOpening').fill('0');
   await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار برگشت خرید رابط' });
   await page.locator('#bizGoodTrackBatches').check();
