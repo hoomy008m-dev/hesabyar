@@ -43,7 +43,7 @@
  function buildBudgetForecast(transactions,budgets,options={}){
   if(!Array.isArray(transactions)||!Array.isArray(budgets))throw new TypeError('تراکنش‌ها و بودجه‌ها باید آرایه باشند.');
   const month=normalizeMonth(options.month||new Date().toISOString().slice(0,7));
-  if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new TypeError('پیش‌بینی بودجه بر مبنای ماه میلادی ذخیره‌شده انجام می‌شود.');
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new TypeError('پیش‌بینی بودجه بر مبنای ماه میلادی ذخیره‌شده انجام می‌شود.');
   const [year,mon]=month.split('-').map(Number),days=new Date(Date.UTC(year,mon,0)).getUTCDate();
   const day=options.day||Number(options.asOf?.slice(-2))||new Date().getUTCDate();
   if(!Number.isInteger(day)||day<1||day>days)throw new RangeError('روز گزارش خارج از ماه است.');
