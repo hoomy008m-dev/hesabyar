@@ -55,7 +55,7 @@
  function buildBudgetForecast(transactions,budgets,options={}){
   if(!Array.isArray(transactions)||!Array.isArray(budgets))throw new TypeError('تراکنش‌ها و بودجه‌ها باید آرایه باشند.');
   const today=localIsoDate(),todayMonth=typeof root.todayJalali==='function'?root.todayJalali().slice(0,7):today.slice(0,7),month=normalizeMonth(options.month||todayMonth);
-  const jalali=/^1[34]\\d{2}\\/(0[1-9]|1[0-2])$/.test(month),gregorian=/^\\d{4}-(0[1-9]|1[0-2])$/.test(month);
+  const jalali=/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(month),gregorian=/^\d{4}-(0[1-9]|1[0-2])$/.test(month);
   if(!jalali&&!gregorian)throw new TypeError('ماه بودجه باید شمسی یا میلادی معتبر باشد.');
   const days=jalali?jalaliMonthLength(month):new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).getUTCDate();
   const asOf=options.asOf?date(options.asOf,'تاریخ مبنا'):today,asOfMonth=monthKey(asOf);
