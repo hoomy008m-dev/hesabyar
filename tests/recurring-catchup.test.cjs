@@ -72,3 +72,30 @@ test('inactive rules and future rules are left alone', () => {
   const state = harness({ today: '2025-06-01', recurring: [rule({ active: false }), rule({ id: 8, nextDate: '2025-07-01' })], next: d => daily(d) });
   assert.equal(state.items.length, 0);
 });
+
+
+// This integration case deliberately uses the real Jalali date functions from
+// app-core.js instead of the injected daily-step stub used by the unit cases.
+const jalaliNames = ['isoToJalali', 'jalaliToIso', 'jalaliMonthShift', 'jalaliMonthLength', 'addMonth', 'addMonthGregorian', 'nextRecurringDate'];
+const faDigitsLine = /const faDigits=[^\\n]+/.exec(core);
+assert.ok(faDigitsLine, 'faDigits must exist for Jalali recurrence integration');
+const jalaliApi = new Function(
+  "const persianDateFmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});" +
+  faDigitsLine[0] + ';' +
+  jalaliNames.map(name => extractFunction(core, name)).join(';') +
+  ';return {' + jalaliNames.join(',') + '};'
+)();
+
+test('catch-up advances monthly occurrences with the real Jalali calendar and original anchor day', () => {
+  const anchor = jalaliApi.jalaliToIso('1405/01/31');
+  const today = jalaliApi.jalaliToIso('1405/08/01');
+  const state = harness({
+    today,
+    recurring: [rule({ frequency: 'monthly', startDate: anchor, nextDate: anchor })],
+    next: (date, frequency, startDate) => jalaliApi.nextRecurringDate(date, frequency, startDate)
+  });
+  const posted = state.items.filter(x => x.recurringId === 7);
+  assert.deepEqual(posted.map(x => jalaliApi.isoToJalali(x.recurringDate)),
+    ['1405/01/31', '1405/02/31', '1405/03/31', '1405/04/31', '1405/05/31', '1405/06/31', '1405/07/30']);
+  assert.equal(jalaliApi.isoToJalali(state.recurring[0].nextDate), '1405/08/31');
+});
