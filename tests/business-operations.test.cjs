@@ -780,7 +780,7 @@ test('bank reconciliation leaves ambiguous exact matches for manual review and p
  const automatic=api.reconcileBankStatement(bank.accountCode,rows[0].batchId);
  assert.equal(automatic.matched,0);
  assert.equal(automatic.unmatched,2);
- assert.equal(api.bankReconciliationCandidates(rows[0].id).length,2);
+ assert.equal(api.bankReconciliationCandidates(rows[0].id).length,2,JSON.stringify({journal:global.journalEntries.map(v=>({sourceKey:v.sourceKey,date:v.date,status:v.status,bank:v.lines?.reduce((n,x)=>n+(String(x.accountCode)===bank.accountCode?Number(x.debit||0)-Number(x.credit||0):0),0)})),row:rows[0]}));
  api.matchBankStatementRow(rows[0].id,first.sourceKey);
  assert.deepEqual(api.bankReconciliationCandidates(rows[1].id).map(x=>x.sourceKey),[second.sourceKey]);
  api.matchBankStatementRow(rows[1].id,second.sourceKey);
