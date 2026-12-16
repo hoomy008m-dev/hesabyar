@@ -1408,3 +1408,16 @@ test('failed journal persistence rolls back a multi-line batch purchase return c
  assert.equal(api.batchHistory(first.id,warehouse.id).filter(x=>x.type==='purchase_return').length,0);
  assert.equal(api.batchHistory(second.id,warehouse.id).filter(x=>x.type==='purchase_return').length,0);
 });
+
+
+test('historical batch inventory and FEFO exclude movements dated after the requested date',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده دریافت آتی',type:'supplier'});
+ const customer=api.createParty({name:'مشتری فروش تاریخ‌گذشته',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار برش زمانی بچ'});
+ const item=api.createGood({name:'کالای دریافت آتی بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
+ api.postInvoice({type:'purchase',number:'BATCH-FUTURE-RECEIPT',date:'2026-12-17',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:40,batchNumber:'LOT-FUTURE',expiryDate:'2027-01-30'}]});
+ assert.deepEqual(api.batchInventory(item.id,warehouse.id,'2026-12-16'),[]);
+ assert.throws(()=>api.postInvoice({type:'sale',number:'BATCH-BEFORE-RECEIPT',date:'2026-12-16',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100}]}),/موجودی بچ‌های معتبر و منقضی‌نشده/);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-17')[0].quantity,2);
+});
