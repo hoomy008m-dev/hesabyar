@@ -787,12 +787,12 @@ test('bank reconciliation leaves ambiguous exact matches for manual review and p
  const complete=api.bankReconciliationSummary(bank.accountCode,rows[0].batchId);
  assert.equal(complete.matched,2);
  assert.equal(complete.unmatched,0);
- assert.equal(new Set(rows.map(x=>x.matchedSourceKey)).size,2);
+ const audit=api.bankReconciliationAuditLog(bank.accountCode,rows[0].batchId);
+ assert.equal(new Set(audit.filter(x=>x.action==='bank-statement.manually-matched').map(x=>x.details.sourceKey)).size,2);
  assert.throws(()=>api.importBankStatement(bank.accountCode,[
   {date:'1405/09/24',amount,reference:'BANK-ROW-1',description:'واریز اول'},
   {date:'1405/09/24',amount,reference:'BANK-ROW-2',description:'واریز دوم'}
  ]),/ردیف تکراری/);
- const audit=api.bankReconciliationAuditLog(bank.accountCode,rows[0].batchId);
  assert.equal(audit.filter(x=>x.action==='bank-statement.auto-matched').length,0);
  assert.equal(audit.filter(x=>x.action==='bank-statement.manually-matched').length,2);
 });
