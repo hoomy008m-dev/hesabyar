@@ -80,6 +80,17 @@ test('sales return creates customer refund liability and restores inventory cost
  assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
 });
 
+test('legacy sale-return safeguard scopes candidates to warehouse and the latest preceding sale',()=>{
+ const original={id:'sale-current',type:'sale',status:'posted',partyId:'customer-1',warehouseId:'warehouse-1',date:'2026-12-10',lines:[{goodsId:'good-1'}]};
+ const unrelatedWarehouse={id:'legacy-other-warehouse',type:'sale_return',status:'posted',partyId:'customer-1',warehouseId:'warehouse-2',date:'2026-12-11',lines:[{goodsId:'good-1'}]};
+ assert.equal(core.hasAmbiguousLegacySaleReturn([original,unrelatedWarehouse],original,'good-1'),false);
+ const laterSale={id:'sale-later',type:'sale',status:'posted',partyId:'customer-1',warehouseId:'warehouse-1',date:'2026-12-11',lines:[{goodsId:'good-1'}]};
+ const legacyForLaterSale={id:'legacy-later',type:'sale_return',status:'posted',partyId:'customer-1',warehouseId:'warehouse-1',date:'2026-12-12',lines:[{goodsId:'good-1'}]};
+ assert.equal(core.hasAmbiguousLegacySaleReturn([original,laterSale,legacyForLaterSale],original,'good-1'),false);
+ const legacyForOriginal={id:'legacy-current',type:'sale_return',status:'posted',partyId:'customer-1',warehouseId:'warehouse-1',date:'2026-12-11',lines:[{goodsId:'good-1'}]};
+ assert.equal(core.hasAmbiguousLegacySaleReturn([original,legacyForOriginal],original,'good-1'),true);
+});
+ 
 test('sales returns must reference the original sale, respect remaining line quantity and restore historical cost',()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری برگشت متصل',type:'customer'});
