@@ -764,3 +764,55 @@ test('bank statement CSV parser rejects malformed quotes and missing required co
  assert.throws(()=>global.window.HesabyarBusiness.parseBankStatementCsv('1405/09/24'),/تاریخ و مبلغ/);
  assert.throws(()=>global.window.HesabyarBusiness.parseBankStatementCsv('تاریخ,مبلغ'),/ردیفی ندارد/);
 });
+
+
+test('bank reconciliation leaves ambiguous exact matches for manual review and prevents voucher reuse',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک تطبیق دستی',kind:'bank',accountCode:'1017'});
+ const date='2026-12-15',amount=45000;
+ const first=core.makeVoucher({voucherId:'BANK-MATCH-1',date,description:'واریز اول',sourceKey:'test:bank-match:1',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
+ const second=core.makeVoucher({voucherId:'BANK-MATCH-2',date,description:'واریز دوم',sourceKey:'test:bank-match:2',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
+ global.journalEntries.push(first,second);
+ const rows=api.importBankStatement(bank.accountCode,[
+  {date:'1405/09/24',amount,reference:'BANK-ROW-1',description:'واریز اول'},
+  {date:'1405/09/24',amount,reference:'BANK-ROW-2',description:'واریز دوم'}
+ ]);
+ const automatic=api.reconcileBankStatement(bank.accountCode,rows[0].batchId);
+ assert.equal(automatic.matched,0);
+ assert.equal(automatic.unmatched,2);
+ assert.equal(api.bankReconciliationCandidates(rows[0].id).length,2);
+ api.matchBankStatementRow(rows[0].id,first.sourceKey);
+ assert.deepEqual(api.bankReconciliationCandidates(rows[1].id).map(x=>x.sourceKey),[second.sourceKey]);
+ api.matchBankStatementRow(rows[1].id,second.sourceKey);
+ const complete=api.bankReconciliationSummary(bank.accountCode,rows[0].batchId);
+ assert.equal(complete.matched,2);
+ assert.equal(complete.unmatched,0);
+ assert.equal(new Set(rows.map(x=>x.matchedSourceKey)).size,2);
+ assert.throws(()=>api.importBankStatement(bank.accountCode,[
+  {date:'1405/09/24',amount,reference:'BANK-ROW-1',description:'واریز اول'},
+  {date:'1405/09/24',amount,reference:'BANK-ROW-2',description:'واریز دوم'}
+ ]),/ردیف تکراری/);
+ const audit=api.bankReconciliationAuditLog(bank.accountCode,rows[0].batchId);
+ assert.equal(audit.filter(x=>x.action==='bank-statement.auto-matched').length,0);
+ assert.equal(audit.filter(x=>x.action==='bank-statement.manually-matched').length,2);
+});
+
+test('bank reconciliation excludes void vouchers and does not auto-match multiple candidate vouchers',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک تطبیق مبهم',kind:'bank',accountCode:'1018'});
+ const date='2026-12-15',amount=82000;
+ const voidVoucher=core.makeVoucher({voucherId:'BANK-VOID',date,description:'سند باطل',sourceKey:'test:bank-void',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
+ voidVoucher.status='void';
+ global.journalEntries.push(voidVoucher);
+ const validA=core.makeVoucher({voucherId:'BANK-VALID-A',date,description:'سند معتبر الف',sourceKey:'test:bank-valid-a',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
+ const validB=core.makeVoucher({voucherId:'BANK-VALID-B',date,description:'سند معتبر ب',sourceKey:'test:bank-valid-b',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
+ global.journalEntries.push(validA,validB);
+ const rows=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount,reference:'BANK-AMB-01'}]);
+ const summary=api.reconcileBankStatement(bank.accountCode,rows[0].batchId);
+ assert.equal(summary.matched,0);
+ assert.equal(summary.unmatched,1);
+ const candidates=api.bankReconciliationCandidates(rows[0].id);
+ assert.deepEqual(candidates.map(x=>x.sourceKey).sort(),[validA.sourceKey,validB.sourceKey].sort());
+ assert.ok(candidates.every(x=>x.sourceKey!==voidVoucher.sourceKey));
+ assert.throws(()=>api.matchBankStatementRow(rows[0].id,voidVoucher.sourceKey),/تطبیق ندارد/);
+});
