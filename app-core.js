@@ -806,7 +806,7 @@ $('csvImportFile').onchange=async e=>{
   const seen=new Set(items.map(signature)),fresh=[];let duplicate=0;
   imported.forEach(x=>{const k=signature(x);if(seen.has(k))duplicate++;else{seen.add(k);fresh.push(x)}});
   if(!fresh.length)return alert('تمام '+fmt(imported.length)+' ردیف واردشده تکراری هستند؛ داده‌ای اضافه نشد.');
-  const scopeWarning=ignoredSections.length?'\\n\\nتوجه: این فایل بخش‌های دیگری هم دارد ('+ignoredSections.join('، ')+')؛ این ابزار فقط تراکنش‌ها را وارد می‌کند و آن بخش‌ها بازیابی نمی‌شوند. برای بازیابی کامل، از فایل پشتیبان اختصاصی استفاده کن.':'';
+  const scopeWarning=ignoredSections.length?'\\n\\nتوجه: این فایل بخش‌های دیگری هم دارد ('+ignoredSections.join('، ')+')؛ این ابزار فقط تراکنش‌ها را وارد می‌کند و آن بخش‌ها بازیابی نمی‌شوند. این ابزار در حال حاضر بازیابی کامل این بخش‌ها را پشتیبانی نمی‌کند؛ برای بازیابی کامل از این مسیر استفاده نکن.':'';
   if(!await appConfirm('پیش‌نمایش ورود اطلاعات\\nتراکنش شناسایی‌شده: '+fmt(imported.length)+'\\nتراکنش جدید: '+fmt(fresh.length)+'\\nتکراری: '+fmt(duplicate)+scopeWarning+'\\n\\nاطلاعات جدید به حساب‌یار اضافه شوند؟'))return;
   const ids=new Set(items.map(x=>Number(x.id)));let id=Date.now();const nextItems=[...items],nextCategories=[...categories],nextAccounts=[...accounts];
   fresh.forEach(x=>{while(ids.has(id))id++;x.id=id++;ids.add(x.id);nextItems.push(x);if(!nextCategories.includes(x.category))nextCategories.push(x.category);if(!nextAccounts.includes(x.account))nextAccounts.push(x.account)});
