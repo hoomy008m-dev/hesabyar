@@ -356,7 +356,9 @@ test('purchase order UI keeps draft and approval non-posting, then receives once
   await expect(page.locator('#bizPurchaseOrderList')).toContainText('تأییدشده');
   await expect(page.locator('#bizStockList')).toContainText('۲');
 
-  await page.evaluate(() => { const answers = ['0', '1001']; window.prompt = () => answers.shift() ?? null; });
+  page.on('dialog', async dialog => {
+    await dialog.accept(dialog.message().includes('مبلغ پرداخت') ? '0' : '1001');
+  });
   await page.locator('[data-po-receive]').click();
   await expect(page.locator('#bizPurchaseOrderList')).toContainText('دریافت‌شده');
   await expect(page.locator('#bizInvoiceList')).toContainText('GR-PO-E2E-001');
