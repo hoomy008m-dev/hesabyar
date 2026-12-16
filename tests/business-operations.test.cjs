@@ -618,6 +618,36 @@ test('quantity price tiers select the highest eligible threshold by customer gro
  assert.throws(()=>api.createGood({name:'پلکان نامعتبر',price:100,priceTiers:[{group:'vip',minQuantity:5,price:90}]}),/معتبر/);
 });
 
+test('invoice retries with the same request id return the original posting without duplicating stock or ledger',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری درخواست تکراری فاکتور',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار درخواست تکراری فاکتور'});
+ const good=api.createGood({name:'کالای درخواست تکراری فاکتور',kind:'goods',price:500,cost:200,initialQty:10,warehouseId:warehouse.id});
+ const input={requestId:'invoice-retry-test-0001',type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unitPrice:500}]};
+ const first=api.postInvoice(input),stockAfterFirst=api.stockBalance(good.id,warehouse.id),ledgerCount=global.journalEntries.filter(x=>x.sourceKey==='business:invoice:'+first.id).length;
+ const second=api.postInvoice({...input});
+ assert.equal(second.id,first.id);assert.equal(api.stockBalance(good.id,warehouse.id),stockAfterFirst);assert.equal(stockAfterFirst,8);
+ const stored=JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')||'[]');
+ assert.equal(stored.filter(x=>x.requestId===input.requestId).length,1);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:invoice:'+first.id).length,ledgerCount);assert.equal(ledgerCount,1);
+});
+
+test('production retries with the same request id do not consume materials or create output twice',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'انبار درخواست تکراری تولید'});
+ const material=api.createGood({name:'ماده اولیه درخواست تکراری',kind:'goods',cost:100,initialQty:20,warehouseId:warehouse.id});
+ const output=api.createGood({name:'محصول درخواست تکراری',kind:'goods',cost:0,initialQty:0,warehouseId:warehouse.id});
+ const recipe=api.createRecipe({name:'فرمول درخواست تکراری',outputGoodId:output.id,outputQuantity:1,inputs:[{goodsId:material.id,quantity:2}]});
+ const input={requestId:'production-retry-test-0001',recipeId:recipe.id,batchCount:2,warehouseId:warehouse.id,date:'1405/09/24'};
+ const first=api.runProduction(input),materialAfterFirst=api.stockBalance(material.id,warehouse.id),outputAfterFirst=api.stockBalance(output.id,warehouse.id);
+ const second=api.runProduction({...input});
+ assert.equal(second.id,first.id);assert.equal(api.stockBalance(material.id,warehouse.id),materialAfterFirst);assert.equal(materialAfterFirst,16);
+ assert.equal(api.stockBalance(output.id,warehouse.id),outputAfterFirst);assert.equal(outputAfterFirst,2);
+ const stored=JSON.parse(global.localStorage.getItem('hesabyar_business_productions_v1')||'[]');
+ assert.equal(stored.filter(x=>x.requestId===input.requestId).length,1);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:production:'+first.id).length,1);
+});
+
 test('serial tracked goods receive unique serials, issue them on sale and restore them on sales return',()=>{
  const api=global.window.HesabyarBusiness;
  const supplier=api.createParty({name:'تأمین‌کننده سریال',type:'supplier'});
