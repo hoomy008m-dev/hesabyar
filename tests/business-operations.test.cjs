@@ -173,6 +173,18 @@ test('warehouse transfer atomically decreases source and increases destination s
 });
 
 
+test('warehouse transfer request ids replay without duplicate stock movements and reject changed payloads',()=>{
+ const api=global.window.HesabyarBusiness;
+ const source=api.createWarehouse({name:'انبار مبدأ idempotency'}),target=api.createWarehouse({name:'انبار مقصد idempotency'});
+ const item=api.createGood({name:'کالای انتقال idempotency',kind:'goods',unit:'عدد',price:90,cost:30,taxRate:0,initialQty:10,warehouseId:source.id});
+ const payload={requestId:'transfer-request-0001',goodsId:item.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:4,date:'1405/09/24'};
+ const first=api.transferStock(payload),replay=api.transferStock(payload);
+ assert.equal(replay.id,first.id);assert.equal(api.stockBalance(item.id,source.id),6);assert.equal(api.stockBalance(item.id,target.id),4);
+ assert.throws(()=>api.transferStock({...payload,quantity:3}),/شناسه درخواست انتقال موجودی/);
+ const independent=api.transferStock({...payload,requestId:'transfer-request-0002'});
+ assert.notEqual(independent.id,first.id);assert.equal(api.stockBalance(item.id,source.id),2);assert.equal(api.stockBalance(item.id,target.id),8);
+});
+
 test('inventory count adjustment updates quantity and posts gain or shortage vouchers',()=>{
  const api=global.window.HesabyarBusiness;
  const warehouse=api.createWarehouse({name:'انبار شمارش'});
@@ -189,6 +201,20 @@ test('inventory count adjustment updates quantity and posts gain or shortage vou
  assert.equal(lossVoucher.lines.find(x=>x.accountCode==='1301').credit,10);
 });
 
+
+test('inventory adjustment request ids replay without duplicate stock or voucher postings',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'انبار اصلاح idempotency'});
+ const item=api.createGood({name:'کالای اصلاح idempotency',kind:'goods',unit:'عدد',price:50,cost:10,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const payload={requestId:'adjustment-request-0001',goodsId:item.id,warehouseId:warehouse.id,delta:2,date:'1405/09/24',reason:'شمارش دوره‌ای'};
+ const first=api.adjustStock(payload),replay=api.adjustStock(payload);
+ assert.equal(replay.id,first.id);assert.equal(api.stockBalance(item.id,warehouse.id),7);
+ const voucherKey='business:adjustment:'+first.id;
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey===voucherKey).length,1);
+ assert.throws(()=>api.adjustStock({...payload,delta:3}),/شناسه درخواست اصلاح موجودی/);
+ const independent=api.adjustStock({...payload,requestId:'adjustment-request-0002'});
+ assert.notEqual(independent.id,first.id);assert.equal(api.stockBalance(item.id,warehouse.id),9);
+});
 
 test('purchases route finished goods to their stock account and services to expense',()=>{
  const lines=core.voucherLines('purchase',1100,300,'1001',1000,100,0,{}, {'1302':800},200);
@@ -455,6 +481,23 @@ test('bounced cheques can be re-received or reissued with a new balanced voucher
  const reIssueVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+issued.id+':re-issued:2');
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2002').debit,50000);
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2101').credit,50000);
+});
+
+test('a second bounced-cheque cycle preserves the first reversal voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const party=api.createParty({name:'طرف چک چندمرحله‌ای',type:'customer'});
+ const cheque=api.registerCheque({direction:'received',number:'RC-MULTI-BOUNCE',bankName:'بانک آزمون',partyId:party.id,amount:38000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
+ const firstKey='business:cheque:'+cheque.id+':bounced';
+ const firstVoucher=global.journalEntries.find(x=>x.sourceKey===firstKey);
+ assert.ok(firstVoucher);
+ api.transitionCheque(cheque.id,'received',{date:'1405/10/25'});
+ api.transitionCheque(cheque.id,'bounced',{date:'1405/10/26'});
+ const secondKey='business:cheque:'+cheque.id+':bounced:2';
+ const secondVoucher=global.journalEntries.find(x=>x.sourceKey===secondKey);
+ assert.ok(secondVoucher);assert.ok(global.journalEntries.some(x=>x.sourceKey===firstKey));
+ assert.notEqual(secondVoucher.voucherId,firstVoucher.voucherId);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey===firstKey||x.sourceKey===secondKey).length,2);
 });
 
 test('cheque direction must match the counterparty role and treasury accounts must be assets',()=>{
