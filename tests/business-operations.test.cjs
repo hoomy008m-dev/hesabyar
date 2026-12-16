@@ -771,7 +771,8 @@ test('bank reconciliation leaves ambiguous exact matches for manual review and p
  const bank=api.createBankAccount({name:'بانک تطبیق دستی',kind:'bank',accountCode:'991701'});
  const date='2026-12-15',amount=45000;
  const first=core.makeVoucher({voucherId:'BANK-MATCH-1',date,description:'واریز اول',sourceKey:'test:bank-match:1',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
- const second=core.makeVoucher({voucherId:'BANK-MATCH-2',date,description:'واریز دوم',sourceKey:'test:bank-match:2',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
+ first.sourceKey='test:bank-match:1';
+ const second={...first,voucherId:'BANK-MATCH-2',description:'واریز دوم',sourceKey:'test:bank-match:2',lines:first.lines.map(line=>({...line}))};
  global.journalEntries.push(first,second);
  const rows=api.importBankStatement(bank.accountCode,[
   {date:'1405/09/24',amount,reference:'BANK-ROW-1',description:'واریز اول'},
