@@ -118,7 +118,6 @@ test('sales return UI requires and links the original invoice and line', async (
   await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار برگشت متصل' });
   await page.locator('.biz-line-good').first().selectOption({ label: 'کالای برگشت متصل' });
   await page.locator('.biz-line-qty').first().fill('3');
-  await page.locator('.biz-line-discount').first().fill('1');
   await page.locator('#bizInvoiceForm button[type="submit"]').click();
   await expect(page.locator('#bizInvoiceList')).toContainText('B-000001');
 
