@@ -69,6 +69,10 @@ test('unpaid loan installments count by loan direction, paid and far-future ones
   assert.equal(snapshot.scheduled.outgoing, 500000);
   assert.equal(snapshot.scheduled.incoming, 250000);
   assert.equal(snapshot.scheduled.installments30, 3);
+  assert.equal(snapshot.scheduled.overdueOutgoing, 100000);
+  assert.equal(snapshot.scheduled.overdueIncoming, 0);
+  assert.equal(snapshot.scheduled.overdueInstallments, 1);
+  assert.equal(snapshot.scheduled.futureInstallments, 2);
   assert.equal(snapshot.projection, 7000000 - 500000 + 250000);
 });
 
@@ -97,4 +101,5 @@ test('the answer explains the three parts of the forecast', () => {
   assert.match(text, /7500000/);
   assert.match(text, /500000/);
   assert.match(text, /چک/);
+  assert.match(text, /اقساط معوق پرداخت‌نشده/);
 });
