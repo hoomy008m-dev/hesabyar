@@ -1087,6 +1087,12 @@ test('reversed invoices cannot be settled, returned, scheduled or linked to new 
  assert.equal(JSON.parse(storage.get('hesabyar_business_installments_v1')||'[]').length,installmentsBefore);
  assert.equal(JSON.parse(storage.get('hesabyar_business_cheques_v1')||'[]').length,chequesBefore);
  assert.equal(JSON.parse(storage.get('hesabyar_business_reversals_v1')||'[]').length,reversalsBefore);
+ const core=global.window.HesabyarBusinessCore;
+ assert.equal(core.partyBalances().find(x=>x.party.id===customer.id).receivable,0);
+ assert.equal(core.invoiceSummary([sale]).count,0);
+ assert.equal(core.invoiceSummary([sale]).netSales,0);
+ assert.equal(core.vatSummary([sale]).count,0);
+ assert.equal(core.receivableAging([sale],'2026-12-16').total,0);
 });
 
 test('invoice reversal refuses paid and stock-inconsistent documents without mutating source records',()=>{
