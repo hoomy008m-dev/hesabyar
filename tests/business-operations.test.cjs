@@ -902,3 +902,18 @@ test('bank reconciliation excludes void vouchers and does not auto-match multipl
  assert.ok(candidates.every(x=>x.sourceKey!==voidVoucher.sourceKey));
  assert.throws(()=>api.matchBankStatementRow(rows[0].id,voidVoucher.sourceKey),/تطبیق ندارد/);
 });
+
+
+test('invoice request ids reject changed payloads without changing the original posting',()=>{
+ const api=global.window.HesabyarBusiness;const customer=api.createParty({name:'مشتری payload فاکتور',type:'customer'});const warehouse=api.createWarehouse({name:'انبار payload فاکتور'});const good=api.createGood({name:'کالای payload فاکتور',kind:'goods',price:100,cost:40,initialQty:10,warehouseId:warehouse.id});
+ const input={requestId:'invoice-payload-check-001',type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:2,unitPrice:100}]};const first=api.postInvoice(input);
+ assert.throws(()=>api.postInvoice({...input,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/شناسه درخواست ثبت فاکتور قبلاً با اطلاعات متفاوت/);
+ assert.equal(api.stockBalance(good.id,warehouse.id),8);assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).filter(x=>x.requestId===input.requestId).length,1);assert.equal(first.total,200);
+});
+
+test('production request ids reject changed payloads without changing stock twice',()=>{
+ const api=global.window.HesabyarBusiness;const warehouse=api.createWarehouse({name:'انبار payload تولید'});const material=api.createGood({name:'ماده payload تولید',kind:'goods',cost:10,initialQty:20,warehouseId:warehouse.id});const output=api.createGood({name:'محصول payload تولید',kind:'goods',cost:0,initialQty:0,warehouseId:warehouse.id});const recipe=api.createRecipe({name:'فرمول payload تولید',outputGoodId:output.id,outputQuantity:1,inputs:[{goodsId:material.id,quantity:2}]});
+ const input={requestId:'production-payload-check-001',recipeId:recipe.id,batchCount:2,warehouseId:warehouse.id,date:'1405/09/24'};const first=api.runProduction(input);
+ assert.throws(()=>api.runProduction({...input,batchCount:3}),/شناسه درخواست تولید قبلاً با اطلاعات متفاوت/);
+ assert.equal(api.stockBalance(material.id,warehouse.id),16);assert.equal(api.stockBalance(output.id,warehouse.id),2);assert.equal(JSON.parse(storage.get('hesabyar_business_productions_v1')).filter(x=>x.requestId===input.requestId).length,1);assert.equal(first.quantity,2);
+});
