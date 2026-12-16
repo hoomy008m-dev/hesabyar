@@ -100,6 +100,24 @@ test('sales returns must reference the original sale, respect remaining line qua
  assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:2,unitPrice:300,originalLineIndex:0}]}),/مقدار برگشتی/);
 });
  
+test('sales returns can enter a different warehouse and preserve cumulative historical cost',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری انبار مرجوعی',type:'customer'});
+ const source=api.createWarehouse({name:'انبار فروش اولیه'});
+ const returns=api.createWarehouse({name:'انبار قرنطینه مرجوعی'});
+ const item=api.createGood({name:'کالای مرجوعی بین انبار',kind:'goods',unit:'عدد',price:300,cost:101,taxRate:0,initialQty:3,warehouseId:source.id});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:source.id,lines:[{goodsId:item.id,quantity:3,unitPrice:300}]});
+ const first=api.postInvoice({type:'sale_return',date:'1405/09/25',partyId:customer.id,warehouseId:returns.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:1,unitPrice:300,originalLineIndex:0}]});
+ const second=api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:returns.id,originalInvoiceId:sale.id,lines:[{goodsId:item.id,quantity:2,unitPrice:300,originalLineIndex:0}]});
+ assert.equal(api.stockBalance(item.id,source.id),0);
+ assert.equal(api.stockBalance(item.id,returns.id),3);
+ assert.equal(first.lines[0].historicalCost+second.lines[0].historicalCost,303);
+ const movements=JSON.parse(global.localStorage.getItem('hesabyar_business_stock_ledger_v1')).filter(x=>x.invoiceId===first.id||x.invoiceId===second.id);
+ assert.equal(movements.reduce((n,x)=>n+(x.costAmount||0),0),303);
+ const vouchers=global.journalEntries.filter(x=>x.sourceKey==='business:invoice:'+first.id||x.sourceKey==='business:invoice:'+second.id);
+ assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='1301').reduce((a,x)=>a+x.debit,0),0),303);
+});
+
 test('purchase return creates supplier receivable and reduces inventory',()=>{
  const lines=core.voucherLines('purchase_return',990,300,'1001',900,90,800,{'1301':800},{'1301':900});
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
