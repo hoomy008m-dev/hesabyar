@@ -61,6 +61,12 @@ test('voucher creation rejects unbalanced journal entries',()=>{
 });
 
 
+test('historical stock movement valuation prefers persisted integer cost and safely falls back for legacy rows',()=>{
+ assert.equal(core.stockMovementCostAmount({quantity:-1,unitCost:100.6,costAmount:100}),100);
+ assert.equal(core.stockMovementCostAmount({quantity:2,unitCost:100.25}),201);
+ assert.throws(()=>core.stockMovementCostAmount({quantity:Number.MAX_SAFE_INTEGER,unitCost:2}),/بهای گردش انبار/);
+});
+
 test('moving weighted-average inventory cost uses current ledger balance',()=>{
  const ledger=[
   {goodsId:'g1',warehouseId:'w1',quantity:2,unitCost:100},
