@@ -481,7 +481,7 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری مغایرت بانکی',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار مغایرت بانکی'});
- const bank=api.createBankAccount({name:'بانک مغایرت',kind:'bank',accountCode:'1017'});
+ const bank=api.createBankAccount({name:'بانک مغایرت',kind:'bank',accountCode:'991701'});
  const item=api.createGood({name:'کالای مغایرت',kind:'goods',price:120000,cost:30000,initialQty:3,warehouseId:warehouse.id});
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',paid:50000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:120000}]});
  const statement=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:50000,reference:'TRX-1'},{date:'1405/09/25',amount:-9000,reference:'FEE-1'}]);
@@ -551,7 +551,7 @@ test('cash flow report totals cash and active bank ledger movements by date',()=
  try{
   const customer=api.createParty({name:'مشتری جریان نقد',type:'customer'});
   const warehouse=api.createWarehouse({name:'انبار جریان نقد'});
-  const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'1018'});
+  const bank=api.createBankAccount({name:'بانک جریان نقد',kind:'bank',accountCode:'991802'});
   const item=api.createGood({name:'کالای جریان نقد',kind:'goods',price:100000,cost:25000,initialQty:4,warehouseId:warehouse.id});
   const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/12/29',paid:40000,cashCode:bank.accountCode,lines:[{goodsId:item.id,quantity:1,unitPrice:100000}]});
   const report=api.cashFlowSummary(invoice.date,invoice.date);
@@ -768,7 +768,7 @@ test('bank statement CSV parser rejects malformed quotes and missing required co
 
 test('bank reconciliation leaves ambiguous exact matches for manual review and prevents voucher reuse',()=>{
  const api=global.window.HesabyarBusiness;
- const bank=api.createBankAccount({name:'بانک تطبیق دستی',kind:'bank',accountCode:'1017'});
+ const bank=api.createBankAccount({name:'بانک تطبیق دستی',kind:'bank',accountCode:'991701'});
  const date='2026-12-15',amount=45000;
  const first=core.makeVoucher({voucherId:'BANK-MATCH-1',date,description:'واریز اول',sourceKey:'test:bank-match:1',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
  const second=core.makeVoucher({voucherId:'BANK-MATCH-2',date,description:'واریز دوم',sourceKey:'test:bank-match:2',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
@@ -799,7 +799,7 @@ test('bank reconciliation leaves ambiguous exact matches for manual review and p
 
 test('bank reconciliation excludes void vouchers and does not auto-match multiple candidate vouchers',()=>{
  const api=global.window.HesabyarBusiness;
- const bank=api.createBankAccount({name:'بانک تطبیق مبهم',kind:'bank',accountCode:'1018'});
+ const bank=api.createBankAccount({name:'بانک تطبیق مبهم',kind:'bank',accountCode:'991802'});
  const date='2026-12-15',amount=82000;
  const voidVoucher=core.makeVoucher({voucherId:'BANK-VOID',date,description:'سند باطل',sourceKey:'test:bank-void',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
  voidVoucher.status='void';
