@@ -1039,3 +1039,44 @@ test('partial sales returns allocate indivisible discounts cumulatively without 
  assert.equal(api.stockBalance(item.id,warehouse.id),3);
  for(const invoice of returns){const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);assert.ok(voucher);assert.equal(voucher.lines.reduce((sum,x)=>sum+x.debit,0),voucher.lines.reduce((sum,x)=>sum+x.credit,0))}
 });
+
+test('invoice reversal creates an immutable reversal record, balanced contra voucher and inverse stock movements',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده ابطال فاکتور',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار ابطال فاکتور'});
+ const item=api.createGood({name:'کالای قابل ابطال',kind:'goods',unit:'عدد',price:200,cost:100,taxRate:10,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:200}]});
+ assert.equal(api.stockBalance(item.id,warehouse.id),2);
+ const originalVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+purchase.id);
+ const reversal=api.reverseInvoice(purchase.id,{date:'1405/09/25'});
+ assert.equal(api.stockBalance(item.id,warehouse.id),0);
+ const stored=JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===purchase.id);
+ assert.equal(stored.status,'voided');assert.equal(stored.reversalId,reversal.id);
+ assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_reversals_v1')).length,1);
+ const reversalVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice-reversal:'+reversal.id);
+ assert.ok(reversalVoucher);
+ assert.equal(reversalVoucher.lines.reduce((sum,x)=>sum+x.debit,0),originalVoucher.lines.reduce((sum,x)=>sum+x.credit,0));
+ assert.equal(reversalVoucher.lines.reduce((sum,x)=>sum+x.credit,0),originalVoucher.lines.reduce((sum,x)=>sum+x.debit,0));
+ assert.deepEqual(reversalVoucher.lines.map(x=>[x.accountCode,x.debit,x.credit]),originalVoucher.lines.map(x=>[x.accountCode,x.credit,x.debit]));
+ assert.throws(()=>api.reverseInvoice(purchase.id,{date:'1405/09/26'}),/پیدا نشد/);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey.startsWith('business:invoice-reversal:')).length,1);
+});
+
+test('invoice reversal refuses paid and stock-inconsistent documents without mutating source records',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری محافظت ابطال',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده محافظت ابطال',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار محافظت ابطال'});
+ const item=api.createGood({name:'کالای محافظت ابطال',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const paidSale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:50,cashCode:'1001',lines:[{goodsId:item.id,quantity:1,unitPrice:100}]});
+ assert.throws(()=>api.reverseInvoice(paidSale.id,{date:'1405/09/25'}),/تسویه یا پرداخت/);
+ assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===paidSale.id).status,'posted');
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:100}]});
+ api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:100}]});
+ assert.equal(api.stockBalance(item.id,warehouse.id),1);
+ const before=global.journalEntries.length;
+ assert.throws(()=>api.reverseInvoice(purchase.id,{date:'1405/09/26'}),/موجودی کالا.*کافی نیست/);
+ assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===purchase.id).status,'posted');
+ assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_reversals_v1')||'[]').length,0);
+ assert.equal(global.journalEntries.length,before);
+});
