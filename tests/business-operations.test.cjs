@@ -120,6 +120,20 @@ test('business invoice posts stock and a balanced journal voucher atomically',as
 });
 
 
+test('invoice settlement retries with the same request id do not duplicate payment or journal entries',()=>{
+ const api=global.window.HesabyarBusiness;const customer=api.createParty({name:'مشتری تسویه تکراری',type:'customer'});const warehouse=api.createWarehouse({name:'انبار تسویه تکراری'});const good=api.createGood({name:'کالای تسویه تکراری',kind:'goods',price:100,cost:40,initialQty:10,warehouseId:warehouse.id});const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const first=api.settleInvoice(invoice.id,30,'1001','1405/09/24','invoice-settle-retry-0001');const second=api.settleInvoice(invoice.id,30,'1001','1405/09/24','invoice-settle-retry-0001');assert.equal(second.id,first.id);assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestId==='invoice-settle-retry-0001').length,1);assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,70);assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:settlement:'+first.id).length,1);assert.throws(()=>api.settleInvoice(invoice.id,20,'1001','1405/09/24','invoice-settle-retry-0001'),/اطلاعات متفاوت/);
+});
+
+test('independent identical invoice settlements remain separate when request ids differ',()=>{
+ const api=global.window.HesabyarBusiness;const customer=api.createParty({name:'مشتری تسویه مستقل',type:'customer'});const warehouse=api.createWarehouse({name:'انبار تسویه مستقل'});const good=api.createGood({name:'کالای تسویه مستقل',kind:'goods',price:100,cost:40,initialQty:10,warehouseId:warehouse.id});const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const a=api.settleInvoice(invoice.id,20,'1001','1405/09/24','invoice-settle-independent-001');const b=api.settleInvoice(invoice.id,20,'1001','1405/09/24','invoice-settle-independent-002');assert.notEqual(a.id,b.id);assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,60);assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.invoiceId===invoice.id).length,2);
+});
+
+test('installment settlement retries with the same request id return the original payment',()=>{
+ const api=global.window.HesabyarBusiness;const customer=api.createParty({name:'مشتری قسط تکراری',type:'customer'});const warehouse=api.createWarehouse({name:'انبار قسط تکراری'});const good=api.createGood({name:'کالای قسط تکراری',kind:'goods',price:100,cost:40,initialQty:10,warehouseId:warehouse.id});const invoice=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});const schedule=api.scheduleInstallments(invoice.id,2,'1405/10/01',30);const first=api.settleInstallment(schedule[0].id,'1001','1405/10/01','installment-settle-retry-001');const second=api.settleInstallment(schedule[0].id,'1001','1405/10/01','installment-settle-retry-001');assert.equal(second.payment.id,first.payment.id);assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestId==='installment-settle-retry-001').length,1);assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,50);assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:installment:'+first.payment.id).length,1);assert.throws(()=>api.settleInstallment(schedule[0].id,'1002','1405/10/01','installment-settle-retry-001'),/اطلاعات متفاوت/);
+});
+
 test('production recipe consumes raw materials, creates finished goods and posts production cost',()=>{
  const api=global.window.HesabyarBusiness;
  const warehouse=api.createWarehouse({name:'کارگاه تولید'});
