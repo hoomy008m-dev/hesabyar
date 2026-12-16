@@ -314,4 +314,6 @@ test('posted purchase invoice can be reversed from the UI with a visible audit r
   await expect(page.locator('#bizInvoiceList')).toContainText('باطل‌شده');
   await expect(page.locator('#bizInvoiceList')).toContainText('REV-000001');
   await expect(page.locator('#bizStockList')).toContainText('۰');
+  await expect(page.locator('[data-biz-settle]')).toHaveCount(0);
+  await expect(page.locator('[data-biz-reverse]')).toHaveCount(0);
 });
