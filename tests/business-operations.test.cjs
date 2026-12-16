@@ -127,7 +127,7 @@ test('business invoice posts stock and a balanced journal voucher atomically',as
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری آزمایشی',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار اصلی'});
- const good=api.createGood({name:'کالای آزمایشی',kind:'goods',unit:'عدد',price:150,cost:100,taxRate:0,initialQty:10});
+ const good=api.createGood({name:'کالای آزمایشی',kind:'goods',unit:'عدد',price:150,cost:100,taxRate:0,initialQty:10,warehouseId:warehouse.id});
  assert.equal(api.stockBalance(good.id,warehouse.id),10);
  const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:100,cashCode:'1001',lines:[{goodsId:good.id,quantity:2,unitPrice:150,discount:0}]});
  assert.equal(invoice.total,300);
@@ -744,7 +744,7 @@ test('serial tracked goods receive unique serials, issue them on sale and restor
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'sold');
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]}),/موجود نیست/);
- const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
+ const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:200000,originalLineIndex:0,serialNumbers:['SN-001']}]});
  assert.equal(returned.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'in_stock');
  assert.deepEqual(api.serialHistory(good.id,'SN-001').map(x=>x.action),['purchase','sale','sale_return']);
 });
