@@ -692,7 +692,7 @@ test('manual journal vouchers retain validated analytical dimensions on every li
 });
 
 test('bank statement CSV parser supports quoted commas, escaped quotes, BOM, headers and CRLF',()=>{
- const rows=core.parseBankStatementCsv('\\uFEFFDate,Amount,Reference,Description\\r\\n1405/09/24,12500,TRX-1,"واریز، بابت سفارش, شعبه مرکزی"\\r\\n1405/09/25,-9000,TRX-2,"گزارش ""ویژه"" بانک"');
+ const rows=core.parseBankStatementCsv('\uFEFFDate,Amount,Reference,Description\r\n1405/09/24,12500,TRX-1,"واریز، بابت سفارش, شعبه مرکزی"\r\n1405/09/25,-9000,TRX-2,"گزارش ""ویژه"" بانک"');
  assert.deepEqual(rows,[
   {date:'1405/09/24',amount:'12500',reference:'TRX-1',description:'واریز، بابت سفارش, شعبه مرکزی'},
   {date:'1405/09/25',amount:'-9000',reference:'TRX-2',description:'گزارش "ویژه" بانک'}
