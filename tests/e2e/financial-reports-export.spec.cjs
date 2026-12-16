@@ -60,7 +60,7 @@ test('financial reports render, filter transactions, and export a readable CSV',
   await dialog.locator('input[name="confirm"]').fill(exportPassword);
   await dialog.locator('button[type="submit"]').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\\.enc$/);
+  expect(download.suggestedFilename().endsWith('.enc')).toBe(true);
   const filePath = await download.path();
   expect(filePath).toBeTruthy();
   const envelope = await fs.readFile(filePath, 'utf8');
