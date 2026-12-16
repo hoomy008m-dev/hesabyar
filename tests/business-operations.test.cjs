@@ -770,9 +770,8 @@ test('bank reconciliation leaves ambiguous exact matches for manual review and p
  const api=global.window.HesabyarBusiness;
  const bank=api.createBankAccount({name:'بانک تطبیق دستی',kind:'bank',accountCode:'991701'});
  const date='2026-12-15',amount=45000;
- const first=core.makeVoucher({voucherId:'BANK-MATCH-1',date,description:'واریز اول',sourceKey:'test:bank-match:1',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
- first.sourceKey='test:bank-match:1';
- const second={...first,voucherId:'BANK-MATCH-2',description:'واریز دوم',sourceKey:'test:bank-match:2',lines:first.lines.map(line=>({...line}))};
+ const first={voucherId:'BANK-MATCH-1',date,description:'واریز اول',status:'posted',sourceKey:'test:bank-match:1',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]};
+ const second={voucherId:'BANK-MATCH-2',date,description:'واریز دوم',status:'posted',sourceKey:'test:bank-match:2',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]};
  global.journalEntries.push(first,second);
  const rows=api.importBankStatement(bank.accountCode,[
   {date:'1405/09/24',amount,reference:'BANK-ROW-1',description:'واریز اول'},
@@ -802,11 +801,10 @@ test('bank reconciliation excludes void vouchers and does not auto-match multipl
  const api=global.window.HesabyarBusiness;
  const bank=api.createBankAccount({name:'بانک تطبیق مبهم',kind:'bank',accountCode:'991802'});
  const date='2026-12-15',amount=82000;
- const voidVoucher=core.makeVoucher({voucherId:'BANK-VOID',date,description:'سند باطل',sourceKey:'test:bank-void',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
- voidVoucher.status='void';
+ const voidVoucher={voucherId:'BANK-VOID',date,description:'سند باطل',status:'void',sourceKey:'test:bank-void',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]};
  global.journalEntries.push(voidVoucher);
- const validA=core.makeVoucher({voucherId:'BANK-VALID-A',date,description:'سند معتبر الف',sourceKey:'test:bank-valid-a',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
- const validB=core.makeVoucher({voucherId:'BANK-VALID-B',date,description:'سند معتبر ب',sourceKey:'test:bank-valid-b',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]});
+ const validA={voucherId:'BANK-VALID-A',date,description:'سند معتبر الف',status:'posted',sourceKey:'test:bank-valid-a',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]};
+ const validB={voucherId:'BANK-VALID-B',date,description:'سند معتبر ب',status:'posted',sourceKey:'test:bank-valid-b',lines:[{accountCode:bank.accountCode,debit:amount},{accountCode:'4001',credit:amount}]};
  global.journalEntries.push(validA,validB);
  const rows=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount,reference:'BANK-AMB-01'}]);
  const summary=api.reconcileBankStatement(bank.accountCode,rows[0].batchId);
