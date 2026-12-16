@@ -52,7 +52,11 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
   await expect(page.locator('#restOrders')).toContainText('ready');
-  await page.getByRole('button', { name: 'تسویه و صدور فاکتور' }).click();
+  await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
+  await page.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1002');
+  await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
+  const settlement = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === 'REST-R-000001'));
+  expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1002' });
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restTables')).toContainText('آزاد');
 
