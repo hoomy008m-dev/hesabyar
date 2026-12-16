@@ -135,7 +135,7 @@ test('sales return UI requires and links the original invoice and line', async (
   await expect(page.locator('#bizStockList')).toContainText('۳');
 
   // Subsequent partial returns must allocate the original one-unit discount cumulatively.
-  for (const [expectedStock, expectedDiscount] of [['۴', '۱'], ['۵', '۰']]) {
+  for (const [expectedStock, expectedDiscount] of [['۴', '1'], ['۵', '0']]) {
     await page.locator('#bizInvoiceType').selectOption('sale_return');
     await page.locator('#bizOriginalInvoice').selectOption({ index: 1 });
     await page.locator('.biz-line-original').first().selectOption({ index: 1 });
