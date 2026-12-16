@@ -690,3 +690,16 @@ test('manual journal vouchers retain validated analytical dimensions on every li
  assert.deepEqual(api.normalizeDimensions({costCenterId:center.id,projectId:project.id}),{costCenterId:center.id,projectId:project.id});
  assert.throws(()=>api.normalizeDimensions({projectId:project.id,costCenterId:'missing'}),/مرکز هزینه/);
 });
+
+test('bank statement CSV parser supports quoted commas, escaped quotes, BOM, headers and CRLF',()=>{
+ const rows=core.parseBankStatementCsv('\\uFEFFDate,Amount,Reference,Description\\r\\n1405/09/24,12500,TRX-1,"واریز، بابت سفارش, شعبه مرکزی"\\r\\n1405/09/25,-9000,TRX-2,"گزارش ""ویژه"" بانک"');
+ assert.deepEqual(rows,[
+  {date:'1405/09/24',amount:'12500',reference:'TRX-1',description:'واریز، بابت سفارش, شعبه مرکزی'},
+  {date:'1405/09/25',amount:'-9000',reference:'TRX-2',description:'گزارش "ویژه" بانک'}
+ ]);
+});
+test('bank statement CSV parser rejects malformed quotes and missing required columns',()=>{
+ assert.throws(()=>core.parseBankStatementCsv('1405/09/24,100,REF,"شرح ناقص'),/بسته نشده/);
+ assert.throws(()=>core.parseBankStatementCsv('1405/09/24'),/تاریخ و مبلغ/);
+ assert.throws(()=>core.parseBankStatementCsv('تاریخ,مبلغ'),/ردیفی ندارد/);
+});
