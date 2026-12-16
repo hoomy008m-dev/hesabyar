@@ -742,7 +742,10 @@ test('serial tracked goods receive unique serials, issue them on sale and restor
  assert.throws(()=>api.postInvoice({type:'purchase',partyId:supplier.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:good.id,quantity:1,unitPrice:120000,serialNumbers:['sn-001']}]}),/قبلاً/);
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['UNKNOWN']}]}),/پیدا نشد/);
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
+ const otherSale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-002']}]});
  assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'sold');
+ assert.throws(()=>api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:200000,originalLineIndex:0,serialNumbers:['SN-002']}]}),/متعلق به ردیف فاکتور فروش اصلی/);
+ assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-002').status,'sold');
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]}),/موجود نیست/);
  const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:200000,originalLineIndex:0,serialNumbers:['SN-001']}]});
  assert.equal(returned.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'in_stock');
