@@ -699,8 +699,9 @@ test('bank statement CSV parser supports quoted commas, escaped quotes, BOM, hea
  ]);
 });
 test('bank statement CSV parser preserves line breaks inside quoted descriptions',()=>{
- const rows=global.window.HesabyarBusiness.parseBankStatementCsv('1405/09/24,12000,TRX-MULTI,"سطر اول\\nسطر دوم"');
- assert.equal(rows[0].description,'سطر اول\\nسطر دوم');
+ const rows=global.window.HesabyarBusiness.parseBankStatementCsv(\`1405/09/24,12000,TRX-MULTI,"سطر اول
+سطر دوم"\`);
+ assert.equal(rows[0].description,'سطر اول\nسطر دوم');
 });
 test('bank statement CSV parser rejects malformed quotes and missing required columns',()=>{
  assert.throws(()=>global.window.HesabyarBusiness.parseBankStatementCsv('1405/09/24,100,REF,"شرح ناقص'),/بسته نشده/);
