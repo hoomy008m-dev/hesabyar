@@ -4,7 +4,7 @@
  const money=()=>root.HesabyarMoney||((typeof require==='function')?require('./domain/money.js'):null);
  function integer(v,label){if(!Number.isSafeInteger(v))throw new TypeError(label+' نامعتبر است.');return v}
  function date(v,label){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v+'T12:00:00Z'))||new Date(v+'T12:00:00Z').toISOString().slice(0,10)!==v)throw new TypeError(label+' باید تاریخ معتبر ISO باشد.');return v}
- function monthKey(v){date(v,'تاریخ');const converted=typeof root.isoToJalali==='function'?root.isoToJalali(v):v;return String(converted).slice(0,7).replace('-','/')}
+ function monthKey(v){date(v,'تاریخ');const converted=typeof root.isoToJalali==='function'?root.isoToJalali(v):v;return String(converted).slice(0,7)}
  function localIsoDate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
  function buildCashFlow(transactions,options={}){
   if(!Array.isArray(transactions))throw new TypeError('تراکنش‌ها باید آرایه باشند.');
