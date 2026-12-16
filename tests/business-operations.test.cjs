@@ -1114,3 +1114,48 @@ test('invoice reversal refuses paid and stock-inconsistent documents without mut
  assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_reversals_v1')||'[]').length,reversalsBefore);
  assert.equal(global.journalEntries.length,before);
 });
+
+test('invoice reversal guards reject installment, linked return, serial goods and missing original voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری گاردهای تکمیلی ابطال',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده گاردهای تکمیلی ابطال',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار گاردهای تکمیلی ابطال'});
+ const item=api.createGood({name:'کالای گاردهای تکمیلی ابطال',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:20,warehouseId:warehouse.id});
+ const installmentSale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100}]});
+ api.scheduleInstallments(installmentSale.id,2,'1405/10/01',30);
+ assert.throws(()=>api.reverseInvoice(installmentSale.id,{date:'1405/09/25'}),/برنامه اقساط/);
+ const returnSale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:100}]});
+ api.postInvoice({type:'sale_return',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:returnSale.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100,originalLineIndex:0}]});
+ assert.throws(()=>api.reverseInvoice(returnSale.id,{date:'1405/09/26'}),/برگشت ثبت شده/);
+ const serialGood=api.createGood({name:'کالای سریالی گارد ابطال',kind:'goods',unit:'عدد',price:200,cost:100,taxRate:0,initialQty:0,warehouseId:warehouse.id,trackSerials:true});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:serialGood.id,quantity:1,unitPrice:100,serialNumbers:['REV-SERIAL-001']}]});
+ const serialSale=api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:serialGood.id,quantity:1,unitPrice:200,serialNumbers:['REV-SERIAL-001']}]});
+ assert.throws(()=>api.reverseInvoice(serialSale.id,{date:'1405/09/26'}),/کالای سریالی/);
+ const noVoucher=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100}]});
+ const key='business:invoice:'+noVoucher.id;
+ global.journalEntries=global.journalEntries.filter(x=>x.sourceKey!==key);
+ storage.set('hesabyar_journal_entries_v1',JSON.stringify(global.journalEntries));
+ assert.throws(()=>api.reverseInvoice(noVoucher.id,{date:'1405/09/25'}),/سند حسابداری اصلی پیدا نشد/);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_reversals_v1')||'[]').some(x=>x.originalInvoiceId===noVoucher.id),false);
+});
+
+test('invoice reversal rolls back in-memory and persisted state when reversal storage fails',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده شکست ذخیره ابطال',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار شکست ذخیره ابطال'});
+ const item=api.createGood({name:'کالای شکست ذخیره ابطال',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:100}]});
+ const stockBefore=api.stockBalance(item.id,warehouse.id);
+ const journalBefore=global.journalEntries.length;
+ const reversalsBefore=JSON.parse(storage.get('hesabyar_business_reversals_v1')||'[]').length;
+ const originalSetItem=global.localStorage.setItem;
+ global.localStorage.setItem=function(key,value){if(key==='hesabyar_business_reversals_v1')throw Error('simulated reversal persistence failure');return originalSetItem.call(this,key,value)};
+ try{
+  assert.throws(()=>api.reverseInvoice(purchase.id,{date:'1405/09/25'}),/simulated reversal persistence failure/);
+ }finally{global.localStorage.setItem=originalSetItem}
+ assert.equal(api.stockBalance(item.id,warehouse.id),stockBefore);
+ assert.equal(global.journalEntries.length,journalBefore);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_reversals_v1')||'[]').length,reversalsBefore);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===purchase.id).status,'posted');
+ assert.equal(JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).filter(x=>x.invoiceId===purchase.id).length,1);
+});
