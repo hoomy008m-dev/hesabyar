@@ -1075,8 +1075,9 @@ test('invoice reversal refuses paid and stock-inconsistent documents without mut
  api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:100}]});
  assert.equal(api.stockBalance(item.id,warehouse.id),1);
  const before=global.journalEntries.length;
+ const reversalsBefore=JSON.parse(global.localStorage.getItem('hesabyar_business_reversals_v1')||'[]').length;
  assert.throws(()=>api.reverseInvoice(purchase.id,{date:'1405/09/26'}),/موجودی کالا.*کافی نیست/);
  assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_invoices_v1')).find(x=>x.id===purchase.id).status,'posted');
- assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_reversals_v1')||'[]').length,0);
+ assert.equal(JSON.parse(global.localStorage.getItem('hesabyar_business_reversals_v1')||'[]').length,reversalsBefore);
  assert.equal(global.journalEntries.length,before);
 });
