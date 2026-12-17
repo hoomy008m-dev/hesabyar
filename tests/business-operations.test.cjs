@@ -67,7 +67,7 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
   {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
   {goodsId:'g1',warehouseId:'w1',quantity:-1,unitCost:150}
  ];
- assert.equal(core.averageUnitCost('g1','w1',ledger),163);
+ assert.equal(core.averageUnitCost('g1','w1',ledger),162.5);
 });
 
 
@@ -831,4 +831,20 @@ test('sales returns must reference the original sale and cumulative quantities c
  assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:0.1,unitPrice:100}]}),/بیشتر است/);
  const other=api.createParty({name:'مشتری دیگر برگشت محدود',type:'customer'});
  assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/27',partyId:other.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/طرف حساب/);
+});
+
+test('fractional weighted average and cumulative stock-value rounding leave no residual after final partial sale',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده گردکردن تجمعی',type:'supplier'});
+ const customer=api.createParty({name:'مشتری گردکردن تجمعی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار گردکردن تجمعی'});
+ const good=api.createGood({name:'کالای گردکردن تجمعی',kind:'goods',unit:'عدد',price:500,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:3,unitPrice:1000,discount:2000}]});
+ assert.equal(purchase.net,1000);
+ const sales=[];
+ for(let i=0;i<3;i++)sales.push(api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:500}]}));
+ assert.equal(api.stockBalance(good.id,warehouse.id),0);
+ const vouchers=global.journalEntries.filter(x=>sales.some(sale=>x.sourceKey==='business:invoice:'+sale.id));
+ assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='1301').reduce((m,x)=>m+x.credit,0),0),1000);
+ assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='5102').reduce((m,x)=>m+x.debit,0),0),1000);
 });
