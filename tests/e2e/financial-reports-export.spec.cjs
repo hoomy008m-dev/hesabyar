@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
 const fs = require('node:fs/promises');
 
-test('financial reports render, filter transactions, and export a readable CSV', async ({ page }) => {
+test('financial reports render, filter transactions, and export an encrypted CSV', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
 
   // Seed isolated synthetic income and expense records through the real UI.
@@ -35,13 +35,26 @@ test('financial reports render, filter transactions, and export a readable CSV',
   await expect(page.locator('#reportTransactions')).toContainText('E2E گزارش درآمد');
   await expect(page.locator('#reportTransactions')).not.toContainText('E2E گزارش هزینه');
 
-  // Export must produce a non-empty CSV containing the filtered record.
-  const downloadPromise = page.waitForEvent('download');
+  // Encrypted export requires a confirmed password before the download starts.
+  const password = 'E2E-Strong-Passphrase-2026';
   await page.locator('#exportReportCsv').click();
+  const dialog = page.locator('dialog.hesabyar-export-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('input[name="pass"]').fill(password);
+  await dialog.locator('input[name="confirm"]').fill(password);
+
+  const downloadPromise = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'رمزگذاری و دانلود' }).click();
   const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.hesabyar\.csv\.enc$/);
   const filePath = await download.path();
   expect(filePath).toBeTruthy();
-  const csv = await fs.readFile(filePath, 'utf8');
+  const encrypted = await fs.readFile(filePath, 'utf8');
+  expect(encrypted.startsWith('HESABYAR-CSV-V1\\n')).toBe(true);
+
+  const csv = await page.evaluate(async ({ encrypted, password }) => {
+    return window.HesabyarCsvCrypto.decryptText(encrypted, password);
+  }, { encrypted, password });
   expect(csv).toContain('E2E گزارش درآمد');
   expect(csv).not.toContain('E2E گزارش هزینه');
   expect(csv.length).toBeGreaterThan(40);
