@@ -35,7 +35,7 @@ jobs:
       - name: Run financial and application regression tests
         run: npm test
       - name: Install browser test dependencies
-        run: npm install
+        run: npm ci
       - name: Install Chromium
         run: npx playwright install chromium
       - name: Run real-browser end-to-end tests

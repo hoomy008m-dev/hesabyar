@@ -198,7 +198,14 @@ test('invitation tokens are placed in URL fragments and removed after acceptance
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
- for(const fragment of ['activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();','await vaultSet(env,activeVaultKey||currentVaultKey())',"window.addEventListener('pageshow',event=>{if(event.persisted)"])assert.ok(js.includes(fragment),fragment);
+ for(const fragment of ['activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();','await vaultCompareAndSet(env,key,expected)','lastPersistedEnvelope=copy(env)',"window.addEventListener('pageshow',event=>{if(event.persisted)"])assert.ok(js.includes(fragment),fragment);
+ assert.ok(js.includes("new CustomEvent('hesabyar-vault-conflict'"),'cross-tab vault conflict event');
+ assert.ok(js.includes("pre-recovery:'+targetKey"),'previous vault backup before recovery replacement');
+ assert.ok(js.includes('if(hasExisting&&!confirm('),'explicit confirmation before replacing an existing vault');
+ assert.ok(js.includes('legacyVault=rawGet(VAULT_KEY)'),'legacy localStorage vault is included in recovery confirmation');
+ assert.ok(js.includes('vaultCompareAndSet(vaultEnv,targetKey,existingVault||null)'),'recovery uses atomic compare-and-set');
+ assert.ok(js.includes('vaultCompareAndSet(env,activeVaultKey,null)'),'first vault creation cannot overwrite another tab');
+ assert.ok(js.includes('catch(deviceError){await vaultDeleteDeviceKey(activeDeviceKey);throw Error('),'device-key failure must preserve the newly encrypted vault');
  for(const fragment of ["sessionStorage.setItem(accountUserKey,s.user.id)","vaultRead(workspaceVaultKey(id))","vaultWrite(workspaceVaultKey(id),remote.envelope)","sessionStorage.removeItem(accountUserKey)"])assert.ok(account.includes(fragment),fragment);
 });
 

@@ -28,6 +28,13 @@ test('payment reminders and balanced manual journal vouchers persist through enc
   await page.locator('#reminderForm button[type="submit"]').click();
   await expect(page.locator('#reminderList')).toContainText('E2E یادآوری پرداخت');
   await expect(page.locator('#reminderList')).toContainText('تکرار ماهانه');
+  await page.evaluate(async () => {
+    const key = 'hesabyar_reminders_v1';
+    const rows = JSON.parse(localStorage.getItem(key) || '[]');
+    rows[0] = { ...rows[0], date: '2020-01-01', anchorDate: '2020-01-01', notified: '' };
+    localStorage.setItem(key, JSON.stringify(rows));
+    await window.HesabyarVault.flush();
+  });
 
   await page.locator('#menuToggle').click();
   await page.locator('#appDrawer [data-target="accountingSection"]').click();
@@ -60,6 +67,8 @@ test('payment reminders and balanced manual journal vouchers persist through enc
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await expect(page.locator('#missedReminderBanner')).toBeVisible();
+  await expect(page.locator('#missedReminderBanner')).toContainText('E2E یادآوری پرداخت');
   await page.locator('#menuToggle').click();
   await page.locator('#appDrawer [data-target="remindersSection"]').click();
   await expect(page.locator('#reminderList')).toContainText('E2E یادآوری پرداخت');
