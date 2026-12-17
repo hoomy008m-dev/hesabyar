@@ -1233,7 +1233,7 @@ test('batch-tracked purchases retain expiry and sales consume earliest-expiry ba
  const purchase=(number,batchNumber,expiryDate,quantity)=>api.postInvoice({type:'purchase',number,date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity,unitPrice:40,batchNumber,expiryDate}]});
  purchase('BATCH-LATE','LOT-LATE','2027-01-30',4);
  purchase('BATCH-EARLY','LOT-EARLY','2026-12-30',2);
- const before=api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16');
+ const before=api.batchInventory(item.id,warehouse.id,'2026-12-16');
  assert.deepEqual(before.map(x=>x.batchNumber),['LOT-EARLY','LOT-LATE']);
  assert.equal(before[0].quantity,2);
  const sale=api.postInvoice({type:'sale',number:'BATCH-SALE',date:'2026-12-16',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:3,unitPrice:100}]});
@@ -1246,7 +1246,7 @@ test('batch-tracked purchases retain expiry and sales consume earliest-expiry ba
  const returnMovement=api.batchHistory(item.id,warehouse.id).find(x=>x.invoiceId===returned.id);
  assert.equal(returnMovement.batchNumber,'LOT-EARLY');
  assert.equal(returnMovement.quantity,1);
- assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-EARLY').quantity,1);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-17').find(x=>x.batchNumber==='LOT-EARLY').quantity,1);
 });
 
 test('batch-tracked purchase returns reverse the original supplier lots and enforce received quantity',()=>{
@@ -1261,9 +1261,9 @@ test('batch-tracked purchase returns reverse the original supplier lots and enfo
  assert.equal(movement.quantity,-2);
  assert.equal(movement.originalInvoiceId,purchase.id);
  assert.equal(movement.costAmount,80);
- assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-SUPPLIER-1').quantity,2);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-16').find(x=>x.batchNumber==='LOT-SUPPLIER-1').quantity,2);
  assert.throws(()=>api.postInvoice({type:'purchase_return',number:'PUR-BATCH-RETURN-2',date:'2026-12-17',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[{goodsId:item.id,quantity:3,unitPrice:40,originalLineIndex:0}]}),/مقدار برگشتی از مقدار خریداری‌شده بیشتر است/);
- assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-SUPPLIER-1').quantity,2);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-17').find(x=>x.batchNumber==='LOT-SUPPLIER-1').quantity,2);
 });
  
 test('batch-tracked purchase returns preserve the historical cost of each original lot',()=>{
@@ -1325,9 +1325,9 @@ test('batch-tracked transfers preserve FEFO lot identity across warehouses',()=>
  for(const [batch,expiry,qty] of [['LOT-TRANSFER-LATE','2027-01-30',3],['LOT-TRANSFER-EARLY','2026-12-30',2]])api.postInvoice({type:'purchase',number:'PUR-'+batch,date:'2026-12-01',partyId:supplier.id,warehouseId:source.id,lines:[{goodsId:item.id,quantity:qty,unitPrice:40,batchNumber:batch,expiryDate:expiry}]});
  const transfer=api.transferStock({goodsId:item.id,fromWarehouseId:source.id,toWarehouseId:target.id,quantity:3,date:'2026-12-16'});
  assert.deepEqual(transfer.batchAllocations.map(x=>[x.batchNumber,x.quantity]),[['LOT-TRANSFER-EARLY',2],['LOT-TRANSFER-LATE',1]]);
- assert.equal(api.batchInventory(item.id,source.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-EARLY'),undefined);
- assert.equal(api.batchInventory(item.id,target.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-EARLY').quantity,2);
- assert.equal(api.batchInventory(item.id,target.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-LATE').quantity,1);
+ assert.equal(api.batchInventory(item.id,source.id,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-EARLY'),undefined);
+ assert.equal(api.batchInventory(item.id,target.id,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-EARLY').quantity,2);
+ assert.equal(api.batchInventory(item.id,target.id,'2026-12-16').find(x=>x.batchNumber==='LOT-TRANSFER-LATE').quantity,1);
 });
 
 test('batch-tracked adjustments require lot data and consume valid lots by FEFO',()=>{
@@ -1337,7 +1337,7 @@ test('batch-tracked adjustments require lot data and consume valid lots by FEFO'
  api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:1,date:'2026-12-16',batchNumber:'LOT-ADJ-OPEN',expiryDate:'2027-02-28'});
  const reduced=api.adjustStock({goodsId:item.id,warehouseId:warehouse.id,delta:-2,date:'2026-12-16'});
  assert.deepEqual(reduced.batchAllocations.map(x=>x.batchNumber),['LOT-ADJ']);
- assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-ADJ').quantity,1);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-16').find(x=>x.batchNumber==='LOT-ADJ').quantity,1);
 });
 
 test('production consumes batch-tracked raw materials by FEFO and records the output lot',()=>{
@@ -1349,7 +1349,7 @@ test('production consumes batch-tracked raw materials by FEFO and records the ou
  assert.equal(rawMovements.length,1);
  assert.equal(rawMovements[0].batchNumber,'LOT-PROD');
  assert.equal(rawMovements[0].quantity,-2);
- const outputBatch=api.batchInventory(output.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-OUTPUT');
+ const outputBatch=api.batchInventory(output.id,warehouse.id,'2026-12-16').find(x=>x.batchNumber==='LOT-OUTPUT');
  assert.equal(outputBatch.quantity,1);
 });
 
@@ -1358,9 +1358,9 @@ test('invoice reversal restores the exact original batch identity and expiry',()
  const api=global.window.HesabyarBusiness,supplier=api.createParty({name:'تأمین‌کننده ابطال بچ',type:'supplier'}),customer=api.createParty({name:'مشتری ابطال بچ',type:'customer'}),warehouse=api.createWarehouse({name:'انبار ابطال بچ'}),item=api.createGood({name:'کالای ابطال بچ',kind:'goods',unit:'عدد',price:100,cost:40,trackBatches:true});
  api.postInvoice({type:'purchase',number:'PUR-REV-LOT',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:3,unitPrice:40,batchNumber:'LOT-REV',expiryDate:'2027-01-30'}]});
  const sale=api.postInvoice({type:'sale',number:'SALE-REV-LOT',date:'2026-12-16',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:2,unitPrice:100}]});
- assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-REV').quantity,1);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-16').find(x=>x.batchNumber==='LOT-REV').quantity,1);
  api.reverseInvoice(sale.id,{date:'2026-12-17'});
- const restored=api.batchInventory(item.id,warehouse.id,undefined,'2026-12-17').find(x=>x.batchNumber==='LOT-REV');
+ const restored=api.batchInventory(item.id,warehouse.id,'2026-12-17').find(x=>x.batchNumber==='LOT-REV');
  assert.equal(restored.quantity,3);
  assert.equal(restored.expiryDate,'2027-01-30');
 });
@@ -1373,7 +1373,7 @@ test('batch identifiers cannot be reused after the original lot is fully returne
  const item=api.createGood({name:'کالای یکتایی بچ',kind:'goods',unit:'عدد',cost:25,trackBatches:true});
  const purchase=api.postInvoice({type:'purchase',number:'PUR-BATCH-UNIQUE-1',date:'2026-12-01',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:25,batchNumber:'LOT-UNIQUE-1',expiryDate:'2027-03-01'}]});
  api.postInvoice({type:'purchase_return',number:'PUR-BATCH-UNIQUE-RETURN',date:'2026-12-16',partyId:supplier.id,warehouseId:warehouse.id,originalInvoiceId:purchase.id,lines:[{goodsId:item.id,quantity:1,unitPrice:25,originalLineIndex:0}]});
- assert.equal(api.batchInventory(item.id,warehouse.id,undefined,'2026-12-16').find(x=>x.batchNumber==='LOT-UNIQUE-1')?.quantity??0,0);
+ assert.equal(api.batchInventory(item.id,warehouse.id,'2026-12-16').find(x=>x.batchNumber==='LOT-UNIQUE-1')?.quantity??0,0);
  assert.throws(()=>api.postInvoice({type:'purchase',number:'PUR-BATCH-UNIQUE-2',date:'2026-12-17',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:item.id,quantity:1,unitPrice:25,batchNumber:'lot-unique-1',expiryDate:'2027-04-01'}]}),/شماره بچ در این کالا و انبار قبلاً ثبت شده است/);
 });
 
