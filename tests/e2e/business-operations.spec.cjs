@@ -356,15 +356,19 @@ test('purchase order UI keeps draft and approval non-posting, then receives once
   await expect(page.locator('#bizPurchaseOrderList')).toContainText('تأییدشده');
   await expect(page.locator('#bizStockList')).toContainText('۲');
 
-  const receiptDialogMessages = [];
-  page.on('dialog', async dialog => {
-    receiptDialogMessages.push(dialog.message());
-    await dialog.accept(receiptDialogMessages.length === 1 ? '0' : '1001');
+  await page.evaluate(() => {
+    const answers = ['0', '1001'];
+    window.__purchaseOrderPrompts = [];
+    window.prompt = (message, defaultValue) => {
+      window.__purchaseOrderPrompts.push({ message: String(message), defaultValue });
+      return answers.shift() ?? null;
+    };
   });
   await page.locator('[data-po-receive]').click();
-  await expect.poll(() => receiptDialogMessages.length).toBe(2);
-  expect(receiptDialogMessages[0]).toContain('مبلغ پرداخت');
-  expect(receiptDialogMessages[1]).toContain('کد حساب');
+  await expect.poll(() => page.evaluate(() => window.__purchaseOrderPrompts.length)).toBe(2);
+  const receiptPrompts = await page.evaluate(() => window.__purchaseOrderPrompts);
+  expect(receiptPrompts[0].message).toContain('مبلغ پرداخت');
+  expect(receiptPrompts[1].message).toContain('کد حساب');
   await expect(page.locator('#bizPurchaseOrderList')).toContainText('دریافت‌شده');
   await expect(page.locator('#bizInvoiceList')).toContainText('GR-PO-E2E-001');
   await expect(page.locator('#bizStockList')).toContainText('۵');
@@ -416,15 +420,19 @@ test('sales order UI keeps drafts non-posting and fulfills exactly once through 
   await expect(page.locator('#bizSalesOrderList')).toContainText('تأییدشده');
   await expect(page.locator('#bizStockList')).toContainText('۴');
 
-  const fulfillmentDialogs = [];
-  page.on('dialog', async dialog => {
-    fulfillmentDialogs.push(dialog.message());
-    await dialog.accept(fulfillmentDialogs.length === 1 ? '0' : '1001');
+  await page.evaluate(() => {
+    const answers = ['0', '1001'];
+    window.__salesOrderPrompts = [];
+    window.prompt = (message, defaultValue) => {
+      window.__salesOrderPrompts.push({ message: String(message), defaultValue });
+      return answers.shift() ?? null;
+    };
   });
   await page.locator('[data-so-fulfill]').click();
-  await expect.poll(() => fulfillmentDialogs.length).toBe(2);
-  expect(fulfillmentDialogs[0]).toContain('مبلغ دریافت');
-  expect(fulfillmentDialogs[1]).toContain('کد حساب');
+  await expect.poll(() => page.evaluate(() => window.__salesOrderPrompts.length)).toBe(2);
+  const fulfillmentPrompts = await page.evaluate(() => window.__salesOrderPrompts);
+  expect(fulfillmentPrompts[0].message).toContain('مبلغ دریافت');
+  expect(fulfillmentPrompts[1].message).toContain('کد حساب');
   await expect(page.locator('#bizSalesOrderList')).toContainText('تحویل‌شده');
   await expect(page.locator('#bizInvoiceList')).toContainText('SI-SO-E2E-001');
   await expect(page.locator('#bizStockList')).toContainText('۲');
