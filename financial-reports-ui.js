@@ -3,9 +3,22 @@
  'use strict';
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
  function readAppData(){
-  const storage=root.localStorage;
-  const read=(key)=>{try{const v=storage.getItem(key);const x=v?JSON.parse(v):[];return Array.isArray(x)?x:[]}catch{return []}};
-  return {transactions:read('hesabyar_transactions_v1'),debts:read('hesabyar_debts_v1'),budgets:read('hesabyar_budgets_v1')};
+  let storage;
+  try{storage=root.localStorage}catch(error){throw new Error('دسترسی به فضای ذخیره‌سازی گزارش‌ها ممکن نیست. داده‌های مالی تغییر نکرده‌اند.')}
+  const read=(key,label)=>{
+   let raw;
+   try{raw=storage.getItem(key)}catch(error){throw new Error('خواندن '+label+' ناموفق بود. گزارش برای جلوگیری از نمایش اطلاعات ناقص متوقف شد.')}
+   if(raw===null)return [];
+   let value;
+   try{value=JSON.parse(raw)}catch(error){throw new Error('داده‌های '+label+' خراب یا غیرقابل‌خواندن است. ابتدا پشتیبان‌گیری و سلامت داده‌ها را بررسی کن.')}
+   if(!Array.isArray(value))throw new TypeError('ساختار داده‌های '+label+' معتبر نیست؛ گزارش با اطلاعات ناقص ساخته نشد.');
+   return value;
+  };
+  return {
+   transactions:read('hesabyar_transactions_v1','تراکنش‌ها'),
+   debts:read('hesabyar_debts_v1','بدهی‌ها'),
+   budgets:read('hesabyar_budgets_v1','بودجه‌ها')
+  };
  }
  function moneyLabel(value){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0}).format(value)+' تومان'}
  const AGING_LABELS={current:'جاری / سررسیدنشده',due1to30:'۱ تا ۳۰ روز گذشته از سررسید',due31to60:'۳۱ تا ۶۰ روز گذشته از سررسید',due61to90:'۶۱ تا ۹۰ روز گذشته از سررسید',dueOver90:'بیش از ۹۰ روز گذشته از سررسید',missingDueDate:'بدون تاریخ سررسید'};
