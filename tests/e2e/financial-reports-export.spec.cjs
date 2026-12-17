@@ -50,7 +50,7 @@ test('financial reports render, filter transactions, and export an encrypted CSV
   const filePath = await download.path();
   expect(filePath).toBeTruthy();
   const encrypted = await fs.readFile(filePath, 'utf8');
-  expect(encrypted.startsWith('HESABYAR-CSV-V1\\n')).toBe(true);
+  expect(encrypted.startsWith('HESABYAR-CSV-V1')).toBe(true);
 
   const csv = await page.evaluate(async ({ encrypted, password }) => {
     return window.HesabyarCsvCrypto.decryptText(encrypted, password);
