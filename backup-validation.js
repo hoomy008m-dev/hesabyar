@@ -106,7 +106,10 @@ function validateBackupStorage(storage){
    }
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_journal_entries_v1')){
-   const chart=get('hesabyar_chart_accounts_v1');\n   // app-core.js uses DEFAULT_CHART when the chart is absent or empty.\n   const fallbackCodes=['1001','1002','1101','1201','2001','2101','3001','3101','4001','4101','5001','5101'];\n   const codes=new Set((chart.length?chart.map(x=>String(x.code)):fallbackCodes));
+   const chart=get('hesabyar_chart_accounts_v1');
+   // app-core.js uses DEFAULT_CHART when the chart is absent or empty.
+   const fallbackCodes=['1001','1002','1101','1201','2001','2101','3001','3101','4001','4101','5001','5101'];
+   const codes=new Set((chart.length?chart.map(x=>String(x.code)):fallbackCodes));
    for(const [index,v] of get('hesabyar_journal_entries_v1').entries()){
     if(!Array.isArray(v.lines)||v.lines.length<2)throw Error('سند حسابداری شماره '+(index+1)+' ناقص است؛ اطلاعات فعلی تغییری نکردند.');
     let debit=0,credit=0;
