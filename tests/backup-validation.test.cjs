@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=fs.readFileSync(require.resolve('../crypto-backup.js'),'utf8');
+const source=fs.readFileSync(require.resolve('../backup-validation.js'),'utf8');
 function validator(){
  const window={};
  vm.runInNewContext(source,{window,Array,Object,Set,Map,Error,JSON,Number,String,Date,Math,Promise});
