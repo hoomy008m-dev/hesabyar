@@ -2,7 +2,7 @@
 (()=>{'use strict';
 function validateBackupStorage(storage){
   const arrayKeys=[
-   'hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1',
+   'hesabyar_transactions_v1','hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1',
    'hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1',
    'hesabyar_business_transfers_v1','hesabyar_business_adjustments_v1','hesabyar_business_bank_accounts_v1',
    'hesabyar_business_cheques_v1','hesabyar_business_recipes_v1','hesabyar_business_productions_v1',
