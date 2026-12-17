@@ -848,3 +848,20 @@ test('fractional weighted average and cumulative stock-value rounding leave no r
  assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='1301').reduce((m,x)=>m+x.credit,0),0),1000);
  assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='5102').reduce((m,x)=>m+x.debit,0),0),1000);
 });
+
+test('bank CSV parser detects semicolon delimiters and normalizes grouped amounts',()=>{
+ const rows=global.window.HesabyarBusiness.parseBankStatementCsv('تاریخ;مبلغ;شماره مرجع;شرح\r\n1405/09/24;12,500;TRX-SEM-1;"واریز; بابت سفارش"');
+ assert.deepEqual(rows,[{date:'1405/09/24',amount:'12500',reference:'TRX-SEM-1',description:'واریز; بابت سفارش'}]);
+});
+
+test('bank statement import allows same-day same-amount reference-free rows but blocks overlapping re-imports',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک ردیف بدون مرجع',kind:'bank',accountCode:'991933'});
+ const rows=api.importBankStatement(bank.accountCode,[
+  {date:'1405/09/24',amount:12500,reference:'',description:'خرید روزانه'},
+  {date:'1405/09/24',amount:12500,reference:'',description:'خرید روزانه'},
+  {date:'1405/09/24',amount:12500,reference:'',description:'کارمزد جداگانه'}
+ ]);
+ assert.equal(rows.length,3);
+ assert.throws(()=>api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12500,reference:'',description:'خرید روزانه'}]),/ردیف تکراری/);
+});
