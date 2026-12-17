@@ -203,7 +203,7 @@
       "id": "OPS-01",
       "phase": 3,
       "title": "Repair CSV statement import and reconciliation",
-      "status": "planned",
+      "status": "in_progress",
       "dependsOn": [
         "ACC-03"
       ],
@@ -217,7 +217,8 @@
         "Overlapping statements do not double-import",
         "Duplicate detection is explainable and reversible",
         "Import is atomic with a preview and audit trail"
-      ]
+      ],
+      "evidence": "Semicolon parser, reference-free same-day rows and overlap duplicate checks implemented; CI regression pending"
     },
     {
       "id": "OPS-02",
