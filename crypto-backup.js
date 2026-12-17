@@ -30,22 +30,6 @@
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-encrypted-backup.hesabyar';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
   alert('فایل پشتیبان رمزگذاری‌شده ساخته شد. گذرواژه را جداگانه و امن نگه دار؛ بدون آن بازیابی ممکن نیست.');
  }
- async function decryptFile(file){
-  if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
-  const env=JSON.parse(await file.text());
-  if(!env||env.format!=='hesabyar-encrypted-backup'||![1,2].includes(env.version)||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('ساختار فایل رمزگذاری‌شده معتبر نیست.');
-  if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات مشتق‌سازی کلید نامعتبر است.');
-  if(typeof env.salt!=='string'||typeof env.iv!=='string'||typeof env.ciphertext!=='string')throw Error('ساختار کلید رمزگذاری فایل معتبر نیست.');
-  let salt,iv,ciphertext;try{salt=unb64(env.salt);iv=unb64(env.iv);ciphertext=unb64(env.ciphertext)}catch{throw Error('بخش‌های رمزگذاری فایل خراب یا نامعتبر هستند.')} 
-  if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>50*1024*1024+16)throw Error('طول داده‌های رمزگذاری‌شده معتبر نیست.');
-  if(!crypto.subtle)throw Error('مرورگر از Web Crypto پشتیبانی نمی‌کند؛ برنامه را از HTTPS باز کن.');
-  const pass=prompt('گذرواژه‌ای را که هنگام ساخت این فایل تعیین کردی وارد کن:');if(pass===null)return null;
-  const key=await derive(pass,salt,env.iterations);
-  let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128,...(env.version===2?{additionalData:enc.encode('hesabyar-backup-v2')}: {})},key,ciphertext)}catch{throw Error('گذرواژه اشتباه است یا فایل دستکاری/خراب شده است.')}
-  const data=JSON.parse(dec.decode(bytes));
-  if(!data||data.app!=='hesabyar'||(env.version===2?(!data.storage||typeof data.storage!=='object'||Array.isArray(data.storage)):!Array.isArray(data.hesabyar_transactions_v1)))throw Error('محتوای پشتیبان پس از رمزگشایی معتبر نیست.');
-  return data;
- }
  function validateBackupStorage(storage){
   const arrayKeys=[
    'hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1',
@@ -115,7 +99,23 @@
    }
   }
   return true;
+ } async function decryptFile(file){
+  if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
+  const env=JSON.parse(await file.text());
+  if(!env||env.format!=='hesabyar-encrypted-backup'||![1,2].includes(env.version)||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('ساختار فایل رمزگذاری‌شده معتبر نیست.');
+  if(!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('تنظیمات مشتق‌سازی کلید نامعتبر است.');
+  if(typeof env.salt!=='string'||typeof env.iv!=='string'||typeof env.ciphertext!=='string')throw Error('ساختار کلید رمزگذاری فایل معتبر نیست.');
+  let salt,iv,ciphertext;try{salt=unb64(env.salt);iv=unb64(env.iv);ciphertext=unb64(env.ciphertext)}catch{throw Error('بخش‌های رمزگذاری فایل خراب یا نامعتبر هستند.')} 
+  if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>50*1024*1024+16)throw Error('طول داده‌های رمزگذاری‌شده معتبر نیست.');
+  if(!crypto.subtle)throw Error('مرورگر از Web Crypto پشتیبانی نمی‌کند؛ برنامه را از HTTPS باز کن.');
+  const pass=prompt('گذرواژه‌ای را که هنگام ساخت این فایل تعیین کردی وارد کن:');if(pass===null)return null;
+  const key=await derive(pass,salt,env.iterations);
+  let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128,...(env.version===2?{additionalData:enc.encode('hesabyar-backup-v2')}: {})},key,ciphertext)}catch{throw Error('گذرواژه اشتباه است یا فایل دستکاری/خراب شده است.')}
+  const data=JSON.parse(dec.decode(bytes));
+  if(!data||data.app!=='hesabyar'||(env.version===2?(!data.storage||typeof data.storage!=='object'||Array.isArray(data.storage)):!Array.isArray(data.hesabyar_transactions_v1)))throw Error('محتوای پشتیبان پس از رمزگشایی معتبر نیست.');
+  return data;
  }
+
  async function triggerExistingRestore(data){
   if(data&&data.storage&&typeof data.storage==='object'){
    const entries=Object.entries(data.storage);
