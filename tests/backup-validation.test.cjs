@@ -35,7 +35,7 @@ test('rejects kitchen tickets linked to a missing order',()=>{
  assert.throws(()=>validator()(storage),/سفارش تیکت آشپزخانه/);
 });
 test('rejects restaurant order lines with invalid quantities or missing goods',()=>{
- const storage={hesabyar_restaurant_orders_v1:encode([{id:'o1',lines:[{goodsId:'g1',quantity:0,unitPrice:1}]}]),hesabyar_business_goods_v1:encode([{id:'g1'}])};
+ const storage={hesabyar_restaurant_orders_v1:encode([{id:'o1',partyId:'p1',warehouseId:'w1',lines:[{goodsId:'g1',quantity:0,unitPrice:1}]}]),hesabyar_business_goods_v1:encode([{id:'g1'}]),hesabyar_business_parties_v1:encode([{id:'p1'}]),hesabyar_business_warehouses_v1:encode([{id:'w1'}])};
  assert.throws(()=>validator()(storage),/تعداد یا قیمت/);
 });
 test('rejects duplicate IDs in business and restaurant collections',()=>{
