@@ -110,3 +110,17 @@ test('service worker falls back to cached Supabase configuration while offline',
   const response = await responsePromise;
   assert.equal(await response.text(), 'cached cloud config');
 });
+
+test('PWA manifest declares valid 192 and 512 PNG icons and precaches them', () => {
+  const manifest = JSON.parse(fs.readFileSync(require('node:path').join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
+  const icon192 = fs.readFileSync(require('node:path').join(__dirname, '..', 'icons', 'icon-192.png'));
+  const icon512 = fs.readFileSync(require('node:path').join(__dirname, '..', 'icons', 'icon-512.png'));
+  assert.equal(icon192.readUInt32BE(16), 192);
+  assert.equal(icon192.readUInt32BE(20), 192);
+  assert.equal(icon512.readUInt32BE(16), 512);
+  assert.equal(icon512.readUInt32BE(20), 512);
+  assert.ok(manifest.icons.some(icon => icon.sizes === '192x192' && icon.src === 'icons/icon-192.png'));
+  assert.ok(manifest.icons.some(icon => icon.sizes === '512x512' && icon.purpose === 'maskable'));
+  assert.ok(source.includes("'./icons/icon-192.png'"));
+  assert.ok(source.includes("'./icons/icon-512.png'"));
+});

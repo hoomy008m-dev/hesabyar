@@ -524,6 +524,14 @@ function saveReminders(){
  renderReminders();
 }
 function dateLabel(iso){return isoToJalali(iso)}
+function renderMissedReminderBanner(today){
+ const home=$('homePanel');if(!home)return;let banner=$('missedReminderBanner');
+ if(!banner){banner=document.createElement('div');banner.id='missedReminderBanner';banner.setAttribute('role','status');banner.style.cssText='margin:10px 0;padding:12px 14px;border:1px solid #8b6940;border-radius:13px;background:#302719;color:#f1d9a7;font-size:12px;line-height:1.9';const heading=home.querySelector('.heading');if(heading)heading.insertAdjacentElement('afterend',banner);else home.prepend(banner)}
+ const missed=reminders.filter(r=>r&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&r.date<today);
+ banner.hidden=!missed.length;if(!missed.length)return;
+ const titles=missed.slice(0,2).map(r=>String(r.title||'یادآوری بدون عنوان')).join('، '),count=new Intl.NumberFormat('fa-IR').format(missed.length);
+ banner.textContent='یادآوری از دست‌رفته: '+count+' مورد · '+titles+(missed.length>2?' و موارد دیگر':'')+' · برای پیگیری، بخش یادآوری‌ها را باز کن.';
+}
 function jalaliMonthLength(jy,jm){return jm<=6?31:jm<=11?30:(jalaliToIso(jy+'/12/30')?30:29)}
 function addMonth(iso,months=1,anchorDate=iso){const j=isoToJalali(iso).split('/').map(Number),a=isoToJalali(anchorDate).split('/').map(Number),shifted=jalaliMonthShift(j[0],j[1],months),day=Math.min(a[2],jalaliMonthLength(shifted.year,shifted.month)),result=jalaliToIso(shifted.year+'/'+shifted.month+'/'+day);return result||addMonthGregorian(iso,months,anchorDate)}
 function addMonthGregorian(iso,months=1,anchorDate=iso){const d=new Date(iso+'T12:00:00'),anchor=new Date(anchorDate+'T12:00:00'),day=anchor.getDate();d.setDate(1);d.setMonth(d.getMonth()+months);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -531,6 +539,7 @@ function renderReminders(){
  const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
  const rows=[...reminders].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  $('reminderCount').textContent=fmt(rows.length)+' یادآوری';
+ renderMissedReminderBanner(today);
  $('reminderList').innerHTML=rows.length?rows.map(r=>{
   const overdue=r.date<today, due=r.date===today, status=overdue?'عقب‌افتاده':due?'موعد امروز':'در انتظار';
   return `<div class="tx"><div style="min-width:0"><div class="tx-title">${esc(r.title)}</div><div class="tx-meta">${dateLabel(r.date)} · ${esc(r.time)} · ${r.repeat==='monthly'?'تکرار ماهانه':'یک‌بار'} · ${status}</div>${r.amount?'<div class="tx-meta">'+fmt(r.amount)+' تومان</div>':''}<div class="actions"><button class="smallbtn" data-reminder-complete="${esc(r.id)}">انجام شد</button><button class="smallbtn" data-reminder-edit="${esc(r.id)}">ویرایش</button><button class="smallbtn danger" data-reminder-delete="${esc(r.id)}">حذف</button></div></div><div class="tx-right"><span class="pill">${overdue?'گذشته':due?'امروز':'موعد'}</span></div></div>`
