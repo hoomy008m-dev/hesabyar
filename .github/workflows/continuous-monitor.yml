@@ -32,6 +32,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm ci
+      - name: Validate executable project plan
+        run: npm run plan:check
       - name: Check JavaScript syntax
         run: npm run test:syntax
       - name: Run financial and application regression suite
