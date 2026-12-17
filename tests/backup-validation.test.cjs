@@ -76,6 +76,10 @@ test('rejects malformed object-backed opening balances before startup',()=>{
  assert.throws(()=>validator()({hesabyar_opening_balances_v1:encode([])}),/بخش hesabyar_opening_balances_v1 باید یک شیء معتبر باشد/);
 });
 
-test('validates journal entries against the application default chart when no chart is stored',()=>{\n const validate=validator();\n const journal=[{id:'j1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}];\n assert.equal(validate({hesabyar_journal_entries_v1:encode(journal)}),true);\n});\ntest('rejects malformed text-backed categories without treating them as records',()=>{
+test('validates journal entries against the application default chart when no chart is stored',()=>{
+ const validate=validator();
+ const journal=[{id:'j1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}];
+ assert.equal(validate({hesabyar_journal_entries_v1:encode(journal)}),true);
+});\ntest('rejects malformed text-backed categories without treating them as records',()=>{
  assert.throws(()=>validator()({hesabyar_categories_v1:encode([{name:'خوراک'}])}),/بخش hesabyar_categories_v1 باید فهرست متنی باشد/);
 });
