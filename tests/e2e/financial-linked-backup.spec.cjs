@@ -34,7 +34,10 @@ async function restore(page, backupBytes) {
     buffer: backupBytes
   });
   await acceptConfirmation(page);
-  // The app may reload after a successful restore to refresh all rendered ledgers.
+  // A successful restore can reload the app; wait for the encrypted vault and UI to settle
+  // before the next navigation so the drawer toggle is not clicked during startup.
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 }
 
 test('encrypted backup restores check and loan records after their real UI workflows', async ({ page }) => {
