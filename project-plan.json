@@ -167,7 +167,7 @@
         "Returned stock cost derives from original line cost",
         "Atomic rollback on invalid or partial return"
       ],
-      "evidence": "Source invoice linkage and cumulative return limit implemented; CI regression pending"
+      "evidence": "Original sale linkage, same-customer check, cumulative quantity cap and cumulative refund-value cap implemented; CI regression pending"
     },
     {
       "id": "ACC-03",
@@ -218,7 +218,7 @@
         "Duplicate detection is explainable and reversible",
         "Import is atomic with a preview and audit trail"
       ],
-      "evidence": "Semicolon parser, reference-free same-day rows and overlap duplicate checks implemented; CI regression pending"
+      "evidence": "Semicolon parser, quoted delimiters, grouped amounts, duplicate-reference checks and reference-free overlap protection implemented; CI regression pending"
     },
     {
       "id": "OPS-02",
