@@ -61,3 +61,20 @@ test('rejects kitchen tickets whose line index or goods do not match the order',
  };
  assert.throws(()=>validator()(storage),/تیکت آشپزخانه/);
 });
+
+test('validates core accounting datasets before application startup',()=>{
+ const validate=validator();
+ assert.equal(validate({hesabyar_transactions_v1:encode([{id:1,amount:100}]),hesabyar_debts_v1:encode([{id:2,amount:50,paid:0}]),hesabyar_categories_v1:encode(['خوراک','اجاره']),hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_opening_balances_v1:encode({cash:100})}),true);
+});
+test('rejects malformed core accounting JSON before startup',()=>{
+ assert.throws(()=>validator()({hesabyar_transactions_v1:'{broken'}),/ساختار hesabyar_transactions_v1 قابل خواندن نیست/);
+});
+test('rejects non-array core accounting collections before startup',()=>{
+ assert.throws(()=>validator()({hesabyar_debts_v1:encode({id:1,amount:100})}),/بخش hesabyar_debts_v1 باید فهرست باشد/);
+});
+test('rejects malformed object-backed opening balances before startup',()=>{
+ assert.throws(()=>validator()({hesabyar_opening_balances_v1:encode([])}),/بخش hesabyar_opening_balances_v1 باید یک شیء معتبر باشد/);
+});
+test('rejects malformed text-backed categories without treating them as records',()=>{
+ assert.throws(()=>validator()({hesabyar_categories_v1:encode([{name:'خوراک'}])}),/بخش hesabyar_categories_v1 باید فهرست متنی باشد/);
+});
