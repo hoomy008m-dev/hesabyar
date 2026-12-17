@@ -1,0 +1,77 @@
+const { test, expect } = require('@playwright/test');
+const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+
+test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the browser', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار آزمون رستوران');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری آزمون رستوران');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('غذای آزمون');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('1200');
+  await page.locator('#bizGoodCost').fill('400');
+  await page.locator('#bizGoodTax').fill('0');
+  await page.locator('#bizGoodOpening').fill('8');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('نوشیدنی آزمون');
+  await page.locator('#bizGoodPrice').fill('500');
+  await page.locator('#bizGoodCost').fill('100');
+  await page.locator('#bizGoodTax').fill('9');
+  await page.locator('#bizGoodOpening').fill('8');
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await openSection(page, 'restaurantSection');
+  await expect(page.locator('#restaurantSection')).toContainText('مدیریت سالن، سفارش و آشپزخانه');
+  await page.locator('#restTableName').fill('میز آزمون');
+  await page.locator('#restTableForm button[type="submit"]').click();
+  await expect(page.locator('#restTables')).toContainText('میز آزمون');
+
+  await page.locator('#restService').selectOption('dine_in');
+  await page.locator('#restTable').selectOption({ label: 'میز آزمون · سالن' });
+  await page.locator('#restParty').selectOption({ label: 'مشتری آزمون رستوران' });
+  await page.locator('#restWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
+  await page.locator('#restLines select').first().selectOption({ label: 'غذای آزمون' });
+  await page.locator('#restLines input[type="number"]').nth(0).fill('2');
+  await page.locator('#restAddLine').click();
+  await page.locator('#restLines select').nth(1).selectOption({ label: 'نوشیدنی آزمون' });
+  await page.locator('#restOrderForm button[type="submit"]').click();
+  await expect(page.locator('#restOrders')).toContainText('R-000001');
+  await expect(page.locator('#restTables')).toContainText('اشغال');
+
+  await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
+  await expect(page.locator('#restKitchen')).toContainText('queued');
+  await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
+  await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
+  await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
+  await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
+  await expect(page.locator('#restOrders')).toContainText('ready');
+  await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
+  await page.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1002');
+  await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
+  const settlement = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === 'REST-R-000001'));
+  expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1002' });
+  await expect(page.locator('#restOrders')).not.toContainText('R-000001');
+  await expect(page.locator('#restTables')).toContainText('آزاد');
+
+  await openSection(page, 'businessSection');
+  await expect(page.locator('#bizInvoiceList')).toContainText('REST-R-000001');
+  await expect(page.locator('#bizInvoiceList')).toContainText('۲٬۹۴۵');
+  await expect(page.locator('#bizStockList')).toContainText('۶');
+  await expect(page.locator('#bizStockList')).toContainText('۷');
+
+  await page.evaluate(() => window.HesabyarVault.flush());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'restaurantSection');
+  await expect(page.locator('#restTables')).toContainText('میز آزمون');
+  await expect(page.locator('#restOrders')).not.toContainText('R-000001');
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});

@@ -11,7 +11,7 @@ const native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:pr
 const b64=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode(...a.subarray(i,Math.min(i+0x8000,a.length)));return btoa(s)}, unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const rand=n=>crypto.getRandomValues(new Uint8Array(n));
 const copy=o=>JSON.parse(JSON.stringify(o));
-let data=Object.create(null), cryptoKey=null, activeVaultKey=null, activeDeviceKey=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, busy=false, startupGrant=false;
+let data=Object.create(null), cryptoKey=null, activeVaultKey=null, activeDeviceKey=null, lastPersistedEnvelope=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, busy=false, startupGrant=false;
 function rawGet(k){return native.get.call(raw,k)}
 function rawSet(k,v){return native.set.call(raw,k,v)}
 function rawRemove(k){return native.remove.call(raw,k)}
@@ -22,6 +22,22 @@ async function vaultGetDeviceKey(key=currentDeviceKey()){const db=await vaultDb(
 async function vaultSetDeviceKey(value,key=currentDeviceKey()){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(value,key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('ذخیره کلید دستگاه ناموفق بود.'))};tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره کلید دستگاه لغو شد.'))}})}
 async function vaultDeleteDeviceKey(key=currentDeviceKey()){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').delete(key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('حذف کلید دستگاه ناموفق بود.'))}})}
 async function vaultSet(value,key=currentVaultKey()){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(value,key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن ناموفق بود.'))};tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره مخزن امن لغو شد.'))}})}
+async function vaultCompareAndSet(value,key,expected){
+ const db=await vaultDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('vault','readwrite'),store=tx.objectStore('vault');let conflict=false,settled=false;
+  const finish=(fn,result)=>{if(settled)return;settled=true;db.close();fn(result)};
+  const req=store.get(key);
+  req.onsuccess=()=>{
+   const current=req.result||null;
+   if(JSON.stringify(current)!==JSON.stringify(expected)){conflict=true;tx.abort();return}
+   store.put(value,key);
+  };
+  req.onerror=()=>{try{tx.abort()}catch{}};
+  tx.oncomplete=()=>finish(resolve,true);
+  tx.onabort=()=>conflict?finish(resolve,false):finish(reject,tx.error||Error('ذخیره امن به علت خطای تراکنش لغو شد.'));
+ });
+}
 async function vaultDelete(key=currentVaultKey()){const db=await vaultDb();return new Promise((resolve,reject)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').delete(key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function migrateLegacyVaultToWorkspace(){
  const target=currentVaultKey();if(target==='primary')return null;
@@ -69,7 +85,11 @@ async function persistNow(){
  const target=revision, snap=snapshot();
  chain=chain.catch(()=>{}).then(async()=>{
   const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
-  await vaultSet(env,activeVaultKey||currentVaultKey()); savedRevision=target;window.dispatchEvent(new Event('hesabyar:data-changed'));
+  const key=activeVaultKey||currentVaultKey(),expected=lastPersistedEnvelope;
+  if(!expected)throw Error('نسخه مبنای مخزن مشخص نیست؛ برای جلوگیری از بازنویسی ناخواسته ذخیره متوقف شد.');
+  const stored=await vaultCompareAndSet(env,key,expected);
+  if(!stored){window.dispatchEvent(new CustomEvent('hesabyar-vault-conflict',{detail:{key,message:'مخزن در تب یا دستگاه دیگری تغییر کرده است.'}}));throw Error('تعارض نوشتن هم‌زمان شناسایی شد؛ نسخه جدیدتر دست‌نخورده ماند. این تب را تازه‌سازی نکن تا تغییرات محلی را بررسی و پشتیبان‌گیری کنی.');}
+  lastPersistedEnvelope=copy(env);savedRevision=target;window.dispatchEvent(new Event('hesabyar:data-changed'));
  });
  await chain;
  if(revision!==savedRevision)await persistNow();
@@ -132,8 +152,11 @@ function blocked(message){
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
    const verify=await openEnvelope(vaultEnv,newPass);if(JSON.stringify(verify.storage)!==JSON.stringify(storage))throw Error('آزمون صحت بازیابی ناموفق بود.');
-   await vaultSet(vaultEnv);const saved=await vaultGet(),savedCheck=await openEnvelope(saved,newPass);if(JSON.stringify(savedCheck.storage)!==JSON.stringify(storage))throw Error('بررسی ذخیره مخزن بازیابی‌شده ناموفق بود.');
-   for(const k of rawKeys().reverse()){if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}
+   const targetKey=activeVaultKey||currentVaultKey(),existingVault=await vaultGet(targetKey),legacyVault=rawGet(VAULT_KEY),hasExisting=!!existingVault||legacyVault!==null;
+   if(hasExisting&&!confirm('در این فضای مالی از قبل یک مخزن رمزگذاری‌شده وجود دارد. آیا مطمئنی نسخه فعلی با اطلاعات فایل پشتیبان جایگزین شود؟ نسخه قبلی ابتدا به‌عنوان پشتیبان داخلی نگهداری می‌شود.'))throw Error('بازیابی لغو شد؛ مخزن فعلی دست‌نخورده باقی ماند.');
+   if(existingVault)await vaultSet(existingVault,'pre-recovery:'+targetKey+':'+Date.now());else if(legacyVault!==null)await vaultSet(legacyVault,'pre-recovery:'+targetKey+':'+Date.now());
+   const replaced=await vaultCompareAndSet(vaultEnv,targetKey,existingVault||null);if(!replaced)throw Error('مخزن در تب دیگری تغییر کرده است؛ بازیابی بدون جایگزینی متوقف شد. صفحه را تازه‌سازی و وضعیت را دوباره بررسی کن.');lastPersistedEnvelope=copy(vaultEnv);const saved=await vaultGet(targetKey),savedCheck=await openEnvelope(saved,newPass);if(JSON.stringify(savedCheck.storage)!==JSON.stringify(storage))throw Error('بررسی ذخیره مخزن بازیابی‌شده ناموفق بود.');
+   for(const k of rawKeys().reverse()){if(k&&k.startsWith('hesabyar_')&&k!==PIN_KEY)rawRemove(k)}rawRemove(VAULT_KEY);
    status.textContent='بازیابی موفق بود؛ برنامه دوباره بارگذاری می‌شود.';
    setTimeout(()=>location.reload(),500);
   }catch(e){status.textContent=e.message||'بازیابی انجام نشد.'}
@@ -179,7 +202,7 @@ async function initialize(){
    const deviceCheck=await openEnvelope(env,savedDeviceKey);
    if(!deviceCheck||!deviceCheck.storage)throw Error('آزمون کلید دستگاه ناموفق بود؛ گذرواژه اضطراری همچنان قابل استفاده است.');
   }
-  data=opened.storage;cryptoKey=opened.key;window.__hesabyarVaultSalt=env.salt;
+  data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
   const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
   active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
   if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
@@ -195,11 +218,11 @@ async function initialize(){
  if(JSON.stringify(check.storage)!==JSON.stringify(plain))throw Error('آزمون صحت رمزگذاری ناموفق بود؛ اطلاعات قبلی دست‌نخورده باقی ماند.');
  await makeBackup(plain,backupPass);
  if(!confirm('فایل پشتیبان رمزگذاری‌شده دانلود شد؟ گذرواژه فایل پشتیبان با گذرواژه مخزن متفاوت است؛ هر دو را جداگانه و امن نگه دار. تا وقتی فایل را در محل امنی نگه نداشته‌ای، تأیید نکن.'))throw Error('مهاجرت انجام نشد؛ اطلاعات قبلی حذف نشده‌اند.');
- await vaultSet(env);
+ const created=await vaultCompareAndSet(env,activeVaultKey,null);if(!created)throw Error('هم‌زمان در تب دیگری مخزن حساب‌یار ساخته شده است؛ هیچ داده‌ای جایگزین نشد. صفحه را تازه‌سازی کن و با مخزن موجود ادامه بده.');lastPersistedEnvelope=copy(env);
  const persisted=await vaultGet();
  const verify=await openEnvelope(persisted,pass);
  if(JSON.stringify(verify.storage)!==JSON.stringify(plain))throw Error('بررسی مخزن ذخیره‌شده ناموفق بود؛ داده‌های اصلی هنوز حذف نشده‌اند.');
- try{await vaultSetDeviceKey(verify.key,activeDeviceKey);const storedDeviceKey=await vaultGetDeviceKey(activeDeviceKey);const deviceVerify=await openEnvelope(persisted,storedDeviceKey);if(!deviceVerify||JSON.stringify(deviceVerify.storage)!==JSON.stringify(plain))throw Error('کلید ذخیره‌شده قابل تأیید نیست.')}catch(deviceError){await vaultDeleteDeviceKey(activeDeviceKey);await vaultDelete(activeVaultKey);throw Error('ورود بدون رمز روی این مرورگر قابل فعال‌سازی نیست؛ اطلاعات قبلی حذف نشده‌اند. '+(deviceError.message||''))}
+ try{await vaultSetDeviceKey(verify.key,activeDeviceKey);const storedDeviceKey=await vaultGetDeviceKey(activeDeviceKey);const deviceVerify=await openEnvelope(persisted,storedDeviceKey);if(!deviceVerify||JSON.stringify(deviceVerify.storage)!==JSON.stringify(plain))throw Error('کلید ذخیره‌شده قابل تأیید نیست.')}catch(deviceError){await vaultDeleteDeviceKey(activeDeviceKey);throw Error('ورود بدون رمز روی این مرورگر قابل فعال‌سازی نیست؛ مخزن رمزگذاری‌شده حفظ شد. صفحه را تازه‌سازی کن و با گذرواژه اصلی وارد شو. '+(deviceError.message||''))}
  for(const k of Object.keys(plain))rawRemove(k);
  rawRemove(PIN_KEY);
  rawRemove(VAULT_KEY);
