@@ -133,7 +133,8 @@
   }
   return true;
  } 
-  async function decryptFile(file){
+  window.HesabyarBackupValidation={validateStorage:validateBackupStorage};
+ async function decryptFile(file){
   if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
   const env=JSON.parse(await file.text());
   if(!env||env.format!=='hesabyar-encrypted-backup'||![1,2].includes(env.version)||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('ساختار فایل رمزگذاری‌شده معتبر نیست.');
