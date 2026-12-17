@@ -868,3 +868,49 @@ test('bank statement import allows same-day same-amount reference-free rows but 
  assert.equal(rows.length,3);
  assert.throws(()=>api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:12500,reference:'',description:'خرید روزانه'}]),/ردیف تکراری/);
 });
+
+
+test('cancelling one kitchen ticket keeps remaining order items payable and releases table after settlement',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری لغو یک قلم',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار لغو یک قلم'});
+ const first=api.createGood({name:'غذای لغوشده',kind:'goods',price:100,cost:30,initialQty:5,warehouseId:warehouse.id});
+ const second=api.createGood({name:'غذای باقی‌مانده',kind:'goods',price:200,cost:60,initialQty:5,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز لغو یک قلم',area:'سالن',seats:2});
+ const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:first.id,quantity:1,unitPrice:100},{goodsId:second.id,quantity:1,unitPrice:200}]});
+ const tickets=api.sendRestaurantOrderToKitchen(order.id);
+ api.updateKitchenTicket(tickets[0].id,'cancelled');
+ api.updateKitchenTicket(tickets[1].id,'preparing');
+ api.updateKitchenTicket(tickets[1].id,'ready');
+ let snapshot=api.restaurantSnapshot();
+ assert.equal(snapshot.orders.find(x=>x.id===order.id).status,'ready');
+ assert.equal(snapshot.orders.find(x=>x.id===order.id).lines[0].status,'cancelled');
+ assert.equal(snapshot.tables.find(x=>x.id===table.id).status,'occupied');
+ const result=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:200});
+ assert.equal(result.invoice.total,200);
+ assert.equal(result.invoice.lines.length,1);
+ assert.equal(result.invoice.lines[0].goodsId,second.id);
+ assert.equal(api.stockBalance(first.id,warehouse.id),5);
+ assert.equal(api.stockBalance(second.id,warehouse.id),4);
+ assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'available');
+});
+
+test('cancelling every kitchen ticket cancels the order and frees its table without an invoice',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری لغو کامل',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار لغو کامل'});
+ const good=api.createGood({name:'غذای لغو کامل',kind:'goods',price:100,cost:30,initialQty:3,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز لغو کامل',area:'سالن',seats:2});
+ const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];
+ api.updateKitchenTicket(ticket.id,'cancelled');
+ const snapshot=api.restaurantSnapshot();
+ assert.equal(snapshot.orders.find(x=>x.id===order.id).status,'cancelled');
+ assert.equal(snapshot.tables.find(x=>x.id===table.id).status,'available');
+ assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده‌شدن|قبلاً/);
+});
+
+test('bank statement CSV parser supports semicolon-delimited exports',()=>{
+ const rows=global.window.HesabyarBusiness.parseBankStatementCsv('Date;Amount;Reference;Description\\r\\n1405/09/24;12500;TRX-SEM-1;"شرح; تکمیلی"');
+ assert.deepEqual(rows,[{date:'1405/09/24',amount:'12500',reference:'TRX-SEM-1',description:'شرح; تکمیلی'}]);
+});
