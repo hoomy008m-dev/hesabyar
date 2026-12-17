@@ -82,9 +82,9 @@ function postPayroll(d){
  atomicPersist({payroll:[...payroll,row],voucher});return row;
 }
 function parseBankStatementCsv(input){
- const source=String(input??'').replace(/^\\uFEFF/,'');
+ const source=String(input??'').replace(/^\uFEFF/,'');
  if(!source.trim())throw Error('متن صورت‌حساب خالی است.');
- const firstLine=source.split(/\\r?\\n/,1)[0]||'';let commas=0,semicolons=0,inQuotes=false;
+ const firstLine=source.split(/\r?\n/,1)[0]||'';let commas=0,semicolons=0,inQuotes=false;
  for(let i=0;i<firstLine.length;i++){const ch=firstLine[i];if(ch==='"'&&firstLine[i+1]==='"'){i++;continue}if(ch==='"'){inQuotes=!inQuotes;continue}if(!inQuotes){if(ch===',')commas++;else if(ch===';')semicolons++}}
  const delimiter=semicolons>commas?';':',';
  const records=[];let row=[],field='',quoted=false,afterQuote=false;
@@ -93,10 +93,10 @@ function parseBankStatementCsv(input){
  for(let i=0;i<source.length;i++){
   const ch=source[i];
   if(quoted){if(ch==='"'&&source[i+1]==='"'){field+='"';i++}else if(ch==='"'){quoted=false;afterQuote=true}else field+=ch;continue}
-  if(afterQuote){if(ch===delimiter){pushField();continue}if(ch==='\\n'||ch==='\\r'){if(ch==='\\r'&&source[i+1]==='\\n')i++;pushRow();continue}if(/\\s/.test(ch))continue;throw Error('پس از پایان فیلد نقل‌قول‌شده، جداکننده معتبر نیست.')}
+  if(afterQuote){if(ch===delimiter){pushField();continue}if(ch==='\n'||ch==='\r'){if(ch==='\r'&&source[i+1]==='\n')i++;pushRow();continue}if(/\s/.test(ch))continue;throw Error('پس از پایان فیلد نقل‌قول‌شده، جداکننده معتبر نیست.')}
   if(ch==='"'){if(field.trim())throw Error('علامت نقل‌قول در ساختار CSV معتبر نیست.');field='';quoted=true;continue}
   if(ch===delimiter){pushField();continue}
-  if(ch==='\\n'||ch==='\\r'){if(ch==='\\r'&&source[i+1]==='\\n')i++;pushRow();continue}
+  if(ch==='\n'||ch==='\r'){if(ch==='\r'&&source[i+1]==='\n')i++;pushRow();continue}
   field+=ch;
  }
  if(quoted)throw Error('یکی از فیلدهای CSV با علامت نقل‌قول بسته نشده است.');
