@@ -28,6 +28,10 @@ test('financial reports render, filter transactions, and export an encrypted CSV
   await expect(page.locator('#integratedAccounts')).not.toBeEmpty();
   await expect(page.locator('#reportTransactions')).toContainText('E2E گزارش درآمد');
   await expect(page.locator('#reportTransactions')).toContainText('E2E گزارش هزینه');
+  await expect(page.locator('#hesabyarExtendedReports')).toBeVisible();
+  await page.locator('#hesabyarExtendedReports [data-report="aging"]').click();
+  await expect(page.locator('#hesabyarExtendedReportOutput')).toContainText('بدون تاریخ سررسید');
+  await expect(page.locator('#hesabyarExtendedReportOutput')).toContainText('۱ تا ۳۰ روز گذشته از سررسید');
 
   // Filter to one synthetic record and ensure the report table follows the filter.
   await page.locator('#reportSearch').fill('E2E گزارش درآمد');
