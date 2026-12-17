@@ -30,7 +30,76 @@
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-encrypted-backup.hesabyar';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
   alert('فایل پشتیبان رمزگذاری‌شده ساخته شد. گذرواژه را جداگانه و امن نگه دار؛ بدون آن بازیابی ممکن نیست.');
  }
- async function decryptFile(file){
+ function validateBackupStorage(storage){
+  const arrayKeys=[
+   'hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1',
+   'hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1',
+   'hesabyar_business_transfers_v1','hesabyar_business_adjustments_v1','hesabyar_business_bank_accounts_v1',
+   'hesabyar_business_cheques_v1','hesabyar_business_recipes_v1','hesabyar_business_productions_v1',
+   'hesabyar_business_branches_v1','hesabyar_business_employees_v1','hesabyar_business_payroll_v1',
+   'hesabyar_business_installments_v1','hesabyar_business_reconciliations_v1',
+   'hesabyar_business_audit_events_v1','hesabyar_business_cost_centers_v1',
+   'hesabyar_business_projects_v1','hesabyar_business_serials_v1',
+   'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'
+  ];
+  const data={};
+  for(const key of arrayKeys){
+   if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
+   let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
+   if(!Array.isArray(value))throw Error('بخش '+key+' باید فهرست باشد؛ اطلاعات فعلی تغییری نکردند.');
+   if(value.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('یکی از رکوردهای '+key+' ساختار معتبری ندارد؛ اطلاعات فعلی تغییری نکردند.');
+   data[key]=value;
+  }
+  const get=(key)=>data[key]||[];
+  const ids=(key)=>new Set(get(key).filter(x=>x.id!==undefined&&x.id!==null).map(x=>String(x.id)));
+  const has=(key,id)=>id===undefined||id===null||id===''||ids(key).has(String(id));
+  const links=[
+   ['hesabyar_business_invoices_v1','partyId','hesabyar_business_parties_v1','طرف حساب فاکتور'],
+   ['hesabyar_business_invoices_v1','warehouseId','hesabyar_business_warehouses_v1','انبار فاکتور'],
+   ['hesabyar_business_stock_ledger_v1','goodsId','hesabyar_business_goods_v1','کالای گردش موجودی'],
+   ['hesabyar_business_stock_ledger_v1','warehouseId','hesabyar_business_warehouses_v1','انبار گردش موجودی'],
+   ['hesabyar_business_payroll_v1','employeeId','hesabyar_business_employees_v1','کارمند حقوق'],
+   ['hesabyar_business_installments_v1','invoiceId','hesabyar_business_invoices_v1','فاکتور قسط'],
+   ['hesabyar_business_payments_v1','invoiceId','hesabyar_business_invoices_v1','فاکتور پرداخت'],
+   ['hesabyar_business_cheques_v1','partyId','hesabyar_business_parties_v1','طرف حساب چک'],
+   ['hesabyar_business_cheques_v1','invoiceId','hesabyar_business_invoices_v1','فاکتور چک'],
+   ['hesabyar_business_recipes_v1','outputGoodId','hesabyar_business_goods_v1','محصول فرمول تولید']
+  ];
+  for(const [from,field,to,label] of links){
+   if(!Object.prototype.hasOwnProperty.call(data,from))continue;
+   for(const row of get(from)){
+    if(row[field]!==undefined&&row[field]!==null&&row[field]!==''&&
+       (!Object.prototype.hasOwnProperty.call(data,to)||!has(to,row[field])))
+     throw Error('ارتباط '+label+' در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_business_recipes_v1')&&Object.prototype.hasOwnProperty.call(data,'hesabyar_business_goods_v1')){
+   const goodIds=ids('hesabyar_business_goods_v1');
+   for(const recipe of get('hesabyar_business_recipes_v1'))for(const input of (Array.isArray(recipe.inputs)?recipe.inputs:[]))
+    if(input&&input.goodsId!==undefined&&!goodIds.has(String(input.goodsId)))throw Error('یکی از مواد اولیه فرمول تولید در فایل پشتیبان وجود ندارد؛ اطلاعات فعلی تغییری نکردند.');
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_business_productions_v1')){
+   for(const row of get('hesabyar_business_productions_v1')){
+    if(row.recipeId!==undefined&&(!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_recipes_v1')||!has('hesabyar_business_recipes_v1',row.recipeId)))throw Error('فرمول تولید مرتبط با یک دستور تولید پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
+    if(row.warehouseId!==undefined&&(!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_warehouses_v1')||!has('hesabyar_business_warehouses_v1',row.warehouseId)))throw Error('انبار مرتبط با دستور تولید پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_journal_entries_v1')){
+   const chart=get('hesabyar_chart_accounts_v1'),codes=new Set(chart.map(x=>String(x.code)));
+   for(const [index,v] of get('hesabyar_journal_entries_v1').entries()){
+    if(!Array.isArray(v.lines)||v.lines.length<2)throw Error('سند حسابداری شماره '+(index+1)+' ناقص است؛ اطلاعات فعلی تغییری نکردند.');
+    let debit=0,credit=0;
+    for(const line of v.lines){
+     const d=Number(line&&line.debit||0),c=Number(line&&line.credit||0);
+     if(!line||!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d<0||c<0||(d>0&&c>0)||(!d&&!c)||!codes.has(String(line.accountCode)))throw Error('ردیف سند حسابداری شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+     debit+=d;credit+=c;
+     if(!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit))throw Error('جمع سند حسابداری از محدوده امن خارج است؛ اطلاعات فعلی تغییری نکردند.');
+    }
+    if(debit<=0||debit!==credit)throw Error('سند حسابداری شماره '+(index+1)+' تراز نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  return true;
+ } async function decryptFile(file){
   if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
   const env=JSON.parse(await file.text());
   if(!env||env.format!=='hesabyar-encrypted-backup'||![1,2].includes(env.version)||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256')throw Error('ساختار فایل رمزگذاری‌شده معتبر نیست.');
@@ -46,12 +115,14 @@
   if(!data||data.app!=='hesabyar'||(env.version===2?(!data.storage||typeof data.storage!=='object'||Array.isArray(data.storage)):!Array.isArray(data.hesabyar_transactions_v1)))throw Error('محتوای پشتیبان پس از رمزگشایی معتبر نیست.');
   return data;
  }
+
  async function triggerExistingRestore(data){
   if(data&&data.storage&&typeof data.storage==='object'){
    const entries=Object.entries(data.storage);
    if(!entries.length||entries.some(([k,v])=>typeof k!=='string'||!k.startsWith('hesabyar_')||k==='hesabyar_security_pin_v1'||typeof v!=='string'))throw Error('ساختار یکی از بخش‌های فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    if(entries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان غیرعادی است؛ اطلاعات فعلی تغییری نکردند.');
    try{for(const [,value] of entries)JSON.parse(value)}catch{throw Error('یکی از بخش‌های اطلاعات فایل پشتیبان خراب است؛ اطلاعات فعلی تغییری نکردند.');}
+   validateBackupStorage(data.storage);
    const accepted=typeof appConfirm==='function'?await appConfirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
    if(!accepted)return;
    const before={};
@@ -85,6 +156,7 @@
   try{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));}
   catch{const blob=new Blob([JSON.stringify(plain,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-decrypted-restore.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);alert('این مرورگر اجازه انتقال امن فایل به فرم بازیابی را نداد. فایل JSON رمزگشایی‌شده دانلود شد؛ آن را با گزینه «بازیابی پشتیبان» وارد کن و پس از بازیابی، فایل موقت را امن حذف کن.');}
  }
+ window.HesabyarBackupValidation={validateStorage:validateBackupStorage};
  function initEncryptedBackupUI(){
   const btn=$('backup'),restoreBtn=$('encryptedRestoreBtn'),file=$('encryptedRestoreFile');
   if(btn)btn.addEventListener('click',()=>exportEncrypted().catch(e=>alert(e.message||'ساخت فایل ناموفق بود.')));
