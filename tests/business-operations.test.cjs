@@ -1184,3 +1184,22 @@ test('purchase order lifecycle keeps drafts out of stock and ledger until approv
  const replay=api.receivePurchaseOrder(draft.id);assert.equal(replay.invoice.id,received.invoice.id);assert.equal(api.stockBalance(item.id,warehouse.id),initialStock+3);
  assert.throws(()=>api.cancelPurchaseOrder(draft.id),/دریافت‌شده/);
 });
+
+
+test('sales order lifecycle keeps drafts isolated and posts one sale invoice on fulfillment retry',()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری سفارش چرخه',type:'customer'}),warehouse=api.createWarehouse({name:'انبار تحویل سفارش'}),item=api.createGood({name:'کالای سفارش فروش',kind:'goods',unit:'عدد',price:180,cost:90,taxRate:10,initialQty:5,warehouseId:warehouse.id});
+ const initialStock=api.stockBalance(item.id,warehouse.id),initialInvoices=JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,initialJournals=global.journalEntries.length;
+ const input={requestId:'so-create-lifecycle-001',number:'SO-LIFE-001',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:item.id,unit:'عدد',quantity:2,unitPrice:150}]},draft=api.createSalesOrder(input);
+ assert.equal(draft.status,'draft');assert.equal(draft.total,330);assert.equal(api.stockBalance(item.id,warehouse.id),initialStock);assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,initialInvoices);assert.equal(global.journalEntries.length,initialJournals);assert.equal(api.createSalesOrder(input).id,draft.id);
+ assert.throws(()=>api.createSalesOrder({...input,requestId:'',number:'SO-LIFE-001'}),/تکراری/);assert.throws(()=>api.fulfillSalesOrder(draft.id),/تأیید/);api.approveSalesOrder(draft.id);
+ const done=api.fulfillSalesOrder(draft.id,{date:'1405/09/24',paid:30,cashCode:'1001'});assert.equal(done.order.status,'fulfilled');assert.equal(done.invoice.type,'sale');assert.equal(done.invoice.total,330);assert.equal(done.invoice.paid,30);assert.equal(api.stockBalance(item.id,warehouse.id),initialStock-2);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').filter(x=>x.id===done.invoice.id).length,1);const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+done.invoice.id);assert.ok(voucher);assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+ const replay=api.fulfillSalesOrder(draft.id);assert.equal(replay.invoice.id,done.invoice.id);assert.equal(api.stockBalance(item.id,warehouse.id),initialStock-2);assert.throws(()=>api.cancelSalesOrder(draft.id),/قابل لغو نیست/);
+});
+
+test('sales order rejects fulfillment without sufficient stock and preserves the exact retry payload',()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری موجودی ناکافی',type:'customer'}),warehouse=api.createWarehouse({name:'انبار موجودی ناکافی'}),item=api.createGood({name:'کالای موجودی ناکافی',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:1,warehouseId:warehouse.id});
+ const order=api.createSalesOrder({number:'SO-STOCK-001',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',lines:[{goodsId:item.id,quantity:2,unitPrice:100}]});api.approveSalesOrder(order.id);
+ assert.throws(()=>api.fulfillSalesOrder(order.id,{paid:0,date:'1405/09/24'}),/کافی نیست/);const snapshot=api.salesOrderSnapshot().find(x=>x.id===order.id);
+ assert.equal(snapshot.status,'fulfilling');assert.deepEqual(snapshot.fulfillPayload,{date:'1405/09/24',paid:0,cashCode:'1001'});assert.equal(api.stockBalance(item.id,warehouse.id),1);assert.throws(()=>api.cancelSalesOrder(order.id),/در حال تحویل/);
+});
