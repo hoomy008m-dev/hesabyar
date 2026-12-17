@@ -12,14 +12,30 @@ function validateBackupStorage(storage){
    'hesabyar_business_projects_v1','hesabyar_business_serials_v1',
    'hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1',
    'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1',
-   'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'
+   'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1',
+   'hesabyar_transactions_v1','hesabyar_reminders_v1','hesabyar_budgets_v1',
+   'hesabyar_transfers_v1','hesabyar_debts_v1','hesabyar_loans_v1',
+   'hesabyar_assets_v1','hesabyar_liabilities_v1','hesabyar_checks_v1',
+   'hesabyar_goals_v1','hesabyar_recurring_v1'
   ];
+  const stringArrayKeys=['hesabyar_categories_v1','hesabyar_accounts_v1'];
+  const objectKeys=['hesabyar_opening_balances_v1','hesabyar_opening_dates_v1'];
   const data={};
+  for(const key of stringArrayKeys){
+   if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
+   let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
+   if(!Array.isArray(value)||value.some(item=>typeof item!=='string'))throw Error('بخش '+key+' باید فهرست متنی باشد؛ اطلاعات فعلی تغییری نکردند.');
+  }
+  for(const key of objectKeys){
+   if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
+   let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
+   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('بخش '+key+' باید یک شیء معتبر باشد؛ اطلاعات فعلی تغییری نکردند.');
+  }
   for(const key of arrayKeys){
    if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
    let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
    if(!Array.isArray(value))throw Error('بخش '+key+' باید فهرست باشد؛ اطلاعات فعلی تغییری نکردند.');
-   if(value.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('یکی از رکوردهای '+key+' ساختار معتبری ندارد؛ اطلاعات فعلی تغییری نکردند.');
+   if(!stringArrayKeys.includes(key)&&value.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('یکی از رکوردهای '+key+' ساختار معتبری ندارد؛ اطلاعات فعلی تغییری نکردند.');
    data[key]=value;
   }
   const get=(key)=>data[key]||[];
