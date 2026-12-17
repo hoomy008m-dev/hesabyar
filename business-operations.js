@@ -31,6 +31,9 @@ function calcLine(line){const q=quantity(line.quantity),p=money(line.unitPrice),
 function calculateInvoice(lines){if(!Array.isArray(lines)||!lines.length)throw Error('فاکتور باید حداقل یک ردیف داشته باشد.');const rows=lines.map(calcLine),sum=k=>rows.reduce((n,x)=>{const v=n+x[k];if(!Number.isSafeInteger(v))throw Error('جمع فاکتور از محدوده عدد صحیح امن خارج است.');return v},0);return {lines:rows,net:sum('net'),tax:sum('tax'),total:sum('total')}}
 function stockBalance(goodsId,warehouseId,ledger=stock){return ledger.filter(x=>x.goodsId===goodsId&&(!warehouseId||x.warehouseId===warehouseId)).reduce((n,x)=>n+Number(x.quantity||0),0)}
 function batchInventory(goodsId,warehouseId,ledger=stock,asOf=todayIsoSafe()){
+ // Support both the legacy (ledger, asOf) signature and the concise (asOf) form.
+ if(!Array.isArray(ledger)){asOf=ledger===undefined?asOf:ledger;ledger=stock;}
+ if(!validDate(asOf))throw Error('تاریخ برش موجودی بچ معتبر نیست.');
  const grouped=new Map();
  for(const movement of ledger.filter(x=>x.goodsId===goodsId&&(!warehouseId||x.warehouseId===warehouseId)&&x.batchNumber&&(!movementDateAfterAsOf(x.date,asOf)))){
   const key=String(movement.batchNumber),row=grouped.get(key)||{goodsId,batchNumber:key,warehouseId:movement.warehouseId,expiryDate:movement.expiryDate||null,manufacturedAt:movement.manufacturedAt||null,quantity:0,receivedAt:movement.date||''};
