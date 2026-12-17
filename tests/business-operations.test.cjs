@@ -633,7 +633,7 @@ test('serial tracked goods receive unique serials, issue them on sale and restor
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'sold');
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]}),/موجود نیست/);
- const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
+ const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(returned.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'in_stock');
  assert.deepEqual(api.serialHistory(good.id,'SN-001').map(x=>x.action),['purchase','sale','sale_return']);
 });
