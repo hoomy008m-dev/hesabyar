@@ -87,6 +87,9 @@
   const plain={app:'hesabyar',version:13,createdAt:data.createdAt};
   const map={transactions:'hesabyar_transactions_v1',categories:'hesabyar_categories_v1',reminders:'hesabyar_reminders_v1',accounts:'hesabyar_accounts_v1',budgets:'hesabyar_budgets_v1',openingBalances:'hesabyar_opening_balances_v1',openingDates:'hesabyar_opening_dates_v1',transfers:'hesabyar_transfers_v1',debts:'hesabyar_debts_v1',loans:'hesabyar_loans_v1',assets:'hesabyar_assets_v1',liabilities:'hesabyar_liabilities_v1',checks:'hesabyar_checks_v1',goals:'hesabyar_goals_v1',recurring:'hesabyar_recurring_v1',chartAccounts:'hesabyar_chart_accounts_v1',journalEntries:'hesabyar_journal_entries_v1'};
   for(const [field,key] of Object.entries(map))if(data[key]!==undefined)plain[field]=data[key];
+  const legacyStorage={};
+  for(const key of Object.values(map))if(data[key]!==undefined)legacyStorage[key]=JSON.stringify(data[key]);
+  validateBackupStorage(legacyStorage);
   const file=new File([JSON.stringify(plain)],'hesabyar-decrypted-restore.json',{type:'application/json'});
   const input=$('restore');
   try{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));}
