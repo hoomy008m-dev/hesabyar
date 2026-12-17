@@ -1,5 +1,5 @@
 const CACHE_PREFIX='hesabyar-pwa-';
-const C='hesabyar-pwa-v209';
+const C='hesabyar-pwa-v210';
 const A=['./','./index.html','./manifest.webmanifest','./icons/icon.svg','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./backup-validation.js','./error-boundary.js','./domain/money.js','./csv-crypto.js','./csv-export-ui.js','./financial-reports.js','./financial-reports-ui.js','./crypto-backup.js','./vault-bootstrap.js','./app-core.js','./app-security.js','./enhancements.js','./financial-intelligence.js','./financial-calendar.js','./business-operations.js','./account.html','./account.js','./cloud-config.js'];
 const SCOPE=new URL(self.registration.scope);
 const APP_INDEX=new URL('./index.html',SCOPE).href;
