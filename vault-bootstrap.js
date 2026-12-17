@@ -148,6 +148,9 @@ function blocked(message){
    const storageEntries=Object.entries(storage);
    if(!storageEntries.length||storageEntries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان معتبر نیست.');
    for(const [k,val] of storageEntries){if(typeof k!=='string'||!k.startsWith('hesabyar_')||k===PIN_KEY||typeof val!=='string')throw Error('یکی از بخش‌های فایل پشتیبان ساختار معتبری ندارد.');try{JSON.parse(val)}catch{throw Error('محتوای یکی از بخش‌های فایل پشتیبان خراب است؛ مخزن فعلی تغییری نکرد.')}}
+   const validateBackup=window.HesabyarBackupValidation&&window.HesabyarBackupValidation.validateStorage;
+   if(typeof validateBackup!=='function')throw Error('اعتبارسنج مشترک فایل پشتیبان بارگذاری نشده است؛ مخزن فعلی تغییری نکرد.');
+   validateBackup(storage);
    const salt=rand(16),iv=rand(12),key=await derive(newPass,salt,ITER);
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};

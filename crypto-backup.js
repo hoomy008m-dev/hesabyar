@@ -30,6 +30,12 @@
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-encrypted-backup.hesabyar';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
   alert('فایل پشتیبان رمزگذاری‌شده ساخته شد. گذرواژه را جداگانه و امن نگه دار؛ بدون آن بازیابی ممکن نیست.');
  }
+ const validateBackupStorage=storage=>{
+  const validate=window.HesabyarBackupValidation&&window.HesabyarBackupValidation.validateStorage;
+  if(typeof validate!=='function')throw Error('اعتبارسنج مشترک فایل پشتیبان بارگذاری نشده است؛ اطلاعات فعلی تغییری نکردند.');
+  return validate(storage);
+ };
+
  async function decryptFile(file){
   if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
   const env=JSON.parse(await file.text());
@@ -52,6 +58,7 @@
    if(!entries.length||entries.some(([k,v])=>typeof k!=='string'||!k.startsWith('hesabyar_')||k==='hesabyar_security_pin_v1'||typeof v!=='string'))throw Error('ساختار یکی از بخش‌های فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    if(entries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان غیرعادی است؛ اطلاعات فعلی تغییری نکردند.');
    try{for(const [,value] of entries)JSON.parse(value)}catch{throw Error('یکی از بخش‌های اطلاعات فایل پشتیبان خراب است؛ اطلاعات فعلی تغییری نکردند.');}
+   validateBackupStorage(data.storage);
    const accepted=typeof appConfirm==='function'?await appConfirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
    if(!accepted)return;
    const before={};
