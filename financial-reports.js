@@ -58,13 +58,17 @@
   const jalali=/^1[34]\d{2}\/(0[1-9]|1[0-2])$/.test(month),gregorian=/^\d{4}-(0[1-9]|1[0-2])$/.test(month);
   if(!jalali&&!gregorian)throw new TypeError('ماه بودجه باید شمسی یا میلادی معتبر باشد.');
   const days=jalali?jalaliMonthLength(month):new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).getUTCDate();
-  const asOf=options.asOf?date(options.asOf,'تاریخ مبنا'):today,asOfMonth=monthKey(asOf);
+  const asOf=options.asOf?date(options.asOf,'تاریخ مبنا'):today;
+  // Keep the selected calendar system consistent throughout the forecast.
+  // Gregorian month keys must not be compared with Jalali-converted dates.
+  const reportMonthKey=iso=>jalali?monthKey(iso):iso.slice(0,7);
+  const asOfMonth=reportMonthKey(asOf);
   if(asOfMonth!==month)throw new RangeError('تاریخ مبنا باید در ماه انتخاب‌شده باشد.');
-  const asOfJalali=typeof root.isoToJalali==='function'?String(root.isoToJalali(asOf)):asOf;
+  const asOfJalali=jalali&&typeof root.isoToJalali==='function'?String(root.isoToJalali(asOf)):asOf;
   const day=options.day??Number(asOfJalali.slice(-2));
   if(!Number.isInteger(day)||day<1||day>days)throw new RangeError('روز گزارش خارج از ماه است.');
   const m=money(),spent=new Map();
-  for(const tx of transactions){if(!tx||tx.type!=='expense')continue;const txDate=date(tx.date,'تاریخ هزینه');if(txDate>asOf||monthKey(txDate)!==month)continue;const category=String(tx.category||'بدون دسته‌بندی'),amount=integer(tx.amount,'مبلغ هزینه');if(amount<0)throw new RangeError('مبلغ هزینه نمی‌تواند منفی باشد.');spent.set(category,m.add(spent.get(category)||0,amount))}
+  for(const tx of transactions){if(!tx||tx.type!=='expense')continue;const txDate=date(tx.date,'تاریخ هزینه');if(txDate>asOf||reportMonthKey(txDate)!==month)continue;const category=String(tx.category||'بدون دسته‌بندی'),amount=integer(tx.amount,'مبلغ هزینه');if(amount<0)throw new RangeError('مبلغ هزینه نمی‌تواند منفی باشد.');spent.set(category,m.add(spent.get(category)||0,amount))}
   const budgetMap=new Map();for(const b of budgets){if(!b||normalizeMonth(String(b.month))!==month)continue;const cat=String(b.category||'').trim();if(!cat)continue;if(budgetMap.has(cat))throw new TypeError('بودجه تکراری برای دسته '+cat);const amount=integer(Number(b.amount),'بودجه');if(amount<0)throw new RangeError('بودجه منفی مجاز نیست.');budgetMap.set(cat,amount)}
   const categories=new Set([...budgetMap.keys(),...spent.keys()]);
   return [...categories].sort().map(category=>{const budget=budgetMap.get(category)??0,actual=spent.get(category)||0,projected=m.mulRatio(actual,days,day),variance=m.sub(budget,actual);return {category,budget,spent:actual,projected,variance,unbudgeted:!budgetMap.has(category),overBudget:actual>budget}});

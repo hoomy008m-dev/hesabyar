@@ -32,3 +32,22 @@ test('cash flow and budget forecast respect the app Jalali month keys',()=>{
   if(oldToday===undefined)delete global.todayJalali;else global.todayJalali=oldToday;
  }
 });
+
+test('Gregorian budget forecasts remain Gregorian when a Jalali converter is installed',()=>{
+ const oldIso=global.isoToJalali,oldToday=global.todayJalali;
+ global.isoToJalali=()=> '1405/09/20';
+ global.todayJalali=()=> '1405/09/20';
+ try{
+  const rows=R.buildBudgetForecast([
+   {date:'2026-12-01',type:'expense',category:'اجاره',amount:100},
+   {date:'2026-12-11',type:'expense',category:'اجاره',amount:900},
+   {date:'2027-01-01',type:'expense',category:'اجاره',amount:700}
+  ],[{month:'2026-12',category:'اجاره',amount:500}],{month:'2026-12',asOf:'2026-12-10'});
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].spent,100);
+  assert.equal(rows[0].projected,310);
+ } finally {
+  if(oldIso===undefined)delete global.isoToJalali;else global.isoToJalali=oldIso;
+  if(oldToday===undefined)delete global.todayJalali;else global.todayJalali=oldToday;
+ }
+});
