@@ -45,7 +45,7 @@ test('financial reports render, filter transactions, and export a readable CSV',
   const downloadPromise = page.waitForEvent('download');
   await dialog.locator('button[type="submit"]').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\\.hesabyar\\.csv\\.enc$/);
+  expect(download.suggestedFilename()).toMatch(/\.hesabyar\.csv\.enc$/);
   const filePath = await download.path();
   expect(filePath).toBeTruthy();
   const envelope = await fs.readFile(filePath, 'utf8');
