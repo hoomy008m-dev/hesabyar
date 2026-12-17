@@ -317,3 +317,59 @@ test('posted purchase invoice can be reversed from the UI with a visible audit r
   await expect(page.locator('[data-biz-settle]')).toHaveCount(0);
   await expect(page.locator('[data-biz-reverse]')).toHaveCount(0);
 });
+
+
+test('purchase order UI keeps draft and approval non-posting, then receives once through purchase invoice pipeline', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار سفارش خرید E2E');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('تأمین‌کننده سفارش خرید E2E');
+  await page.locator('#bizPartyType').selectOption('supplier');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('کالای سفارش خرید E2E');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodUnit').fill('عدد');
+  await page.locator('#bizGoodPrice').fill('180');
+  await page.locator('#bizGoodCost').fill('90');
+  await page.locator('#bizGoodTax').fill('10');
+  await page.locator('#bizGoodOpening').fill('2');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار سفارش خرید E2E' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizPurchaseOrderNumber').fill('PO-E2E-001');
+  await page.locator('#bizPurchaseOrderParty').selectOption({ label: 'تأمین‌کننده سفارش خرید E2E' });
+  await page.locator('#bizPurchaseOrderWarehouse').selectOption({ label: 'انبار سفارش خرید E2E' });
+  await page.locator('.biz-po-good').first().selectOption({ label: 'کالای سفارش خرید E2E' });
+  await page.locator('.biz-po-qty').first().fill('3');
+  await page.locator('.biz-po-price').first().fill('100');
+  await page.locator('#bizPurchaseOrderForm button[type="submit"]').click();
+
+  await expect(page.locator('#bizPurchaseOrderList')).toContainText('PO-E2E-001');
+  await expect(page.locator('#bizPurchaseOrderList')).toContainText('پیش‌نویس');
+  await expect(page.locator('#bizStockList')).toContainText('۲');
+  await expect(page.locator('#bizInvoiceList')).toContainText('هنوز فاکتوری ثبت نشده است');
+
+  await page.locator('[data-po-approve]').click();
+  await expect(page.locator('#bizPurchaseOrderList')).toContainText('تأییدشده');
+  await expect(page.locator('#bizStockList')).toContainText('۲');
+
+  await page.locator('[data-po-paid]').fill('0');
+  await page.locator('[data-po-cash]').selectOption('1001');
+  await page.locator('[data-po-receive]').click();
+  await expect(page.locator('#bizPurchaseOrderList')).toContainText('دریافت‌شده');
+  await expect(page.locator('#bizInvoiceList')).toContainText('GR-PO-E2E-001');
+  await expect(page.locator('#bizStockList')).toContainText('۵');
+
+  await page.evaluate(() => window.HesabyarVault.flush());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'businessSection');
+  await expect(page.locator('#bizPurchaseOrderList')).toContainText('PO-E2E-001');
+  await expect(page.locator('#bizPurchaseOrderList')).toContainText('دریافت‌شده');
+  await expect(page.locator('#bizInvoiceList')).toContainText('GR-PO-E2E-001');
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
