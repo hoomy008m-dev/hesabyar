@@ -31,6 +31,7 @@ test('financial and business CSV exports use the encrypted shared exporter', () 
   assert.match(core, /HesabyarCsvExport\.exportRows\(data,'hesabyar-transfers-report'\)/);
   assert.match(core, /HesabyarCsvExport\.exportRows\(lines,'hesabyar-full-export'\)/);
   assert.match(core, /HesabyarCsvCrypto\.decryptText\(raw,password\)/);
+  assert.match(core, /csvImportFile'\)\.accept='\.csv,\.ofx,\.qfx,\.enc'/);
   assert.match(business, /HesabyarCsvExport\.exportRows\(rows,'hesabyar-business-invoices'\)/);
   assert.match(business, /HesabyarCsvExport\.exportRows\(data,'hesabyar-bank-reconciliation-audit'\)/);
 });
