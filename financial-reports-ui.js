@@ -18,7 +18,7 @@
  }
  function showAging(options={}){
   const result=root.HesabyarReports.buildDebtAging(readAppData().debts,options);
-  return renderRows(Object.entries(result.buckets).map(([bucket,amount])=>({bucket:AGING_LABELS[bucket]||bucket,amount})),[{label:'گروه سررسید',value:r=>r.bucket},{label:'مانده',value:r=>moneyLabel(r.amount)}]]);
+  return renderRows(Object.entries(result.buckets).map(([bucket,amount])=>({bucket:AGING_LABELS[bucket]||bucket,amount})),[{label:'گروه سررسید',value:r=>r.bucket},{label:'مانده',value:r=>moneyLabel(r.amount)}]);
  }
  function showBudget(options={}){
   const data=readAppData(),rows=root.HesabyarReports.buildBudgetForecast(data.transactions,data.budgets,options);
