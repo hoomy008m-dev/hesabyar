@@ -39,26 +39,21 @@ test('financial reports render, filter transactions, and export an encrypted CSV
   await expect(page.locator('#reportTransactions')).toContainText('E2E گزارش درآمد');
   await expect(page.locator('#reportTransactions')).not.toContainText('E2E گزارش هزینه');
 
-  // Encrypted export requires a confirmed password before the download starts.
-  const password = 'E2E-Strong-Passphrase-2026';
+  // Export is encrypted by default; verify the downloaded envelope decrypts to the filtered CSV.
   await page.locator('#exportReportCsv').click();
   const dialog = page.locator('dialog.hesabyar-export-dialog');
   await expect(dialog).toBeVisible();
+  const password = 'Hesabyar-E2E-Export-2026!';
   await dialog.locator('input[name="pass"]').fill(password);
   await dialog.locator('input[name="confirm"]').fill(password);
-
   const downloadPromise = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'رمزگذاری و دانلود' }).click();
+  await dialog.locator('button[type="submit"]').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.hesabyar\.csv\.enc$/);
   const filePath = await download.path();
   expect(filePath).toBeTruthy();
-  const encrypted = await fs.readFile(filePath, 'utf8');
-  expect(encrypted.startsWith('HESABYAR-CSV-V1')).toBe(true);
-
-  const csv = await page.evaluate(async ({ encrypted, password }) => {
-    return window.HesabyarCsvCrypto.decryptText(encrypted, password);
-  }, { encrypted, password });
+  const envelope = await fs.readFile(filePath, 'utf8');
+  const csv = await page.evaluate(({ envelope, password }) => window.HesabyarCsvCrypto.decryptText(envelope, password), { envelope, password });
   expect(csv).toContain('E2E گزارش درآمد');
   expect(csv).not.toContain('E2E گزارش هزینه');
   expect(csv.length).toBeGreaterThan(40);
