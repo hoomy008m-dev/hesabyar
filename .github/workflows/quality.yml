@@ -30,6 +30,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Validate executable master plan
+        run: npm run plan:check
       - name: Check JavaScript syntax
         run: npm run test:syntax
       - name: Run financial and application regression tests
