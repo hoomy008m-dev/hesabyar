@@ -911,6 +911,6 @@ test('cancelling every kitchen ticket cancels the order and frees its table with
 });
 
 test('bank statement CSV parser supports semicolon-delimited exports',()=>{
- const rows=global.window.HesabyarBusiness.parseBankStatementCsv('Date;Amount;Reference;Description\\r\\n1405/09/24;12500;TRX-SEM-1;"شرح; تکمیلی"');
+ const rows=global.window.HesabyarBusiness.parseBankStatementCsv('Date;Amount;Reference;Description\r\n1405/09/24;12500;TRX-SEM-1;"شرح; تکمیلی"');
  assert.deepEqual(rows,[{date:'1405/09/24',amount:'12500',reference:'TRX-SEM-1',description:'شرح; تکمیلی'}]);
 });
