@@ -22,7 +22,12 @@ async function startFinancialApp(page) {
 async function openSection(page, section) {
   const drawer = page.locator('#appDrawer');
   if (await drawer.getAttribute('aria-hidden') !== 'false') await page.locator('#menuToggle').click();
-  await drawer.locator(`[data-target="${section}"]`).click();
+  await expect(drawer).toHaveAttribute('aria-hidden', 'false');
+  await expect(drawer).toHaveClass(/open/);
+  const target = drawer.locator(`[data-target="${section}"]`);
+  await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await expect(target).toBeInViewport();
+  await target.click({ timeout: 15000 });
 }
 
 async function answerInput(page, value) {
