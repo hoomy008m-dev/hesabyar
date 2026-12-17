@@ -6,8 +6,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../crypto-backup.js'),'utf8');
 function validator(){
  const window={};
- const document={readyState:'loading',addEventListener(){}};
- vm.runInNewContext(source,{window,document,TextEncoder,TextDecoder,Uint8Array,Array,Object,Set,Map,Error,JSON,Number,String,Date,Math,Promise,console});
+ vm.runInNewContext(source,{window,Array,Object,Set,Map,Error,JSON,Number,String,Date,Math,Promise});
  return window.HesabyarBackupValidation.validateStorage;
 }
 const encode=value=>JSON.stringify(value);
