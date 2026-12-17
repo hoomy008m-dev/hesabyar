@@ -80,6 +80,7 @@ test('validates journal entries against the application default chart when no ch
  const validate=validator();
  const journal=[{id:'j1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}];
  assert.equal(validate({hesabyar_journal_entries_v1:encode(journal)}),true);
-});\ntest('rejects malformed text-backed categories without treating them as records',()=>{
+});
+test('rejects malformed text-backed categories without treating them as records',()=>{
  assert.throws(()=>validator()({hesabyar_categories_v1:encode([{name:'خوراک'}])}),/بخش hesabyar_categories_v1 باید فهرست متنی باشد/);
 });
