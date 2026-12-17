@@ -755,7 +755,7 @@ reminders.forEach(x=>lines.push(['یادآوری','یادآوری',x.amount||'',
 goals.forEach(x=>lines.push(['هدف پس‌انداز',x.title,x.target,x.saved,'','','فعال',x.date||'']));
 recurring.forEach(x=>lines.push(['تراکنش دوره‌ای',x.type==='income'?'درآمد':'هزینه',x.amount,'',x.nextDate,x.account,x.active?'فعال':'متوقف',x.title]));
 window.HesabyarCsvExport.exportRows(lines,'hesabyar-full-export').catch(e=>alert(e.message||'خروجی پشتیبان CSV انجام نشد.'))};
-$('csvImportBtn').onclick=()=>$('csvImportFile').click();
+$('csvImportFile').accept='.csv,.ofx,.qfx,.enc';$('csvImportBtn').onclick=()=>$('csvImportFile').click();
 function importDateToIso(raw){
  const s=faDigits(String(raw||'').trim()).replace(/[.]/g,'/');if(!s)return null;
  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const d=new Date(s+'T12:00:00');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?s:null}
