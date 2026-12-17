@@ -130,6 +130,9 @@ test('straight-line asset depreciation posts balanced monthly vouchers and respe
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  // Opening the assets workspace runs the accounting reconciliation for the current period.
+  await openSection(page, 'assetsSection');
+  await page.evaluate(() => window.HesabyarVault.flush());
 
   const result = await page.evaluate(() => {
     const journal = JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]');
