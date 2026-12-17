@@ -49,3 +49,15 @@ test('accepts legacy transaction backups with no optional business modules',()=>
 test('rejects malformed legacy transaction records',()=>{
  assert.throws(()=>validator()({hesabyar_transactions_v1:encode([null])}),/رکوردهای/);
 });
+
+test('rejects restaurant orders without required customer or warehouse',()=>{
+ const storage={hesabyar_restaurant_orders_v1:encode([{id:'o1',lines:[{goodsId:'g1',quantity:1,unitPrice:1}]}]),hesabyar_business_goods_v1:encode([{id:'g1'}])};
+ assert.throws(()=>validator()(storage),/مشتری، انبار یا میز/);
+});
+test('rejects kitchen tickets whose line index or goods do not match the order',()=>{
+ const storage={
+  hesabyar_restaurant_orders_v1:encode([{id:'o1',lines:[{goodsId:'g1',quantity:1,unitPrice:1}]}]),
+  hesabyar_restaurant_kitchen_tickets_v1:encode([{id:'k1',orderId:'o1',goodsId:'g2',lineIndex:0,quantity:1}])
+ };
+ assert.throws(()=>validator()(storage),/تیکت آشپزخانه/);
+});
