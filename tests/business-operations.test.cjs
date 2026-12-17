@@ -815,3 +815,20 @@ test('bank reconciliation excludes void vouchers and does not auto-match multipl
  assert.ok(candidates.every(x=>x.sourceKey!==voidVoucher.sourceKey));
  assert.throws(()=>api.matchBankStatementRow(rows[0].id,voidVoucher.sourceKey),/تطبیق ندارد/);
 });
+
+test('sales returns must reference the original sale and cumulative quantities cannot exceed sold quantities',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت محدود',type:'supplier'});
+ const customer=api.createParty({name:'مشتری برگشت محدود',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت محدود'});
+ const good=api.createGood({name:'کالای قابل برگشت محدود',kind:'goods',unit:'عدد',price:100,cost:60,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:5,unitPrice:60}]});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:3,unitPrice:100}]});
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/فاکتور فروش اصلی/);
+ const first=api.postInvoice({type:'sale_return',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:2,unitPrice:100}]});
+ assert.equal(first.originalInvoiceId,sale.id);
+ api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:0.1,unitPrice:100}]}),/بیشتر است/);
+ const other=api.createParty({name:'مشتری دیگر برگشت محدود',type:'customer'});
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/27',partyId:other.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/طرف حساب/);
+});
