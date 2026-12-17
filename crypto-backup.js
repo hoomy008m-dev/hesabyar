@@ -30,6 +30,12 @@
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hesabyar-encrypted-backup.hesabyar';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
   alert('فایل پشتیبان رمزگذاری‌شده ساخته شد. گذرواژه را جداگانه و امن نگه دار؛ بدون آن بازیابی ممکن نیست.');
  }
+ const validateBackupStorage=storage=>{
+  const validate=window.HesabyarBackupValidation&&window.HesabyarBackupValidation.validateStorage;
+  if(typeof validate!=='function')throw Error('اعتبارسنج مشترک فایل پشتیبان بارگذاری نشده است؛ اطلاعات فعلی تغییری نکردند.');
+  return validate(storage);
+ };
+
  async function decryptFile(file){
   if(file.size>70*1024*1024)throw Error('حجم فایل بیش از ۷۰ مگابایت است.');
   const env=JSON.parse(await file.text());
@@ -52,6 +58,7 @@
    if(!entries.length||entries.some(([k,v])=>typeof k!=='string'||!k.startsWith('hesabyar_')||k==='hesabyar_security_pin_v1'||typeof v!=='string'))throw Error('ساختار یکی از بخش‌های فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    if(entries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان غیرعادی است؛ اطلاعات فعلی تغییری نکردند.');
    try{for(const [,value] of entries)JSON.parse(value)}catch{throw Error('یکی از بخش‌های اطلاعات فایل پشتیبان خراب است؛ اطلاعات فعلی تغییری نکردند.');}
+   validateBackupStorage(data.storage);
    const accepted=typeof appConfirm==='function'?await appConfirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
    if(!accepted)return;
    const before={};
@@ -80,6 +87,9 @@
   const plain={app:'hesabyar',version:13,createdAt:data.createdAt};
   const map={transactions:'hesabyar_transactions_v1',categories:'hesabyar_categories_v1',reminders:'hesabyar_reminders_v1',accounts:'hesabyar_accounts_v1',budgets:'hesabyar_budgets_v1',openingBalances:'hesabyar_opening_balances_v1',openingDates:'hesabyar_opening_dates_v1',transfers:'hesabyar_transfers_v1',debts:'hesabyar_debts_v1',loans:'hesabyar_loans_v1',assets:'hesabyar_assets_v1',liabilities:'hesabyar_liabilities_v1',checks:'hesabyar_checks_v1',goals:'hesabyar_goals_v1',recurring:'hesabyar_recurring_v1',chartAccounts:'hesabyar_chart_accounts_v1',journalEntries:'hesabyar_journal_entries_v1'};
   for(const [field,key] of Object.entries(map))if(data[key]!==undefined)plain[field]=data[key];
+  const legacyStorage={};
+  for(const key of Object.values(map))if(data[key]!==undefined)legacyStorage[key]=JSON.stringify(data[key]);
+  validateBackupStorage(legacyStorage);
   const file=new File([JSON.stringify(plain)],'hesabyar-decrypted-restore.json',{type:'application/json'});
   const input=$('restore');
   try{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));}

@@ -1,0 +1,63 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync(require.resolve('../backup-validation.js'),'utf8');
+function validator(){
+ const window={};
+ vm.runInNewContext(source,{window,Array,Object,Set,Map,Error,JSON,Number,String,Date,Math,Promise});
+ return window.HesabyarBackupValidation.validateStorage;
+}
+const encode=value=>JSON.stringify(value);
+test('accepts valid restaurant order, table, kitchen ticket and business references',()=>{
+ const storage={
+  hesabyar_restaurant_tables_v1:encode([{id:'t1',name:'میز ۱'}]),
+  hesabyar_business_parties_v1:encode([{id:'p1',type:'customer'}]),
+  hesabyar_business_warehouses_v1:encode([{id:'w1'}]),
+  hesabyar_business_goods_v1:encode([{id:'g1',kind:'goods'}]),
+  hesabyar_business_invoices_v1:encode([{id:'i1'}]),
+  hesabyar_restaurant_orders_v1:encode([{id:'o1',tableId:'t1',partyId:'p1',warehouseId:'w1',invoiceId:'i1',lines:[{goodsId:'g1',quantity:1,unitPrice:100}]}]),
+  hesabyar_restaurant_kitchen_tickets_v1:encode([{id:'k1',orderId:'o1',goodsId:'g1',lineIndex:0,quantity:1}])
+ };
+ assert.equal(validator()(storage),true);
+});
+test('rejects restaurant orders linked to a missing table',()=>{
+ const storage={hesabyar_restaurant_orders_v1:encode([{id:'o1',tableId:'missing',lines:[{goodsId:'g1',quantity:1,unitPrice:1}]}]),hesabyar_restaurant_tables_v1:encode([])};
+ assert.throws(()=>validator()(storage),/میز سفارش/);
+});
+test('rejects restaurant orders linked to a missing customer',()=>{
+ const storage={hesabyar_restaurant_orders_v1:encode([{id:'o1',partyId:'missing',lines:[{goodsId:'g1',quantity:1,unitPrice:1}]}]),hesabyar_business_parties_v1:encode([])};
+ assert.throws(()=>validator()(storage),/مشتری سفارش/);
+});
+test('rejects kitchen tickets linked to a missing order',()=>{
+ const storage={hesabyar_restaurant_kitchen_tickets_v1:encode([{id:'k1',orderId:'missing',lineIndex:0,quantity:1}]),hesabyar_restaurant_orders_v1:encode([])};
+ assert.throws(()=>validator()(storage),/سفارش تیکت آشپزخانه/);
+});
+test('rejects restaurant order lines with invalid quantities or missing goods',()=>{
+ const storage={hesabyar_restaurant_orders_v1:encode([{id:'o1',partyId:'p1',warehouseId:'w1',lines:[{goodsId:'g1',quantity:0,unitPrice:1}]}]),hesabyar_business_goods_v1:encode([{id:'g1'}]),hesabyar_business_parties_v1:encode([{id:'p1'}]),hesabyar_business_warehouses_v1:encode([{id:'w1'}])};
+ assert.throws(()=>validator()(storage),/تعداد یا قیمت/);
+});
+test('rejects duplicate IDs in business and restaurant collections',()=>{
+ const storage={hesabyar_restaurant_tables_v1:encode([{id:'t1'},{id:'t1'}])};
+ assert.throws(()=>validator()(storage),/شناسه تکراری/);
+});
+test('accepts legacy transaction backups with no optional business modules',()=>{
+ assert.equal(validator()({hesabyar_transactions_v1:encode([])}),true);
+});
+
+test('rejects malformed legacy transaction records',()=>{
+ assert.throws(()=>validator()({hesabyar_transactions_v1:encode([null])}),/رکوردهای/);
+});
+
+test('rejects restaurant orders without required customer or warehouse',()=>{
+ const storage={hesabyar_restaurant_orders_v1:encode([{id:'o1',lines:[{goodsId:'g1',quantity:1,unitPrice:1}]}]),hesabyar_business_goods_v1:encode([{id:'g1'}])};
+ assert.throws(()=>validator()(storage),/مشتری، انبار یا میز/);
+});
+test('rejects kitchen tickets whose line index or goods do not match the order',()=>{
+ const storage={
+  hesabyar_restaurant_orders_v1:encode([{id:'o1',lines:[{goodsId:'g1',quantity:1,unitPrice:1}]}]),
+  hesabyar_restaurant_kitchen_tickets_v1:encode([{id:'k1',orderId:'o1',goodsId:'g2',lineIndex:0,quantity:1}])
+ };
+ assert.throws(()=>validator()(storage),/تیکت آشپزخانه/);
+});
