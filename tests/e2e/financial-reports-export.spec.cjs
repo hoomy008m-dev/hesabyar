@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
 const fs = require('node:fs/promises');
 
-test('financial reports render, filter transactions, and export a readable CSV', async ({ page }) => {
+test('financial reports render, filter transactions, and export an encrypted CSV', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
 
   // Seed isolated synthetic income and expense records through the real UI.
@@ -28,6 +28,10 @@ test('financial reports render, filter transactions, and export a readable CSV',
   await expect(page.locator('#integratedAccounts')).not.toBeEmpty();
   await expect(page.locator('#reportTransactions')).toContainText('E2E گزارش درآمد');
   await expect(page.locator('#reportTransactions')).toContainText('E2E گزارش هزینه');
+  await expect(page.locator('#hesabyarExtendedReports')).toBeVisible();
+  await page.locator('#hesabyarExtendedReports [data-report="aging"]').click();
+  await expect(page.locator('#hesabyarExtendedReportOutput')).toContainText('بدون تاریخ سررسید');
+  await expect(page.locator('#hesabyarExtendedReportOutput')).toContainText('۱ تا ۳۰ روز گذشته از سررسید');
 
   // Filter to one synthetic record and ensure the report table follows the filter.
   await page.locator('#reportSearch').fill('E2E گزارش درآمد');
