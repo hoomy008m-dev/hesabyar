@@ -99,7 +99,7 @@
       "id": "SEC-01",
       "phase": 1,
       "title": "Converge startup and backup validation safely",
-      "status": "planned",
+      "status": "in_progress",
       "dependsOn": [
         "BASE-01"
       ],
@@ -114,7 +114,8 @@
         "Encrypted and plaintext restore paths validated before writes",
         "Corrupt storage blocks startup without overwriting source data",
         "Tests cover missing, malformed, legacy and valid data"
-      ]
+      ],
+      "evidence": "Unified validator now checks encrypted and legacy storage before vault activation; backup restore shares the same validator; CI pending"
     },
     {
       "id": "SEC-02",
