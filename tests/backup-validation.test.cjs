@@ -45,3 +45,7 @@ test('rejects duplicate IDs in business and restaurant collections',()=>{
 test('accepts legacy transaction backups with no optional business modules',()=>{
  assert.equal(validator()({hesabyar_transactions_v1:encode([])}),true);
 });
+
+test('rejects malformed legacy transaction records',()=>{
+ assert.throws(()=>validator()({hesabyar_transactions_v1:encode([null])}),/رکوردهای/);
+});
