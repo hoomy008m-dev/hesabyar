@@ -825,6 +825,7 @@ test('sales returns must reference the original sale and cumulative quantities c
  api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:5,unitPrice:60}]});
  const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:3,unitPrice:100}]});
  assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/فاکتور فروش اصلی/);
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:101}]}),/مبلغ برگشت کالا/);
  const first=api.postInvoice({type:'sale_return',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:2,unitPrice:100}]});
  assert.equal(first.originalInvoiceId,sale.id);
  api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,originalInvoiceId:sale.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
