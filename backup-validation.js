@@ -75,16 +75,18 @@ function validateBackupStorage(storage){
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_orders_v1')){
    const goods=ids('hesabyar_business_goods_v1');
    for(const [index,order] of get('hesabyar_restaurant_orders_v1').entries()){
+    if(!order.partyId||!order.warehouseId||(order.serviceType==='dine_in'&&!order.tableId))throw Error('مشتری، انبار یا میز سفارش رستورانی شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
     if(!Array.isArray(order.lines)||order.lines.length<1)throw Error('سفارش رستورانی شماره '+(index+1)+' فاقد اقلام معتبر است؛ اطلاعات فعلی تغییری نکردند.');
     for(const line of order.lines){
-     if(!line||typeof line!=='object'||Array.isArray(line)||!has('hesabyar_business_goods_v1',line.goodsId)||!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_goods_v1'))throw Error('کالای یکی از اقلام سفارش رستورانی معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+     if(!line||typeof line!=='object'||Array.isArray(line)||!line.goodsId||!has('hesabyar_business_goods_v1',line.goodsId)||!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_goods_v1'))throw Error('کالای یکی از اقلام سفارش رستورانی معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
      if(!Number.isFinite(Number(line.quantity))||Number(line.quantity)<=0||!Number.isSafeInteger(Number(line.unitPrice))||Number(line.unitPrice)<0)throw Error('تعداد یا قیمت یکی از اقلام سفارش رستورانی معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
     }
    }
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_kitchen_tickets_v1')){
    for(const [index,ticket] of get('hesabyar_restaurant_kitchen_tickets_v1').entries()){
-    if(!Number.isInteger(ticket.lineIndex)||ticket.lineIndex<0||!Number.isFinite(Number(ticket.quantity))||Number(ticket.quantity)<=0)throw Error('ساختار تیکت آشپزخانه شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+    const order=get('hesabyar_restaurant_orders_v1').find(x=>x.id===ticket.orderId);
+    if(!ticket.orderId||!ticket.goodsId||!order||!Number.isInteger(ticket.lineIndex)||ticket.lineIndex<0||ticket.lineIndex>=order.lines.length||order.lines[ticket.lineIndex].goodsId!==ticket.goodsId||!Number.isFinite(Number(ticket.quantity))||Number(ticket.quantity)<=0)throw Error('ساختار یا ارجاع تیکت آشپزخانه شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_journal_entries_v1')){
