@@ -7,20 +7,22 @@
   const read=(key)=>{try{const v=storage.getItem(key);const x=v?JSON.parse(v):[];return Array.isArray(x)?x:[]}catch{return []}};
   return {transactions:read('hesabyar_transactions_v1'),debts:read('hesabyar_debts_v1'),budgets:read('hesabyar_budgets_v1')};
  }
+ function moneyLabel(value){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0}).format(value)+' تومان'}
+ const AGING_LABELS={current:'جاری / سررسیدنشده',due1to30:'۱ تا ۳۰ روز گذشته از سررسید',due31to60:'۳۱ تا ۶۰ روز گذشته از سررسید',due61to90:'۶۱ تا ۹۰ روز گذشته از سررسید',dueOver90:'بیش از ۹۰ روز گذشته از سررسید',missingDueDate:'بدون تاریخ سررسید'};
  function renderRows(rows,columns){
   return '<div class="table-wrap"><table><thead><tr>'+columns.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+columns.map(c=>'<td>'+esc(c.value(r))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
  }
  function showCashFlow(options={}){
   const data=readAppData(),rows=root.HesabyarReports.buildCashFlow(data.transactions,options);
-  return renderRows(rows,[{label:'ماه',value:r=>r.month},{label:'درآمد',value:r=>r.income},{label:'هزینه',value:r=>r.expense},{label:'برآیند',value:r=>r.net}]);
+  return renderRows(rows,[{label:'ماه',value:r=>r.month},{label:'درآمد',value:r=>moneyLabel(r.income)},{label:'هزینه',value:r=>moneyLabel(r.expense)},{label:'برآیند',value:r=>moneyLabel(r.net)}]);
  }
  function showAging(options={}){
   const result=root.HesabyarReports.buildDebtAging(readAppData().debts,options);
-  return renderRows(Object.entries(result.buckets).map(([bucket,amount])=>({bucket,amount})),[{label:'گروه سررسید',value:r=>r.bucket},{label:'مانده',value:r=>r.amount}]);
+  return renderRows(Object.entries(result.buckets).map(([bucket,amount])=>({bucket:AGING_LABELS[bucket]||bucket,amount})),[{label:'گروه سررسید',value:r=>r.bucket},{label:'مانده',value:r=>moneyLabel(r.amount)}]]);
  }
  function showBudget(options={}){
   const data=readAppData(),rows=root.HesabyarReports.buildBudgetForecast(data.transactions,data.budgets,options);
-  return renderRows(rows,[{label:'دسته',value:r=>r.category},{label:'بودجه',value:r=>r.budget},{label:'هزینه',value:r=>r.spent},{label:'پیش‌بینی',value:r=>r.projected},{label:'وضعیت',value:r=>r.unbudgeted?'بدون بودجه':r.overBudget?'بیش‌ازبودجه':'در محدوده'}]);
+  return renderRows(rows,[{label:'دسته',value:r=>r.category},{label:'بودجه',value:r=>moneyLabel(r.budget)},{label:'هزینه',value:r=>moneyLabel(r.spent)},{label:'پیش‌بینی',value:r=>moneyLabel(r.projected)},{label:'وضعیت',value:r=>r.unbudgeted?'بدون بودجه':r.overBudget?'بیش‌ازبودجه':'در محدوده'}]);
  }
  function install(){
   const section=root.document?.getElementById('reportsSection');if(!section||section.dataset.hesabyarExtendedReports==='1')return false;
