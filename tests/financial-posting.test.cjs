@@ -84,3 +84,16 @@ test('fails closed if both commit and rollback flush fail',async()=>{
  assert.equal(api.blocked,true);
  await assert.rejects(api.post(request({operationId:'op-002'})),/متوقف شده/);
 });
+
+test('concurrent identical calls are serialized until the first durable commit',async()=>{
+ let release,flushes=0;
+ flushImpl=()=>{flushes++;return new Promise(resolve=>{release=resolve})};
+ const first=api.post(request()),second=api.post(request());
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(journal.length,1);assert.equal(flushes,1);
+ release();
+ const results=await Promise.all([first,second]);
+ assert.equal(results[0].status,'posted');
+ assert.equal(results[1].status,'already_posted');
+ assert.equal(journal.length,1);assert.equal(flushes,1);
+});
