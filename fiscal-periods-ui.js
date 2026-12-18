@@ -11,12 +11,18 @@ function showMessage(message,error=false){
  el.textContent=message;el.style.color=error?'#ff8790':'#65dcb0';
 }
 function navigate(){
- if(typeof root.showPage==='function')root.showPage('fiscalPeriodsSection');
- else{
-  document.querySelectorAll('.menu-page').forEach(x=>x.classList.remove('menu-page-open'));
-  document.querySelectorAll('.dashboard-hidden').forEach(x=>x.classList.add('dashboard-hidden'));
-  $('fiscalPeriodsSection')?.classList.add('menu-page-open');
- }
+ const id='fiscalPeriodsSection';
+ $('dashboard')?.classList.add('dashboard-hidden');
+ $('homePanel')?.classList.add('dashboard-hidden');
+ document.querySelectorAll('.section').forEach(x=>x.classList.toggle('page-hidden',x.id!==id));
+ document.querySelectorAll('.menu-page').forEach(x=>x.classList.toggle('menu-page-open',x.id===id));
+ document.querySelectorAll('.nav-link').forEach(x=>{
+  const active=x.dataset.target===id;x.classList.toggle('active',active);
+  if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');
+ });
+ $('homeBack')?.classList.add('visible');
+ document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(x=>x.classList.remove('active'));
+ window.scrollTo({top:0,behavior:'auto'});
 }
 function render(){
  const fiscal=root.HesabyarFiscalPeriods,host=$('fiscalPeriodList');

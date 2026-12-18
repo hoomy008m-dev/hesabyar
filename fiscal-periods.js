@@ -54,6 +54,7 @@ function rowsWithoutIds(rows){
  return (Array.isArray(rows)?rows:[]).filter(x=>!x||x.id===undefined||x.id===null||x.id==='').map(x=>stable(x)).sort();
 }
 function assertIdlessRowsUnchanged(name,nextRows,oldRows){
+ if(!read().some(period=>period.status==='closed'))return;
  const before=rowsWithoutIds(oldRows),after=rowsWithoutIds(nextRows);
  if(JSON.stringify(before)!==JSON.stringify(after))
   throw Error('رکوردهای '+name+' فاقد شناسه یکتا هستند؛ برای جلوگیری از دور زدن قفل دوره مالی، تغییر این رکوردها تا زمان اصلاح شناسه‌ها متوقف شد.');
