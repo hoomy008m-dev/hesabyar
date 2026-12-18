@@ -15,6 +15,20 @@ test('import preview skips duplicates and imports only new transactions',async()
  const window={HesabyarCore:{getTransactions:()=>existing.concat(added),applyTransactionImport:async rows=>{added.push(...rows);return {imported:rows.length}}},HesabyarCsvCrypto:{MAGIC:'HESABYAR-CSV-V1'}};
  vm.runInNewContext(source,{window,globalThis:window,module:undefined,Array,Object,Set,Map,Error,TypeError,RangeError,Number,String,Math,RegExp,JSON,Promise});
  const rows=[existing[0],{date:'2026-01-02',type:'income',amount:20,category:'y',account:'نقدی',note:'new'}];
- const result=await window.HesabyarDataIO.importPreview({rows},'skip');
+ const result=await window.HesabyarDataIO.importPreview({rows});
  assert.equal(result.imported,1);assert.equal(result.skipped,1);assert.equal(added.length,1);assert.equal(added[0].note,'new');
+});
+
+test('CSV export excludes malformed dates and unknown transaction types',()=>{
+ const r=api().transactionsToRows([
+  {date:'2026-02-30',type:'income',amount:10,category:'x'},
+  {date:'2026-01-01',type:'transfer',amount:20,category:'x'},
+  {date:'2026-01-01',type:'income',amount:30,category:'x'}
+ ]);
+ assert.equal(r.rows.length,2);assert.equal(r.excluded,2);assert.equal(r.rows[1][1],'درآمد');
+});
+test('CSV import API cannot bypass duplicate skipping with add mode',async()=>{
+ const window={HesabyarCore:{getTransactions:()=>[],applyTransactionImport:async rows=>({imported:rows.length})},HesabyarCsvCrypto:{MAGIC:'HESABYAR-CSV-V1'}};
+ vm.runInNewContext(source,{window,globalThis:window,module:undefined,Array,Object,Set,Map,Error,TypeError,RangeError,Number,String,Math,RegExp,JSON,Promise});
+ await assert.rejects(()=>window.HesabyarDataIO.importPreview({rows:[]},'add'),/TypeError|is not a function/);
 });
