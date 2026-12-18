@@ -995,7 +995,7 @@ test('fiscal periods reject overlapping ranges and persist Jalali year labels wi
   const p=await fiscal.create('1490','2040-03-20','2041-03-19');
   assert.equal(p.status,'open');
   assert.equal(fiscal.get('1490').startDate,'2040-03-20');
-  await assert.rejects(()=>fiscal.create('1493','2043-01-01','2043-12-31'),/هم‌پوشانی/);
+  await assert.rejects(()=>fiscal.create('1491','2041-01-01','2041-12-31'),/هم‌پوشانی/);
  }finally{if(previous===null)localStorage.removeItem('hesabyar_fiscal_periods_v1');else localStorage.setItem('hesabyar_fiscal_periods_v1',previous)}
 });
 
@@ -1035,7 +1035,7 @@ test('closed fiscal periods guard core transactions and legacy transfer storage 
  await core.persistSystemVoucher(voucher);await fiscal.markClosed('1492',p.startDate,p.endDate);
  const oldTx={id:10,type:'expense',amount:100,category:'اجاره',date:'2042-03-01'};
  assert.throws(()=>fiscal.assertMutation({transactions:[{...oldTx,amount:200}]},{transactions:[oldTx]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
- assert.throws(()=>fiscal.assertMutation({transactions:[]},{transactions:[oldTx]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
+ assert.throws(()=>fiscal.assertMutation({transactions:[]},{transactions:[oldTx]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
  assert.throws(()=>fiscal.assertMutation({transactions:[{id:11,type:'expense',amount:50,date:'2042-06-01'}]},{transactions:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
  assert.equal(fiscal.assertMutation({transactions:[{id:12,type:'income',amount:50,date:'2043-01-01'}]},{transactions:[]}),true);
  assert.throws(()=>fiscal.assertMutation({transfers:[{id:1,date:'2042-08-01',amount:10}]},{transfers:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
@@ -1044,10 +1044,10 @@ test('closed fiscal periods guard core transactions and legacy transfer storage 
 
 
 test('encrypted backup restore cannot rewrite transactions in a closed fiscal period',async()=>{
- const p=await fiscal.create('1491','2041-01-01','2041-12-31');
+ const p=await fiscal.create('1493','2043-01-01','2043-12-31');
  const voucher={id:987654401,date:'2043-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1493',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
  await core.persistSystemVoucher(voucher);await fiscal.markClosed('1493',p.startDate,p.endDate);
- const oldTx={id:1491,type:'expense',amount:100,category:'اجاره',date:'2043-04-01'};
+ const oldTx={id:1493,type:'expense',amount:100,category:'اجاره',date:'2043-04-01'};
  localStorage.setItem('hesabyar_transactions_v1',JSON.stringify([oldTx]));
  const tampered={...oldTx,amount:999};
  assert.throws(()=>fiscal.validateRestoreStorage({'hesabyar_transactions_v1':JSON.stringify([tampered])}),/دوره مالی ۱۴۹۳ بسته است|دوره مالی 1493 بسته است/);
