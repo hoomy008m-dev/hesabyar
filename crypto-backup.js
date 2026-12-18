@@ -59,6 +59,7 @@
    if(entries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان غیرعادی است؛ اطلاعات فعلی تغییری نکردند.');
    try{for(const [,value] of entries)JSON.parse(value)}catch{throw Error('یکی از بخش‌های اطلاعات فایل پشتیبان خراب است؛ اطلاعات فعلی تغییری نکردند.');}
    validateBackupStorage(data.storage);
+   const fiscalGuard=window.HesabyarFiscalPeriods;if(fiscalGuard&&typeof fiscalGuard.validateRestoreStorage==='function')fiscalGuard.validateRestoreStorage(data.storage);
    const accepted=typeof appConfirm==='function'?await appConfirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
    if(!accepted)return;
    const before={};
@@ -66,8 +67,8 @@
    try{
     if(typeof createInternalBackup==='function'&&createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده')===false)throw Error('ساخت نسخه پشتیبان داخلی پیش از بازیابی ناموفق بود؛ اطلاعات فعلی تغییری نکردند.');
     const preRestore=localStorage.getItem('hesabyar_internal_backups_v1');
-    for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
-    for(const [k,v] of entries)localStorage.setItem(k,v);
+    for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'&&k!=='hesabyar_fiscal_periods_v1')localStorage.removeItem(k)}
+    for(const [k,v] of entries)if(k!=='hesabyar_fiscal_periods_v1')localStorage.setItem(k,v);
     if(preRestore!==null)localStorage.setItem('hesabyar_internal_backups_v1',preRestore);
     await window.HesabyarVault?.flush?.();
     alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload();

@@ -161,7 +161,45 @@ async function markOpen(yearCode){
  next[index]={...rows[index],status:'open',closedAt:null,closingSourceKey:null,closingVoucherId:null,reopenedAt:new Date().toISOString()};
  await persistRows(next,rows);return {opened:true,period:{...next[index]}};
 }
-const api={getAll,get,findClosedPeriod:byDate,isDateClosed:date=>!!byDate(date),assertDateOpen,create,ensure,markClosed,markOpen,assertMutation};
+function validateRestoreStorage(incoming){
+ if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error('ساختار اطلاعات بازیابی معتبر نیست.');
+ const map={
+  hesabyar_transactions_v1:'transactions',hesabyar_transfers_v1:'transfers',hesabyar_checks_v1:'checks',
+  hesabyar_business_invoices_v1:'invoices',hesabyar_business_stock_ledger_v1:'stock',
+  hesabyar_business_payments_v1:'payments',hesabyar_business_transfers_v1:'transfers',
+  hesabyar_business_adjustments_v1:'adjustments',hesabyar_business_productions_v1:'productions',
+  hesabyar_business_payroll_v1:'payroll',hesabyar_business_installments_v1:'installments',
+  hesabyar_business_cheques_v1:'cheques',hesabyar_journal_entries_v1:'journalEntries'
+ };
+ const next={},current={};
+ for(const [key,name] of Object.entries(map)){
+  let rows=[];
+  if(Object.prototype.hasOwnProperty.call(incoming,key)){
+   try{rows=JSON.parse(incoming[key])}catch{throw Error('اطلاعات '+key+' در فایل بازیابی قابل خواندن نیست.')}
+   if(!Array.isArray(rows))throw Error('ساختار '+key+' در فایل بازیابی معتبر نیست.');
+  }
+  let old=[];
+  try{const raw=storage().getItem(key);old=raw===null?[]:JSON.parse(raw);if(!Array.isArray(old))throw Error('invalid')}
+  catch{throw Error('اطلاعات فعلی '+key+' برای کنترل دوره مالی قابل خواندن نیست؛ بازیابی متوقف شد.')}
+  next[name]=rows;current[name]=old;
+ }
+ assertMutation(next,current);
+ const orderKey='hesabyar_restaurant_orders_v1';
+ if(Object.prototype.hasOwnProperty.call(incoming,orderKey)){
+  let rows;try{rows=JSON.parse(incoming[orderKey])}catch{throw Error('سفارش‌های رستوران در فایل بازیابی قابل خواندن نیستند.')}
+  if(!Array.isArray(rows))throw Error('ساختار سفارش‌های رستوران معتبر نیست.');
+  const old=(()=>{try{return JSON.parse(storage().getItem(orderKey)||'[]')}catch{throw Error('سفارش‌های فعلی رستوران قابل خواندن نیستند.')}})();
+  const oldById=new Map((Array.isArray(old)?old:[]).filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
+  for(const row of rows){
+   const prior=row&&row.id!==undefined?oldById.get(String(row.id)):null;
+   if(!prior||stable(row)!==stable(prior))assertDateOpen(String(row?.createdAt||row?.date||'').slice(0,10),'بازیابی سفارش رستوران');
+  }
+  const nextIds=new Set(rows.filter(x=>x&&x.id!==undefined).map(x=>String(x.id)));
+  for(const prior of old||[])if(prior&&prior.id!==undefined&&!nextIds.has(String(prior.id)))assertDateOpen(String(prior.createdAt||prior.date||'').slice(0,10),'حذف سفارش رستوران از طریق بازیابی');
+ }
+ return true;
+}
+const api={getAll,get,findClosedPeriod:byDate,isDateClosed:date=>!!byDate(date),assertDateOpen,validateRestoreStorage,create,ensure,markClosed,markOpen,assertMutation};
 root.HesabyarFiscalPeriods=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
