@@ -914,3 +914,22 @@ test('bank statement CSV parser supports semicolon-delimited exports',()=>{
  const rows=global.window.HesabyarBusiness.parseBankStatementCsv('Date;Amount;Reference;Description\r\n1405/09/24;12500;TRX-SEM-1;"شرح; تکمیلی"');
  assert.deepEqual(rows,[{date:'1405/09/24',amount:'12500',reference:'TRX-SEM-1',description:'شرح; تکمیلی'}]);
 });
+
+
+test('production preserves exact total cost when output quantity creates a fractional unit cost',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'انبار دقت بهای تولید'});
+ const material=api.createGood({name:'ماده اولیه دقت تولید',kind:'goods',unit:'عدد',price:100,cost:100,taxRate:0,initialQty:1,warehouseId:warehouse.id});
+ const output=api.createGood({name:'محصول دقت تولید',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const recipe=api.createRecipe({name:'فرمول سه‌تایی',outputGoodId:output.id,outputQuantity:3,inputs:[{goodsId:material.id,quantity:1}]});
+ const production=api.runProduction({recipeId:recipe.id,batchCount:1,warehouseId:warehouse.id,date:'1405/09/24',overhead:0});
+ assert.equal(production.totalCost,100);
+ assert.equal(production.unitCost,100/3);
+ const ledger=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1'));
+ const movement=ledger.find(x=>x.productionId===production.id&&x.type==='production-output');
+ assert.ok(movement);
+ assert.equal(movement.quantity,3);
+ assert.equal(Math.round(movement.quantity*movement.unitCost),production.totalCost);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:production:'+production.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1302').debit,100);
+});
