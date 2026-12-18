@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "HesabYar",
+    "vision": "A comprehensive accounting and business-management platform for businesses of every type; capabilities are organized into reusable core modules and industry packs.",
+    "market": "Iran",
+    "locale": "fa-IR",
+    "calendar": "jalali",
+    "currency": "IRR",
+    "delivery": "PWA-first"
+  },
+  "executionPolicy": {
+    "baseBranch": "main",
+    "workBranchPrefix": "feat/",
+    "oneConcernPerPullRequest": true,
+    "neverMergeWithoutExplicitUserApproval": true,
+    "neverModifyPullRequests": [
+      39,
+      41
+    ],
+    "preserveExistingData": true,
+    "financialChangesRequireRegressionTests": true,
+    "securityChangesRequireThreatReview": true,
+    "releaseRequiresFullQualityGate": true
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "Baseline and branch hygiene",
+      "criteria": [
+        "main SHA and open PR inventory refreshed",
+        "overlapping PRs mapped by changed files",
+        "existing CI workflows and test commands documented"
+      ]
+    },
+    {
+      "id": "G1",
+      "name": "Data safety and security",
+      "criteria": [
+        "malformed financial data never silently replaced",
+        "encrypted backup restore validated before mutation",
+        "startup and restore validation share one compatible contract",
+        "rollback leaves original data intact"
+      ]
+    },
+    {
+      "id": "G2",
+      "name": "Accounting correctness",
+      "criteria": [
+        "every posted voucher balances",
+        "stock valuation reconciles to inventory control account",
+        "returns cannot exceed source invoice quantities cumulatively",
+        "reversal and idempotency behavior tested"
+      ]
+    },
+    {
+      "id": "G3",
+      "name": "Core business workflows",
+      "criteria": [
+        "purchase, sale, returns, payments and receipts complete end-to-end",
+        "CSV imports are duplicate-safe and rollback-safe",
+        "period reports reconcile to journal and subledgers"
+      ]
+    },
+    {
+      "id": "G4",
+      "name": "Enterprise and industry packs",
+      "criteria": [
+        "multi-branch and multi-workspace isolation tested",
+        "production, payroll, CRM and industry workflows are independently testable",
+        "role and permission checks enforced at data boundary"
+      ]
+    },
+    {
+      "id": "G5",
+      "name": "Release readiness",
+      "criteria": [
+        "unit, integration, E2E, security and recovery tests pass",
+        "PWA cache and offline upgrade path verified",
+        "Iranian localization, tax and deployment requirements reviewed"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "BASE-01",
+      "phase": 0,
+      "title": "Refresh repository baseline and PR overlap map",
+      "status": "in_progress",
+      "dependsOn": [],
+      "evidence": "Current main SHA and PR metadata",
+      "acceptance": [
+        "Record current main SHA",
+        "Compare changed-file sets for PRs #89, #97, #98 and #99",
+        "Identify duplicated implementations before any merge"
+      ]
+    },
+    {
+      "id": "SEC-01",
+      "phase": 1,
+      "title": "Converge startup and backup validation safely",
+      "status": "in_progress",
+      "dependsOn": [
+        "BASE-01"
+      ],
+      "relatedPRs": [
+        89,
+        97,
+        98
+      ],
+      "acceptance": [
+        "One canonical validator contract",
+        "No false rejection of valid legacy/default-chart data",
+        "Encrypted and plaintext restore paths validated before writes",
+        "Corrupt storage blocks startup without overwriting source data",
+        "Tests cover missing, malformed, legacy and valid data"
+      ],
+      "evidence": "Unified validator now checks encrypted and legacy storage before vault activation; backup restore shares the same validator; CI pending"
+    },
+    {
+      "id": "SEC-02",
+      "phase": 1,
+      "title": "Audit vault lifecycle, key handling and recovery",
+      "status": "planned",
+      "dependsOn": [
+        "SEC-01"
+      ],
+      "acceptance": [
+        "Review PIN/biometric assumptions and key lifecycle",
+        "Test interrupted writes and recovery",
+        "Test backup restore rollback and corrupted ciphertext",
+        "Document device-loss and password-loss limitations"
+      ]
+    },
+    {
+      "id": "ACC-01",
+      "phase": 2,
+      "title": "Complete inventory valuation and weighted-average precision",
+      "status": "in_progress",
+      "dependsOn": [
+        "SEC-01"
+      ],
+      "relatedPRs": [
+        99
+      ],
+      "acceptance": [
+        "Discounted purchase net amount equals inventory debit",
+        "Selling all purchased quantity leaves zero stock value",
+        "Fractional weighted average does not create residual ledger balance",
+        "Rounding policy documented at currency boundary"
+      ],
+      "evidence": "Implemented in unified branch; CI regression pending"
+    },
+    {
+      "id": "ACC-02",
+      "phase": 2,
+      "title": "Link sales and purchase returns to original invoices",
+      "status": "in_progress",
+      "dependsOn": [
+        "ACC-01"
+      ],
+      "relatedIssues": [
+        84
+      ],
+      "acceptance": [
+        "Every return references original invoice and line",
+        "Cumulative returned quantity cannot exceed original quantity",
+        "Returned stock cost derives from original line cost",
+        "Atomic rollback on invalid or partial return"
+      ],
+      "evidence": "Original sale linkage, same-customer check, cumulative quantity cap and cumulative refund-value cap implemented; CI regression pending"
+    },
+    {
+      "id": "ACC-03",
+      "phase": 2,
+      "title": "Audit double-entry posting and source synchronization",
+      "status": "planned",
+      "dependsOn": [
+        "ACC-01"
+      ],
+      "acceptance": [
+        "All business operations generate balanced vouchers",
+        "No duplicate posting on retry",
+        "Void/reversal preserves audit trail",
+        "Subledger and control accounts reconcile"
+      ]
+    },
+    {
+      "id": "ACC-04",
+      "phase": 2,
+      "title": "Audit periods, balances, loans, assets and cash flow",
+      "status": "planned",
+      "dependsOn": [
+        "ACC-03"
+      ],
+      "acceptance": [
+        "Opening balances and period boundaries tested",
+        "Loan and installment balances reconcile",
+        "Depreciation and disposal tested",
+        "P&L, balance sheet and cash flow reconcile to journal"
+      ]
+    },
+    {
+      "id": "OPS-01",
+      "phase": 3,
+      "title": "Repair CSV statement import and reconciliation",
+      "status": "in_progress",
+      "dependsOn": [
+        "ACC-03"
+      ],
+      "relatedIssues": [
+        73,
+        84
+      ],
+      "acceptance": [
+        "Support comma, semicolon and quoted delimiters",
+        "Rows without reference can be imported safely",
+        "Overlapping statements do not double-import",
+        "Duplicate detection is explainable and reversible",
+        "Import is atomic with a preview and audit trail"
+      ],
+      "evidence": "Semicolon parser, quoted delimiters, grouped amounts, duplicate-reference checks and reference-free overlap protection implemented; CI regression pending"
+    },
+    {
+      "id": "OPS-02",
+      "phase": 3,
+      "title": "Complete purchase, sales, quotation and contract lifecycle",
+      "status": "planned",
+      "dependsOn": [
+        "ACC-02",
+        "ACC-03"
+      ],
+      "acceptance": [
+        "Quotation to order to invoice lifecycle",
+        "Partial fulfillment and payment allocation",
+        "Returns, credit notes and cancellations",
+        "Audit history and status transitions"
+      ]
+    },
+    {
+      "id": "OPS-03",
+      "phase": 3,
+      "title": "Complete inventory, warehouse and serial workflows",
+      "status": "planned",
+      "dependsOn": [
+        "ACC-01",
+        "ACC-02"
+      ],
+      "acceptance": [
+        "Multi-warehouse transfers and counts",
+        "Lot/serial traceability and expiry",
+        "Negative stock policy enforced",
+        "Stock card reconciles to GL inventory"
+      ]
+    },
+    {
+      "id": "OPS-04",
+      "phase": 3,
+      "title": "Verify restaurant order and kitchen ticket cancellation",
+      "status": "in_progress",
+      "dependsOn": [
+        "ACC-03"
+      ],
+      "acceptance": [
+        "Cancel one ticket without orphaning order",
+        "Table occupancy always derives from valid order state",
+        "Retry/cancel actions are idempotent",
+        "Regression tests cover partial and full cancellation"
+      ],
+      "evidence": "Kitchen cancellation state and partial settlement implemented; CI regression pending"
+    },
+    {
+      "id": "ENT-01",
+      "phase": 4,
+      "title": "Implement tenant, workspace, branch and role isolation",
+      "status": "planned",
+      "dependsOn": [
+        "SEC-02"
+      ],
+      "acceptance": [
+        "Workspace and branch boundaries enforced in every read/write",
+        "Owner, admin, editor and viewer permissions tested",
+        "Cross-tenant access tests fail closed",
+        "Conflict-safe encrypted sync and recovery tested"
+      ]
+    },
+    {
+      "id": "ENT-02",
+      "phase": 4,
+      "title": "Complete production and cost accounting workflows",
+      "status": "planned",
+      "dependsOn": [
+        "ACC-03",
+        "OPS-03"
+      ],
+      "acceptance": [
+        "BOM, material consumption and finished goods posting",
+        "Capacity, waste, QC and production variance",
+        "Work-in-progress and finished-cost reconciliation"
+      ]
+    },
+    {
+      "id": "ENT-03",
+      "phase": 4,
+      "title": "Complete HR, payroll, CRM and project costing",
+      "status": "planned",
+      "dependsOn": [
+        "ACC-03",
+        "ENT-01"
+      ],
+      "acceptance": [
+        "Payroll liabilities and deductions reconcile",
+        "Customer/vendor interaction history",
+        "Cost centers and projects reconcile to vouchers"
+      ]
+    },
+    {
+      "id": "PACK-01",
+      "phase": 4,
+      "title": "Define reusable industry packs for all business types",
+      "status": "planned",
+      "dependsOn": [
+        "OPS-02",
+        "OPS-03",
+        "ENT-02",
+        "ENT-03"
+      ],
+      "acceptance": [
+        "Retail, manufacturing, distribution, services, contracting, education and healthcare packs",
+        "Shared accounting core; no duplicated ledger logic",
+        "Feature access and reports configurable per industry"
+      ]
+    },
+    {
+      "id": "LOC-01",
+      "phase": 4,
+      "title": "Complete Iran localization and compliance review",
+      "status": "planned",
+      "dependsOn": [
+        "ACC-04",
+        "PACK-01"
+      ],
+      "acceptance": [
+        "Jalali dates and timezone boundary tests",
+        "IRR/toman display and safe integer policy",
+        "Tax configuration and export review against current official requirements",
+        "Localized invoices and reports"
+      ]
+    },
+    {
+      "id": "UX-01",
+      "phase": 4,
+      "title": "Performance and mobile usability pass",
+      "status": "planned",
+      "dependsOn": [
+        "OPS-01",
+        "PACK-01"
+      ],
+      "acceptance": [
+        "Measure startup and interaction performance",
+        "Remove redundant rendering and expensive synchronous work",
+        "iPhone PWA navigation, forms and date entry regression tests",
+        "Accessible keyboard and screen-reader labels"
+      ]
+    },
+    {
+      "id": "QA-01",
+      "phase": 5,
+      "title": "Run full quality, security and recovery campaign",
+      "status": "planned",
+      "dependsOn": [
+        "LOC-01",
+        "UX-01",
+        "ENT-01",
+        "PACK-01"
+      ],
+      "acceptance": [
+        "Unit and integration tests pass",
+        "Playwright E2E suite passes",
+        "Security and tenant-isolation checks pass",
+        "Backup/restore drill passes on disposable data",
+        "No open critical/high severity defects"
+      ]
+    },
+    {
+      "id": "REL-01",
+      "phase": 5,
+      "title": "Prepare staged production release",
+      "status": "planned",
+      "dependsOn": [
+        "QA-01"
+      ],
+      "acceptance": [
+        "Versioned release notes and migration plan",
+        "PWA service-worker upgrade tested",
+        "Monitoring and rollback plan ready",
+        "Production release only after explicit owner approval"
+      ]
+    }
+  ],
+  "activeIssues": [
+    {
+      "type": "pull_request",
+      "number": 99,
+      "topic": "Weighted-average inventory cost precision",
+      "state": "open",
+      "ci": "in_progress"
+    },
+    {
+      "type": "pull_request",
+      "number": 98,
+      "topic": "Encrypted accounting data validation before startup",
+      "state": "open",
+      "ci": "in_progress"
+    },
+    {
+      "type": "pull_request",
+      "number": 97,
+      "topic": "Startup guard for corrupted stored financial datasets",
+      "state": "open",
+      "ci": "success"
+    },
+    {
+      "type": "pull_request",
+      "number": 89,
+      "topic": "Shared backup validation across restore paths",
+      "state": "open",
+      "ci": "success",
+      "mergeability": "conflict_or_unknown"
+    },
+    {
+      "type": "issue",
+      "number": 84,
+      "topic": "Inventory discount valuation and return-to-source invoice",
+      "state": "open"
+    },
+    {
+      "type": "issue",
+      "number": 73,
+      "topic": "CSV import edge cases",
+      "state": "referenced"
+    }
+  ],
+  "completionRule": "A task is complete only after implementation is merged to main with passing required CI and its acceptance criteria are evidenced by tests or documented verification. PR creation alone is not completion."
+}

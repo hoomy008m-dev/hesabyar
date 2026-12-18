@@ -1,0 +1,56 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
+const storage=new Map();
+global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
+global.document={readyState:'loading',addEventListener(){}};
+global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2002',name:'پرداختنی',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
+global.journalEntries=[];
+global.syncAccountingSources=()=>true;
+global.todayJalali=()=> '1405/09/24';
+global.jalaliToIso=()=> '2026-12-15';
+global.todayIso=()=> '2026-12-15';
+global.fmt=n=>String(n);
+global.alert=()=>{};
+require('../business-operations.js');
+
+test('cancelling one kitchen ticket does not strand the order or occupied table',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمون آشپزخانه',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون آشپزخانه'});
+ const first=api.createGood({name:'غذای لغوشده',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const second=api.createGood({name:'غذای آماده',kind:'goods',unit:'عدد',price:200,cost:80,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز آزمون لغو تیکت',area:'سالن',seats:2});
+ const order=api.openRestaurantOrder({serviceType:'dine_in',tableId:table.id,partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:first.id,quantity:1,unitPrice:100},{goodsId:second.id,quantity:1,unitPrice:200}]});
+ const tickets=api.sendRestaurantOrderToKitchen(order.id);
+ api.updateKitchenTicket(tickets[0].id,'cancelled');
+ let snapshot=api.restaurantSnapshot();
+ assert.equal(snapshot.orders.find(x=>x.id===order.id).status,'preparing');
+ assert.equal(snapshot.tables.find(x=>x.id===table.id).status,'occupied');
+ api.updateKitchenTicket(tickets[1].id,'preparing');
+ api.updateKitchenTicket(tickets[1].id,'ready');
+ snapshot=api.restaurantSnapshot();
+ assert.equal(snapshot.orders.find(x=>x.id===order.id).status,'ready');
+ const result=api.settleRestaurantOrder(order.id,{date:'1405/09/24',paid:0});
+ assert.equal(result.invoice.lines.length,1);
+ assert.equal(result.invoice.lines[0].goodsId,second.id);
+ snapshot=api.restaurantSnapshot();
+ assert.equal(snapshot.tables.find(x=>x.id===table.id).status,'available');
+ assert.equal(snapshot.tickets.find(x=>x.id===tickets[0].id).status,'cancelled');
+ assert.equal(snapshot.tickets.find(x=>x.id===tickets[1].id).status,'served');
+});
+
+test('cancelling every kitchen ticket closes the order and frees the table',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمون لغو کامل',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون لغو کامل'});
+ const good=api.createGood({name:'غذای لغو کامل',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:2,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز لغو کامل',area:'سالن',seats:2});
+ const order=api.openRestaurantOrder({serviceType:'dine_in',tableId:table.id,partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const [ticket]=api.sendRestaurantOrderToKitchen(order.id);
+ api.updateKitchenTicket(ticket.id,'cancelled');
+ const snapshot=api.restaurantSnapshot();
+ assert.equal(snapshot.orders.find(x=>x.id===order.id).status,'cancelled');
+ assert.equal(snapshot.tables.find(x=>x.id===table.id).status,'available');
+});
