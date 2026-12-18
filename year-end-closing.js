@@ -4,7 +4,7 @@
  */
 (function(root){
 'use strict';
-const DATE=/^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE=/^\d{4}-\d{2}-\d{2}$/;
 const validDate=value=>{
  if(typeof value!=='string'||!DATE.test(value))return false;
  const [y,m,d]=value.split('-').map(Number),x=new Date(Date.UTC(y,m-1,d));
@@ -23,7 +23,7 @@ const api=()=> {
 };
 function calculate(yearCode,startDate,endDate){
  const code=String(yearCode||'');
- if(!/^\\d{4}$/.test(code)||!validDate(startDate)||!validDate(endDate)||startDate>endDate)
+ if(!/^\d{4}$/.test(code)||!validDate(startDate)||!validDate(endDate)||startDate>endDate)
   throw Error('شناسه سال مالی یا بازه تاریخ معتبر نیست.');
  const snapshot=api().getLedgerSnapshot();
  if(!Array.isArray(snapshot.journalEntries)||!Array.isArray(snapshot.chartAccounts))throw Error('اطلاعات دفتر کل معتبر نیست.');
@@ -80,7 +80,7 @@ async function close(yearCode,startDate,endDate){
  return {...result,closed:true,voucher:saved};
 }
 async function reopen(yearCode){
- if(!/^\\d{4}$/.test(String(yearCode||'')))throw Error('شناسه سال مالی معتبر نیست.');
+ if(!/^\d{4}$/.test(String(yearCode||'')))throw Error('شناسه سال مالی معتبر نیست.');
  return api().removeSystemVoucher(String(yearCode));
 }
 const engine={preview,close,reopen};
