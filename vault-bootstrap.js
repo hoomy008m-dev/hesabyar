@@ -207,7 +207,7 @@ async function initialize(){
   data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
   const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
   if(!window.HesabyarBackupValidation||typeof window.HesabyarBackupValidation.validateStorage!=='function')throw Error('اعتبارسنج سلامت داده‌ها بارگذاری نشده است؛ مخزن فعلی تغییر نکرد.');
-  window.HesabyarBackupValidation.validateStorage(data);
+  window.HesabyarBackupValidation.validateStorage(data,{allowUnknownJournalAccounts:true});
   active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
   if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
   rawRemove(PIN_KEY);startupGrant=true;return;
