@@ -49,6 +49,7 @@ const assertDateOpen=(date,description)=>{
  if(!validDate(date))throw Error('تاریخ '+description+' قابل تطبیق با دوره مالی بسته نیست؛ عملیات متوقف شد.');
  const period=closed.find(p=>date>=p.startDate&&date<=p.endDate);
  if(period)throw Error('دوره مالی '+period.yearCode+' بسته است؛ '+description+' در این بازه مجاز نیست.');
+ return true;
 };
 function rowsWithoutIds(rows){
  return (Array.isArray(rows)?rows:[]).filter(x=>!x||x.id===undefined||x.id===null||x.id==='').map(x=>stable(x)).sort();
