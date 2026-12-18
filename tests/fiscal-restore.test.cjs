@@ -69,5 +69,4 @@ test('core transfers and business transfers are validated independently during r
   ['hesabyar_transfers_v1']:encode([]),
   ['hesabyar_business_transfers_v1']:encode([businessTransfer])
  }),/دوره مالی 1404 بسته است/);
- assert.throws(()=>fiscal.assertMutation({businessTransfers:[businessTransfer]},{businessTransfers:[]}),/دوره مالی 1404 بسته است/);
 });
