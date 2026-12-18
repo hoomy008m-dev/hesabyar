@@ -38,7 +38,7 @@ function atomicPersist(next){const keys=[...Object.values(K),'hesabyar_chart_acc
 function getLedgerSnapshot(){ensureChart();return {journalEntries:copy(journalEntries),chartAccounts:copy(chartAccounts)}}
 async function persistSystemVoucher(voucher){
  if(!voucher||typeof voucher!=='object'||!/^closing:[0-9]{4}$/.test(String(voucher.sourceKey||'')))throw Error('شناسه سند اختتامیه معتبر نیست.');
- if(!Number.isSafeInteger(Number(voucher.id))||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(voucher.date||''))||!Array.isArray(voucher.lines)||voucher.lines.length<2)throw Error('ساختار سند اختتامیه معتبر نیست.');
+ if(!Number.isSafeInteger(Number(voucher.id))||!/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.test(String(voucher.date||''))||!Array.isArray(voucher.lines)||voucher.lines.length<2)throw Error('ساختار سند اختتامیه معتبر نیست.');
  if(journalEntries.some(x=>x.sourceKey===voucher.sourceKey))throw Error('برای این سال سند اختتامیه قبلاً ثبت شده است.');
  ensureChart();
  const codes=new Set(chartAccounts.map(x=>String(x.code)));let debit=0,credit=0;
