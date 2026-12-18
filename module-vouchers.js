@@ -45,7 +45,20 @@ function missingAccounts(chart,voucher){
   const have=new Set((Array.isArray(chart)?chart:[]).map(x=>String(x.code)));
   return [...new Set(voucher.lines.map(l=>String(l.accountCode)).filter(c=>!have.has(c)))];
 }
-const api={DEFAULTS,shiftVarianceVoucher,commissionVoucher,tuitionEnrollmentVoucher,tuitionPaymentVoucher,tuitionCancellationVoucher,progressStatementVoucher,retentionReleaseVoucher,missingAccounts};
+// تبدیل به درخواست «قرارداد واحد ثبت مالی» (HesabyarFinancialPosting.post، PR #117/#118).
+// کلید idempotency از source + sourceId + operationId ساخته می‌شود؛ تکرار با همان مقدار و payload دوباره ثبت نمی‌شود.
+function toPostingRequest(voucher,meta){
+  if(!voucher||!Array.isArray(voucher.lines)||voucher.lines.length<2)throw Error('سند باید دست‌کم دو ردیف داشته باشد.');
+  for(const k of ['operationId','source','sourceId','occurredOn'])if(!meta||typeof meta[k]!=='string'||!meta[k].trim())throw Error('فیلد '+k+' الزامی است.');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(meta.occurredOn)||new Date(meta.occurredOn+'T12:00:00Z').toISOString().slice(0,10)!==meta.occurredOn)throw Error('تاریخ ثبت باید میلادی با قالب YYYY-MM-DD باشد.');
+  const description=String(voucher.description||'').trim().slice(0,240);
+  if(!description)throw Error('شرح سند خالی است.');
+  const lines=voucher.lines.map(l=>{const debit=l.debit||0,credit=l.credit||0;if((debit>0)===(credit>0))throw Error('هر ردیف باید فقط بدهکار یا بستانکار باشد.');return debit>0?{accountCode:String(l.accountCode),debit}:{accountCode:String(l.accountCode),credit}});
+  const out={operationId:meta.operationId.trim(),source:meta.source.trim(),sourceId:meta.sourceId.trim(),occurredOn:meta.occurredOn,description,lines};
+  if(meta.dimensions)out.dimensions=meta.dimensions;
+  return out;
+}
+const api={toPostingRequest,DEFAULTS,shiftVarianceVoucher,commissionVoucher,tuitionEnrollmentVoucher,tuitionPaymentVoucher,tuitionCancellationVoucher,progressStatementVoucher,retentionReleaseVoucher,missingAccounts};
 root.HesabyarModuleVouchers=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

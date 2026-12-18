@@ -39,3 +39,15 @@ test('account overrides are honoured',()=>{
   const v=V.commissionVoucher(10,{commissionExpense:'5999',payable:'2999'});
   assert.equal(net(v,'5999'),10);assert.equal(net(v,'2999'),-10);
 });
+
+test('toPostingRequest matches the unified posting contract shape and rejects incomplete metadata',()=>{
+  const v=V.tuitionPaymentVoucher(400,'1002');
+  const r=V.toPostingRequest(v,{operationId:'pay-1',source:'education.tuition-payment',sourceId:'enrollment-1/payment-1',occurredOn:'2026-12-19',dimensions:{branchId:'b1'}});
+  assert.deepEqual(Object.keys(r).sort(),['description','dimensions','lines','occurredOn','operationId','source','sourceId']);
+  assert.deepEqual(r.lines,[{accountCode:'1002',debit:400},{accountCode:'1101',credit:400}]);
+  assert.equal(r.lines.every(l=>(l.debit>0)!==(l.credit>0)),true);
+  assert.throws(()=>V.toPostingRequest(v,{source:'x',sourceId:'y',occurredOn:'2026-12-19'}),/operationId/);
+  assert.throws(()=>V.toPostingRequest(v,{operationId:'a',source:'x',sourceId:'y',occurredOn:'2026-02-30'}),/تاریخ/);
+  assert.throws(()=>V.toPostingRequest({description:'x',lines:[{accountCode:'1',debit:1}]},{operationId:'a',source:'x',sourceId:'y',occurredOn:'2026-12-19'}),/دو ردیف/);
+  assert.equal(V.toPostingRequest(V.commissionVoucher(10),{operationId:'a',source:'s',sourceId:'i',occurredOn:'2026-12-19'}).dimensions,undefined);
+});
