@@ -84,3 +84,16 @@ test('validates journal entries against the application default chart when no ch
 test('rejects malformed text-backed categories without treating them as records',()=>{
  assert.throws(()=>validator()({hesabyar_categories_v1:encode([{name:'خوراک'}])}),/بخش hesabyar_categories_v1 باید فهرست متنی باشد/);
 });
+
+test('allows an existing ledger to open with unknown account codes so reports can flag and block fiscal close',()=>{
+ const validate=validator();
+ const journal=[{id:'j1',lines:[{accountCode:'999999',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}];
+ const storage={hesabyar_journal_entries_v1:encode(journal)};
+ assert.throws(()=>validate(storage),/ردیف سند حسابداری/);
+ assert.equal(validate(storage,{allowUnknownJournalAccounts:true}),true);
+});
+test('still rejects unbalanced journal entries when unknown account codes are tolerated',()=>{
+ const validate=validator();
+ const journal=[{id:'j1',lines:[{accountCode:'999999',debit:100,credit:0},{accountCode:'4001',debit:0,credit:90}]}];
+ assert.throws(()=>validate({hesabyar_journal_entries_v1:encode(journal)},{allowUnknownJournalAccounts:true}),/تراز نیست/);
+});
