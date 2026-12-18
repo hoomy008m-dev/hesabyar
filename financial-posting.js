@@ -4,7 +4,6 @@
  */
 (function(root){
  'use strict';
- const JOURNAL_KEY='hesabyar_journal_entries_v1';
  const MAX_LINES=500,MAX_TEXT=240;
  let blocked=false,queue=Promise.resolve();
  const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o)&&(Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
@@ -34,7 +33,7 @@
    if(value!==undefined&&value!==null&&value!=='')cleanDimensions[key]=text(value,100,'شناسه بعد مالی');
   }
   const lines=request.lines.map((line,index)=>{
-   if(!plain(line)||Object.keys(line).some(k=>!['accountCode','debit','credit','branchId','costCenterId','projectId'].includes(k)))throw Error('ساختار ردیف '+(index+1)+' معتبر نیست.');
+   if(!plain(line)||Object.keys(line).some(k=>!['accountCode','debit','credit','costCenterId','projectId'].includes(k)))throw Error('ساختار ردیف '+(index+1)+' معتبر نیست.');
    const accountCode=text(line.accountCode,20,'کد حساب');
    if(!/^\d{3,12}$/.test(accountCode))throw Error('کد حساب ردیف '+(index+1)+' معتبر نیست.');
    const debit=line.debit===undefined?0:line.debit,credit=line.credit===undefined?0:line.credit;
