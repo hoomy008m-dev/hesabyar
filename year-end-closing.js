@@ -32,18 +32,23 @@ function calculate(yearCode,startDate,endDate){
  if(!retained)throw Error('حساب سود و زیان انباشته با کد ۳۰۰۲ در کدینگ وجود ندارد.');
  const totals=new Map(),used=[];
  for(const entry of snapshot.journalEntries){
-  if(!entry||entry.systemType==='year-end-closing'||typeof entry.date!=='string'||entry.date<startDate||entry.date>endDate)continue;
-  if(!Array.isArray(entry.lines))throw Error('یکی از اسناد دفتر روزنامه ساختار سطرهای معتبر ندارد: '+String(entry.id||'بدون شناسه'));
+  if(!entry||entry.systemType==='year-end-closing')continue;
+  if(!validDate(entry.date))throw Error('تاریخ سند دفتر روزنامه معتبر یا استاندارد ISO نیست: '+String(entry.id||'بدون شناسه'));
+  if(entry.date<startDate||entry.date>endDate)continue;
+  if(!Array.isArray(entry.lines)||entry.lines.length<2)throw Error('یکی از اسناد دفتر روزنامه ساختار سطرهای معتبر ندارد: '+String(entry.id||'بدون شناسه'));
+  let entryDebit=0,entryCredit=0;
   for(const line of entry.lines){
    const account=accounts.get(String(line.accountCode));
    if(!account)throw Error('سند '+String(entry.id||'')+' به حساب تعریف‌نشده '+String(line.accountCode)+' ارجاع می‌دهد.');
    const debit=Number(line.debit||0),credit=Number(line.credit||0);
    if(!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit)||debit<0||credit<0||(debit>0&&credit>0))
     throw Error('مبلغ یکی از سطرهای دفتر روزنامه معتبر نیست.');
+   entryDebit=safeAdd(entryDebit,debit);entryCredit=safeAdd(entryCredit,credit);
    if(account.type!=='revenue'&&account.type!=='income'&&account.type!=='expense')continue;
    const prior=totals.get(String(account.code))||{accountCode:String(account.code),name:String(account.name||account.code),type:account.type,debit:0,credit:0};
    prior.debit=safeAdd(prior.debit,debit);prior.credit=safeAdd(prior.credit,credit);totals.set(prior.accountCode,prior);
   }
+  if(entryDebit<=0||entryDebit!==entryCredit)throw Error('سند '+String(entry.id||entry.ref||'')+' در دفتر روزنامه تراز نیست؛ بستن سال متوقف شد.');
   used.push(String(entry.id||entry.ref||''));
  }
  const lines=[],details=[];let revenue=0,expense=0;
@@ -51,10 +56,8 @@ function calculate(yearCode,startDate,endDate){
   const isRevenue=row.type==='revenue'||row.type==='income';
   const balance=isRevenue?row.credit-row.debit:row.debit-row.credit;
   if(isRevenue)revenue=safeAdd(revenue,balance);else expense=safeAdd(expense,balance);
-  const closeDebit=isRevenue?balance<0?-balance:balance:balance<0?0:0;
-  const closeCredit=isRevenue?balance>0?balance:0:balance>0?balance:-balance;
-  const debit=isRevenue?closeDebit:(balance<0?-balance:0);
-  const credit=isRevenue?closeCredit:(balance>0?balance:-balance);
+  const debit=isRevenue?(balance>0?balance:0):(balance<0?-balance:0);
+  const credit=isRevenue?(balance<0?-balance:0):(balance>0?balance:0);
   if(debit||credit){lines.push({accountCode:row.accountCode,debit,credit,costCenterId:null,projectId:null});details.push({...row,balance,closingDebit:debit,closingCredit:credit});}
  }
  const profit=safeAdd(revenue,-expense);
