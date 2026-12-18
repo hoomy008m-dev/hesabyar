@@ -1001,3 +1001,15 @@ test('closed fiscal periods block backdated mutations but allow settlement-only 
  await fiscal.markOpen('1489');
  assert.equal(fiscal.get('1489').status,'open');
 });
+
+
+test('closed fiscal periods fail closed for changed records without stable IDs',async()=>{
+ const p=await fiscal.create('1488','2038-01-01','2038-12-31');
+ const voucher={id:987654398,date:'2038-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1488',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
+ await core.persistSystemVoucher(voucher);
+ await fiscal.markClosed('1488',p.startDate,p.endDate);
+ assert.throws(()=>fiscal.assertMutation({payments:[{date:'2038-06-01',amount:50}]},{payments:[]}),/فاقد شناسه یکتا/);
+ assert.throws(()=>fiscal.assertMutation({journalEntries:[{date:'2038-06-01',description:'ثبت فاقد شناسه'}]},{journalEntries:[]}),/فاقد شناسه یکتا/);
+ await core.removeSystemVoucher('1488');
+ await fiscal.markOpen('1488');
+});

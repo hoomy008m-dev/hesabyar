@@ -50,9 +50,18 @@ const assertDateOpen=(date,description)=>{
  const period=closed.find(p=>date>=p.startDate&&date<=p.endDate);
  if(period)throw Error('دوره مالی '+period.yearCode+' بسته است؛ '+description+' در این بازه مجاز نیست.');
 };
+function rowsWithoutIds(rows){
+ return (Array.isArray(rows)?rows:[]).filter(x=>!x||x.id===undefined||x.id===null||x.id==='').map(x=>stable(x)).sort();
+}
+function assertIdlessRowsUnchanged(name,nextRows,oldRows){
+ const before=rowsWithoutIds(oldRows),after=rowsWithoutIds(nextRows);
+ if(JSON.stringify(before)!==JSON.stringify(after))
+  throw Error('رکوردهای '+name+' فاقد شناسه یکتا هستند؛ برای جلوگیری از دور زدن قفل دوره مالی، تغییر این رکوردها تا زمان اصلاح شناسه‌ها متوقف شد.');
+}
 function assertCollection(name,nextRows,oldRows){
- const oldById=new Map((Array.isArray(oldRows)?oldRows:[]).filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
- const nextById=new Map((Array.isArray(nextRows)?nextRows:[]).filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
+ assertIdlessRowsUnchanged(name,nextRows,oldRows);
+ const oldById=new Map((Array.isArray(oldRows)?oldRows:[]).filter(x=>x&&x.id!==undefined&&x.id!==null&&x.id!=='').map(x=>[String(x.id),x]));
+ const nextById=new Map((Array.isArray(nextRows)?nextRows:[]).filter(x=>x&&x.id!==undefined&&x.id!==null&&x.id!=='').map(x=>[String(x.id),x]));
  const dateField=name==='cheques'?'issueDate':name==='installments'?'dueDate':'date';
  const allowedFields={
   invoices:['paid','due'],
@@ -82,8 +91,9 @@ function assertJournalMutation(next,current){
  if(Array.isArray(next.journalEntries)){
   const oldRows=Array.isArray(current.journalEntries)?current.journalEntries:[];
   const nextRows=next.journalEntries;
-  const oldById=new Map(oldRows.filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
-  const nextById=new Map(nextRows.filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
+  assertIdlessRowsUnchanged('اسناد دفتر روزنامه',nextRows,oldRows);
+  const oldById=new Map(oldRows.filter(x=>x&&x.id!==undefined&&x.id!==null&&x.id!=='').map(x=>[String(x.id),x]));
+  const nextById=new Map(nextRows.filter(x=>x&&x.id!==undefined&&x.id!==null&&x.id!=='').map(x=>[String(x.id),x]));
   for(const [id,oldRow] of oldById){
    const row=nextById.get(id);
    if(row&&stable(row)===stable(oldRow))continue;
@@ -95,7 +105,7 @@ function assertJournalMutation(next,current){
    if(row.systemType==='year-end-closing')continue;
    assertDateOpen(row.date,'ثبت سند دفتر روزنامه');
   }
-  for(const row of nextRows)if(row&&row.id===undefined)assertDateOpen(row.date,'ثبت سند دفتر روزنامه');
+  for(const row of nextRows)if(row&& (row.id===undefined||row.id===null||row.id===''))assertDateOpen(row.date,'ثبت سند دفتر روزنامه');
  }
  if(next.voucher){
   if(next.voucher.systemType==='year-end-closing'&&/^closing:\d{4}$/.test(String(next.voucher.sourceKey||'')))return;
