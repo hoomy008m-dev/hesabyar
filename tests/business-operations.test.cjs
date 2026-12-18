@@ -441,6 +441,12 @@ test('bounced cheques can be re-received or reissued with a new balanced voucher
  const reIssueVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+issued.id+':re-issued:2');
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2002').debit,50000);
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2101').credit,50000);
+ const secondBounce=api.transitionCheque(issued.id,'bounced',{date:'1405/10/26'});
+ assert.equal(secondBounce.status,'bounced');
+ const bounceHistory=global.journalEntries.filter(x=>x.sourceKey.startsWith('business:cheque:'+issued.id+':bounced:'));
+ assert.equal(bounceHistory.length,2,'هر بار برگشت واقعی چک باید سند مستقل و غیرقابل‌جایگزینی داشته باشد.');
+ assert.ok(bounceHistory.some(x=>x.sourceKey.endsWith(':1')));
+ assert.ok(bounceHistory.some(x=>x.sourceKey.endsWith(':3')));
 });
 
 test('cheque direction must match the counterparty role and treasury accounts must be assets',()=>{
