@@ -209,13 +209,14 @@ function validateRestoreStorage(incoming){
  }
  assertMutation(next,current);
  const orderKey='hesabyar_restaurant_orders_v1';
+ let rows=[];
  if(Object.prototype.hasOwnProperty.call(incoming,orderKey)){
-  let rows;try{rows=JSON.parse(incoming[orderKey])}catch{throw Error('سفارش‌های رستوران در فایل بازیابی قابل خواندن نیستند.')}
+  try{rows=JSON.parse(incoming[orderKey])}catch{throw Error('سفارش‌های رستوران در فایل بازیابی قابل خواندن نیستند.')}
   if(!Array.isArray(rows))throw Error('ساختار سفارش‌های رستوران معتبر نیست.');
-  let currentRows;try{currentRows=JSON.parse(storage().getItem(orderKey)||'[]')}catch{throw Error('سفارش‌های فعلی رستوران قابل خواندن نیستند.')}
-  if(!Array.isArray(currentRows))throw Error('سفارش‌های فعلی رستوران ساختار معتبری ندارند.');
-  assertRestaurantOrderMutation(rows,currentRows);
  }
+ let currentRows;try{currentRows=JSON.parse(storage().getItem(orderKey)||'[]')}catch{throw Error('سفارش‌های فعلی رستوران قابل خواندن نیستند.')}
+ if(!Array.isArray(currentRows))throw Error('سفارش‌های فعلی رستوران ساختار معتبری ندارند.');
+ assertRestaurantOrderMutation(rows,currentRows);
  return true;
 }
 const api={getAll,get,findClosedPeriod:byDate,isDateClosed:date=>!!byDate(date),assertDateOpen,validateRestoreStorage,assertRestaurantOrderMutation,create,ensure,markClosed,markOpen,assertMutation};
