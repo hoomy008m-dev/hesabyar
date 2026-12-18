@@ -1036,7 +1036,7 @@ test('closed fiscal periods guard core transactions and legacy transfer storage 
  const oldTx={id:10,type:'expense',amount:100,category:'اجاره',date:'2042-03-01'};
  assert.throws(()=>fiscal.assertMutation({transactions:[{...oldTx,amount:200}]},{transactions:[oldTx]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
  assert.throws(()=>fiscal.assertMutation({transactions:[]},{transactions:[oldTx]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
- assert.throws(()=>fiscal.assertMutation({transactions:[{id:11,type:'expense',amount:50,date:'2042-06-01'}]},{transactions:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
+ assert.throws(()=>fiscal.assertMutation({transactions:[{id:11,type:'expense',amount:50,date:'2042-06-01'}]},{transactions:[]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
  assert.equal(fiscal.assertMutation({transactions:[{id:12,type:'income',amount:50,date:'2043-01-01'}]},{transactions:[]}),true);
  assert.throws(()=>fiscal.assertMutation({transfers:[{id:1,date:'2042-08-01',amount:10}]},{transfers:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
  await core.removeSystemVoucher('1492');await fiscal.markOpen('1492');
@@ -1049,8 +1049,15 @@ test('encrypted backup restore cannot rewrite transactions in a closed fiscal pe
  await core.persistSystemVoucher(voucher);await fiscal.markClosed('1493',p.startDate,p.endDate);
  const oldTx={id:1493,type:'expense',amount:100,category:'اجاره',date:'2043-04-01'};
  localStorage.setItem('hesabyar_transactions_v1',JSON.stringify([oldTx]));
+ const restoreStorage=Object.fromEntries([
+  'hesabyar_transactions_v1','hesabyar_transfers_v1','hesabyar_checks_v1',
+  'hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1',
+  'hesabyar_business_transfers_v1','hesabyar_business_adjustments_v1','hesabyar_business_productions_v1',
+  'hesabyar_business_payroll_v1','hesabyar_business_installments_v1','hesabyar_business_cheques_v1',
+  'hesabyar_journal_entries_v1','hesabyar_restaurant_orders_v1'
+ ].map(key=>[key,localStorage.getItem(key)||'[]']));
  const tampered={...oldTx,amount:999};
- assert.throws(()=>fiscal.validateRestoreStorage({'hesabyar_transactions_v1':JSON.stringify([tampered])}),/دوره مالی ۱۴۹۳ بسته است|دوره مالی 1493 بسته است/);
- assert.equal(fiscal.validateRestoreStorage({'hesabyar_transactions_v1':JSON.stringify([oldTx])}),true);
+ assert.throws(()=>fiscal.validateRestoreStorage({...restoreStorage,'hesabyar_transactions_v1':JSON.stringify([tampered])}),/دوره مالی ۱۴۹۳ بسته است|دوره مالی 1493 بسته است/);
+ assert.equal(fiscal.validateRestoreStorage({...restoreStorage,'hesabyar_transactions_v1':JSON.stringify([oldTx])}),true);
  await core.removeSystemVoucher('1493');await fiscal.markOpen('1493');
 });
