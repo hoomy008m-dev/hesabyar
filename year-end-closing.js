@@ -79,12 +79,21 @@ async function close(yearCode,startDate,endDate){
  const result=preview(yearCode,startDate,endDate);
  if(!result.lines.length)return {...result,closed:false,reason:'no-revenue-or-expense-balance'};
  const voucher={id:Date.now(),date:endDate,description:'سند اختتامیه سال مالی '+result.yearCode,sourceKey:'closing:'+result.yearCode,lines:result.lines};
+ const fiscal=root.HesabyarFiscalPeriods;
+ if(!fiscal||typeof fiscal.ensure!=='function'||typeof fiscal.markClosed!=='function')throw Error('مدیریت دوره‌های مالی بارگذاری نشده است.');
+ await fiscal.ensure(result.yearCode,result.startDate,result.endDate);
  const saved=await api().persistSystemVoucher(voucher);
- return {...result,closed:true,voucher:saved};
+ try{await fiscal.markClosed(result.yearCode,result.startDate,result.endDate)}
+ catch(error){try{await api().removeSystemVoucher(result.yearCode)}catch(rollbackError){throw Error('ثبت وضعیت دوره ناموفق بود و حذف سند اختتامیه نیز شکست خورد: '+(rollbackError.message||rollbackError))}throw error}
+ return {...result,closed:true,voucher:saved,period:fiscal.get(result.yearCode)};
 }
 async function reopen(yearCode){
  if(!/^\d{4}$/.test(String(yearCode||'')))throw Error('شناسه سال مالی معتبر نیست.');
- return api().removeSystemVoucher(String(yearCode));
+ const fiscal=root.HesabyarFiscalPeriods;
+ if(!fiscal||typeof fiscal.markOpen!=='function')throw Error('مدیریت دوره‌های مالی بارگذاری نشده است.');
+ const removed=await api().removeSystemVoucher(String(yearCode));
+ try{const opened=await fiscal.markOpen(String(yearCode));return {...removed,period:opened.period}}
+ catch(error){if(removed.removed&&removed.entry){try{await api().persistSystemVoucher(removed.entry)}catch(rollbackError){throw Error('بازگشایی دوره و بازیابی سند اختتامیه هر دو ناموفق بودند: '+(rollbackError.message||rollbackError))}}throw error}
 }
 const engine={preview,close,reopen};
 root.HesabyarYearEnd=engine;

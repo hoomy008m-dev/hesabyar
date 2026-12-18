@@ -1,0 +1,143 @@
+/* Hesabyar fiscal-period control.
+ * ISO bounds are authoritative; yearCode is the Jalali display label.
+ * All persisted data uses the encrypted HesabYar storage namespace.
+ */
+(function(root){
+'use strict';
+const KEY='hesabyar_fiscal_periods_v1';
+const DATE=/^\d{4}-\d{2}-\d{2}$/;
+const storage=()=>root.localStorage||globalThis.localStorage;
+const validDate=value=>{
+ if(typeof value!=='string'||!DATE.test(value))return false;
+ const [y,m,d]=value.split('-').map(Number),x=new Date(Date.UTC(y,m-1,d));
+ return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d;
+};
+const read=()=>{
+ try{const value=JSON.parse(storage().getItem(KEY)||'[]');return Array.isArray(value)?value:[]}
+ catch{return []}
+};
+const write=rows=>storage().setItem(KEY,JSON.stringify(rows));
+const flush=async()=>{if(root.HesabyarVault?.enabled)await root.HesabyarVault.flush()};
+const codeOf=value=>String(value||'');
+const assertInput=(yearCode,startDate,endDate)=>{
+ if(!/^\d{4}$/.test(codeOf(yearCode))||!validDate(startDate)||!validDate(endDate)||startDate>endDate)
+  throw Error('شناسه یا بازه سال مالی معتبر نیست.');
+};
+const byDate=date=>read().find(p=>p.status==='closed'&&date>=p.startDate&&date<=p.endDate)||null;
+const snapshot=()=>root.HesabyarBusinessCore?.getLedgerSnapshot?.()||null;
+const voucherFor=yearCode=>{
+ const snap=snapshot();
+ return snap?.journalEntries?.filter(x=>x?.sourceKey==='closing:'+codeOf(yearCode)&&x.systemType==='year-end-closing')||[];
+};
+const stable=(row,omit=[])=>{
+ const excluded=new Set(omit),out={};
+ Object.keys(row||{}).sort().forEach(k=>{if(!excluded.has(k))out[k]=row[k]});
+ return JSON.stringify(out);
+};
+const assertDateOpen=(date,description)=>{
+ if(typeof date==='string'&&validDate(date)){
+  const period=byDate(date);
+  if(period)throw Error('دوره مالی '+period.yearCode+' بسته است؛ '+description+' در این بازه مجاز نیست.');
+ }
+};
+function assertCollection(name,nextRows,oldRows){
+ const oldById=new Map((Array.isArray(oldRows)?oldRows:[]).filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
+ const nextById=new Map((Array.isArray(nextRows)?nextRows:[]).filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
+ const dateField=name==='cheques'?'issueDate':name==='installments'?'dueDate':'date';
+ const allowedFields={
+  invoices:['paid','due'],
+  installments:['paid','status','paidAt'],
+  cheques:['status','history','accountCode','invoiceSettlementActive','invoiceInstallmentAllocations']
+ };
+ for(const [id,oldRow] of oldById){
+  const nextRow=nextById.get(id);
+  if(!nextRow){assertDateOpen(oldRow[dateField],'حذف رکورد '+name);continue}
+  if(stable(oldRow)===stable(nextRow))continue;
+  if(name==='invoices'&&stable(oldRow,allowedFields.invoices)===stable(nextRow,allowedFields.invoices))continue;
+  if(name==='installments'&&stable(oldRow,allowedFields.installments)===stable(nextRow,allowedFields.installments))continue;
+  if(name==='cheques'&&stable(oldRow,allowedFields.cheques)===stable(nextRow,allowedFields.cheques)){
+   const before=Array.isArray(oldRow.history)?oldRow.history:[];
+   const after=Array.isArray(nextRow.history)?nextRow.history:[];
+   if(after.length<before.length||before.some((item,index)=>stable(item)!==stable(after[index])))throw Error('تاریخچه چک قابل بازنویسی یا حذف نیست.');
+   if(after.length===before.length)throw Error('تغییر وضعیت چک باید دارای رویداد تاریخ‌دار باشد.');
+   for(const event of after.slice(before.length))assertDateOpen(event?.date,'تغییر وضعیت چک');
+   continue;
+  }
+  assertDateOpen(oldRow[dateField],'ویرایش رکورد '+name);
+  assertDateOpen(nextRow[dateField],'انتقال رکورد '+name);
+ }
+ for(const [id,row] of nextById)if(!oldById.has(id))assertDateOpen(row[dateField],'ثبت رکورد '+name);
+}
+function assertJournalMutation(next,current){
+ if(Array.isArray(next.journalEntries)){
+  const oldRows=Array.isArray(current.journalEntries)?current.journalEntries:[];
+  const nextRows=next.journalEntries;
+  const oldById=new Map(oldRows.filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
+  const nextById=new Map(nextRows.filter(x=>x&&x.id!==undefined).map(x=>[String(x.id),x]));
+  for(const [id,oldRow] of oldById){
+   const row=nextById.get(id);
+   if(row&&stable(row)===stable(oldRow))continue;
+   if(oldRow.systemType==='year-end-closing'&&(!row||row.systemType==='year-end-closing'))continue;
+   assertDateOpen(oldRow.date,'ویرایش یا حذف سند دفتر روزنامه');
+  }
+  for(const [id,row] of nextById){
+   if(oldById.has(id))continue;
+   if(row.systemType==='year-end-closing')continue;
+   assertDateOpen(row.date,'ثبت سند دفتر روزنامه');
+  }
+ }
+ if(next.voucher){
+  if(next.voucher.systemType==='year-end-closing'&&/^closing:\d{4}$/.test(String(next.voucher.sourceKey||'')))return;
+  assertDateOpen(next.voucher.date,'ثبت سند حسابداری');
+ }
+}
+function assertMutation(next,current={}){
+ if(!next||typeof next!=='object')return true;
+ const collections=['invoices','stock','payments','transfers','adjustments','productions','payroll','installments','reconciliations','cheques'];
+ for(const name of collections)if(Array.isArray(next[name]))assertCollection(name,next[name],current[name]);
+ assertJournalMutation(next,current);
+ return true;
+}
+function getAll(){return read().map(x=>({...x}))}
+function get(yearCode){const row=read().find(x=>x.yearCode===codeOf(yearCode));return row?{...row}:null}
+async function create(yearCode,startDate,endDate){
+ assertInput(yearCode,startDate,endDate);
+ const rows=read();
+ if(rows.some(x=>x.yearCode===codeOf(yearCode)))throw Error('این سال مالی قبلاً تعریف شده است.');
+ if(rows.some(x=>startDate<=x.endDate&&endDate>=x.startDate))throw Error('بازه سال مالی با یک دوره دیگر هم‌پوشانی دارد.');
+ const row={yearCode:codeOf(yearCode),startDate,endDate,status:'open',createdAt:new Date().toISOString(),closedAt:null,closingSourceKey:null,closingVoucherId:null};
+ write([...rows,row]);await flush();return {...row};
+}
+async function ensure(yearCode,startDate,endDate){
+ assertInput(yearCode,startDate,endDate);
+ const existing=get(yearCode);
+ if(existing){
+  if(existing.startDate!==startDate||existing.endDate!==endDate)throw Error('بازه سال مالی با تعریف ذخیره‌شده آن یکسان نیست.');
+  if(existing.status==='closed')throw Error('این سال مالی قبلاً بسته شده است.');
+  return existing;
+ }
+ return create(yearCode,startDate,endDate);
+}
+async function markClosed(yearCode,startDate,endDate){
+ assertInput(yearCode,startDate,endDate);
+ let rows=read(),index=rows.findIndex(x=>x.yearCode===codeOf(yearCode));
+ if(index<0){await ensure(yearCode,startDate,endDate);rows=read();index=rows.findIndex(x=>x.yearCode===codeOf(yearCode))}
+ const period=rows[index];
+ if(period.startDate!==startDate||period.endDate!==endDate)throw Error('بازه سند اختتامیه با دوره مالی تعریف‌شده مطابقت ندارد.');
+ if(period.status==='closed')throw Error('دوره مالی قبلاً بسته شده است.');
+ const matches=voucherFor(yearCode);
+ if(matches.length!==1||matches[0].date<startDate||matches[0].date>endDate)throw Error('برای بستن دوره، سند اختتامیه معتبر در دفتر روزنامه پیدا نشد.');
+ rows[index]={...period,status:'closed',closedAt:new Date().toISOString(),closingSourceKey:matches[0].sourceKey,closingVoucherId:String(matches[0].id)};
+ write(rows);await flush();return {...rows[index]};
+}
+async function markOpen(yearCode){
+ const code=codeOf(yearCode),rows=read(),index=rows.findIndex(x=>x.yearCode===code);
+ if(index<0)return {opened:false,period:null};
+ if(voucherFor(code).length)throw Error('تا زمانی که سند اختتامیه در دفتر روزنامه وجود دارد، بازگشایی دوره مجاز نیست.');
+ rows[index]={...rows[index],status:'open',closedAt:null,closingSourceKey:null,closingVoucherId:null,reopenedAt:new Date().toISOString()};
+ write(rows);await flush();return {opened:true,period:{...rows[index]}};
+}
+const api={getAll,get,findClosedPeriod:byDate,isDateClosed:date=>!!byDate(date),create,ensure,markClosed,markOpen,assertMutation};
+root.HesabyarFiscalPeriods=api;
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

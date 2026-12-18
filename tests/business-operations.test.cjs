@@ -13,6 +13,8 @@ global.jalaliToIso=()=> '2026-12-15';
 global.todayIso=()=> '2026-12-15';
 global.fmt=n=>String(n);
 global.alert=()=>{};
+require('../fiscal-periods.js');
+const fiscal=global.window.HesabyarFiscalPeriods;
 const core=require('../business-operations.js');
 
 test('invoice totals include quantity, discount and VAT with integer money',()=>{
@@ -975,4 +977,27 @@ test('year-end closing refuses a balanced-looking period containing an unbalance
   global.journalEntries.push({id:'ye-unbalanced',date:'2026-05-01',lines:[{accountCode:'4001',debit:0,credit:100},{accountCode:'1101',debit:80,credit:0}]});
   assert.throws(()=>api.preview('1405','2026-01-01','2026-12-31'),/تراز نیست/);
  }finally{global.journalEntries=original;}
+});
+
+
+test('fiscal periods reject overlapping ranges and persist Jalali year labels with ISO bounds',async()=>{
+ const p=await fiscal.create('1490','2040-03-20','2041-03-19');
+ assert.equal(p.status,'open');
+ assert.equal(fiscal.get('1490').startDate,'2040-03-20');
+ await assert.rejects(()=>fiscal.create('1491','2041-01-01','2041-12-31'),/هم‌پوشانی/);
+});
+
+test('closed fiscal periods block backdated mutations but allow settlement-only invoice updates',async()=>{
+ const p=await fiscal.create('1489','2039-01-01','2039-12-31');
+ const voucher={id:987654399,date:'2039-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1489',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
+ await core.persistSystemVoucher(voucher);
+ await fiscal.markClosed('1489',p.startDate,p.endDate);
+ const invoice={id:'old-invoice',date:'2039-04-01',total:1000,paid:0,due:1000,lines:[{goodsId:'g',quantity:1}]};
+ assert.throws(()=>fiscal.assertMutation({invoices:[{...invoice,total:900}]},{invoices:[invoice]}),/دوره مالی ۱۴۸۹ بسته است|دوره مالی 1489 بسته است/);
+ assert.equal(fiscal.assertMutation({invoices:[{...invoice,paid:1000,due:0}]},{invoices:[invoice]}),true);
+ assert.throws(()=>fiscal.assertMutation({payments:[{id:'p1',date:'2039-06-01',amount:100}]},{payments:[]}),/دوره مالی ۱۴۸۹ بسته است|دوره مالی 1489 بسته است/);
+ assert.equal(fiscal.assertMutation({payments:[{id:'p2',date:'2040-01-01',amount:100}]},{payments:[]}),true);
+ await core.removeSystemVoucher('1489');
+ await fiscal.markOpen('1489');
+ assert.equal(fiscal.get('1489').status,'open');
 });
