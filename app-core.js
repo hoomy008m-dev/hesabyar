@@ -1366,3 +1366,22 @@ $('statementAccount').addEventListener('change',renderStatement);
 $('statementMonth').addEventListener('input',renderStatement);
 
 $('recStart').value=todayJalali();$('recCategory').innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');$('recAccount').innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');render();renderReminders();renderAccounts();renderStatement();renderBudgets();renderReport();renderTransfers();renderDebts();renderLoans();renderAssets();renderGoals();processRecurring();renderRecurring();
+
+/* Narrow public adapter for Data IO; accounting state remains private to this closure. */
+window.HesabyarCore=Object.freeze({
+ getTransactions(){return cloneFinancialValue(items)},
+ getCategories(){return categories.slice()},
+ getAccounts(){return accounts.slice()},
+ parseDate(value){const s=String(value??'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const d=new Date(s+'T12:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?s:null}return jalaliToIso(s)},
+ async applyTransactionImport(rows){
+  if(!Array.isArray(rows)||!rows.length||rows.length>50000)throw Error('تعداد تراکنش‌های ورودی معتبر نیست.');
+  if(window.HesabyarVault?.enabled&&typeof window.HesabyarVault.flush!=='function')throw Error('ذخیره‌سازی امن در دسترس نیست.');
+  if(rows.some(r=>!r||typeof r!=='object'||Array.isArray(r)))throw Error('ساختار یکی از تراکنش‌های ورودی معتبر نیست.');
+  const before=captureFinancialMemory(),startId=nextRecordId(items,rows.length),added=rows.map((r,i)=>({id:startId+i,type:r.type,amount:r.amount,date:r.date,category:String(r.category??'').trim(),account:String(r.account??'نقدی').trim(),note:String(r.note??'').trim()}));
+  if(added.some(x=>{const d=typeof x.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?new Date(x.date+'T12:00:00Z'):null;return !Number.isSafeInteger(x.id)||!['income','expense'].includes(x.type)||!Number.isSafeInteger(x.amount)||x.amount<=0||!d||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==x.date||!x.category||x.category.length>100||!x.account||x.account.length>100||x.note.length>500}))throw Error('ساختار یکی از تراکنش‌های ورودی معتبر نیست.');
+  const nextCategories=categories.slice(),nextAccounts=accounts.slice();added.forEach(x=>{if(!nextCategories.includes(x.category))nextCategories.push(x.category);if(!nextAccounts.includes(x.account))nextAccounts.push(x.account)});if(nextCategories.length>500||nextAccounts.length>100)throw Error('تعداد دسته‌بندی‌ها یا حساب‌های واردشده از سقف مجاز بیشتر است.');categories=nextCategories;accounts=nextAccounts;items=items.concat(added);if(!save([[CATKEY,categories],[ACCKEY,accounts]])){restoreFinancialMemory([],[],before);throw Error('ثبت تراکنش یا همگام‌سازی حسابداری ناموفق بود.')}
+  try{if(window.HesabyarVault?.enabled)await window.HesabyarVault.flush()}catch(error){items=before.items;categories=before.categories;accounts=before.accounts;try{if(!save([[CATKEY,categories],[ACCKEY,accounts]]))throw Error('بازگردانی حافظه ناموفق بود.');if(window.HesabyarVault?.enabled)await window.HesabyarVault.flush()}catch(rollback){throw Error('ذخیره امن و بازگردانی هر دو ناموفق شدند؛ برنامه را نبند. '+(rollback.message||''))}throw Error('ذخیره پایدار انجام نشد و تراکنش‌های ورودی بازگردانده شدند. '+(error.message||''))}
+  try{renderCategories();renderAccounts()}catch(renderError){console.warn('Data IO selectors refresh failed',renderError)}
+  return {imported:added.length}
+ }
+});
