@@ -934,3 +934,35 @@ test('system closing voucher rejects unknown accounts, imbalance, duplicate and 
  await core.persistSystemVoucher(base);
  await assert.rejects(()=>core.persistSystemVoucher(base),/قبلاً ثبت/);
 });
+
+
+test('year-end closing derives revenue and expense from ledger and balances retained earnings',async()=>{
+ const api=require('../year-end-closing.js');
+ const original=global.journalEntries.slice();
+ global.journalEntries.push(
+  {id:'ye-rev-1',date:'2026-06-01',lines:[{accountCode:'1101',debit:1000,credit:0},{accountCode:'4001',debit:0,credit:1000}]},
+  {id:'ye-exp-1',date:'2026-07-01',lines:[{accountCode:'5001',debit:400,credit:0},{accountCode:'1001',debit:0,credit:400}]}
+ );
+ try{
+  const preview=api.preview('1405','2026-01-01','2026-12-31');
+  assert.equal(preview.revenue,1000);assert.equal(preview.expense,400);assert.equal(preview.profit,600);
+  assert.equal(preview.debitTotal,1000);assert.equal(preview.creditTotal,1000);
+  const closed=await api.close('1405','2026-01-01','2026-12-31');
+  assert.equal(closed.closed,true);
+  const voucher=global.journalEntries.find(x=>x.sourceKey==='closing:1405');
+  assert.ok(voucher);assert.equal(voucher.systemType,'year-end-closing');
+  assert.equal(voucher.lines.find(x=>x.accountCode==='3002').credit,600);
+  await api.reopen('1405');
+  assert.equal(global.journalEntries.some(x=>x.sourceKey==='closing:1405'),false);
+ }finally{global.journalEntries=original;}
+});
+
+test('year-end closing rejects unbalanced source journal lines and invalid periods',()=>{
+ const api=require('../year-end-closing.js');
+ const original=global.journalEntries.slice();
+ try{
+  global.journalEntries.push({id:'ye-bad',date:'2026-05-01',lines:[{accountCode:'4001',debit:-1,credit:0}]});
+  assert.throws(()=>api.preview('1405','2026-01-01','2026-12-31'),/معتبر/);
+  assert.throws(()=>api.preview('1405','2026-02-30','2026-12-31'),/بازه/);
+ }finally{global.journalEntries=original;}
+});
