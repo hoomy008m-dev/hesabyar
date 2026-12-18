@@ -9,3 +9,12 @@ test('Persian transaction headers map to validated transaction objects',()=>{con
 test('invalid rows reject the entire import',()=>{const a=api();assert.throws(()=>a.rowsToTransactions(a.parseCsv('تاریخ,نوع,مبلغ (تومان),دسته‌بندی,حساب,شرح\nbad,درآمد,-1,فروش,نقدی,x'),{parseDate:()=>null}),/هیچ تراکنشی وارد نشد/)});
 test('exact fingerprints are marked as duplicates',()=>{const a=api(),x={date:'2026-01-01',type:'expense',amount:10,category:'x',account:'نقدی',note:'a'};assert.deepEqual(Array.from(a.findDuplicates([x,{...x,note:'b'}],[x])),[0])});
 test('linked and split transactions are excluded from standalone CSV export',()=>{const r=api().transactionsToRows([{date:'2026-01-01',type:'income',amount:5},{date:'2026-01-01',type:'expense',amount:3,debtId:4},{date:'2026-01-01',type:'expense',amount:2,splitGroupId:1}]);assert.equal(r.rows.length,2);assert.equal(r.excluded,2)});
+
+test('import preview skips duplicates and imports only new transactions',async()=>{
+ const existing=[{date:'2026-01-01',type:'expense',amount:10,category:'x',account:'نقدی',note:'same'}],added=[];
+ const window={HesabyarCore:{getTransactions:()=>existing.concat(added),applyTransactionImport:async rows=>{added.push(...rows);return {imported:rows.length}}},HesabyarCsvCrypto:{MAGIC:'HESABYAR-CSV-V1'}};
+ vm.runInNewContext(source,{window,globalThis:window,module:undefined,Array,Object,Set,Map,Error,TypeError,RangeError,Number,String,Math,RegExp,JSON,Promise});
+ const rows=[existing[0],{date:'2026-01-02',type:'income',amount:20,category:'y',account:'نقدی',note:'new'}];
+ const result=await window.HesabyarDataIO.importPreview({rows},'skip');
+ assert.equal(result.imported,1);assert.equal(result.skipped,1);assert.equal(added.length,1);assert.equal(added[0].note,'new');
+});
