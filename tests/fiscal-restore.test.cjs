@@ -6,11 +6,12 @@ const vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../fiscal-periods.js'),'utf8');
 const PERIOD_KEY='hesabyar_fiscal_periods_v1';
 const TX_KEY='hesabyar_transactions_v1';
-function setup(currentTransactions=[],currentOrders=[]){
+function setup(currentTransactions=[],currentOrders=[],currentBusinessTransfers=[]){
  const values=new Map([
   [PERIOD_KEY,JSON.stringify([{yearCode:'1404',startDate:'2025-03-21',endDate:'2026-03-20',status:'closed'}])],
   [TX_KEY,JSON.stringify(currentTransactions)],
-  ['hesabyar_restaurant_orders_v1',JSON.stringify(currentOrders)]
+  ['hesabyar_restaurant_orders_v1',JSON.stringify(currentOrders)],
+  ['hesabyar_business_transfers_v1',JSON.stringify(currentBusinessTransfers)]
  ]);
  const localStorage={getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
  const window={localStorage};
@@ -52,4 +53,21 @@ test('restore rejects deleting closed-period restaurant orders when the backup o
  const order={id:'legacy-order',createdAt:'2025-11-01T10:00:00.000Z',status:'open',lines:[{goodsId:'g1',quantity:1,unitPrice:100}]};
  const fiscal=setup([],[order]);
  assert.throws(()=>fiscal.validateRestoreStorage({[TX_KEY]:encode([])}),/دوره مالی 1404 بسته است/);
+});
+
+test('core transfers and business transfers are validated independently during restore',()=>{
+ const fiscal=setup();
+ const coreTransfer={id:'core-transfer',date:'2025-11-01',amount:100};
+ const businessTransfer={id:'business-transfer',date:'2025-12-01',amount:200};
+ assert.throws(()=>fiscal.validateRestoreStorage({
+  [TX_KEY]:encode([]),
+  ['hesabyar_transfers_v1']:encode([coreTransfer]),
+  ['hesabyar_business_transfers_v1']:encode([])
+ }),/دوره مالی 1404 بسته است/);
+ assert.throws(()=>fiscal.validateRestoreStorage({
+  [TX_KEY]:encode([]),
+  ['hesabyar_transfers_v1']:encode([]),
+  ['hesabyar_business_transfers_v1']:encode([businessTransfer])
+ }),/دوره مالی 1404 بسته است/);
+ assert.equal(fiscal.assertMutation({businessTransfers:[businessTransfer]},{businessTransfers:[]}),true);
 });
