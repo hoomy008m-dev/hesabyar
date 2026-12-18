@@ -28,7 +28,9 @@ test('CSV export excludes malformed dates and unknown transaction types',()=>{
  assert.equal(r.rows.length,2);assert.equal(r.excluded,2);assert.equal(r.rows[1][1],'درآمد');
 });
 test('CSV import API cannot bypass duplicate skipping with add mode',async()=>{
- const window={HesabyarCore:{getTransactions:()=>[],applyTransactionImport:async rows=>({imported:rows.length})},HesabyarCsvCrypto:{MAGIC:'HESABYAR-CSV-V1'}};
+ const duplicate={date:'2026-01-01',type:'expense',amount:10,category:'x',account:'نقدی',note:'same'},added=[];
+ const window={HesabyarCore:{getTransactions:()=>[duplicate],applyTransactionImport:async rows=>{added.push(...rows);return {imported:rows.length}}},HesabyarCsvCrypto:{MAGIC:'HESABYAR-CSV-V1'}};
  vm.runInNewContext(source,{window,globalThis:window,module:undefined,Array,Object,Set,Map,Error,TypeError,RangeError,Number,String,Math,RegExp,JSON,Promise});
- await assert.rejects(()=>window.HesabyarDataIO.importPreview({rows:[]},'add'),/TypeError|is not a function/);
+ const result=await window.HesabyarDataIO.importPreview({rows:[duplicate]},'add');
+ assert.equal(result.imported,0);assert.equal(result.skipped,1);assert.equal(added.length,0);
 });
