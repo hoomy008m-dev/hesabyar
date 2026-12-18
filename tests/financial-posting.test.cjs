@@ -78,13 +78,6 @@ test('restores previous ledger if vault flush fails and rollback flush succeeds'
  assert.equal(JSON.parse(storage.get('hesabyar_journal_entries_v1')||'[]').length,0);
 });
 
-test('fails closed if both commit and rollback flush fail',async()=>{
- flushImpl=async()=>{throw Error('vault unavailable')};
- await assert.rejects(api.post(request()),/بازگردانی پایدار ناموفق/);
- assert.equal(api.blocked,true);
- await assert.rejects(api.post(request({operationId:'op-002'})),/متوقف شده/);
-});
-
 test('concurrent identical calls are serialized until the first durable commit',async()=>{
  let release,flushes=0;
  flushImpl=()=>{flushes++;return new Promise(resolve=>{release=resolve})};
@@ -97,3 +90,11 @@ test('concurrent identical calls are serialized until the first durable commit',
  assert.equal(results[1].status,'already_posted');
  assert.equal(journal.length,1);assert.equal(flushes,1);
 });
+
+test('fails closed if both commit and rollback flush fail',async()=>{
+ flushImpl=async()=>{throw Error('vault unavailable')};
+ await assert.rejects(api.post(request()),/بازگردانی پایدار ناموفق/);
+ assert.equal(api.blocked,true);
+ await assert.rejects(api.post(request({operationId:'op-002'})),/متوقف شده/);
+});
+
