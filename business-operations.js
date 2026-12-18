@@ -212,7 +212,7 @@ function runProduction(d){
  }
  const overhead=money(d.overhead||0),overheadAccount=String(d.overheadAccount||'1001');if(overhead>0&&!['1001','2002'].includes(overheadAccount))throw Error('هزینه سربار باید از صندوق یا حساب پرداختنی ثبت شود.');
  const totalCost=materialCost+overhead;if(!Number.isSafeInteger(totalCost))throw Error('بهای تمام‌شده تولید از محدوده عدد صحیح امن خارج است.');
- const unitCost=totalCost?Math.round(totalCost/outputQty):0;
+ const unitCost=totalCost?totalCost/outputQty:0;
  nextStock.splice(0,nextStock.length,...applyStockMovement(nextStock,{goodsId:outputGood.id,warehouseId:warehouse.id,quantity:outputQty,unitCost,type:'production-output',date,reference:'PROD',note:recipe.name}));
  ledgerRows.push({id:makeId(),goodsId:outputGood.id,warehouseId:warehouse.id,quantity:outputQty,unitCost,type:'production-output',date,reference:'',note:recipe.name});
  const dimensions=normalizeDimensions(d);const production={id:makeId(),number:'P-'+String(productions.length+1).padStart(6,'0'),costCenterId:dimensions.costCenterId,projectId:dimensions.projectId,recipeId:recipe.id,recipeName:recipe.name,outputGoodId:outputGood.id,outputGoodName:outputGood.name,warehouseId:warehouse.id,warehouseName:warehouse.name,branchId:warehouse.branchId||null,branchName:branches.find(x=>x.id===warehouse.branchId)?.name||'',batches,quantity:outputQty,materialCost,overhead,totalCost,unitCost,date,status:'posted',createdAt:new Date().toISOString()};
