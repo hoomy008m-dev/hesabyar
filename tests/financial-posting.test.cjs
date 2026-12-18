@@ -93,7 +93,7 @@ test('concurrent identical calls are serialized until the first durable commit',
 
 test('refuses to post when encrypted vault is inactive',async()=>{
  global.HesabyarVault.enabled=false;
- await assert.rejects(api.post(request()),/مخزن امن آماده نیست/);
+ await assert.rejects(api.post(request()),/مخزن رمزگذاری‌شده فعال نیست/);
  assert.equal(journal.length,0);
  global.HesabyarVault.enabled=true;
 });
