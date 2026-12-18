@@ -15,7 +15,7 @@ global.HesabyarLedgerState={
  getJournalEntries(){return journal},
  replaceJournalEntries(next){journal=next;storage.set('hesabyar_journal_entries_v1',JSON.stringify(next))}
 };
-global.HesabyarVault={async flush(){return flushImpl()}};
+global.HesabyarVault={enabled:true,async flush(){return flushImpl()}};
 const api=require('../financial-posting.js');
 function reset(){
  storage.clear();journal=[];accounts=[
@@ -89,6 +89,13 @@ test('concurrent identical calls are serialized until the first durable commit',
  assert.equal(results[0].status,'posted');
  assert.equal(results[1].status,'already_posted');
  assert.equal(journal.length,1);assert.equal(flushes,1);
+});
+
+test('refuses to post when encrypted vault is inactive',async()=>{
+ global.HesabyarVault.enabled=false;
+ await assert.rejects(api.post(request()),/مخزن امن آماده نیست/);
+ assert.equal(journal.length,0);
+ global.HesabyarVault.enabled=true;
 });
 
 test('fails closed if both commit and rollback flush fail',async()=>{
