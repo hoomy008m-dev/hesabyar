@@ -13,7 +13,7 @@ function parseCsv(text){if(typeof text!=='string')throw Error('محتوای CSV 
  else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v!==''))rows.push(row);row=[];cell='';closed=false}
  else{cell+=c;if(c!==' '&&c!=='\t')closed=false}}
  if(quoted)throw Error('نقل‌قول باز در انتهای CSV وجود دارد.');row.push(cell);if(row.some(v=>v!==''))rows.push(row);
- if(!rows.length)throw Error('فایل CSV خالی است.');const width=rows[0].length;if(width<6||rows.some(r=>r.length!==width))throw Error('ستون‌های ضروری یا تعداد ستون‌های CSV معتبر نیستند.');return rows}
+ if(!rows.length)throw Error('فایل CSV خالی است.');const width=rows[0].length;if(width<1||rows.some(r=>r.length!==width))throw Error('تعداد ستون‌های ردیف‌های CSV یکسان نیست.');return rows}
 const norm=s=>String(s||'').trim().replace(/\s+/g,'').replace(/[()]/g,'');
 function rowsToTransactions(matrix,core){const h=matrix[0].map(norm),names={date:['تاریخ','date'],type:['نوع','type'],amount:['مبلغتومان','مبلغ','amount'],category:['دسته‌بندی','دسته بندی','category'],account:['حساب','account'],note:['شرح','یادداشت','note','description']},ix={};
  for(const [k,alts] of Object.entries(names)){ix[k]=h.findIndex(x=>alts.map(norm).includes(x));if(ix[k]<0)throw Error('ستون «'+alts[0]+'» در فایل پیدا نشد.')}
