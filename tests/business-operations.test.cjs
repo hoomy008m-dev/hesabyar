@@ -914,3 +914,23 @@ test('bank statement CSV parser supports semicolon-delimited exports',()=>{
  const rows=global.window.HesabyarBusiness.parseBankStatementCsv('Date;Amount;Reference;Description\r\n1405/09/24;12500;TRX-SEM-1;"شرح; تکمیلی"');
  assert.deepEqual(rows,[{date:'1405/09/24',amount:'12500',reference:'TRX-SEM-1',description:'شرح; تکمیلی'}]);
 });
+
+
+test('system closing voucher persistence validates, flushes and is reversible',async()=>{
+ const voucher={id:987654321,date:'2026-12-31',description:'بستن سال مالی 1405',sourceKey:'closing:1405',lines:[{accountCode:'1001',debit:125,credit:0},{accountCode:'4001',debit:0,credit:125}]};
+ const saved=await core.persistSystemVoucher(voucher);
+ assert.equal(saved.systemType,'year-end-closing');
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='closing:1405').length,1);
+ const removed=await core.removeSystemVoucher('1405');
+ assert.equal(removed.removed,true);
+ assert.equal(global.journalEntries.some(x=>x.sourceKey==='closing:1405'),false);
+});
+
+test('system closing voucher rejects unknown accounts, imbalance, duplicate and invalid dates',async()=>{
+ const base={id:987654322,date:'2026-12-31',description:'اختتامیه',sourceKey:'closing:1406',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
+ await assert.rejects(()=>core.persistSystemVoucher({...base,date:'2026-02-31'}),/ساختار سند/);
+ await assert.rejects(()=>core.persistSystemVoucher({...base,lines:[{accountCode:'UNKNOWN',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}),/حساب نامعتبر/);
+ await assert.rejects(()=>core.persistSystemVoucher({...base,lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:90}]}),/تراز/);
+ await core.persistSystemVoucher(base);
+ await assert.rejects(()=>core.persistSystemVoucher(base),/قبلاً ثبت/);
+});
