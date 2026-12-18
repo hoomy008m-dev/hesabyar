@@ -332,6 +332,7 @@ const persistenceFunctions = [
   extractFunction(persistenceSource, 'captureFinancialMemory'),
   extractFunction(persistenceSource, 'restoreFinancialMemory'),
   extractFunction(persistenceSource, 'rollbackPendingAccountingBatch'),
+  extractFunction(persistenceSource, 'assertFiscalStorageEntries'),
   extractFunction(persistenceSource, 'persistJsonBatch')
 ].join('\n');
 test('financial batch rollback restores every changed store and in-memory collection', () => {
@@ -367,7 +368,7 @@ test('financial batch rollback restores every changed store and in-memory collec
   const params = [
     'KEY','CATKEY','REMKEY','BUDKEY','GOALKEY','CHECKKEY','LOANKEY','ACCKEY','TRANSFERKEY','DEBTKEY',
     'RECURKEY','ASSETKEY','LIABILITYKEY','CHARTKEY','JOURNALKEY','OPENKEY','OPEN_DATE_KEY',
-    ...names,'localStorage','setTimeout','alert','console'
+    ...names,'localStorage','setTimeout','alert','console','window'
   ];
   const mutate = names.map(name=>name+'='+({
     items:'[{id:101}]',categories:"['new-category']",reminders:'[{id:110}]',budgets:'[{id:111}]',goals:'[{id:112}]',
@@ -380,7 +381,7 @@ test('financial batch rollback restores every changed store and in-memory collec
     'let pendingAccountingBatch=null;'+persistenceFunctions+
     ';return {persistJsonBatch,rollbackPendingAccountingBatch,mutate(){'+mutate+'},snapshot(){'+snapshot+'}};'
   );
-  const api = factory(...Object.values(keys),...values,localStorage,()=>{},()=>{},console);
+  const api = factory(...Object.values(keys),...values,localStorage,()=>{},()=>{},console,{});
   api.persistJsonBatch([[keys.KEY,[{id:101}]],[keys.LOANKEY,[{id:103}]],[keys.JOURNALKEY,[{id:109}]]]);
   api.mutate();
   assert.equal(api.rollbackPendingAccountingBatch(),true);
