@@ -941,6 +941,7 @@ test('system closing voucher rejects unknown accounts, imbalance, duplicate and 
 test('year-end closing derives revenue and expense from ledger and balances retained earnings',async()=>{
  const api=require('../year-end-closing.js');
  const original=global.journalEntries.slice();
+ global.journalEntries=[];
  const originalChart=global.chartAccounts.slice();
  for(const account of [{code:'1101',name:'دریافتنی',type:'asset'},{code:'3002',name:'سود و زیان انباشته',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}])if(!global.chartAccounts.some(x=>String(x.code)===account.code))global.chartAccounts.push(account);
  global.journalEntries.push(
@@ -964,6 +965,7 @@ test('year-end closing derives revenue and expense from ledger and balances reta
 test('year-end closing rejects unbalanced source journal lines and invalid periods',()=>{
  const api=require('../year-end-closing.js');
  const original=global.journalEntries.slice();
+ global.journalEntries=[];
  const originalChart=global.chartAccounts.slice();
  for(const account of [{code:'1101',name:'دریافتنی',type:'asset'},{code:'3002',name:'سود و زیان انباشته',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}])if(!global.chartAccounts.some(x=>String(x.code)===account.code))global.chartAccounts.push(account);
  try{
@@ -977,6 +979,7 @@ test('year-end closing rejects unbalanced source journal lines and invalid perio
 test('year-end closing refuses a balanced-looking period containing an unbalanced source voucher',()=>{
  const api=require('../year-end-closing.js');
  const original=global.journalEntries.slice();
+ global.journalEntries=[];
  const originalChart=global.chartAccounts.slice();
  for(const account of [{code:'1101',name:'دریافتنی',type:'asset'},{code:'3002',name:'سود و زیان انباشته',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}])if(!global.chartAccounts.some(x=>String(x.code)===account.code))global.chartAccounts.push(account);
  try{
