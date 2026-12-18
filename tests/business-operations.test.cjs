@@ -293,11 +293,11 @@ test('issued cheque bounce reverses the original payable recognition',()=>{
  const cheque=api.registerCheque({direction:'issued',number:'IS-200',bankName:'بانک صادرکننده',partyId:party.id,amount:90000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
  const original=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':issued');
  assert.equal(original.lines.find(x=>x.accountCode==='2002').debit,90000);
- assert.equal(original.lines.find(x=>x.accountCode==='2101').credit,90000);
+ assert.equal(original.lines.find(x=>x.accountCode==='2102').credit,90000);
  const bounced=api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
  assert.equal(bounced.status,'bounced');
  const reversal=global.journalEntries.find(x=>x.sourceKey.startsWith('business:cheque:'+cheque.id+':bounced:'));
- assert.equal(reversal.lines.find(x=>x.accountCode==='2101').debit,90000);
+ assert.equal(reversal.lines.find(x=>x.accountCode==='2102').debit,90000);
  assert.equal(reversal.lines.find(x=>x.accountCode==='2002').credit,90000);
 });
 
@@ -444,7 +444,7 @@ test('bounced cheques can be re-received or reissued with a new balanced voucher
  assert.equal(reIssued.status,'issued');
  const reIssueVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+issued.id+':re-issued:2');
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2002').debit,50000);
- assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2101').credit,50000);
+ assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2102').credit,50000);
  const secondBounce=api.transitionCheque(issued.id,'bounced',{date:'1405/10/26'});
  assert.equal(secondBounce.status,'bounced');
  const bounceHistory=global.journalEntries.filter(x=>x.sourceKey.startsWith('business:cheque:'+issued.id+':bounced:'));
