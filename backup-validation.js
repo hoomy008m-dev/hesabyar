@@ -1,6 +1,8 @@
 /* Shared HesabYar backup validator used by both restore paths. */
 (()=>{'use strict';
-function validateBackupStorage(storage){
+function validateBackupStorage(storage,options){
+  options=options||{};
+  const allowUnknownJournalAccounts=options.allowUnknownJournalAccounts===true;
   const arrayKeys=[
    'hesabyar_transactions_v1','hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1',
    'hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1',
@@ -115,7 +117,7 @@ function validateBackupStorage(storage){
     let debit=0,credit=0;
     for(const line of v.lines){
      const d=Number(line&&line.debit||0),c=Number(line&&line.credit||0);
-     if(!line||!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d<0||c<0||(d>0&&c>0)||(!d&&!c)||!codes.has(String(line.accountCode)))throw Error('ردیف سند حسابداری شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+     if(!line||!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d<0||c<0||(d>0&&c>0)||(!d&&!c)||(!allowUnknownJournalAccounts&&!codes.has(String(line.accountCode))))throw Error('ردیف سند حسابداری شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
      debit+=d;credit+=c;
      if(!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit))throw Error('جمع سند حسابداری از محدوده امن خارج است؛ اطلاعات فعلی تغییری نکردند.');
     }
