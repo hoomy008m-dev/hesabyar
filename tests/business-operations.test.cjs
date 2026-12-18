@@ -966,3 +966,13 @@ test('year-end closing rejects unbalanced source journal lines and invalid perio
   assert.throws(()=>api.preview('1405','2026-02-30','2026-12-31'),/بازه/);
  }finally{global.journalEntries=original;}
 });
+
+
+test('year-end closing refuses a balanced-looking period containing an unbalanced source voucher',()=>{
+ const api=require('../year-end-closing.js');
+ const original=global.journalEntries.slice();
+ try{
+  global.journalEntries.push({id:'ye-unbalanced',date:'2026-05-01',lines:[{accountCode:'4001',debit:0,credit:100},{accountCode:'1101',debit:80,credit:0}]});
+  assert.throws(()=>api.preview('1405','2026-01-01','2026-12-31'),/تراز نیست/);
+ }finally{global.journalEntries=original;}
+});
