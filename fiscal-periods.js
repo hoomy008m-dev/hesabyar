@@ -116,7 +116,7 @@ function assertJournalMutation(next,current){
 }
 function assertMutation(next,current={}){
  if(!next||typeof next!=='object')return true;
- const collections=['transactions','transfers','checks','invoices','stock','payments','adjustments','productions','payroll','installments','cheques'];
+ const collections=['transactions','transfers','businessTransfers','checks','invoices','stock','payments','adjustments','productions','payroll','installments','cheques'];
  for(const name of collections)if(Array.isArray(next[name]))assertCollection(name,next[name],current[name]);
  assertJournalMutation(next,current);
  return true;
@@ -190,7 +190,7 @@ function validateRestoreStorage(incoming){
  const map={
   hesabyar_transactions_v1:'transactions',hesabyar_transfers_v1:'transfers',hesabyar_checks_v1:'checks',
   hesabyar_business_invoices_v1:'invoices',hesabyar_business_stock_ledger_v1:'stock',
-  hesabyar_business_payments_v1:'payments',hesabyar_business_transfers_v1:'transfers',
+  hesabyar_business_payments_v1:'payments',hesabyar_business_transfers_v1:'businessTransfers',
   hesabyar_business_adjustments_v1:'adjustments',hesabyar_business_productions_v1:'productions',
   hesabyar_business_payroll_v1:'payroll',hesabyar_business_installments_v1:'installments',
   hesabyar_business_cheques_v1:'cheques',hesabyar_journal_entries_v1:'journalEntries'
