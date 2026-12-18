@@ -1029,3 +1029,16 @@ test('closed fiscal periods guard core transactions and legacy transfer storage 
  assert.throws(()=>fiscal.assertMutation({transfers:[{id:1,date:'2040-08-01',amount:10}]},{transfers:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
  await core.removeSystemVoucher('1490');await fiscal.markOpen('1490');
 });
+
+
+test('encrypted backup restore cannot rewrite transactions in a closed fiscal period',async()=>{
+ const p=await fiscal.create('1491','2041-01-01','2041-12-31');
+ const voucher={id:987654401,date:'2041-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1491',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
+ await core.persistSystemVoucher(voucher);await fiscal.markClosed('1491',p.startDate,p.endDate);
+ const oldTx={id:1491,type:'expense',amount:100,category:'اجاره',date:'2041-04-01'};
+ localStorage.setItem('hesabyar_transactions_v1',JSON.stringify([oldTx]));
+ const tampered={...oldTx,amount:999};
+ assert.throws(()=>fiscal.validateRestoreStorage({'hesabyar_transactions_v1':JSON.stringify([tampered])}),/دوره مالی ۱۴۹۱ بسته است|دوره مالی 1491 بسته است/);
+ assert.equal(fiscal.validateRestoreStorage({'hesabyar_transactions_v1':JSON.stringify([oldTx])}),true);
+ await core.removeSystemVoucher('1491');await fiscal.markOpen('1491');
+});
