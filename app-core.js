@@ -1366,3 +1366,15 @@ $('statementAccount').addEventListener('change',renderStatement);
 $('statementMonth').addEventListener('input',renderStatement);
 
 $('recStart').value=todayJalali();$('recCategory').innerHTML=categories.map(c=>'<option>'+esc(c)+'</option>').join('');$('recAccount').innerHTML=accounts.map(a=>'<option>'+esc(a)+'</option>').join('');render();renderReminders();renderAccounts();renderStatement();renderBudgets();renderReport();renderTransfers();renderDebts();renderLoans();renderAssets();renderGoals();processRecurring();renderRecurring();
+
+/* Narrow bridge for the centralized financial posting service. */
+window.HesabyarLedgerState={
+ getChartAccounts(){return chartAccounts},
+ getJournalEntries(){return journalEntries},
+ replaceJournalEntries(next){
+  if(!Array.isArray(next))throw Error('دفتر کل باید آرایه باشد.');
+  const previous=journalEntries;
+  try{journalEntries=next;localStorage.setItem(JOURNALKEY,JSON.stringify(next));return true}
+  catch(error){journalEntries=previous;throw error}
+ }
+};
