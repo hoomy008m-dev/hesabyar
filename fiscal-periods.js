@@ -161,7 +161,7 @@ async function markOpen(yearCode){
  next[index]={...rows[index],status:'open',closedAt:null,closingSourceKey:null,closingVoucherId:null,reopenedAt:new Date().toISOString()};
  await persistRows(next,rows);return {opened:true,period:{...next[index]}};
 }
-const api={getAll,get,findClosedPeriod:byDate,isDateClosed:date=>!!byDate(date),create,ensure,markClosed,markOpen,assertMutation};
+const api={getAll,get,findClosedPeriod:byDate,isDateClosed:date=>!!byDate(date),assertDateOpen,create,ensure,markClosed,markOpen,assertMutation};
 root.HesabyarFiscalPeriods=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

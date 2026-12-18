@@ -996,6 +996,8 @@ test('closed fiscal periods block backdated mutations but allow settlement-only 
  assert.throws(()=>fiscal.assertMutation({invoices:[{...invoice,total:900}]},{invoices:[invoice]}),/دوره مالی ۱۴۸۹ بسته است|دوره مالی 1489 بسته است/);
  assert.equal(fiscal.assertMutation({invoices:[{...invoice,paid:1000,due:0}]},{invoices:[invoice]}),true);
  assert.throws(()=>fiscal.assertMutation({payments:[{id:'p1',date:'2039-06-01',amount:100}]},{payments:[]}),/دوره مالی ۱۴۸۹ بسته است|دوره مالی 1489 بسته است/);
+ assert.throws(()=>fiscal.assertDateOpen('2039-06-01','ثبت سفارش رستوران'),/دوره مالی ۱۴۸۹ بسته است|دوره مالی 1489 بسته است/);
+ assert.equal(fiscal.assertDateOpen('2040-01-01','ثبت سفارش رستوران'),true);
  assert.equal(fiscal.assertMutation({payments:[{id:'p2',date:'2040-01-01',amount:100}]},{payments:[]}),true);
  await core.removeSystemVoucher('1489');
  await fiscal.markOpen('1489');
