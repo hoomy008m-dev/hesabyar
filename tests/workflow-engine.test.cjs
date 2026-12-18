@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const W=require('../workflow-engine.js');
 const workflow={id:'purchase-approval',name:'تأیید خرید',version:1,businessType:'general',steps:[
- {id:'manager',label:'تأیید مدیر',permission:'purchase.approve',allowedRoles:['manager'],minAmount:0,maxAmount:1000000},
+ {id:'manager',label:'تأیید مدیر',permission:'purchase.approve',allowedRoles:['manager'],minAmount:0,maxAmount:10000000},
  {id:'finance',label:'تأیید مالی',permission:'finance.approve',allowedRoles:['finance'],minAmount:1000001,maxAmount:10000000}
 ]};
 const request={requesterId:'user-maker',workspaceId:'workspace-1',branchId:'branch-1',amount:2500000,payload:{supplierId:'supplier-1',reference:'PO-1'}};
