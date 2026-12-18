@@ -941,6 +941,8 @@ test('system closing voucher rejects unknown accounts, imbalance, duplicate and 
 test('year-end closing derives revenue and expense from ledger and balances retained earnings',async()=>{
  const api=require('../year-end-closing.js');
  const original=global.journalEntries.slice();
+ const originalChart=global.chartAccounts.slice();
+ for(const account of [{code:'1101',name:'دریافتنی',type:'asset'},{code:'3002',name:'سود و زیان انباشته',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}])if(!global.chartAccounts.some(x=>String(x.code)===account.code))global.chartAccounts.push(account);
  global.journalEntries.push(
   {id:'ye-rev-1',date:'2026-06-01',lines:[{accountCode:'1101',debit:1000,credit:0},{accountCode:'4001',debit:0,credit:1000}]},
   {id:'ye-exp-1',date:'2026-07-01',lines:[{accountCode:'5001',debit:400,credit:0},{accountCode:'1001',debit:0,credit:400}]}
@@ -956,27 +958,31 @@ test('year-end closing derives revenue and expense from ledger and balances reta
   assert.equal(voucher.lines.find(x=>x.accountCode==='3002').credit,600);
   await api.reopen('1405');
   assert.equal(global.journalEntries.some(x=>x.sourceKey==='closing:1405'),false);
- }finally{global.journalEntries=original;}
+ }finally{global.journalEntries=original;global.chartAccounts=originalChart;}
 });
 
 test('year-end closing rejects unbalanced source journal lines and invalid periods',()=>{
  const api=require('../year-end-closing.js');
  const original=global.journalEntries.slice();
+ const originalChart=global.chartAccounts.slice();
+ for(const account of [{code:'1101',name:'دریافتنی',type:'asset'},{code:'3002',name:'سود و زیان انباشته',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}])if(!global.chartAccounts.some(x=>String(x.code)===account.code))global.chartAccounts.push(account);
  try{
   global.journalEntries.push({id:'ye-bad',date:'2026-05-01',lines:[{accountCode:'4001',debit:-1,credit:0}]});
   assert.throws(()=>api.preview('1405','2026-01-01','2026-12-31'),/معتبر/);
   assert.throws(()=>api.preview('1405','2026-02-30','2026-12-31'),/بازه/);
- }finally{global.journalEntries=original;}
+ }finally{global.journalEntries=original;global.chartAccounts=originalChart;}
 });
 
 
 test('year-end closing refuses a balanced-looking period containing an unbalanced source voucher',()=>{
  const api=require('../year-end-closing.js');
  const original=global.journalEntries.slice();
+ const originalChart=global.chartAccounts.slice();
+ for(const account of [{code:'1101',name:'دریافتنی',type:'asset'},{code:'3002',name:'سود و زیان انباشته',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}])if(!global.chartAccounts.some(x=>String(x.code)===account.code))global.chartAccounts.push(account);
  try{
   global.journalEntries.push({id:'ye-unbalanced',date:'2026-05-01',lines:[{accountCode:'4001',debit:0,credit:100},{accountCode:'1101',debit:80,credit:0}]});
   assert.throws(()=>api.preview('1405','2026-01-01','2026-12-31'),/تراز نیست/);
- }finally{global.journalEntries=original;}
+ }finally{global.journalEntries=original;global.chartAccounts=originalChart;}
 });
 
 
