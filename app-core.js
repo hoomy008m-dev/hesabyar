@@ -471,7 +471,24 @@ function rollbackPendingAccountingBatch(){
  if(!restored)alert('بازگردانی عملیات مالی کامل نشد. برنامه را نبند و فوراً از فایل پشتیبان استفاده کن.');
  return restored;
 }
+const FISCAL_STORAGE_COLLECTIONS={
+ [KEY]:'transactions',[TRANSFERKEY]:'transfers',[CHECKKEY]:'checks',[JOURNALKEY]:'journalEntries'
+};
+function assertFiscalStorageEntries(entries){
+ const fiscal=window.HesabyarFiscalPeriods;
+ if(!fiscal||typeof fiscal.assertMutation!=='function')return true;
+ const next={},current={};
+ for(const [key,value] of entries){
+  const name=FISCAL_STORAGE_COLLECTIONS[key];if(!name)continue;
+  next[name]=value;
+  let previous=[];try{const raw=localStorage.getItem(key);previous=raw===null?[]:JSON.parse(raw);if(!Array.isArray(previous))throw Error('invalid rows')}catch{throw Error('اطلاعات قبلی '+name+' برای کنترل دوره مالی قابل خواندن نیست؛ عملیات متوقف شد.')}
+  current[name]=previous;
+ }
+ if(Object.keys(next).length)fiscal.assertMutation(next,current);
+ return true;
+}
 function persistJsonBatch(entries){
+ assertFiscalStorageEntries(entries);
  pendingAccountingBatch=null;
  const before=entries.map(([key])=>localStorage.getItem(key)),memoryBefore=captureFinancialMemory();
  try{
@@ -488,7 +505,9 @@ function persistJsonBatch(entries){
 }
 function save(extraEntries=[]){
  let persisted=true;
- const writes=[[KEY,items],...extraEntries],previous=writes.map(([key])=>localStorage.getItem(key));
+ const writes=[[KEY,items],...extraEntries];
+ try{assertFiscalStorageEntries(writes)}catch(error){alert(error.message||'عملیات در دوره مالی بسته مجاز نیست.');return false}
+ const previous=writes.map(([key])=>localStorage.getItem(key));
  try{
   writes.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));
   accountingSaveInProgress=true;

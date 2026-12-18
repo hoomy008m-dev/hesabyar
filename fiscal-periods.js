@@ -63,7 +63,7 @@ function assertCollection(name,nextRows,oldRows){
  assertIdlessRowsUnchanged(name,nextRows,oldRows);
  const oldById=new Map((Array.isArray(oldRows)?oldRows:[]).filter(x=>x&&x.id!==undefined&&x.id!==null&&x.id!=='').map(x=>[String(x.id),x]));
  const nextById=new Map((Array.isArray(nextRows)?nextRows:[]).filter(x=>x&&x.id!==undefined&&x.id!==null&&x.id!=='').map(x=>[String(x.id),x]));
- const dateField=name==='cheques'?'issueDate':name==='installments'?'dueDate':'date';
+ const dateField=name==='cheques'?'date':name==='installments'?'dueDate':name==='transactions'||name==='transfers'||name==='checks'?'date':'date';
  const allowedFields={
   invoices:['paid','due'],
   installments:['paid','status','paidAt'],
@@ -115,7 +115,7 @@ function assertJournalMutation(next,current){
 }
 function assertMutation(next,current={}){
  if(!next||typeof next!=='object')return true;
- const collections=['invoices','stock','payments','transfers','adjustments','productions','payroll','installments','cheques'];
+ const collections=['transactions','transfers','checks','invoices','stock','payments','adjustments','productions','payroll','installments','cheques'];
  for(const name of collections)if(Array.isArray(next[name]))assertCollection(name,next[name],current[name]);
  assertJournalMutation(next,current);
  return true;
