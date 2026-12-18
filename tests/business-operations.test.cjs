@@ -58,7 +58,9 @@ test('purchase voucher balances inventory, input VAT, cash and payable',()=>{
 
 test('voucher creation rejects unknown account codes',()=>{
  assert.throws(()=>core.makeVoucher({voucherId:'unknown',date:'2026-12-15',description:'unknown account',sourceKey:'business:unknown',lines:[{accountCode:'9999',debit:100},{accountCode:'4001',credit:100}]}),/تعریف نشده است/);
-});\n\ntest('voucher creation rejects unbalanced journal entries',()=>{
+});
+
+test('voucher creation rejects unbalanced journal entries',()=>{
  assert.throws(()=>core.makeVoucher({voucherId:'bad',date:'2026-12-15',description:'bad',sourceKey:'business:bad',lines:[{accountCode:'1001',debit:100},{accountCode:'4001',credit:90}]}),/توازن/);
 });
 
