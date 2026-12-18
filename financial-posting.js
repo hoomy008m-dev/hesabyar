@@ -27,9 +27,9 @@
   const description=text(request.description,MAX_TEXT,'شرح سند');
   if(!Array.isArray(request.lines)||request.lines.length<2||request.lines.length>MAX_LINES)throw Error('سند باید بین ۲ تا ۵۰۰ ردیف معتبر داشته باشد.');
   const dimensions=request.dimensions===undefined?{}:request.dimensions;
-  if(!plain(dimensions)||Object.keys(dimensions).some(k=>!['branchId','costCenterId','projectId'].includes(k)))throw Error('ابعاد مالی ساختار معتبری ندارند.');
+  if(!plain(dimensions)||Object.keys(dimensions).some(k=>!['costCenterId','projectId'].includes(k)))throw Error('ابعاد مالی ساختار معتبری ندارند.');
   const cleanDimensions={};
-  for(const key of ['branchId','costCenterId','projectId']){
+  for(const key of ['costCenterId','projectId']){
    const value=dimensions[key];
    if(value!==undefined&&value!==null&&value!=='')cleanDimensions[key]=text(value,100,'شناسه بعد مالی');
   }
@@ -40,7 +40,7 @@
    const debit=line.debit===undefined?0:line.debit,credit=line.credit===undefined?0:line.credit;
    if(!Number.isSafeInteger(debit)||debit<0||!Number.isSafeInteger(credit)||credit<0||((debit>0)===(credit>0)))throw Error('هر ردیف باید فقط یک مبلغ بدهکار یا بستانکار صحیح و امن داشته باشد.');
    const row={accountCode,debit,credit};
-   for(const key of ['branchId','costCenterId','projectId']){
+   for(const key of ['costCenterId','projectId']){
     const value=line[key]===undefined?cleanDimensions[key]:line[key];
     if(value!==undefined&&value!==null&&value!=='')row[key]=text(value,100,'شناسه بعد مالی');
    }
@@ -64,7 +64,7 @@
  async function postNow(request){
   if(blocked)throw Error('ثبت مالی در این تب به‌دلیل شکست بازیابی متوقف شده است؛ صفحه را تازه‌سازی و وضعیت مخزن را بررسی کن.');
   const vault=root.HesabyarVault,ledger=root.HesabyarLedgerState;
-  if(!vault||typeof vault.flush!=='function'||!ledger||typeof ledger.getJournalEntries!=='function'||typeof ledger.replaceJournalEntries!=='function')throw Error('سرویس دفتر کل یا ذخیره‌سازی امن آماده نیست.');
+  if(!vault||vault.enabled!==true||typeof vault.flush!=='function'||!ledger||typeof ledger.getJournalEntries!=='function'||typeof ledger.replaceJournalEntries!=='function')throw Error('سرویس دفتر کل یا ذخیره‌سازی امن آماده نیست.');
   const normalized=normalize(request);
   const key=stable([normalized.source,normalized.sourceId,normalized.operationId]);
   const sourceKey='financial-posting:'+key;
@@ -78,7 +78,7 @@
   }
   const previous=current.slice(),id=nextId(current),voucher={
    id,date:normalized.occurredOn,ref:'GL-'+String(id),description:normalized.description,
-   lines:normalized.lines.map(x=>({...x})),sourceKey,status:'posted',
+   lines:normalized.lines.map(x=>({...x})),costCenterId:normalized.dimensions.costCenterId||null,projectId:normalized.dimensions.projectId||null,sourceKey,status:'posted',
    posting:{version:1,key,fingerprint,operationId:normalized.operationId,source:normalized.source,sourceId:normalized.sourceId},
    createdAt:new Date().toISOString()
   };
