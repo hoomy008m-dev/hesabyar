@@ -32,3 +32,17 @@ test('restore validation allows an unchanged closed-period transaction and new-p
  const fiscal=setup([row]);
  assert.equal(fiscal.validateRestoreStorage({[TX_KEY]:encode([row,{id:2,date:'2026-04-01',type:'income',amount:200}])}),true);
 });
+
+test('restaurant order guard blocks financial edits and deletion in a closed period but permits lifecycle updates',()=>{
+ const fiscal=setup();
+ const original={id:'order-1',createdAt:'2025-10-01T10:00:00.000Z',status:'open',invoiceId:null,lines:[{goodsId:'g1',quantity:1,unitPrice:100,status:'queued'}]};
+ const lifecycle={...original,status:'settled',invoiceId:'invoice-1',updatedAt:'2026-04-02T10:00:00.000Z',lines:[{...original.lines[0],status:'served'}]};
+ assert.equal(fiscal.assertRestaurantOrderMutation([lifecycle],[original]),true);
+ assert.throws(()=>fiscal.assertRestaurantOrderMutation([{...original,lines:[{...original.lines[0],quantity:2}]}],[original]),/دوره مالی 1404 بسته است/);
+ assert.throws(()=>fiscal.assertRestaurantOrderMutation([],[original]),/دوره مالی 1404 بسته است/);
+});
+test('restaurant order guard rejects importing a new order into a closed period',()=>{
+ const fiscal=setup();
+ const row={id:'order-new',createdAt:'2025-11-01T10:00:00.000Z',status:'open',lines:[{goodsId:'g1',quantity:1,unitPrice:100}]};
+ assert.throws(()=>fiscal.assertRestaurantOrderMutation([row],[]),/دوره مالی 1404 بسته است/);
+});
