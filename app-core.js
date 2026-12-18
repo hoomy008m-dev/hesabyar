@@ -506,7 +506,7 @@ function persistJsonBatch(entries){
 function save(extraEntries=[]){
  let persisted=true;
  const writes=[[KEY,items],...extraEntries];
- try{assertFiscalStorageEntries(writes)}catch(error){alert(error.message||'عملیات در دوره مالی بسته مجاز نیست.');return false}
+ try{assertFiscalStorageEntries(writes)}catch(error){try{const stored=localStorage.getItem(KEY);items=stored===null?[]:JSON.parse(stored);if(!Array.isArray(items))items=[]}catch(restoreError){console.error('Fiscal guard transaction rollback failed',restoreError)}alert(error.message||'عملیات در دوره مالی بسته مجاز نیست.');return false}
  const previous=writes.map(([key])=>localStorage.getItem(key));
  try{
   writes.forEach(([key,value])=>localStorage.setItem(key,JSON.stringify(value)));
