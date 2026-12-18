@@ -6,7 +6,7 @@
  'use strict';
  const JOURNAL_KEY='hesabyar_journal_entries_v1';
  const MAX_LINES=500,MAX_TEXT=240;
- let blocked=false;
+ let blocked=false,queue=Promise.resolve();
  const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o)&&(Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
  const text=(v,max,label)=>{if(typeof v!=='string')throw Error(label+' باید متن باشد.');const s=v.trim();if(!s||s.length>max)throw Error(label+' خالی یا بیش از حد مجاز است.');return s};
  const isoDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
@@ -61,7 +61,7 @@
   while(used.has(id)){id++;if(!Number.isSafeInteger(id))throw Error('تولید شناسه سند ممکن نیست.');}
   return id;
  }
- async function post(request){
+ async function postNow(request){
   if(blocked)throw Error('ثبت مالی در این تب به‌دلیل شکست بازیابی متوقف شده است؛ صفحه را تازه‌سازی و وضعیت مخزن را بررسی کن.');
   const vault=root.HesabyarVault,ledger=root.HesabyarLedgerState;
   if(!vault||typeof vault.flush!=='function'||!ledger||typeof ledger.getJournalEntries!=='function'||typeof ledger.replaceJournalEntries!=='function')throw Error('سرویس دفتر کل یا ذخیره‌سازی امن آماده نیست.');
@@ -98,6 +98,7 @@
    throw error;
   }
  }
+ function post(request){const task=queue.catch(()=>{}).then(()=>postNow(request));queue=task.catch(()=>{});return task;}
  const api=Object.freeze({post,get blocked(){return blocked},version:'1.0.0'});
  root.HesabyarFinancialPosting=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
