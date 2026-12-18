@@ -987,10 +987,13 @@ test('year-end closing refuses a balanced-looking period containing an unbalance
 
 
 test('fiscal periods reject overlapping ranges and persist Jalali year labels with ISO bounds',async()=>{
- const p=await fiscal.create('1490','2040-03-20','2041-03-19');
- assert.equal(p.status,'open');
- assert.equal(fiscal.get('1490').startDate,'2040-03-20');
- await assert.rejects(()=>fiscal.create('1491','2041-01-01','2041-12-31'),/هم‌پوشانی/);
+ const previous=localStorage.getItem('hesabyar_fiscal_periods_v1');
+ try{
+  const p=await fiscal.create('1490','2040-03-20','2041-03-19');
+  assert.equal(p.status,'open');
+  assert.equal(fiscal.get('1490').startDate,'2040-03-20');
+  await assert.rejects(()=>fiscal.create('1493','2043-01-01','2043-12-31'),/هم‌پوشانی/);
+ }finally{if(previous===null)localStorage.removeItem('hesabyar_fiscal_periods_v1');else localStorage.setItem('hesabyar_fiscal_periods_v1',previous)}
 });
 
 test('closed fiscal periods block backdated mutations but allow settlement-only invoice updates',async()=>{
@@ -1024,8 +1027,8 @@ test('closed fiscal periods fail closed for changed records without stable IDs',
 
 
 test('closed fiscal periods guard core transactions and legacy transfer storage writes',async()=>{
- const p=await fiscal.create('1490','2040-01-01','2040-12-31');
- const voucher={id:987654400,date:'2040-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1490',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
+ const p=await fiscal.create('1492','2042-01-01','2042-12-31');
+ const voucher={id:987654400,date:'2040-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1492',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
  await core.persistSystemVoucher(voucher);await fiscal.markClosed('1490',p.startDate,p.endDate);
  const oldTx={id:10,type:'expense',amount:100,category:'اجاره',date:'2040-03-01'};
  assert.throws(()=>fiscal.assertMutation({transactions:[{...oldTx,amount:200}]},{transactions:[oldTx]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
@@ -1033,18 +1036,18 @@ test('closed fiscal periods guard core transactions and legacy transfer storage 
  assert.throws(()=>fiscal.assertMutation({transactions:[{id:11,type:'expense',amount:50,date:'2040-06-01'}]},{transactions:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
  assert.equal(fiscal.assertMutation({transactions:[{id:12,type:'income',amount:50,date:'2041-01-01'}]},{transactions:[]}),true);
  assert.throws(()=>fiscal.assertMutation({transfers:[{id:1,date:'2040-08-01',amount:10}]},{transfers:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
- await core.removeSystemVoucher('1490');await fiscal.markOpen('1490');
+ await core.removeSystemVoucher('1492');await fiscal.markOpen('1492');
 });
 
 
 test('encrypted backup restore cannot rewrite transactions in a closed fiscal period',async()=>{
  const p=await fiscal.create('1491','2041-01-01','2041-12-31');
- const voucher={id:987654401,date:'2041-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1491',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
+ const voucher={id:987654401,date:'2041-12-31',description:'اختتامیه آزمایشی',sourceKey:'closing:1493',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]};
  await core.persistSystemVoucher(voucher);await fiscal.markClosed('1491',p.startDate,p.endDate);
  const oldTx={id:1491,type:'expense',amount:100,category:'اجاره',date:'2041-04-01'};
  localStorage.setItem('hesabyar_transactions_v1',JSON.stringify([oldTx]));
  const tampered={...oldTx,amount:999};
  assert.throws(()=>fiscal.validateRestoreStorage({'hesabyar_transactions_v1':JSON.stringify([tampered])}),/دوره مالی ۱۴۹۱ بسته است|دوره مالی 1491 بسته است/);
  assert.equal(fiscal.validateRestoreStorage({'hesabyar_transactions_v1':JSON.stringify([oldTx])}),true);
- await core.removeSystemVoucher('1491');await fiscal.markOpen('1491');
+ await core.removeSystemVoucher('1493');await fiscal.markOpen('1493');
 });
