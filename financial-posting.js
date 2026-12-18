@@ -6,8 +6,7 @@
  'use strict';
  const JOURNAL_KEY='hesabyar_journal_entries_v1';
  const MAX_LINES=500,MAX_TEXT=240;
- let blocked=false,sequence=0;
- const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+ let blocked=false;
  const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o)&&(Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
  const text=(v,max,label)=>{if(typeof v!=='string')throw Error(label+' باید متن باشد.');const s=v.trim();if(!s||s.length>max)throw Error(label+' خالی یا بیش از حد مجاز است.');return s};
  const isoDate=v=>typeof v==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
@@ -36,7 +35,7 @@
   }
   const lines=request.lines.map((line,index)=>{
    if(!plain(line)||Object.keys(line).some(k=>!['accountCode','debit','credit','branchId','costCenterId','projectId'].includes(k)))throw Error('ساختار ردیف '+(index+1)+' معتبر نیست.');
-   const accountCode=text(String(line.accountCode??''),20,'کد حساب');
+   const accountCode=text(line.accountCode,20,'کد حساب');
    if(!/^\\d{3,12}$/.test(accountCode))throw Error('کد حساب ردیف '+(index+1)+' معتبر نیست.');
    const debit=line.debit===undefined?0:line.debit,credit=line.credit===undefined?0:line.credit;
    if(!Number.isSafeInteger(debit)||debit<0||!Number.isSafeInteger(credit)||credit<0||((debit>0)===(credit>0)))throw Error('هر ردیف باید فقط یک مبلغ بدهکار یا بستانکار صحیح و امن داشته باشد.');
