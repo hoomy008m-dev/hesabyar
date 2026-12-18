@@ -1038,7 +1038,7 @@ test('closed fiscal periods guard core transactions and legacy transfer storage 
  assert.throws(()=>fiscal.assertMutation({transactions:[]},{transactions:[oldTx]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
  assert.throws(()=>fiscal.assertMutation({transactions:[{id:11,type:'expense',amount:50,date:'2042-06-01'}]},{transactions:[]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
  assert.equal(fiscal.assertMutation({transactions:[{id:12,type:'income',amount:50,date:'2043-01-01'}]},{transactions:[]}),true);
- assert.throws(()=>fiscal.assertMutation({transfers:[{id:1,date:'2042-08-01',amount:10}]},{transfers:[]}),/دوره مالی ۱۴۹۰ بسته است|دوره مالی 1490 بسته است/);
+ assert.throws(()=>fiscal.assertMutation({transfers:[{id:1,date:'2042-08-01',amount:10}]},{transfers:[]}),/دوره مالی ۱۴۹۲ بسته است|دوره مالی 1492 بسته است/);
  await core.removeSystemVoucher('1492');await fiscal.markOpen('1492');
 });
 
