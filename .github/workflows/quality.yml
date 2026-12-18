@@ -1,4 +1,5 @@
 name: Hesabyar Quality Gate
+# Keep dependencies installed before the syntax, regression and browser checks.
 
 on:
   push:
