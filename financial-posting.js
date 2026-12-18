@@ -63,7 +63,8 @@
  async function postNow(request){
   if(blocked)throw Error('ثبت مالی در این تب به‌دلیل شکست بازیابی متوقف شده است؛ صفحه را تازه‌سازی و وضعیت مخزن را بررسی کن.');
   const vault=root.HesabyarVault,ledger=root.HesabyarLedgerState;
-  if(!vault||vault.enabled!==true||typeof vault.flush!=='function'||!ledger||typeof ledger.getJournalEntries!=='function'||typeof ledger.replaceJournalEntries!=='function')throw Error('سرویس دفتر کل یا ذخیره‌سازی امن آماده نیست.');
+  if(!vault||typeof vault.flush!=='function'||!ledger||typeof ledger.getJournalEntries!=='function'||typeof ledger.replaceJournalEntries!=='function')throw Error('سرویس دفتر کل یا ذخیره‌سازی امن آماده نیست.');
+  if(vault.enabled!==true)throw Error('مخزن رمزگذاری‌شده فعال نیست. ثبت مالی متوقف شد.');
   const normalized=normalize(request);
   const key=stable([normalized.source,normalized.sourceId,normalized.operationId]);
   const sourceKey='financial-posting:'+key;
