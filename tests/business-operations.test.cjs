@@ -246,7 +246,7 @@ test('received cheque lifecycle posts recognition, bank clearing and bounced rev
  assert.equal(recognition.lines.find(x=>x.accountCode==='1101').credit,250000);
  const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/10/24',accountCode:bank.accountCode});
  assert.equal(cleared.status,'cleared');
- const clearing=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':cleared');
+ const clearing=global.journalEntries.find(x=>x.sourceKey.startsWith('business:cheque:'+cheque.id+':cleared:'));
  assert.equal(clearing.lines.find(x=>x.accountCode==='1004').debit,250000);
  assert.equal(clearing.lines.find(x=>x.accountCode==='1102').credit,250000);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/25'}),/مجاز نیست/);
@@ -292,7 +292,7 @@ test('issued cheque bounce reverses the original payable recognition',()=>{
  assert.equal(original.lines.find(x=>x.accountCode==='2101').credit,90000);
  const bounced=api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
  assert.equal(bounced.status,'bounced');
- const reversal=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced');
+ const reversal=global.journalEntries.find(x=>x.sourceKey.startsWith('business:cheque:'+cheque.id+':bounced:'));
  assert.equal(reversal.lines.find(x=>x.accountCode==='2101').debit,90000);
  assert.equal(reversal.lines.find(x=>x.accountCode==='2002').credit,90000);
 });
@@ -362,7 +362,7 @@ test('bank accounts persist chart codes and received cheques follow a valid life
  assert.equal(deposited.status,'deposited');
  const cleared=api.transitionCheque(cheque.id,'cleared',{date:'1405/09/30',accountCode:'1005'});
  assert.equal(cleared.status,'cleared');
- const clearVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':cleared');
+ const clearVoucher=global.journalEntries.find(x=>x.sourceKey.startsWith('business:cheque:'+cheque.id+':cleared:'));
  assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1005').debit,5000);
  assert.equal(clearVoucher.lines.find(x=>x.accountCode==='1102').credit,5000);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{date:'1405/10/01'}),/مجاز نیست/);
@@ -385,7 +385,7 @@ test('returned incoming cheque reverses its receivable recognition',()=>{
  const cheque=api.registerCheque({direction:'received',number:'RC-RETURN',bankName:'بانک آزمون',partyId:party.id,amount:56000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
  const returned=api.transitionCheque(cheque.id,'returned',{date:'1405/10/24'});
  assert.equal(returned.status,'returned');
- const voucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':returned');
+ const voucher=global.journalEntries.find(x=>x.sourceKey.startsWith('business:cheque:'+cheque.id+':returned:'));
  assert.equal(voucher.lines.find(x=>x.accountCode==='1101').debit,56000);
  assert.equal(voucher.lines.find(x=>x.accountCode==='1102').credit,56000);
 });
