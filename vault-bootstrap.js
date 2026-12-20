@@ -11,7 +11,7 @@ const native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:pr
 const b64=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode(...a.subarray(i,Math.min(i+0x8000,a.length)));return btoa(s)}, unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const rand=n=>crypto.getRandomValues(new Uint8Array(n));
 const copy=o=>JSON.parse(JSON.stringify(o));
-let data=Object.create(null), cryptoKey=null, activeVaultKey=null, activeDeviceKey=null, lastPersistedEnvelope=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, conflicted=false, busy=false, replacing=false, startupGrant=false;
+let data=Object.create(null), cryptoKey=null, activeVaultKey=null, activeDeviceKey=null, activeIterations=ITER, lastPersistedEnvelope=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, conflicted=false, busy=false, replacing=false, startupGrant=false;
 function rawGet(k){return native.get.call(raw,k)}
 function rawSet(k,v){return native.set.call(raw,k,v)}
 function rawRemove(k){return native.remove.call(raw,k)}
@@ -66,7 +66,7 @@ async function seal(obj,key){
  // AES-GCM appends a 16-byte authentication tag to the plaintext.
  if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات مخزن از سقف امن ۵۰ مگابایت بیشتر است؛ داده‌های قبلی دست‌نخورده باقی ماندند.');
  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,plain);
- return {format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:window.__hesabyarVaultSalt,iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
+ return {format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:activeIterations,salt:window.__hesabyarVaultSalt,iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
 }
 async function openEnvelope(env,pass){
  if(!env||env.format!=='hesabyar-vault'||env.version!==1||env.algorithm!=='AES-256-GCM'||env.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(env.iterations)||env.iterations<200000||env.iterations>1000000)throw Error('ساختار مخزن رمزگذاری‌شده معتبر نیست.');
@@ -224,7 +224,7 @@ async function initialize(){
    const deviceCheck=await openEnvelope(env,savedDeviceKey);
    if(!deviceCheck||!deviceCheck.storage)throw Error('آزمون کلید دستگاه ناموفق بود؛ گذرواژه اضطراری همچنان قابل استفاده است.');
   }
-  data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
+  data=opened.storage;cryptoKey=opened.key;activeIterations=env.iterations;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
   const leftovers=collectPlain();
   // localStorage residue is origin-wide, not workspace-scoped. Never merge it
   // into an already-existing workspace: it may belong to another account or
@@ -239,7 +239,7 @@ async function initialize(){
  const pass=await askPass(true);
  const backupPass=await askBackupPass(pass);
  const salt=rand(16);window.__hesabyarVaultSalt=b64(salt);
- const key=await derive(pass,salt,ITER);
+ activeIterations=ITER;const key=await derive(pass,salt,activeIterations);
  const env=await seal({app:'hesabyar',version:1,createdAt:new Date().toISOString(),storage:plain},key);
  const check=await openEnvelope(env,pass);
  if(JSON.stringify(check.storage)!==JSON.stringify(plain))throw Error('آزمون صحت رمزگذاری ناموفق بود؛ اطلاعات قبلی دست‌نخورده باقی ماند.');
