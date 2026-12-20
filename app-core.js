@@ -913,7 +913,7 @@ if(!next.accounts.length||!next.accounts.every(x=>typeof x==='string'&&x.trim())
 $('clear').onclick=async()=>{if(await appConfirm('همه تراکنش‌ها برای همیشه از این مرورگر حذف شوند؟')){items=[];save()}};
 $('updateApp').onclick=async()=>{
  const b=$('updateApp');if(b.disabled)return;
- const original='↻ بروزرسانی';let reloading=false,controllerChanged=false,reg=null;
+ const original='↻ بروزرسانی';let reloading=false,controllerChanged=false,multiTabBlocked=false,reg=null;
  const setStatus=s=>{b.textContent=s};
  const onControllerChange=()=>{controllerChanged=true};
  const waitForWorker=worker=>new Promise((resolve,reject)=>{
@@ -927,10 +927,22 @@ $('updateApp').onclick=async()=>{
  });
  const waitForController=()=>new Promise(resolve=>{
   if(controllerChanged)return resolve(true);
-  const done=value=>{clearTimeout(timer);navigator.serviceWorker.removeEventListener('controllerchange',changed);resolve(value)};
+  const done=value=>{
+   clearTimeout(timer);
+   navigator.serviceWorker.removeEventListener('controllerchange',changed);
+   navigator.serviceWorker.removeEventListener('message',message);
+   resolve(value);
+  };
   const changed=()=>{controllerChanged=true;done(true)};
+  const message=event=>{
+   if(event.data?.type==='UPDATE_BLOCKED_MULTITAB'){
+    multiTabBlocked=true;
+    done(false);
+   }
+  };
   const timer=setTimeout(()=>done(false),25000);
   navigator.serviceWorker.addEventListener('controllerchange',changed);
+  navigator.serviceWorker.addEventListener('message',message);
  });
  try{
   b.disabled=true;b.setAttribute('aria-busy','true');setStatus('در حال بررسی…');
@@ -967,6 +979,7 @@ $('updateApp').onclick=async()=>{
    if(hadController){
     setStatus('در حال نهایی‌سازی…');
     const changed=await waitForController();
+    if(!changed&&multiTabBlocked)throw new Error('حساب‌یار در چند تب باز است. برای جلوگیری از تداخل اطلاعات، تب‌های دیگر را ببند و دوباره بروزرسانی کن.');
     if(!changed)throw new Error('فعال‌سازی نسخه جدید از سوی مرورگر تأیید نشد؛ صفحه بارگذاری مجدد نمی‌شود و نسخه قبلی حفظ می‌شود.');
     if(!controllerChanged)throw new Error('کنترل صفحه به نسخه جدید منتقل نشد؛ برای جلوگیری از بارگذاری ناامن، صفحه تازه‌سازی نمی‌شود.');
     reloading=true;setStatus('نسخه جدید فعال شد؛ در حال بارگذاری…');location.reload();return
