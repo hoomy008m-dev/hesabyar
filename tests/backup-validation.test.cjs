@@ -64,7 +64,7 @@ test('rejects kitchen tickets whose line index or goods do not match the order',
 
 test('validates core accounting datasets before application startup',()=>{
  const validate=validator();
- assert.equal(validate({hesabyar_transactions_v1:encode([{id:1,amount:100}]),hesabyar_debts_v1:encode([{id:2,amount:50,paid:0}]),hesabyar_categories_v1:encode(['خوراک','اجاره']),hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_opening_balances_v1:encode({cash:100})}),true);
+ assert.equal(validate({hesabyar_transactions_v1:encode([{id:1,type:'income',amount:100,date:'2026-12-10',category:'حقوق',account:'نقدی'}]),hesabyar_debts_v1:encode([{id:2,amount:50,paid:0}]),hesabyar_categories_v1:encode(['خوراک','اجاره']),hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_opening_balances_v1:encode({cash:100})}),true);
 });
 test('rejects malformed core accounting JSON before startup',()=>{
  assert.throws(()=>validator()({hesabyar_transactions_v1:'{broken'}),/ساختار hesabyar_transactions_v1 قابل خواندن نیست/);
@@ -83,4 +83,28 @@ test('validates journal entries against the application default chart when no ch
 });
 test('rejects malformed text-backed categories without treating them as records',()=>{
  assert.throws(()=>validator()({hesabyar_categories_v1:encode([{name:'خوراک'}])}),/بخش hesabyar_categories_v1 باید فهرست متنی باشد/);
+});
+
+test('rejects malformed transaction records in authenticated backups',()=>{
+ const invalid=[
+  {id:1,type:'transfer',amount:100,date:'2026-12-10',category:'درآمد'},
+  {id:2,type:'income',amount:0,date:'2026-12-10',category:'درآمد'},
+  {id:3,type:'expense',amount:100,date:'not-a-date',category:'هزینه'},
+  {id:4,type:'expense',amount:100,date:'2026-12-10',category:''}
+ ];
+ for(const row of invalid)assert.throws(()=>validator()({hesabyar_transactions_v1:encode([row])}),/تراکنش شماره ۱/);
+});
+test('rejects transactions linked to accounts absent from the backup',()=>{
+ const storage={
+  hesabyar_transactions_v1:encode([{id:1,type:'expense',amount:100,date:'2026-12-10',category:'هزینه',account:'حساب حذف‌شده'}]),
+  hesabyar_accounts_v1:encode(['نقدی','بانک'])
+ };
+ assert.throws(()=>validator()(storage),/تراکنش شماره ۱/);
+});
+test('accepts valid transaction backups with Persian categories and accounts',()=>{
+ const storage={
+  hesabyar_transactions_v1:encode([{id:1,type:'income',amount:'125000',date:'2026-12-10',category:'حقوق و درآمد',account:'نقدی'}]),
+  hesabyar_accounts_v1:encode(['نقدی','حساب بانکی'])
+ };
+ assert.equal(validator()(storage),true);
 });
