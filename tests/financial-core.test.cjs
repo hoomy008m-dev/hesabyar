@@ -1440,3 +1440,18 @@ test('accounting balance records reject malformed identities, values and history
   assert.throws(() => validate(null, 'بدهی‌ها'));
   assert.throws(() => validate([{ id: 1, title: 'بدهی', value: 100, createdAt: '2026-13-01' }], 'بدهی‌ها'));
 });
+
+
+test('financial statements are blocked until ledger reconciliation succeeds', () => {
+  const security = read('app-security.js');
+  const renderer = extractFunction(security, 'fsRender');
+  const reconciliation = renderer.indexOf('const recon=fsReconciliation(asOf)');
+  const movement = renderer.indexOf('const movement=fsAccountMovements(from,to,false)');
+  const block = renderer.indexOf('if(!reconciliationOK)');
+  const reportMarkup = renderer.indexOf("$('fsProfitLoss').innerHTML='<div class=\"metric-grid\"");
+  assert.ok(reconciliation >= 0 && block > reconciliation && movement > block,
+    'reconciliation must run and block report calculation before profit and loss is calculated');
+  assert.ok(renderer.includes('گزارش‌ها تا رفع مغایرت‌های دفتر کل متوقف شدند'));
+  assert.ok(renderer.includes("$('fsCloseYear').disabled=true"));
+  assert.ok(reportMarkup > movement, 'profit and loss output must occur only after the reconciliation gate');
+});
