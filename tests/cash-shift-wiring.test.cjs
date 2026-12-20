@@ -44,7 +44,10 @@ test('shift module is loaded, cached offline and validated in backups', () => {
   assert.match(loader, /function loadIndustryModules\(\)/);
   assert.match(loader, /loadScript\('\.\/retail-shifts\.js'\)/);
   assert.match(loader, /await loadIndustryModules\(\);[\s\S]*await loadScript\('\.\/business-operations\.js'\)/);
-  assert.match(read('sw.js'), /'\.\/retail-shifts\.js',(?:'[^']*',)*'\.\/business-operations\.js'/);
+  const sw = read('sw.js');
+  assert.ok(sw.includes("'./retail-shifts.js'"));
+  assert.ok(sw.includes("'./business-operations.js'"));
+  assert.ok(sw.indexOf("'./retail-shifts.js'") < sw.indexOf("'./business-operations.js'"));
   assert.match(read('backup-validation.js'), /hesabyar_business_shifts_v1/);
   require('../backup-validation.js');
   assert.throws(() => global.window.HesabyarBackupValidation.validateStorage({ hesabyar_business_shifts_v1: '{"a":1}' }), /باید فهرست باشد/);
