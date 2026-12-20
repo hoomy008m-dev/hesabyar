@@ -31,22 +31,44 @@ async function restoreInternalBackup(id){
  const target=item.keys,entries=Object.entries(target);
  if(!entries.length||entries.length>500||entries.some(([k,v])=>typeof k!=='string'||!k.startsWith('hesabyar_')||k===PINKEY||k===INTERNALBACKUPKEY||typeof v!=='string'))return alert('ساختار نسخه داخلی معتبر نیست.');
  try{for(const [,v] of entries)JSON.parse(v)}catch(e){return alert('یکی از بخش‌های نسخه داخلی ناقص یا خراب است؛ اطلاعات فعلی دست‌نخورده باقی ماند.')}
+ if(!window.HesabyarBackupValidation||typeof window.HesabyarBackupValidation.validateStorage!=='function')return alert('اعتبارسنج مشترک نسخه پشتیبان بارگذاری نشده است؛ اطلاعات فعلی دست‌نخورده باقی ماند.');
+ try{window.HesabyarBackupValidation.validateStorage(target)}catch(e){return alert('ساختار حسابداری نسخه داخلی معتبر نیست؛ اطلاعات فعلی دست‌نخورده باقی ماند. '+(e.message||''))}
  if(!confirm('این نسخه جایگزین اطلاعات فعلی شود؟ ابتدا یک نسخه داخلی از وضعیت فعلی نگه‌داری می‌شود.'))return;
  const before=collectLocalSnapshot();
  try{
   if(createInternalBackup('پیش از بازیابی')===false)throw Error('ساخت نسخه پشتیبان پیش از بازیابی ناموفق بود؛ اطلاعات فعلی تغییری نکردند.');
-  for(const k of Object.keys(before))if(!Object.prototype.hasOwnProperty.call(target,k))localStorage.removeItem(k);
-  for(const [k,v] of entries)localStorage.setItem(k,v);
-  await window.HesabyarVault?.flush?.();
+  const internalBackups=localStorage.getItem(INTERNALBACKUPKEY);
+  if(typeof window.HesabyarVault?.replaceStorage==='function'&&window.HesabyarVault.enabled){
+   const replacement=Object.fromEntries(entries);
+   if(internalBackups!==null)replacement[INTERNALBACKUPKEY]=internalBackups;
+   await window.HesabyarVault.replaceStorage(replacement);
+  }else{
+   for(const k of Object.keys(before))if(!Object.prototype.hasOwnProperty.call(target,k))localStorage.removeItem(k);
+   for(const [k,v] of entries)localStorage.setItem(k,v);
+   if(internalBackups!==null)localStorage.setItem(INTERNALBACKUPKEY,internalBackups);
+   await window.HesabyarVault?.flush?.();
+  }
   alert('نسخه داخلی با موفقیت بازیابی شد؛ برنامه دوباره بارگذاری می‌شود.');
   location.reload();
  }catch(e){
+  if(window.HesabyarVault?.conflicted){
+   alert('تعارض مخزن هنگام بازیابی شناسایی شد. تغییرات این تب حفظ شده‌اند؛ از پنجره تعارض پشتیبان رمزگذاری‌شده بگیر و صفحه را نبند. '+(e.message||''));
+   return;
+  }
+  if(typeof window.HesabyarVault?.replaceStorage==='function'&&window.HesabyarVault.enabled){
+   // replaceStorage is responsible for rolling back the in-memory snapshot on failure.
+   alert('بازیابی انجام نشد؛ مخزن قبلی دست‌نخورده باقی ماند. '+(e.message||'خطای ذخیره‌سازی'));
+   return;
+  }
   try{
    const current=collectLocalSnapshot();
    for(const k of Object.keys(current))if(!Object.prototype.hasOwnProperty.call(before,k))localStorage.removeItem(k);
    for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);
    await window.HesabyarVault?.flush?.();
-  }catch(rollbackError){console.error('Internal backup rollback failed',rollbackError);return alert('بازیابی و بازگردانی خودکار هر دو ناموفق بودند. برنامه را نبند و از نسخه پشتیبان مستقل استفاده کن. خطای بازیابی: '+(e.message||'')+' · خطای بازگردانی: '+(rollbackError.message||''))}
+  }catch(rollbackError){
+   console.error('Internal backup rollback failed',rollbackError);
+   return alert('بازیابی و بازگردانی خودکار هر دو ناموفق بودند. برنامه را نبند و از نسخه پشتیبان مستقل استفاده کن. خطای بازیابی: '+(e.message||'')+' · خطای بازگردانی: '+(rollbackError.message||''));
+  }
   alert('بازیابی انجام نشد؛ وضعیت قبلی با موفقیت بازگردانده شد: '+(e.message||'خطای ذخیره‌سازی'));
  }
 }

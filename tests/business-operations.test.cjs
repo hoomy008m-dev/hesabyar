@@ -67,9 +67,17 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
   {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
   {goodsId:'g1',warehouseId:'w1',quantity:-1,unitCost:150}
  ];
- assert.equal(core.averageUnitCost('g1','w1',ledger),163);
+ assert.equal(core.averageUnitCost('g1','w1',ledger),162.5);
 });
 
+
+test('production inventory valuation preserves total cost when unit cost is fractional',()=>{
+ const ledger=[{goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:361/3}];
+ assert.equal(core.averageUnitCost('g1','w1',ledger),361/3);
+ const rows=core.inventoryValuation([{id:'g1',name:'محصول',kind:'goods',active:true}],[{id:'w1',name:'انبار'}],ledger);
+ assert.equal(rows[0].value,361);
+ assert.equal(Math.round(rows[0].quantity*rows[0].unitCost),361);
+});
 
 test('sales return creates customer refund liability and restores inventory cost',()=>{
  const lines=core.voucherLines('sale_return',990,300,'1001',900,90,200);
@@ -89,6 +97,61 @@ test('purchase return creates supplier receivable and reduces inventory',()=>{
  assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
 });
 
+test('purchase return posts inventory at book cost and isolates purchase price variance',()=>{
+ const above=core.voucherLines('purchase_return',1045,0,'1001',950,95,800,{'1301':800},{'1301':950},0);
+ const total=(rows,key)=>rows.reduce((n,x)=>n+x[key],0);
+ assert.equal(above.find(x=>x.accountCode==='1301').credit,800);
+ assert.equal(above.find(x=>x.accountCode==='4090').credit,150);
+ assert.equal(above.find(x=>x.accountCode==='1401').credit,95);
+ assert.equal(total(above,'debit'),1045);
+ assert.equal(total(above,'credit'),1045);
+ const below=core.voucherLines('purchase_return',825,0,'1001',750,75,800,{'1301':800},{'1301':750},0);
+ assert.equal(below.find(x=>x.accountCode==='1301').credit,800);
+ assert.equal(below.find(x=>x.accountCode==='4090').debit,50);
+ assert.equal(total(below,'debit'),825+50);
+ assert.equal(total(below,'credit'),875);
+});
+
+test('settling a purchase return clears supplier receivable and preserves cash journal direction',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت و تسویه',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت خرید'});
+ const good=api.createGood({name:'کالای برگشت خرید',kind:'goods',unit:'عدد',price:100,cost:80,taxRate:0,warehouseId:warehouse.id});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:80}]});
+ const returned=api.postInvoice({type:'purchase_return',date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ assert.equal(returned.due,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===supplier.id).receivable,100);
+ assert.equal(api.stockBalance(good.id,warehouse.id),1);
+ const payment=api.settleInvoice(returned.id,100,'1001','1405/09/26');
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1001').debit,100);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1101').credit,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===supplier.id).receivable,0);
+ assert.equal(api.stockBalance(good.id,warehouse.id),1);
+});
+
+test('settling a sales return clears customer refund payable with the opposite cash direction',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده موجودی برای برگشت فروش',type:'supplier'});
+ const customer=api.createParty({name:'مشتری برگشت و تسویه',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت فروش'});
+ const good=api.createGood({name:'کالای برگشت فروش',kind:'goods',unit:'عدد',price:100,cost:80,taxRate:0,warehouseId:warehouse.id});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:80}]});
+ api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const returned=api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ assert.equal(returned.due,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===customer.id).payable,100);
+ assert.equal(api.stockBalance(good.id,warehouse.id),2);
+ const payment=api.settleInvoice(returned.id,100,'1001','1405/09/27');
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='2002').debit,100);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1001').credit,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===customer.id).payable,0);
+ assert.equal(api.stockBalance(good.id,warehouse.id),2);
+});
+
+
+
 
 test('barcode lookup normalizes Persian digits and rejects duplicate item codes',()=>{
  const api=global.window.HesabyarBusiness;
@@ -97,6 +160,68 @@ test('barcode lookup normalizes Persian digits and rejects duplicate item codes'
  assert.equal(api.findGoodByCode(' ۶۲۶۱۲۳۴۵۶۷۸۹۰ ').id,item.id);
  assert.equal(api.findGoodByCode('6261234567891'),null);
  assert.throws(()=>api.createGood({name:'بارکد تکراری',kind:'goods',unit:'عدد',code:'6261234567890',price:100,cost:50,taxRate:0,initialQty:0}),/قبلاً/);
+});
+
+test('linked sales returns use source line pricing and reject cumulative over-returns',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت متصل',type:'customer'});
+ const other=api.createParty({name:'مشتری نامرتبط برگشت',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت متصل'});
+ const good=api.createGood({name:'کالای برگشت متصل',kind:'goods',unit:'عدد',price:1200,cost:500,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const source=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:1000,discount:100}]});
+ assert.ok(source.lines[0].id);
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:other.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]}),/طرف حساب/);
+ const otherWarehouse=api.createWarehouse({name:'انبار نامرتبط برگشت متصل'});
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:customer.id,warehouseId:otherWarehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]}),/انبار/);
+ const first=api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1,discount:0}]});
+ assert.equal(first.originalInvoiceId,source.id);
+ assert.equal(first.lines[0].originalLineId,source.lines[0].id);
+ assert.equal(first.lines[0].unitPrice,1000);
+ assert.equal(first.lines[0].discount,50);
+ assert.equal(first.total,950);
+ const second=api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]});
+ assert.equal(second.lines[0].discount,50);
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1000}]}),/مانده قابل برگشت/);
+ assert.equal(api.stockBalance(good.id,warehouse.id),10);
+});
+
+test('linked serial returns cannot reuse a serial already returned from the same source line',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده کالای سریالی برگشتی',type:'supplier'});
+ const customer=api.createParty({name:'مشتری کالای سریالی برگشتی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار کالای سریالی برگشتی'});
+ const good=api.createGood({name:'کالای سریالی برگشتی',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,trackSerials:true,initialQty:0});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:50,serialNumbers:['SN-RET-1','SN-RET-2']}]});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:100,serialNumbers:['SN-RET-1','SN-RET-2']}]});
+ api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:sale.lines[0].id,quantity:1,unitPrice:100,serialNumbers:['SN-RET-1']}]});
+ api.postInvoice({type:'sale',date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100,serialNumbers:['SN-RET-1']}]});
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/28',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:sale.lines[0].id,quantity:1,unitPrice:100,serialNumbers:['SN-RET-1']}] }),/قبلاً از همین فاکتور مبدأ برگشت خورده/);
+});
+
+test('linked partial returns allocate source VAT exactly across rounded partial documents',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری تخصیص مالیات برگشت',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار تخصیص مالیات برگشت'});
+ const good=api.createGood({name:'کالای مالیات‌دار برگشتی',kind:'goods',unit:'عدد',price:15,cost:5,taxRate:10,initialQty:3,warehouseId:warehouse.id});
+ const source=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:3,unitPrice:15}]});
+ assert.equal(source.tax,5);
+ const returned=[];
+ for(let i=0;i<3;i++)returned.push(api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/'+String(25+i),partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]}));
+ assert.deepEqual(returned.map(x=>x.tax),[2,1,2]);
+ assert.equal(returned.reduce((sum,x)=>sum+x.tax,0),source.tax);
+});
+
+test('linked purchase returns require a purchase source and preserve its line identity',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت متصل',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت خرید متصل'});
+ const good=api.createGood({name:'کالای خرید برگشت متصل',kind:'goods',unit:'عدد',price:1000,cost:700,taxRate:0,initialQty:0});
+ const source=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:700}]});
+ const returned=api.postInvoice({type:'purchase_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]});
+ assert.equal(returned.originalInvoiceId,source.id);
+ assert.equal(returned.lines[0].originalLineId,source.lines[0].id);
+ assert.equal(returned.lines[0].unitPrice,700);
+ assert.equal(api.stockBalance(good.id,warehouse.id),1);
 });
 
 test('business invoice posts stock and a balanced journal voucher atomically',async()=>{
@@ -872,4 +997,86 @@ test('cheque event id prevents duplicate state transition and duplicate voucher'
  assert.equal(replay.history.length,historyCount);
  assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced').length,voucherCount);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{...event,date:'1405/09/26'}),/شناسه رویداد چک قبلاً/);
+});
+
+
+test('production request id prevents duplicate material consumption, finished stock and voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'کارگاه idempotency تولید'});
+ const raw=api.createGood({name:'ماده اولیه idempotency',kind:'goods',unit:'کیلو',price:100,cost:50,taxRate:0,initialQty:20,warehouseId:warehouse.id});
+ const finished=api.createGood({name:'محصول idempotency',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0});
+ const recipe=api.createRecipe({name:'فرمول idempotency',outputGoodId:finished.id,outputQuantity:1,inputs:[{goodsId:raw.id,quantity:2}]});
+ const request={requestId:'production-submit-20261220-001',recipeId:recipe.id,batchCount:3,warehouseId:warehouse.id,date:'1405/09/24',overhead:60,overheadAccount:'1001'};
+ const first=api.runProduction(request),rawAfterFirst=api.stockBalance(raw.id,warehouse.id),finishedAfterFirst=api.stockBalance(finished.id,warehouse.id);
+ const voucherCount=global.journalEntries.filter(x=>x.sourceKey==='business:production:'+first.id).length;
+ const replay=api.runProduction(request);
+ assert.equal(replay.id,first.id);
+ assert.equal(api.stockBalance(raw.id,warehouse.id),rawAfterFirst);
+ assert.equal(api.stockBalance(finished.id,warehouse.id),finishedAfterFirst);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_productions_v1')).filter(x=>x.requestKey==='production:'+request.requestId).length,1);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:production:'+first.id).length,voucherCount);
+ assert.throws(()=>api.runProduction({...request,overhead:80}),/شناسه درخواست قبلاً/);
+});
+
+
+test('quick sale request id replays the original invoice without a second stock movement',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری idempotency فروش سریع',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار idempotency فروش سریع'});
+ const good=api.createGood({name:'کالای فروش سریع idempotency',kind:'goods',unit:'عدد',price:150,cost:60,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const request={requestId:'quick-sale-submit-20261220-001',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',cashCode:'1001',lines:[{goodsId:good.id,quantity:1,unit:'عدد',unitPrice:150,discount:0}]};
+ const first=api.quickSale(request),balance=api.stockBalance(good.id,warehouse.id);
+ const replay=api.quickSale(request);
+ assert.equal(replay.id,first.id);
+ assert.equal(api.stockBalance(good.id,warehouse.id),balance);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).filter(x=>x.requestKey==='invoice:'+request.requestId).length,1);
+});
+
+test('installment settlement request id prevents duplicate payment and journal voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری idempotency قسط',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار idempotency قسط'});
+ const good=api.createGood({name:'کالای قسط idempotency',kind:'goods',unit:'عدد',price:500,cost:100,taxRate:0,initialQty:3,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:500,discount:0}]});
+ const rows=api.scheduleInstallments(invoice.id,2,'1405/10/01',30),requestId='installment-submit-20261220-001';
+ const first=api.settleInstallment(rows[0].id,'1001','1405/10/01',requestId);
+ const journalCount=global.journalEntries.filter(x=>x.sourceKey==='business:installment:'+first.payment.id).length;
+ const replay=api.settleInstallment(rows[0].id,'1001','1405/10/01',requestId);
+ assert.equal(replay.payment.id,first.payment.id);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestKey==='installment-payment:'+requestId).length,1);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:installment:'+first.payment.id).length,journalCount);
+ assert.throws(()=>api.settleInstallment(rows[0].id,'1001','1405/10/02',requestId),/شناسه درخواست قبلاً/);
+});
+
+
+
+test('linked-return source invoice options refresh and stay bound to the selected party and return type',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','business-operations.js'),'utf8');
+ const start=source.indexOf('function refreshReturnSourceUI(){');
+ const end=source.indexOf('\\nfunction addLine',start);
+ assert.ok(start>=0&&end>start,'linked-return UI refresh helper must exist');
+ const helper=source.slice(start,end);
+ assert.ok(helper.includes("x.partyId===partyId"),'source invoices must match the currently selected party');
+ assert.ok(helper.includes("x.type===sourceType"),'source invoices must match the current return family');
+ assert.ok(helper.includes("source.value=[...source.options].some(x=>x.value===previousSource)?previousSource:''"),'changing party/type must clear an ineligible prior source selection');
+ assert.ok(helper.includes("x.partyId===partyId&&x.type===sourceType"),'the selected source invoice must be revalidated before line/warehouse binding');
+ assert.ok(source.includes("$('bizInvoiceParty').onchange=()=>{updateLinePrices();refreshReturnSourceUI()}"),'party changes must refresh source invoices and source lines');
+});
+
+test('cheque installment allocation rejects partial coverage and guards unsafe reversal',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','business-operations.js'),'utf8');
+ const applyStart=source.indexOf('function applyChequeInvoiceSettlement');
+ const reverseStart=source.indexOf('function reverseChequeInvoiceSettlement',applyStart);
+ assert.ok(applyStart>=0&&reverseStart>applyStart,'cheque allocation helper must exist');
+ const apply=source.slice(applyStart,reverseStart);
+ assert.ok(apply.includes("remaining!==0&&installments.some(item=>item.invoiceId===invoice.id&&item.status!=='cancelled')"));
+ assert.ok(apply.includes('مجموع مانده اقساط از مبلغ چک کمتر است'));
+ const registerStart=source.indexOf('function registerCheque',reverseStart);
+ assert.ok(registerStart>reverseStart,'cheque reversal helper must exist');
+ const reverse=source.slice(reverseStart,registerStart);
+ assert.ok(reverse.includes('hasAllocationSnapshot=Array.isArray(cheque.invoiceInstallmentAllocations)'));
+ assert.ok(reverse.includes('allocatedTotal!==cheque.amount'));
+ assert.ok(reverse.includes('برگشت خودکار متوقف شد'));
 });

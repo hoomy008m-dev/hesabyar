@@ -53,6 +53,8 @@
   return data;
  }
  async function triggerExistingRestore(data){
+  if(window.HesabyarVault?.conflicted)throw Error('این تب به علت تعارض نسخه مخزن قفل شده است. برای جلوگیری از حذف تغییرات محلی، ابتدا از پنجره تعارض پشتیبان بگیر و سپس نسخه جدید مخزن را بارگذاری کن.');
+
   if(data&&data.storage&&typeof data.storage==='object'){
    const entries=Object.entries(data.storage);
    if(!entries.length||entries.some(([k,v])=>typeof k!=='string'||!k.startsWith('hesabyar_')||k==='hesabyar_security_pin_v1'||typeof v!=='string'))throw Error('ساختار یکی از بخش‌های فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
@@ -61,17 +63,32 @@
    validateBackupStorage(data.storage);
    const accepted=typeof appConfirm==='function'?await appConfirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
    if(!accepted)return;
+   if(window.HesabyarVault?.conflicted)throw Error('در زمان تأیید بازیابی، تعارض مخزن رخ داد؛ ابتدا پشتیبان تغییرات محلی را از پنجره تعارض دریافت کن.');
    const before={};
    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'){const v=localStorage.getItem(k);if(v!==null)before[k]=v}}
    try{
     if(typeof createInternalBackup==='function'&&createInternalBackup('پیش از بازیابی فایل رمزگذاری‌شده')===false)throw Error('ساخت نسخه پشتیبان داخلی پیش از بازیابی ناموفق بود؛ اطلاعات فعلی تغییری نکردند.');
     const preRestore=localStorage.getItem('hesabyar_internal_backups_v1');
-    for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
-    for(const [k,v] of entries)localStorage.setItem(k,v);
-    if(preRestore!==null)localStorage.setItem('hesabyar_internal_backups_v1',preRestore);
-    await window.HesabyarVault?.flush?.();
+    if(typeof window.HesabyarVault?.replaceStorage==='function'){
+     const replacement=Object.fromEntries(entries);
+     if(preRestore!==null)replacement.hesabyar_internal_backups_v1=preRestore;
+     await window.HesabyarVault.replaceStorage(replacement);
+    }else{
+     for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
+     for(const [k,v] of entries)localStorage.setItem(k,v);
+     if(preRestore!==null)localStorage.setItem('hesabyar_internal_backups_v1',preRestore);
+     await window.HesabyarVault?.flush?.();
+    }
     alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload();
    }catch(e){
+    if(window.HesabyarVault?.conflicted){alert('تعارض هم‌زمان هنگام بازیابی شناسایی شد. تغییرات پیش از بازیابی این تب در حافظه حفظ شده‌اند؛ از پنجره تعارض پشتیبان رمزگذاری‌شده بگیر و صفحه را نبند. '+(e.message||''));return}
+    if(typeof window.HesabyarVault?.replaceStorage==='function'&&window.HesabyarVault.enabled){
+     // The Vault replacement is atomic and restores its own in-memory snapshot
+     // when IndexedDB commit fails. Do not run the legacy key-by-key rollback:
+     // it would create a second write sequence after the failed transaction.
+     alert('بازیابی انجام نشد؛ مخزن قبلی دست‌نخورده باقی ماند. '+(e.message||'خطای ذخیره‌سازی'));
+     return;
+    }
     try{
      for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
      for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);
