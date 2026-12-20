@@ -5,7 +5,7 @@ global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
 const storage=new Map();
 global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
 global.document={readyState:'loading',addEventListener(){}};
-global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2002',name:'پرداختنی',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
+global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2002',name:'پرداختنی',type:'liability'},{code:'2101',name:'تسهیلات و وام',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
 global.journalEntries=[];
 global.syncAccountingSources=()=>true;
 global.todayJalali=()=> '1405/09/24';
@@ -287,13 +287,15 @@ test('issued cheque bounce reverses the original payable recognition',()=>{
  const api=global.window.HesabyarBusiness;
  const party=api.createParty({name:'ذی‌نفع چک پرداختی',type:'supplier'});
  const cheque=api.registerCheque({direction:'issued',number:'IS-200',bankName:'بانک صادرکننده',partyId:party.id,amount:90000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ assert.equal(global.chartAccounts.find(x=>x.code==='2101').name,'تسهیلات و وام');
+ assert.equal(global.chartAccounts.find(x=>x.code==='2102').name,'چک‌های پرداختنی');
  const original=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':issued');
  assert.equal(original.lines.find(x=>x.accountCode==='2002').debit,90000);
- assert.equal(original.lines.find(x=>x.accountCode==='2101').credit,90000);
+ assert.equal(original.lines.find(x=>x.accountCode==='2102').credit,90000);
  const bounced=api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
  assert.equal(bounced.status,'bounced');
  const reversal=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced');
- assert.equal(reversal.lines.find(x=>x.accountCode==='2101').debit,90000);
+ assert.equal(reversal.lines.find(x=>x.accountCode==='2102').debit,90000);
  assert.equal(reversal.lines.find(x=>x.accountCode==='2002').credit,90000);
 });
 
@@ -440,7 +442,7 @@ test('bounced cheques can be re-received or reissued with a new balanced voucher
  assert.equal(reIssued.status,'issued');
  const reIssueVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+issued.id+':re-issued:2');
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2002').debit,50000);
- assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2101').credit,50000);
+ assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2102').credit,50000);
 });
 
 test('cheque direction must match the counterparty role and treasury accounts must be assets',()=>{
