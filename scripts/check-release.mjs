@@ -37,13 +37,13 @@ const swVersion=(sw.match(/const APP_VERSION='([^']+)'/)||[])[1];
 if(!swVersion)fail('sw.js: APP_VERSION missing');
 if(swVersion&&swVersion!==pkg.version)fail(`version mismatch: package.json=${pkg.version} sw.js=${swVersion}`);
 const cacheName=(sw.match(/const C='([^']+)'/)||[])[1];
-if(!cacheName||!/^hesabyar-pwa-v\\d+$/.test(cacheName))fail('sw.js: cache name invalid');
+if(!cacheName||!/^hesabyar-pwa-v\d+$/.test(cacheName))fail('sw.js: cache name invalid');
 
 /* 2) every precached file exists on disk */
-const listMatch=sw.match(/const A=\\[(.*?)\\];/s);
+const listMatch=sw.match(/const A=\[(.*?)\];/s);
 if(!listMatch)fail('sw.js: precache array not found');
 else{
-  const files=(listMatch[1].match(/'\\.\\/[^']*'/g)||[]).map(x=>x.slice(3,-1)).filter(x=>x&&!x.endsWith('/'));
+  const files=(listMatch[1].match(/'\.\\/[^']*'/g)||[]).map(x=>x.slice(3,-1)).filter(x=>x&&!x.endsWith('/'));
   for(const f of files)if(!exists(f))fail('precache missing file: '+f);
 }
 
