@@ -43,7 +43,7 @@ if(!cacheName||!/^hesabyar-pwa-v\d+$/.test(cacheName))fail('sw.js: cache name in
 const listMatch=sw.match(/const A=\[(.*?)\];/s);
 if(!listMatch)fail('sw.js: precache array not found');
 else{
-  const files=(listMatch[1].match(/'\.\\/[^']*'/g)||[]).map(x=>x.slice(3,-1)).filter(x=>x&&!x.endsWith('/'));
+    const files=[...listMatch[1].matchAll(/['"](\.\/[^'"]+)['"]/g)].map(m=>m[1].slice(2)).filter(f=>f&&!f.endsWith('/'));
   for(const f of files)if(!exists(f))fail('precache missing file: '+f);
 }
 
@@ -61,7 +61,7 @@ if(!readme.startsWith('# پلتفرم حسابداری و مدیریت کسب‌
 
 /* 6) no privileged key / secrets in public config */
 if(/service_role|sb_secret_|SUPABASE_SERVICE_ROLE/i.test(cloud))fail('cloud-config.js references a privileged key');
-if(!/supabaseUrl\\s*:\\s*(""|'')/.test(cloud))fail('cloud-config.js supabaseUrl must be an empty placeholder');
+if(!/supabaseUrl\s*:\s*(""|'')/.test(cloud))fail('cloud-config.js supabaseUrl must be an empty placeholder');
 
 /* 7) every root JS module is syntax-checked */
 const syntax=pkg.scripts['test:syntax']||'';
