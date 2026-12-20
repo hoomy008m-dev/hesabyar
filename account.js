@@ -78,7 +78,8 @@
   try{
    const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
    if(pendingInvite)sessionStorage.setItem(pendingInvitationKey,pendingInvite);
-   const data=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('signupEmail').value.trim(),password:$('signupPassword').value, data:{display_name:$('signupName').value.trim()}}});
+   const signupRedirect=new URL(window.location.pathname,window.location.origin);if(pendingInvite)signupRedirect.searchParams.set('invite',pendingInvite);
+   const data=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(signupRedirect.toString()),{method:'POST',body:{email:$('signupEmail').value.trim(),password:$('signupPassword').value, data:{display_name:$('signupName').value.trim()}}});
    assertAuthFlow(flow);
    if(data.access_token){saveSession(data);const loaded=await loadAccount();assertAuthFlow(flow);if(loaded)message('حساب ساخته شد و وارد شدی.')}
    else message('حساب ساخته شد. ایمیل تأیید را باز کن؛ سپس وارد حساب شو.');
@@ -510,7 +511,7 @@
    let session;
    if(tokenHash){
     session=await request('/auth/v1/verify',{method:'POST',body:{token_hash:tokenHash,type}});
-    assertAuthFlow(flow);history.replaceState({},'',window.location.pathname);
+    assertAuthFlow(flow);const redirectInvite=query.get('invite')||sessionStorage.getItem(pendingInvitationKey);history.replaceState({},'',window.location.pathname+(redirectInvite?'#invite='+encodeURIComponent(redirectInvite):''));
    }else{
     const user=await request('/auth/v1/user',{token:access});
     assertAuthFlow(flow);session={access_token:access,refresh_token:refresh||'',user};
