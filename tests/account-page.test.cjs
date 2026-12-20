@@ -58,6 +58,19 @@ test('cloud sync transfers only the encrypted vault envelope and uses revision c
  assert.match(js,/نسخه ابری هم‌زمان تغییر کرده است/);
  assert.match(js,/نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود/);
 });
+
+test('cloud restore atomically verifies the local envelope, preserves it, and replaces it in one IndexedDB transaction',()=>{
+ const js=read('account.js');
+ const helper=js.slice(js.indexOf('async function vaultReplaceWithBackup'),js.indexOf('function validEnvelope'));
+ assert.ok(helper.includes("db.transaction('vault','readwrite')"));
+ assert.ok(helper.includes('store.get(key)'));
+ assert.ok(helper.includes('JSON.stringify(current)!==JSON.stringify(expected)'));
+ assert.ok(helper.includes('store.put(current,backupKey)'));
+ assert.ok(helper.includes('store.put(replacement,key)'));
+ assert.ok(helper.includes('tx.oncomplete'));
+ assert.match(js,/await vaultReplaceWithBackup\(workspaceVaultKey\(id\),local,remote\.envelope,recoveryKey\)/);
+ assert.doesNotMatch(js,/if\(local\)await vaultWrite\('pre-cloud-restore:/);
+});
 test('account client refreshes expired access tokens without exposing privileged credentials',()=>{
  const js=read('account.js');
  assert.ok(js.includes('/auth/v1/token?grant_type=refresh_token'));
