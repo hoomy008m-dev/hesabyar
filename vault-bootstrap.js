@@ -249,10 +249,26 @@ async function initialize(){
  rawRemove(VAULT_KEY);
  data=verify.storage;cryptoKey=verify.key;active=true;revision=savedRevision=0;patchStorage();startupGrant=true;
 }
+async function replaceVaultStorage(storage){
+ if(!active)throw Error('مخزن امن هنوز باز نشده است؛ بازیابی متوقف شد.');
+ if(conflicted)throw Error('این تب با نسخه جدیدتری از مخزن تعارض دارد؛ ابتدا پشتیبان تغییرات محلی را از پنجره تعارض دریافت کن.');
+ if(!storage||typeof storage!=='object'||Array.isArray(storage))throw Error('ساختار داده‌های جایگزین معتبر نیست.');
+ const next=Object.create(null);
+ for(const [key,value] of Object.entries(storage)){
+  if(!key.startsWith('hesabyar_')||key===PIN_KEY||typeof value!=='string')throw Error('یکی از بخش‌های داده جایگزین ساختار معتبری ندارد.');
+  next[key]=value;
+ }
+ const previous=data;
+ data=next;
+ revision++;
+ try{await persistNow();return true}
+ catch(error){data=previous;throw error}
+}
 window.HesabyarVault={
  get enabled(){return active},
  get conflicted(){return conflicted},
  async flush(){if(active){clearTimeout(timer);await persistNow()}},
+ async replaceStorage(storage){return replaceVaultStorage(storage)},
  async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;startupGrant=false;if(document.hidden){const reloadOnReturn=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',reloadOnReturn);location.reload()}};document.addEventListener('visibilitychange',reloadOnReturn);return}location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
  consumeStartupGrant(){if(startupGrant){startupGrant=false;return true}return false},
  clearStartupGrant(){startupGrant=false},
