@@ -29,11 +29,12 @@ function createHarness(fetchImpl, seedIndex = true) {
     async keys() { return [cacheName]; },
     async delete() { return true; }
   };
+  let skipWaitingCalls = 0;
   const self = {
     registration: { scope },
-    clients: { claim: async () => {} },
+    clients: { claim: async () => {}, matchAll: async () => [{ id: 'tab-1' }] },
     addEventListener(name, callback) { handlers[name] = callback; },
-    skipWaiting: async () => {}
+    skipWaiting: async () => { skipWaitingCalls++; }
   };
   vm.runInNewContext(source, { self, caches, fetch: fetchImpl, URL, Promise, Response });
   return { handlers, store, self, get skipWaitingCalls() { return skipWaitingCalls; } };
