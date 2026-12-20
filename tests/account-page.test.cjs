@@ -387,7 +387,8 @@ test('invalid refresh-token responses clear the session and render the signed-ou
 
 test('account sign-out revokes only the current Supabase session, not every device session',()=>{
  const js=read('account.js');
- assert.ok(js.includes("request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken})"));
+ assert.ok(js.includes("request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken,retry:false})"));
+ assert.match(js,/saveSession\\(null\\);sessionStorage\\.removeItem\\(pendingInvitationKey\\);renderSignedOut\\(\\);\\s*if\\(!signingOutToken\\)return/);
  assert.doesNotMatch(js,/request\('\/auth\/v1\/logout'\s*,/);
 });
 
