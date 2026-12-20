@@ -279,9 +279,9 @@
   if(!autoSyncTimer||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
   if(autoSyncBusy){autoSyncPending=true;return;}
   autoSyncBusy=true;
-  const syncUserId=readSession()?.user?.id;
+  const syncUserId=readSession()?.user?.id,syncWorkspaceId=activeWorkspace();
   try{
-   const id=await workspaceId(syncUserId);assertCloudContext(syncUserId,id);
+   const id=await workspaceId(syncUserId,syncWorkspaceId);assertCloudContext(syncUserId,id);
    const role=await activeRole(id);assertCloudContext(syncUserId,id);
    if(role==='viewer')return;
    const local=await vaultRead(workspaceVaultKey(id));assertCloudContext(syncUserId,id);
@@ -345,7 +345,7 @@
    }
    autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:Number(autoSyncBaseline.revision)+1};
    $('syncStatus').textContent='تغییرات به‌طور خودکار همگام‌سازی شد.';
-  }catch(error){if(readSession()?.user?.id===syncUserId)$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
+  }catch(error){if(readSession()?.user?.id===syncUserId&&activeWorkspace()===syncWorkspaceId)$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
   finally{
    autoSyncBusy=false;
    if(autoSyncPending){
