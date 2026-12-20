@@ -1,0 +1,70 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+global.window = { HesabyarVault: { flush: async () => {} }, alert: () => {} };
+const storage = new Map();
+global.localStorage = { getItem(k) { return storage.has(k) ? storage.get(k) : null }, setItem(k, v) { storage.set(k, String(v)) }, removeItem(k) { storage.delete(k) } };
+global.document = { readyState: 'loading', addEventListener() {} };
+global.chartAccounts = [{ code: '1001', name: 'صندوق', type: 'asset' }, { code: '1002', name: 'بانک', type: 'asset' }, { code: '1101', name: 'دریافتنی', type: 'asset' }, { code: '2002', name: 'پرداختنی', type: 'liability' }, { code: '3001', name: 'سرمایه', type: 'equity' }, { code: '4001', name: 'فروش', type: 'revenue' }, { code: '5001', name: 'هزینه', type: 'expense' }];
+global.journalEntries = [];
+global.syncAccountingSources = () => true;
+global.todayJalali = () => '1405/09/24';
+global.jalaliToIso = () => '2026-12-15';
+global.todayIso = () => '2026-12-15';
+global.fmt = n => String(n);
+require('../service-workorders.js');
+require('../backup-validation.js');
+require('../business-operations.js');
+const api = global.window.HesabyarBusiness;
+const stockOf = id => JSON.parse(storage.get('hesabyar_business_stock_ledger_v1') || '[]').filter(x => x.goodsId === id).reduce((n, x) => n + x.quantity, 0);
+const ledger = code => global.journalEntries.flatMap(v => v.lines).filter(l => String(l.accountCode) === code).reduce((n, l) => n + (l.debit || 0) - (l.credit || 0), 0);
+
+test('a completed work order is invoiced through the core exactly once (labor, fixed fee and stocked material)', () => {
+  const customer = api.createParty({ name: 'مشتری خدمات', type: 'customer' });
+  const warehouse = api.createWarehouse({ name: 'انبار خدمات' });
+  const part = api.createGood({ name: 'قطعه یدکی', kind: 'goods', unit: 'عدد', price: 50000, cost: 20000, taxRate: 0, initialQty: 10, warehouseId: warehouse.id });
+  const order = api.addWorkOrder({ partyId: customer.id, title: 'تعمیر کولر', hourlyRate: '۶۰۰۰۰۰', fixedFee: '۱۰۰۰۰۰' });
+  assert.throws(() => api.invoiceWorkOrder(order.id), /تکمیل‌شده/);
+  api.logWorkTime(order.id, { resource: 'کارشناس', minutes: '۹۰' });
+  api.addWorkMaterial(order.id, { name: 'قطعه یدکی', quantity: '۲', unitPrice: '50000', unitCost: '20000', goodsId: part.id });
+  api.setWorkOrderStatus(order.id, 'done');
+  const before = ledger('1101');
+  const invoice = api.invoiceWorkOrder(order.id, { warehouseId: warehouse.id });
+  const expected = 900000 + 100000 + 100000;
+  assert.equal(invoice.total, expected);
+  assert.equal(ledger('1101') - before, expected);
+  assert.equal(stockOf(part.id), 8);
+  assert.equal(api.workOrdersOverview()[0].status, 'invoiced');
+  assert.equal(api.workOrdersOverview()[0].invoiceNumber, invoice.number);
+  const again = api.invoiceWorkOrder(order.id, { warehouseId: warehouse.id });
+  assert.equal(again.id, invoice.id);
+  assert.equal(ledger('1101') - before, expected, 'no second receivable');
+  assert.equal(stockOf(part.id), 8, 'no second stock movement');
+  assert.equal(JSON.parse(storage.get('hesabyar_business_goods_v1')).filter(g => g.name === 'خدمات و دستمزد سفارش کار').length, 1);
+});
+
+test('re-linking: if the order save failed after the invoice posted, retrying links the existing invoice instead of duplicating it', () => {
+  const customer = api.createParty({ name: 'مشتری دوم خدمات', type: 'customer' });
+  const warehouse = api.createWarehouse({ name: 'انبار دوم' });
+  const order = api.addWorkOrder({ partyId: customer.id, title: 'نصب', hourlyRate: '1000', fixedFee: '0' });
+  api.logWorkTime(order.id, { resource: 'ک', minutes: '60' });
+  api.setWorkOrderStatus(order.id, 'done');
+  const realSet = global.localStorage.setItem;
+  let failed = false;
+  global.localStorage.setItem = function (k, v) { if (k === 'hesabyar_business_work_orders_v1' && !failed && JSON.parse(v).some(o => o.id === order.id && o.status === 'invoiced')) { failed = true; throw Error('disk full') } return realSet.call(this, k, v) };
+  assert.throws(() => api.invoiceWorkOrder(order.id, { warehouseId: warehouse.id }), /disk full/);
+  global.localStorage.setItem = realSet;
+  const before = JSON.parse(storage.get('hesabyar_business_invoices_v1')).length;
+  const invoice = api.invoiceWorkOrder(order.id, { warehouseId: warehouse.id });
+  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).length, before, 'no duplicate invoice');
+  assert.equal(api.workOrdersOverview().find(o => o.id === order.id).invoiceId, invoice.id);
+});
+
+test('only customers can own work orders; key validated in backups; panel wired', () => {
+  const supplier = api.createParty({ name: 'تأمین‌کننده خدمات', type: 'supplier' });
+  assert.throws(() => api.addWorkOrder({ partyId: supplier.id, title: 'سفارش', hourlyRate: '1' }), /مشتریان/);
+  assert.throws(() => global.window.HesabyarBackupValidation.validateStorage({ hesabyar_business_work_orders_v1: '{"a":1}' }), /باید فهرست باشد/);
+  const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'business-operations.js'), 'utf8');
+  assert.match(src, /id="bizWorkOrderForm"/); assert.match(src, /\$\('bizWorkOrderForm'\)\.onsubmit/);
+});
