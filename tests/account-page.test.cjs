@@ -329,3 +329,16 @@ test('workspace invitation, member administration, and workspace creation UI ign
  assert.match(js,/if\(activeWorkspace\(\)!==creatingWorkspaceId\)throw Error/);
  assert.match(js,/await request\('\/rest\/v1\/rpc\/create_hesabyar_workspace'[\s\S]*?assertCreatingUser\(\)/);
 });
+
+test('sign-in, sign-up, password recovery, and auth redirects ignore stale asynchronous responses',()=>{
+ const js=read('account.js');
+ assert.match(js,/let accountLoadGeneration=0,authFlowGeneration=0,resetRequestGeneration=0/);
+ assert.match(js,/const beginAuthFlow=\(\)=>\+\+authFlowGeneration/);
+ assert.match(js,/const flow=beginAuthFlow\(\)/);
+ assert.match(js,/assertAuthFlow\(flow\)/);
+ assert.match(js,/if\(flow===authFlowGeneration\)message\(err\.message,true\)/);
+ assert.match(js,/if\(resetGeneration===resetRequestGeneration\)message/);
+ assert.match(js,/const flow=beginAuthFlow\(\),session=readSession\(\),userId=session\?\.user\?\.id,accessToken=session\?\.access_token/);
+ assert.match(js,/assertAuthFlow\(flow\);saveSession\(session\)/);
+ assert.match(js,/accountLoadGeneration\+\+;authFlowGeneration\+\+/);
+});
