@@ -4,6 +4,7 @@
  const $=id=>document.getElementById(id);
  const status=$('accountStatus');
  const sessionKey='hesabyar_cloud_session_v1';
+ let accountLoadGeneration=0;
  const readSession=()=>{try{return JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{return null}};
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
  const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.supabaseUrl||'')&&typeof cfg.supabaseAnonKey==='string'&&cfg.supabaseAnonKey.length>20;
@@ -105,6 +106,7 @@
   catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('signOut').addEventListener('click',async()=>{
+  accountLoadGeneration++;
   stopAutomaticSync();
   try{if(current())await request('/auth/v1/logout',{method:'POST',token:current()})}catch(err){message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
   finally{saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut()}
@@ -149,7 +151,7 @@
   return rows[0].role;
  }
  const roleLabels={owner:'مالک',admin:'مدیر',editor:'ویرایشگر',viewer:'فقط مشاهده'};
- async function loadWorkspaceMembers(id,role){
+ async function loadWorkspaceMembers(id,role,guard=()=>{}){
   const manager=role==='owner'||role==='admin';
   $('memberManagement').hidden=!manager;
   if(!manager)return;
@@ -157,6 +159,7 @@
    request('/rest/v1/workspace_members?select=user_id,role,created_at&workspace_id=eq.'+encodeURIComponent(id)+'&order=created_at.asc',{token:current()}),
    request('/rest/v1/workspace_invitations?select=id,email,role,expires_at,accepted_at,revoked_at&workspace_id=eq.'+encodeURIComponent(id)+'&accepted_at=is.null&revoked_at=is.null&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&order=created_at.desc',{token:current()})
   ]);
+  guard();
   $('memberList').replaceChildren();
   members.forEach(member=>{
    const item=document.createElement('div');item.className='workspace';
@@ -351,30 +354,37 @@
  });
  async function loadAccount(){
   const s=readSession();if(!s?.access_token||!s.user?.id){renderSignedOut();return false}
+  const generation=++accountLoadGeneration;
+  const assertCurrent=()=>{const latest=readSession();if(generation!==accountLoadGeneration||latest?.user?.id!==s.user.id)throw Error('نشست یا فضای مالی هنگام بارگذاری تغییر کرد؛ پاسخ قدیمی نادیده گرفته شد.');};
   try{
    sessionStorage.setItem(accountUserKey,s.user.id);
    const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
-   if(pendingInvite){const accepted=await request('/rest/v1/rpc/accept_hesabyar_invitation',{method:'POST',token:s.access_token,body:{invitation_token:pendingInvite}});inviteUrl.searchParams.delete('invite');inviteUrl.hash='';history.replaceState({},'',inviteUrl.toString());if(accepted)sessionStorage.setItem(activeWorkspaceKey,typeof accepted==='string'?accepted:accepted.accept_hesabyar_invitation);sessionStorage.removeItem(pendingInvitationKey);message('دعوت‌نامه پذیرفته شد و فضای مالی به حساب تو اضافه شد.');}
+   if(pendingInvite){const accepted=await request('/rest/v1/rpc/accept_hesabyar_invitation',{method:'POST',token:s.access_token,body:{invitation_token:pendingInvite}});assertCurrent();inviteUrl.searchParams.delete('invite');inviteUrl.hash='';history.replaceState({},'',inviteUrl.toString());if(accepted)sessionStorage.setItem(activeWorkspaceKey,typeof accepted==='string'?accepted:accepted.accept_hesabyar_invitation);sessionStorage.removeItem(pendingInvitationKey);message('دعوت‌نامه پذیرفته شد و فضای مالی به حساب تو اضافه شد.');}
 
    const rows=await request('/rest/v1/profiles?select=display_name&id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
+   assertCurrent();
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
    const workspaces=await request('/rest/v1/workspaces?select=id,name,created_at&order=created_at.asc',{token:s.access_token});
+   assertCurrent();
    $('workspaceList').replaceChildren();
    if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
    const role=workspaces.length?await activeRole(activeWorkspace()):null;
+   assertCurrent();
    $('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';
    $('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
    const adminInviteOption=$('inviteRole').querySelector('option[value="admin"]');
    if(adminInviteOption)adminInviteOption.disabled=role==='admin';
    if(role==='admin'&&$('inviteRole').value==='admin')$('inviteRole').value='editor';
-   if(workspaces.length)await loadWorkspaceMembers(activeWorkspace(),role);
+   if(workspaces.length)await loadWorkspaceMembers(activeWorkspace(),role,assertCurrent);
+   assertCurrent();
    startAutomaticSync();
    workspaces.forEach(w=>{
+    assertCurrent();
     const active=w.id===activeWorkspace(),el=document.createElement('div');el.className='workspace'+(active?' selected':'');
     const title=document.createElement('strong');title.textContent=w.name;
     const meta=document.createElement('small');meta.textContent=active?'فضای مالی فعال':'فضای مالی مستقل';
     const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=active?'فعال':'انتخاب این فضا';choose.disabled=active;
-    choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});
+    choose.addEventListener('click',()=>{assertCurrent();sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(loaded=>{if(loaded)message('فضای مالی فعال تغییر کرد.')})});
     el.append(title,meta,choose);
     if(active&&(role==='owner'||role==='admin')){
      const rename=document.createElement('button');rename.type='button';rename.className='secondary';rename.textContent='تغییر نام فضا';
@@ -392,11 +402,12 @@
     }
     $('workspaceList').append(el);
    });
+   assertCurrent();
    $('authPanel').hidden=true;$('profilePanel').hidden=false;
    return true;
-  }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return false}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true);return false}
+  }catch(err){if(generation!==accountLoadGeneration||readSession()?.user?.id!==s.user.id)return false;if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return false}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true);return false}
  }
- function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
+ function renderSignedOut(){accountLoadGeneration++;stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
  async function handleAuthRedirect(){
   const params=new URLSearchParams(window.location.hash.slice(1));
   const query=new URLSearchParams(window.location.search);
