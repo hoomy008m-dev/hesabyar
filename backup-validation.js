@@ -51,6 +51,65 @@ function validateBackupStorage(storage){
      throw Error('ارتباط '+label+' در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
+  // Validate second-level business links that are stored inside invoice, payment and stock rows.
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_business_invoices_v1')){
+   for(const [index,invoice] of get('hesabyar_business_invoices_v1').entries()){
+    if(!Array.isArray(invoice.lines))throw Error('اقلام فاکتور شماره '+(index+1)+' در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+    for(const line of invoice.lines){
+     if(line&&line.goodsId!==undefined&&line.goodsId!==null&&line.goodsId!==''&&
+       (!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_goods_v1')||!has('hesabyar_business_goods_v1',line.goodsId)))
+      throw Error('کالای یکی از ردیف‌های فاکتور در فایل پشتیبان پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
+    }
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_business_stock_ledger_v1')){
+   for(const row of get('hesabyar_business_stock_ledger_v1')){
+    if(row.invoiceId!==undefined&&row.invoiceId!==null&&row.invoiceId!==''&&
+      (!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_invoices_v1')||!has('hesabyar_business_invoices_v1',row.invoiceId)))
+     throw Error('فاکتور مرتبط با گردش موجودی در فایل پشتیبان پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
+    if(row.productionId!==undefined&&row.productionId!==null&&row.productionId!==''&&
+      (!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_productions_v1')||!has('hesabyar_business_productions_v1',row.productionId)))
+     throw Error('دستور تولید مرتبط با گردش موجودی در فایل پشتیبان پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_business_payments_v1')){
+   for(const row of get('hesabyar_business_payments_v1')){
+    if(row.installmentId!==undefined&&row.installmentId!==null&&row.installmentId!==''&&
+      (!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_installments_v1')||!has('hesabyar_business_installments_v1',row.installmentId)))
+     throw Error('قسط مرتبط با پرداخت در فایل پشتیبان پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_business_productions_v1')){
+   for(const row of get('hesabyar_business_productions_v1')){
+    if(row.outputGoodId!==undefined&&row.outputGoodId!==null&&row.outputGoodId!==''&&
+      (!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_goods_v1')||!has('hesabyar_business_goods_v1',row.outputGoodId)))
+     throw Error('کالای خروجی دستور تولید در فایل پشتیبان پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_journal_entries_v1')){
+   const linkedCollections=[
+    ['business:invoice:','hesabyar_business_invoices_v1','فاکتور'],
+    ['business:settlement:','hesabyar_business_payments_v1','پرداخت فاکتور'],
+    ['business:installment:','hesabyar_business_payments_v1','پرداخت قسط'],
+    ['business:production:','hesabyar_business_productions_v1','تولید'],
+    ['business:payroll:','hesabyar_business_payroll_v1','حقوق'],
+    ['business:adjustment:','hesabyar_business_adjustments_v1','اصلاح موجودی'],
+    ['business:reclass:','hesabyar_business_recipes_v1','فرمول تولید']
+   ];
+   for(const voucher of get('hesabyar_journal_entries_v1')){
+    const source=String(voucher.sourceKey||'');
+    let relation=null,linkedId='';
+    if(source.startsWith('business:cheque:')){
+     relation=['hesabyar_business_cheques_v1','چک'];
+     linkedId=source.slice('business:cheque:'.length).split(':')[0];
+    }else{
+     const prefix=linkedCollections.find(([key])=>source.startsWith(key));
+     if(prefix){relation=[prefix[1],prefix[2]];linkedId=source.slice(prefix[0].length);}
+    }
+    if(relation&&(!linkedId||!Object.prototype.hasOwnProperty.call(data,relation[0])||!has(relation[0],linkedId)))
+     throw Error('سند دفتر روزنامه به '+relation[1]+' ناموجود در فایل پشتیبان متصل است؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_business_recipes_v1')&&Object.prototype.hasOwnProperty.call(data,'hesabyar_business_goods_v1')){
    const goodIds=ids('hesabyar_business_goods_v1');
    for(const recipe of get('hesabyar_business_recipes_v1'))for(const input of (Array.isArray(recipe.inputs)?recipe.inputs:[]))
