@@ -1049,6 +1049,21 @@ test('installment settlement request id prevents duplicate payment and journal v
 });
 
 
+
+test('linked-return source invoice options refresh and stay bound to the selected party and return type',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','business-operations.js'),'utf8');
+ const start=source.indexOf('function refreshReturnSourceUI(){');
+ const end=source.indexOf('\\nfunction addLine',start);
+ assert.ok(start>=0&&end>start,'linked-return UI refresh helper must exist');
+ const helper=source.slice(start,end);
+ assert.ok(helper.includes("x.partyId===partyId"),'source invoices must match the currently selected party');
+ assert.ok(helper.includes("x.type===sourceType"),'source invoices must match the current return family');
+ assert.ok(helper.includes("source.value=[...source.options].some(x=>x.value===previousSource)?previousSource:''"),'changing party/type must clear an ineligible prior source selection');
+ assert.ok(helper.includes("x.partyId===partyId&&x.type===sourceType"),'the selected source invoice must be revalidated before line/warehouse binding');
+ assert.ok(source.includes("$('bizInvoiceParty').onchange=()=>{updateLinePrices();refreshReturnSourceUI()}"),'party changes must refresh source invoices and source lines');
+});
+
 test('cheque installment allocation rejects partial coverage and guards unsafe reversal',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require('node:path').join(__dirname,'..','business-operations.js'),'utf8');
