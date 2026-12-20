@@ -272,7 +272,6 @@ test('invoice UI retry reuses its request ID after a vault flush failure', async
 
   await page.locator('#bizInvoiceForm button[type="submit"]').click();
   await expect.poll(() => page.evaluate(() => window.__retryAlerts.length)).toBe(1);
-  await expect(page.locator('#bizInvoiceParty')).toHaveValue(await page.locator('#bizInvoiceParty').inputValue());
 
   // The same form payload is retried; its original request ID must be reused.
   await page.locator('#bizInvoiceForm button[type="submit"]').click();
