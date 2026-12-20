@@ -20,7 +20,16 @@ test('unused categories can be deleted and category order survives reload', asyn
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="categoriesSection"]').click();
+  const categoriesNav = page.locator('#appDrawer [data-target="categoriesSection"]');
+  await categoriesNav.evaluate(el => {
+    const drawer = el.closest('.drawer');
+    if (!drawer) throw new Error('Application drawer is missing');
+    const item = el.getBoundingClientRect();
+    const panel = drawer.getBoundingClientRect();
+    drawer.scrollTop += item.top - panel.top - Math.max(0, (drawer.clientHeight - el.offsetHeight) / 2);
+  });
+  await expect(categoriesNav).toBeInViewport();
+  await categoriesNav.click();
 
   const addCategory = async name => {
     await page.locator('#addCategory').click();
