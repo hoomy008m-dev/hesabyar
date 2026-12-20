@@ -2,9 +2,9 @@ name: Hesabyar Quality Gate
 
 on:
   push:
-    branches: [main, release/secure-accounts-20261215, 'chatgpt/**']
+    branches: [main, release/secure-accounts-20261215, claude/integration, 'chatgpt/**', 'fix/**']
   pull_request:
-    branches: [main, release/secure-accounts-20261215]
+    branches: [main, release/secure-accounts-20261215, claude/integration]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
   quality:
     name: Automated regression and syntax tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout pull request or pushed commit
         uses: actions/checkout@v7
@@ -34,12 +34,16 @@ jobs:
         run: npm run test:syntax
       - name: Run financial and application regression tests
         run: npm test
+      - name: Validate release assets and metadata
+        run: npm run check:release
       - name: Install browser test dependencies
         run: npm ci
       - name: Install Chromium
         run: npx playwright install chromium
       - name: Run real-browser end-to-end tests
         run: npm run test:e2e
+      - name: Run PWA offline and multi-tab browser tests
+        run: npm run test:pwa
       - name: Upload browser diagnostics
         if: always()
         uses: actions/upload-artifact@v7
