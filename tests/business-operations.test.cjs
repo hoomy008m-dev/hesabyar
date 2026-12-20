@@ -815,3 +815,22 @@ test('bank reconciliation excludes void vouchers and does not auto-match multipl
  assert.ok(candidates.every(x=>x.sourceKey!==voidVoucher.sourceKey));
  assert.throws(()=>api.matchBankStatementRow(rows[0].id,voidVoucher.sourceKey),/تطبیق ندارد/);
 });
+
+test('failed partial persistence restores in-memory state before the next business write',()=>{
+ const partiesKey='hesabyar_business_parties_v1',failKey='hesabyar_business_goods_v1';
+ const original=localStorage.setItem.bind(localStorage);
+ let failOnce=true;
+ localStorage.setItem=(key,value)=>{
+  if(failOnce&&key===failKey){failOnce=false;throw Error('simulated storage quota failure')}
+  return original(key,value)
+ };
+ try{
+  assert.throws(()=>api.createParty({name:'طرف حساب ناموفق تراکنش',type:'customer'}),/simulated storage quota failure/);
+  api.createParty({name:'طرف حساب موفق بعدی',type:'customer'});
+  const persisted=JSON.parse(localStorage.getItem(partiesKey)||'[]');
+  assert.equal(persisted.some(x=>x.name==='طرف حساب ناموفق تراکنش'),false);
+  assert.equal(persisted.some(x=>x.name==='طرف حساب موفق بعدی'),true);
+ }finally{
+  localStorage.setItem=original;
+ }
+});
