@@ -173,3 +173,18 @@ test('validates opening balance maps and rejects impossible opening dates',()=>{
  assert.throws(()=>validator()({hesabyar_opening_balances_v1:encode({'نقدی':'not-a-number'})}),/مقادیر/);
  assert.throws(()=>validator()({hesabyar_opening_dates_v1:encode({'نقدی':'2026-02-31'})}),/مقادیر/);
 });
+
+test('validates chart account codes, names, types and automatic source uniqueness',()=>{
+ const valid={hesabyar_chart_accounts_v1:encode([
+  {code:'1001',name:'صندوق',type:'asset',sourceKey:'cash:نقدی'},
+  {code:'4001',name:'فروش',type:'revenue'}
+ ])};
+ assert.equal(validator()(valid),true);
+ for(const chart of [
+  [{code:'1',name:'صندوق',type:'asset'}],
+  [{code:'1001',name:'',type:'asset'}],
+  [{code:'1001',name:'صندوق',type:'unknown'}],
+  [{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'صندوق',type:'asset'}],
+  [{code:'1001',name:'صندوق',type:'asset',sourceKey:'cash:x'},{code:'1002',name:'بانک',type:'asset',sourceKey:'cash:x'}]
+ ]) assert.throws(()=>validator()({hesabyar_chart_accounts_v1:encode(chart)}),/کدینگ حساب‌ها/);
+});
