@@ -2,7 +2,8 @@
 (()=>{'use strict';
 function validateBackupStorage(storage){
   const arrayKeys=[
-   'hesabyar_transactions_v1','hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1',
+   'hesabyar_transactions_v1','hesabyar_transfers_v1','hesabyar_reminders_v1','hesabyar_budgets_v1','hesabyar_debts_v1','hesabyar_loans_v1','hesabyar_assets_v1','hesabyar_liabilities_v1','hesabyar_checks_v1','hesabyar_goals_v1','hesabyar_recurring_v1',
+   'hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1',
    'hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1',
    'hesabyar_business_transfers_v1','hesabyar_business_adjustments_v1','hesabyar_business_bank_accounts_v1',
    'hesabyar_business_cheques_v1','hesabyar_business_recipes_v1','hesabyar_business_productions_v1',
@@ -21,6 +22,23 @@ function validateBackupStorage(storage){
    if(!Array.isArray(value))throw Error('بخش '+key+' باید فهرست باشد؛ اطلاعات فعلی تغییری نکردند.');
    if(value.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('یکی از رکوردهای '+key+' ساختار معتبری ندارد؛ اطلاعات فعلی تغییری نکردند.');
    data[key]=value;
+  }
+  // Core string collections and opening-balance maps use different schemas
+  // from the record arrays above, so validate them explicitly.
+  for(const key of ['hesabyar_accounts_v1','hesabyar_categories_v1']){
+   if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
+   let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
+   if(!Array.isArray(value)||value.some(x=>typeof x!=='string'||!x.trim())||new Set(value).size!==value.length)
+    throw Error('فهرست '+key+' باید شامل متن‌های غیرخالی و بدون تکرار باشد؛ اطلاعات فعلی تغییری نکردند.');
+  }
+  for(const [key,kind] of [['hesabyar_opening_balances_v1','balance'],['hesabyar_opening_dates_v1','date']]){
+   if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
+   let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
+   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('ساختار '+key+' باید یک شیء معتبر باشد؛ اطلاعات فعلی تغییری نکردند.');
+   for(const [name,entry] of Object.entries(value)){
+    if(!name.trim()||(kind==='balance'&&!Number.isSafeInteger(Number(entry)))||(kind==='date'&&(typeof entry!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(entry)||!Number.isFinite(Date.parse(entry+'T12:00:00')))))
+     throw Error('یکی از مقادیر '+key+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
   }
   const get=(key)=>data[key]||[];
   const ids=(key)=>new Set(get(key).filter(x=>x.id!==undefined&&x.id!==null).map(x=>String(x.id)));
