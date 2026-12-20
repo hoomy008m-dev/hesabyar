@@ -46,7 +46,7 @@ function validateBackupStorage(storage){
     const code=account&&account.code!==undefined&&account.code!==null?String(account.code):'';
     const name=account&&typeof account.name==='string'?account.name.trim():'';
     const type=account&&account.type;
-    if(!/^\\d{3,8}$/.test(code)||!name||!['asset','liability','equity','revenue','expense'].includes(type)||codes.has(code)||names.has(name))
+    if(!/^\d{3,8}$/.test(code)||!name||!['asset','liability','equity','revenue','expense'].includes(type)||codes.has(code)||names.has(name))
      throw Error('ساختار کدینگ حساب‌ها در ردیف '+(index+1)+' معتبر یا یکتا نیست؛ اطلاعات فعلی تغییری نکردند.');
     codes.add(code);names.add(name);
    }
