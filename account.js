@@ -157,6 +157,7 @@
  }
  const roleLabels={owner:'مالک',admin:'مدیر',editor:'ویرایشگر',viewer:'فقط مشاهده'};
  async function loadWorkspaceMembers(id,role,guard=()=>{}){
+  guard();
   const manager=role==='owner'||role==='admin';
   $('memberManagement').hidden=!manager;
   if(!manager)return;
@@ -174,9 +175,16 @@
    if(member.user_id!==readSession().user.id&&member.role!=='owner'&&!(role==='admin'&&member.role==='admin')){
     const select=document.createElement('select');
     ['admin','editor','viewer'].forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=roleLabels[value];option.selected=value===member.role;if(role==='admin'&&value==='admin')option.disabled=true;select.append(option)});
-    select.addEventListener('change',async()=>{try{await request('/rest/v1/rpc/set_hesabyar_member_role',{method:'POST',token:current(),body:{target_workspace:id,target_user:member.user_id,new_role:select.value}});message('نقش عضو تغییر کرد.');await loadWorkspaceMembers(id,role)}catch(err){message(err.message,true);await loadWorkspaceMembers(id,role)}});
+    select.addEventListener('change',async()=>{
+     try{guard();await request('/rest/v1/rpc/set_hesabyar_member_role',{method:'POST',token:current(),body:{target_workspace:id,target_user:member.user_id,new_role:select.value}});guard();message('نقش عضو تغییر کرد.');await loadWorkspaceMembers(id,role,guard)}
+     catch(err){try{guard();message(err.message,true);await loadWorkspaceMembers(id,role,guard)}catch(_){/* stale workspace/account: ignore old response */}}
+    });
     const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='حذف عضو';
-    remove.addEventListener('click',async()=>{if(!confirm('این عضو از فضای مالی حذف شود؟'))return;try{await request('/rest/v1/rpc/remove_hesabyar_member',{method:'POST',token:current(),body:{target_workspace:id,target_user:member.user_id}});message('عضو حذف شد.');await loadWorkspaceMembers(id,role)}catch(err){message(err.message,true)}});
+    remove.addEventListener('click',async()=>{
+     if(!confirm('این عضو از فضای مالی حذف شود؟'))return;
+     try{guard();await request('/rest/v1/rpc/remove_hesabyar_member',{method:'POST',token:current(),body:{target_workspace:id,target_user:member.user_id}});guard();message('عضو حذف شد.');await loadWorkspaceMembers(id,role,guard)}
+     catch(err){try{guard();message(err.message,true)}catch(_){/* stale workspace/account: ignore old response */}}
+    });
     item.append(select,remove);
    }
    $('memberList').append(item);
@@ -190,7 +198,10 @@
    item.append(title,meta);
    if(!(role==='admin'&&inv.role==='admin')){
     const revoke=document.createElement('button');revoke.type='button';revoke.className='secondary';revoke.textContent='لغو دعوت';
-    revoke.addEventListener('click',async()=>{try{await request('/rest/v1/rpc/revoke_hesabyar_invitation',{method:'POST',token:current(),body:{target_invitation:inv.id}});message('دعوت‌نامه لغو شد.');await loadWorkspaceMembers(id,role)}catch(err){message(err.message,true)}});
+    revoke.addEventListener('click',async()=>{
+      try{guard();await request('/rest/v1/rpc/revoke_hesabyar_invitation',{method:'POST',token:current(),body:{target_invitation:inv.id}});guard();message('دعوت‌نامه لغو شد.');await loadWorkspaceMembers(id,role,guard)}
+      catch(err){try{guard();message(err.message,true)}catch(_){/* stale workspace/account: ignore old response */}}
+     });
     item.append(revoke);
    }
    $('invitationList').append(item);
@@ -198,16 +209,21 @@
  }
  $('inviteForm').addEventListener('submit',async event=>{
   event.preventDefault();const button=$('inviteButton');button.disabled=true;
+  const inviteUserId=readSession()?.user?.id;let inviteWorkspaceId='';
+  const assertInviteContext=()=>assertCloudContext(inviteUserId,inviteWorkspaceId);
   try{
-   const id=await workspaceId(),role= $('inviteRole').value,email=$('inviteEmail').value.trim();
-   const result=await request('/rest/v1/rpc/create_hesabyar_invitation',{method:'POST',token:current(),body:{target_workspace:id,invite_email:email,invite_role:role}});
+   inviteWorkspaceId=await workspaceId(inviteUserId);assertInviteContext();
+   const role=$('inviteRole').value,email=$('inviteEmail').value.trim();
+   const result=await request('/rest/v1/rpc/create_hesabyar_invitation',{method:'POST',token:current(),body:{target_workspace:inviteWorkspaceId,invite_email:email,invite_role:role}});
+   assertInviteContext();
    const invitation=Array.isArray(result)?result[0]:result;
    if(!invitation?.invitation_token)throw Error('دعوت ساخته شد اما توکن آن دریافت نشد.');
    const url=new URL(window.location.href);url.search='';url.hash='invite='+encodeURIComponent(invitation.invitation_token);
    $('inviteLink').textContent=url.toString();$('inviteResult').hidden=false;$('inviteEmail').value='';
-   await loadWorkspaceMembers(id,await activeRole(id));
+   const refreshedRole=await activeRole(inviteWorkspaceId);assertInviteContext();
+   await loadWorkspaceMembers(inviteWorkspaceId,refreshedRole,assertInviteContext);assertInviteContext();
    message('دعوت‌نامه ساخته شد؛ لینک را برای همان ایمیل ارسال کن.');
-  }catch(err){message(err.message,true)}finally{button.disabled=false}
+  }catch(err){try{assertInviteContext();message(err.message,true)}catch(_){/* stale workspace/account: do not surface old result */}}finally{button.disabled=false}
  });
  $('copyInvite').addEventListener('click',async()=>{
   const value=$('inviteLink').textContent;
@@ -325,7 +341,20 @@
   const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
   return rows[0]||null;
  }
- $('createWorkspace').addEventListener('click',async()=>{const button=$('createWorkspace');button.disabled=true;try{const name=prompt('نام فضای مالی جدید را وارد کن:');if(name===null)return;if(!name.trim()||name.trim().length>100)throw Error('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.');const result=await request('/rest/v1/rpc/create_hesabyar_workspace',{method:'POST',token:current(),body:{workspace_name:name.trim()}});const id=typeof result==='string'?result:result?.create_hesabyar_workspace;if(!id)throw Error('فضای جدید ایجاد شد اما شناسه آن دریافت نشد؛ صفحه را تازه‌سازی کن.');sessionStorage.setItem(activeWorkspaceKey,id);await loadAccount();message('فضای مالی جدید ساخته و فعال شد.')}catch(err){message(err.message,true)}finally{button.disabled=false}});
+ $('createWorkspace').addEventListener('click',async()=>{
+  const button=$('createWorkspace');button.disabled=true;const creatingUserId=readSession()?.user?.id;
+  const assertCreatingUser=()=>assertCloudContext(creatingUserId);
+  try{
+   const name=prompt('نام فضای مالی جدید را وارد کن:');if(name===null)return;
+   if(!name.trim()||name.trim().length>100)throw Error('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.');
+   const result=await request('/rest/v1/rpc/create_hesabyar_workspace',{method:'POST',token:current(),body:{workspace_name:name.trim()}});
+   assertCreatingUser();
+   const id=typeof result==='string'?result:result?.create_hesabyar_workspace;
+   if(!id)throw Error('فضای جدید ایجاد شد اما شناسه آن دریافت نشد؛ صفحه را تازه‌سازی کن.');
+   sessionStorage.setItem(activeWorkspaceKey,id);
+   if(await loadAccount())message('فضای مالی جدید ساخته و فعال شد.');
+  }catch(err){try{assertCreatingUser();message(err.message,true)}catch(_){/* account changed while workspace creation was pending */}}finally{button.disabled=false}
+ });
  $('cloudUpload').addEventListener('click',async()=>{
   const button=$('cloudUpload');button.disabled=true;const syncUserId=readSession()?.user?.id;
   try{
