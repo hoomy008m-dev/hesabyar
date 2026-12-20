@@ -225,7 +225,12 @@ async function initialize(){
    if(!deviceCheck||!deviceCheck.storage)throw Error('آزمون کلید دستگاه ناموفق بود؛ گذرواژه اضطراری همچنان قابل استفاده است.');
   }
   data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
-  const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
+  const leftovers=collectPlain();
+  // localStorage residue is origin-wide, not workspace-scoped. Never merge it
+  // into an already-existing workspace: it may belong to another account or
+  // workspace and cannot be attributed safely after a session/workspace switch.
+  if(activeVaultKey&&activeVaultKey.startsWith('workspace:')&&Object.keys(leftovers).length)throw Error('داده‌های قدیمیِ خارج از فضای مالی شناسایی شد. برای جلوگیری از انتقال اطلاعات بین فضاها، این داده‌ها به فضای فعلی وارد نشدند و دست‌نخورده باقی ماندند. ابتدا از مسیر بازیابی امن، مالکیت این داده‌ها را مشخص کن.');
+  for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
   active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
   if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
   rawRemove(PIN_KEY);startupGrant=true;return;
