@@ -815,3 +815,38 @@ test('bank reconciliation excludes void vouchers and does not auto-match multipl
  assert.ok(candidates.every(x=>x.sourceKey!==voidVoucher.sourceKey));
  assert.throws(()=>api.matchBankStatementRow(rows[0].id,voidVoucher.sourceKey),/تطبیق ندارد/);
 });
+
+
+test('business persistence restores in-memory state when a storage write fails',()=>{
+ const api=window.HesabyarBusiness;
+ const originalSet=global.localStorage.setItem;
+ const before=[...storage.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+ global.localStorage.setItem=function(key,value){
+  if(key==='hesabyar_business_bank_accounts_v1')throw Error('simulated business storage failure');
+  return originalSet.call(this,key,value);
+ };
+ try{
+  assert.throws(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}),/simulated business storage failure/);
+ }finally{global.localStorage.setItem=originalSet}
+ assert.deepEqual([...storage.entries()].sort((a,b)=>a[0].localeCompare(b[0])),before);
+ assert.doesNotThrow(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}));
+});
+
+test('voucher operations fail closed when ledger synchronization is unavailable and restore state',()=>{
+ const api=window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'انبار تست همگام‌سازی اجباری'});
+ const beforeGoods=JSON.parse(storage.get('hesabyar_business_goods_v1')||'[]');
+ const beforeStock=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')||'[]');
+ const beforeChart=JSON.parse(JSON.stringify(global.chartAccounts));
+ const beforeJournal=JSON.parse(JSON.stringify(global.journalEntries));
+ const originalSync=global.syncAccountingSources;
+ global.syncAccountingSources=undefined;
+ try{
+  assert.throws(()=>api.createGood({name:'کالای تست fail-closed',code:'ATOMIC-SYNC-9917',kind:'goods',price:100,cost:50,initialQty:2,warehouseId:warehouse.id}),/سرویس همگام‌سازی دفتر کل بارگذاری نشده است/);
+ }finally{global.syncAccountingSources=originalSync}
+ assert.deepEqual(JSON.parse(storage.get('hesabyar_business_goods_v1')||'[]'),beforeGoods);
+ assert.deepEqual(JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')||'[]'),beforeStock);
+ assert.deepEqual(global.chartAccounts,beforeChart);
+ assert.deepEqual(global.journalEntries,beforeJournal);
+ assert.doesNotThrow(()=>api.createGood({name:'کالای تست fail-closed',code:'ATOMIC-SYNC-9917',kind:'goods',price:100,cost:50,initialQty:2,warehouseId:warehouse.id}));
+});
