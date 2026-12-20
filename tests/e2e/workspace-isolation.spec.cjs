@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { pbkdf2Sync, createDecipheriv } = require('node:crypto');
 const { startFinancialApp } = require('./financial-workflow-helpers.cjs');
 
 const workspaceId = '22222222-2222-4222-8222-222222222222';
@@ -47,6 +48,7 @@ test('existing workspace refuses origin-wide plaintext residue instead of import
     localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([
       { id: 8802, amount: 99000, note: 'must not cross workspace boundary' }
     ]));
+    window.prompt = () => 'Orphan-Recovery-Test-2026!';
   }, { workspaceId });
 
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -74,4 +76,25 @@ test('existing workspace refuses origin-wide plaintext residue instead of import
 
   expect(state.envelope).toEqual(originalEnvelope);
   expect(state.plaintext).toContain('must not cross workspace boundary');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#vaultOrphanBackup').click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const envelope = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  expect(envelope.format).toBe('hesabyar-encrypted-backup');
+  expect(envelope.version).toBe(2);
+  const salt = Buffer.from(envelope.salt, 'base64');
+  const iv = Buffer.from(envelope.iv, 'base64');
+  const packed = Buffer.from(envelope.ciphertext, 'base64');
+  const key = pbkdf2Sync('Orphan-Recovery-Test-2026!', salt, envelope.iterations, 32, 'sha256');
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAAD(Buffer.from('hesabyar-backup-v2'));
+  decipher.setAuthTag(packed.subarray(packed.length - 16));
+  const clear = Buffer.concat([decipher.update(packed.subarray(0, -16)), decipher.final()]);
+  const backup = JSON.parse(clear.toString('utf8'));
+  expect(backup.storage.hesabyar_transactions_v1).toContain('must not cross workspace boundary');
+  expect(await page.locator('#vaultOrphanStatus').textContent()).toContain('فضای مالی فعلی تغییر نکرد');
 });
