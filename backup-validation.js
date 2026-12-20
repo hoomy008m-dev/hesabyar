@@ -160,7 +160,12 @@ function validateBackupStorage(storage){
      seenCodes.add(code);
     }
    }
-   const effectiveChart=chart.length?chart:fallbackCodes.map(code=>({code}));
+   const legacyCodes=new Set(fallbackCodes);
+   for(const account of get('hesabyar_business_bank_accounts_v1'))if(account&&account.accountCode)legacyCodes.add(String(account.accountCode));
+   for(const payment of get('hesabyar_business_payments_v1'))if(payment&&payment.cashCode)legacyCodes.add(String(payment.cashCode));
+   for(const cheque of get('hesabyar_business_cheques_v1'))if(cheque&&cheque.accountCode)legacyCodes.add(String(cheque.accountCode));
+   for(const row of get('hesabyar_business_reconciliations_v1'))if(row&&row.accountCode)legacyCodes.add(String(row.accountCode));
+   const effectiveChart=chart.length?chart:Array.from(legacyCodes,code=>({code}));
    const codes=new Set(effectiveChart.map(x=>String(x.code)));
    for(const [index,v] of get('hesabyar_journal_entries_v1').entries()){
     if(!Array.isArray(v.lines)||v.lines.length<2)throw Error('سند حسابداری شماره '+(index+1)+' ناقص است؛ اطلاعات فعلی تغییری نکردند.');
