@@ -39,8 +39,10 @@
       }
       return {ok:false,status:refresh.status,data:renewed,refreshToken,userId};
      })();
-     task={refreshToken,promise};refreshInFlight=task;
-     promise.finally(()=>{if(refreshInFlight===task)refreshInFlight=null});
+     let tracked;
+     task={refreshToken,promise:null};
+     tracked=promise.finally(()=>{if(refreshInFlight===task)refreshInFlight=null});
+     task.promise=tracked;refreshInFlight=task;
     }
     const outcome=await task.promise;
     if(outcome.ok){
