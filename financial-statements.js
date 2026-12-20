@@ -4,6 +4,7 @@
  const TYPES=new Set(['asset','liability','equity','revenue','expense']);
  const SKIP=new Set(['void','cancelled','canceled','draft','deleted']);
  const safe=(n,label)=>{if(!Number.isSafeInteger(n)||n<0)throw new TypeError(label+' باید عدد صحیح و غیرمنفی باشد.');return n};
+ const addSafe=(a,b,label)=>{const value=a+b;if(!Number.isSafeInteger(value))throw new RangeError(label+' از محدوده عدد صحیح امن خارج شد.');return value};
  function isoDate(value,label='تاریخ سند'){
   if(typeof value!=='string'||!value.trim())throw new TypeError(label+' سند الزامی است.');
   const raw=value.trim();
@@ -36,7 +37,7 @@
     const code=String(line.accountCode),account=map.get(code);if(!account)throw new Error('سند '+(v.ref||v.id||'')+' به حساب تعریف‌نشده '+code+' ارجاع می‌دهد.');
     const d=safe(Number(line.debit||0),'بدهکار'),c=safe(Number(line.credit||0),'بستانکار');
     if((d&&c)||(!d&&!c))throw new Error('ردیف '+(index+1)+' سند '+(v.ref||v.id||'')+' باید فقط یک طرف بدهکار یا بستانکار داشته باشد.');
-    debit+=d;credit+=c;if(!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit))throw new RangeError('جمع سند از محدوده عدد صحیح امن خارج شد.');
+    debit=addSafe(debit,d,'جمع بدهکار سند');credit=addSafe(credit,c,'جمع بستانکار سند');
     return {accountCode:code,debit:d,credit:c,account};
    });
    if(debit<=0||debit!==credit)throw new Error('سند '+(v.ref||v.id||'بدون شماره')+' تراز نیست؛ گزارش متوقف شد.');
@@ -49,29 +50,29 @@
   if(from&&to&&from>to)throw new RangeError('بازه گزارش معکوس است.');
   const inRange=v=>v.date>= (from||'0000-01-01')&&(!to||v.date<=to),atDate=v=>!asOf||v.date<=asOf;
   const totals=new Map(data.accounts.map(a=>[a.code,{account:a,debit:0,credit:0}]));
-  for(const v of data.vouchers)if(atDate(v))for(const l of v.lines){const row=totals.get(l.accountCode);row.debit+=l.debit;row.credit+=l.credit;if(!Number.isSafeInteger(row.debit)||!Number.isSafeInteger(row.credit))throw new RangeError('مانده حساب از محدوده عدد صحیح امن خارج شد.');}
+  for(const v of data.vouchers)if(atDate(v))for(const l of v.lines){const row=totals.get(l.accountCode);row.debit=addSafe(row.debit,l.debit,'جمع بدهکار حساب');row.credit=addSafe(row.credit,l.credit,'جمع بستانکار حساب');}
   const balance=(row)=>row.account.type==='asset'||row.account.type==='expense'?row.debit-row.credit:row.credit-row.debit;
   const trial=[...totals.values()].map(row=>({...row,balance:balance(row)})).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code,'en'));
   const tbDebit=trial.reduce((n,x)=>n+x.debit,0),tbCredit=trial.reduce((n,x)=>n+x.credit,0);
-  const plRows=data.accounts.filter(a=>['revenue','expense'].includes(a.type)).map(account=>{let debit=0,credit=0;for(const v of data.vouchers)if(inRange(v))for(const l of v.lines)if(l.accountCode===account.code){debit+=l.debit;credit+=l.credit}return {account,debit,credit,balance:account.type==='revenue'?credit-debit:debit-credit}}).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code,'en'));
+  const plRows=data.accounts.filter(a=>['revenue','expense'].includes(a.type)).map(account=>{let debit=0,credit=0;for(const v of data.vouchers)if(inRange(v))for(const l of v.lines)if(l.accountCode===account.code){debit=addSafe(debit,l.debit,'بدهکار صورت سود و زیان');credit=addSafe(credit,l.credit,'بستانکار صورت سود و زیان')}return {account,debit,credit,balance:account.type==='revenue'?credit-debit:debit-credit}}).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code,'en'));
   const periodNet=data.accounts.reduce((n,a)=>{
    if(!['revenue','expense'].includes(a.type))return n;
    let d=0,c=0;for(const v of data.vouchers)if(inRange(v))for(const l of v.lines)if(l.accountCode===a.code){d+=l.debit;c+=l.credit}
-   const value=a.type==='revenue'?c-d:d-c;return n+(a.type==='revenue'?value:-value);
+   const value=a.type==='revenue'?c-d:d-c;return addSafe(n,a.type==='revenue'?value:-value,'سود و زیان دوره');
   },0);
   const bsRows=trial.filter(x=>['asset','liability','equity'].includes(x.account.type)&&data.vouchers.some(v=>atDate(v)&&v.lines.some(l=>l.accountCode===x.account.code)));
   const balances={asset:0,liability:0,equity:0};
-  for(const row of bsRows){let d=0,c=0;for(const v of data.vouchers)if(atDate(v))for(const l of v.lines)if(l.accountCode===row.account.code){d+=l.debit;c+=l.credit}const val=row.account.type==='asset'?d-c:c-d;balances[row.account.type]+=val;row.asOfBalance=val;}
+  for(const row of bsRows){let d=0,c=0;for(const v of data.vouchers)if(atDate(v))for(const l of v.lines)if(l.accountCode===row.account.code){d+=l.debit;c+=l.credit}const val=row.account.type==='asset'?d-c:c-d;balances[row.account.type]=addSafe(balances[row.account.type],val,'جمع ترازنامه');row.asOfBalance=val;}
   let cumulativeNet=0;
   for(const a of data.accounts.filter(x=>['revenue','expense'].includes(x.type))){
    let d=0,c=0;for(const v of data.vouchers)if(atDate(v))for(const l of v.lines)if(l.accountCode===a.code){d+=l.debit;c+=l.credit}
-   cumulativeNet+=a.type==='revenue'?c-d:d-c;
+   cumulativeNet=addSafe(cumulativeNet,a.type==='revenue'?c-d:d-c,'سود و زیان انباشته');
   }
   const balanceSheet={assets:balances.asset,liabilities:balances.liability,equity:balances.equity+cumulativeNet,currentEarnings:cumulativeNet,liabilitiesAndEquity:balances.liability+balances.equity+cumulativeNet};
   const ledgerCode=options.accountCode?String(options.accountCode):null;
   if(ledgerCode&&!totals.has(ledgerCode))throw new Error('حساب انتخاب‌شده در کدینگ وجود ندارد.');
   const ledger=[];let running=0;
-  if(ledgerCode){for(const v of data.vouchers.filter(atDate).sort((a,b)=>a.date.localeCompare(b.date)||a.ref.localeCompare(b.ref)))for(const l of v.lines.filter(x=>x.accountCode===ledgerCode)){const row=totals.get(ledgerCode),normal=row.account.type==='asset'||row.account.type==='expense';running+=normal?l.debit-l.credit:l.credit-l.debit;ledger.push({date:v.date,ref:v.ref,description:v.description,debit:l.debit,credit:l.credit,balance:running});}}
+  if(ledgerCode){for(const v of data.vouchers.filter(atDate).sort((a,b)=>a.date.localeCompare(b.date)||a.ref.localeCompare(b.ref)))for(const l of v.lines.filter(x=>x.accountCode===ledgerCode)){const row=totals.get(ledgerCode),normal=row.account.type==='asset'||row.account.type==='expense';running=addSafe(running,normal?l.debit-l.credit:l.credit-l.debit,'مانده دفتر کل');ledger.push({date:v.date,ref:v.ref,description:v.description,debit:l.debit,credit:l.credit,balance:running});}}
   return {from,to,asOf,trialBalance:{rows:trial,debit:tbDebit,credit:tbCredit,balanced:tbDebit===tbCredit},profitLoss:{rows:plRows,net:periodNet},balanceSheet,ledger:{account:ledgerCode?totals.get(ledgerCode).account:null,rows:ledger,endingBalance:running},accounts:data.accounts,journals:data.vouchers};
  }
  function readStored(){
