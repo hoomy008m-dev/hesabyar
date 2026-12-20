@@ -494,3 +494,12 @@ test('email verification preserves a pending invitation token across a new brows
  assert.match(js,/const redirectInvite=query\.get\('invite'\)\|\|sessionStorage\.getItem\(pendingInvitationKey\)/);
  assert.match(js,/window\.location\.pathname\+\(redirectInvite\?'#invite='/);
 });
+
+
+test('generated invitation link is cleared when account or active workspace changes',()=>{
+ const js=read('account.js');
+ assert.match(js,/function clearGeneratedInvitation\(\)\s*\{\s*\$\('inviteResult'\)\.hidden=true;\s*\$\('inviteLink'\)\.textContent='';\s*\}/);
+ assert.match(js,/async function loadAccount\(\)\s*\{\s*const s=readSession\(\);if\(!s\?\.access_token\|\|!s\.user\?\.id\)\{renderSignedOut\(\);return false\}\s*clearGeneratedInvitation\(\)/);
+ assert.match(js,/function renderSignedOut\(\)[^\n]*clearGeneratedInvitation\(\)/);
+ assert.match(js,/choose\.addEventListener\('click',\(\)=>\{assertCurrent\(\);clearGeneratedInvitation\(\);sessionStorage\.setItem\(activeWorkspaceKey,w\.id\)/);
+});
