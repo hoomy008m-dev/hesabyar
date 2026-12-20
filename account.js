@@ -298,7 +298,7 @@
     }
     return;
    }
-   assertCloudContext(syncUserId,id);const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});assertCloudContext(syncUserId,id);
+   assertCloudContext(syncUserId,id);const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision)+'&select=workspace_id,envelope,revision,updated_at',{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});assertCloudContext(syncUserId,id);
    if(!result.length){
     const latest=await remoteVault(id);assertCloudContext(syncUserId,id);
     autoSyncNeedsReview=true;
@@ -371,7 +371,7 @@
     autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:1};message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
    }
    if(!confirm('نسخه ابری با revision '+remote.revision+' جایگزین نسخه فعلی این دستگاه شود؟ نسخه فعلی ابر بازنویسی خواهد شد.'))return;
-   assertCloudContext(syncUserId,id);const updated=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(remote.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope,revision:Number(remote.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});assertCloudContext(syncUserId,id);
+   assertCloudContext(syncUserId,id);const updated=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(remote.revision)+'&select=workspace_id,envelope,revision,updated_at',{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope,revision:Number(remote.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});assertCloudContext(syncUserId,id);
    if(!updated.length)throw Error('نسخه ابری هم‌زمان تغییر کرده است؛ برای جلوگیری از حذف تغییرات، دوباره نسخه را بررسی کن.');
    autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:Number(remote.revision)+1};message('نسخه رمزگذاری‌شده با موفقیت به‌روزرسانی شد.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
