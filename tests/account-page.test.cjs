@@ -482,6 +482,6 @@ test('invitation create, accept, and revoke serialize on the same workspace/emai
  assert.ok(create.indexOf(lock)<create.indexOf('from public.workspace_members'),'create locks the invitation scope before checking membership');
  assert.ok(accept.indexOf(lock)<accept.indexOf('for update'),'accept locks the invitation scope before locking the invitation row');
  assert.ok(revoke.indexOf(lock)<revoke.indexOf('for share'),'revoke locks the invitation scope before locking actor membership');
- assert.match(accept,/insert into public\\.workspace_members[\\s\\S]*?on conflict\\(workspace_id,user_id\\) do nothing[\\s\\S]*?if not found then raise exception/i);
- assert.match(create,/exists\\(select 1 from public\\.workspace_members[\\s\\S]*?lower\\(u\\.email\\)=clean_email/);
+ assert.match(accept,/insert into public\.workspace_members[\s\S]*?on conflict\(workspace_id,user_id\) do nothing[\s\S]*?if not found then raise exception/i);
+ assert.match(create,/exists\(select 1 from public\.workspace_members[\s\S]*?lower\(u\.email\)=clean_email/);
 });
