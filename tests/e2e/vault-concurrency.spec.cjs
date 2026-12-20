@@ -120,3 +120,91 @@ test('atomic restore keeps the stale tab snapshot when a concurrent vault write 
   await expect(staleTab.locator('#hesabyarVaultConflict')).toBeVisible();
   await second.close();
 });
+
+
+test('failed IndexedDB commit rolls back replacement in memory and preserves the durable snapshot', async ({ page }) => {
+  await startFinancialApp(page);
+  await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_restore_failure_baseline_v1', 'original-value');
+    await window.HesabyarVault.flush();
+  });
+
+  const result = await page.evaluate(async () => {
+    const before = localStorage.getItem('hesabyar_restore_failure_baseline_v1');
+    const proto = IDBDatabase.prototype;
+    const originalTransaction = proto.transaction;
+    let failNextVaultWrite = true;
+
+    proto.transaction = function (storeNames, mode, ...rest) {
+      const tx = originalTransaction.call(this, storeNames, mode, ...rest);
+      const includesVault = Array.isArray(storeNames)
+        ? storeNames.includes('vault')
+        : storeNames === 'vault';
+      if (failNextVaultWrite && mode === 'readwrite' && includesVault) {
+        const originalObjectStore = tx.objectStore.bind(tx);
+        tx.objectStore = name => {
+          const store = originalObjectStore(name);
+          if (name === 'vault') {
+            const originalPut = store.put.bind(store);
+            store.put = (...args) => {
+              const request = originalPut(...args);
+              if (failNextVaultWrite) {
+                failNextVaultWrite = false;
+                queueMicrotask(() => {
+                  try { tx.abort(); } catch {}
+                });
+              }
+              return request;
+            };
+          }
+          return store;
+        };
+      }
+      return tx;
+    };
+
+    let failed = false;
+    try {
+      const replacement = Object.fromEntries(
+        Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+          .filter(key => key && key.startsWith('hesabyar_') && key !== 'hesabyar_security_pin_v1')
+          .map(key => [key, localStorage.getItem(key)])
+      );
+      replacement.hesabyar_restore_failure_baseline_v1 = 'replacement-value';
+      replacement.hesabyar_restore_failure_probe_v1 = 'must-not-persist';
+      await window.HesabyarVault.replaceStorage(replacement);
+    } catch {
+      failed = true;
+    } finally {
+      proto.transaction = originalTransaction;
+    }
+
+    const afterFailure = {
+      failed,
+      baseline: localStorage.getItem('hesabyar_restore_failure_baseline_v1'),
+      probe: localStorage.getItem('hesabyar_restore_failure_probe_v1'),
+      conflicted: window.HesabyarVault.conflicted
+    };
+
+    // A transient storage failure must not poison the write queue or prevent a later save.
+    await window.HesabyarVault.flush();
+    return { before, afterFailure };
+  });
+
+  expect(result.before).toBe('original-value');
+  expect(result.afterFailure).toEqual({
+    failed: true,
+    baseline: 'original-value',
+    probe: null,
+    conflicted: false
+  });
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const durable = await page.evaluate(() => ({
+    baseline: localStorage.getItem('hesabyar_restore_failure_baseline_v1'),
+    probe: localStorage.getItem('hesabyar_restore_failure_probe_v1')
+  }));
+  expect(durable).toEqual({ baseline: 'original-value', probe: null });
+});
