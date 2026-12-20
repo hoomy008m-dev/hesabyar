@@ -269,6 +269,15 @@ async function replaceVaultStorage(storage){
  }catch(error){
   data=previous;
   revision=previousRevision;
+  // Clearing the debounce timer must not silently discard writes that were
+  // already pending before the failed replacement attempt.
+  if(!conflicted&&revision!==savedRevision){
+   clearTimeout(timer);
+   timer=setTimeout(()=>persistNow().catch(e=>{
+    console.error('Hesabyar vault retry after failed replacement failed',e);
+    window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}));
+   }),350);
+  }
   throw error;
  }finally{
   replacing=false;
