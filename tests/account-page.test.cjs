@@ -281,3 +281,18 @@ test('cloud vault writes lock the membership row against concurrent demotion or 
  assert.match(sql,/new\\.updated_by is distinct from \\(select auth\\.uid\\(\\)\\)/i);
  assert.match(sql,/create trigger guard_hesabyar_vault_membership\\s+before insert or update on public\\.encrypted_vaults/i);
 });
+
+
+test('account loading ignores stale profile, workspace, and member-list responses after account or workspace switches',()=>{
+ const js=read('account.js');
+ assert.match(js,/let accountLoadGeneration=0/);
+ assert.match(js,/const generation=\+\+accountLoadGeneration/);
+ assert.match(js,/generation!==accountLoadGeneration\|\|latest\?\.user\?\.id!==s\.user\.id/);
+ assert.match(js,/await request\('\/rest\/v1\/profiles[\s\S]*?assertCurrent\(\)/);
+ assert.match(js,/await request\('\/rest\/v1\/workspaces[\s\S]*?assertCurrent\(\)/);
+ assert.match(js,/await activeRole\(activeWorkspace\(\)\):null;\s*assertCurrent\(\)/);
+ assert.match(js,/await loadWorkspaceMembers\(activeWorkspace\(\),role,assertCurrent\);\s*assertCurrent\(\)/);
+ assert.match(js,/Promise\.all\(\[[\s\S]*?\]\);\s*guard\(\);\s*\$\('memberList'\)\.replaceChildren\(\)/);
+ assert.match(js,/function renderSignedOut\(\)\{accountLoadGeneration\+\+/);
+ assert.match(js,/\$\('signOut'\)\.addEventListener\('click',async\(\)=>\{\s*accountLoadGeneration\+\+/);
+});
