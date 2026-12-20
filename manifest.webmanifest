@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "حساب‌یار | پلتفرم مالی و مدیریت کسب‌وکار",
-  "short_name": "حساب‌یار",
+  "name": "پلتفرم حسابداری و مدیریت کسب‌وکار حساب‌یار",
+  "short_name": "حسابیار",
   "description": "پلتفرم یکپارچه حسابداری و مدیریت کسب‌وکار",
   "lang": "fa",
   "dir": "rtl",
@@ -27,7 +27,7 @@
       "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "icons/icon-512.png",
