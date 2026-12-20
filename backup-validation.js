@@ -41,15 +41,14 @@ function validateBackupStorage(storage){
    }
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_chart_accounts_v1')){
-   const chart=data['hesabyar_chart_accounts_v1'],codes=new Set(),names=new Set(),sources=new Set();
+   const chart=data['hesabyar_chart_accounts_v1'],codes=new Set(),names=new Set();
    for(const [index,account] of chart.entries()){
     const code=account&&account.code!==undefined&&account.code!==null?String(account.code):'';
     const name=account&&typeof account.name==='string'?account.name.trim():'';
     const type=account&&account.type;
-    const source=account&&account.sourceKey?String(account.sourceKey):'';
-    if(!/^\\d{3,8}$/.test(code)||!name||!['asset','liability','equity','revenue','expense'].includes(type)||codes.has(code)||names.has(name)||(source&&sources.has(source)))
+    if(!/^\\d{3,8}$/.test(code)||!name||!['asset','liability','equity','revenue','expense'].includes(type)||codes.has(code)||names.has(name))
      throw Error('ساختار کدینگ حساب‌ها در ردیف '+(index+1)+' معتبر یا یکتا نیست؛ اطلاعات فعلی تغییری نکردند.');
-    codes.add(code);names.add(name);if(source)sources.add(source);
+    codes.add(code);names.add(name);
    }
   }
   const get=(key)=>data[key]||[];
