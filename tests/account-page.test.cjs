@@ -270,3 +270,13 @@ test('membership role changes and removals lock actor and target rows during aut
  assert.match(sql,/revoke all on function public\.remove_hesabyar_member\(uuid,uuid\) from public/i);
  assert.match(sql,/grant execute on function public\.remove_hesabyar_member\(uuid,uuid\) to authenticated/i);
 });
+
+
+test('cloud vault writes lock the membership row against concurrent demotion or removal',()=>{
+ const sql=read('supabase/migrations/202612200001_serialize_workspace_membership_admin.sql');
+ assert.match(sql,/create or replace function public\\.guard_hesabyar_vault_membership/i);
+ assert.match(sql,/where workspace_id=new\\.workspace_id and user_id=\\(select auth\\.uid\\(\\)\\)\\s+for share/i);
+ assert.match(sql,/member_role not in \\('owner','admin','editor'\\)/i);
+ assert.match(sql,/new\\.updated_by is distinct from \\(select auth\\.uid\\(\\)\\)/i);
+ assert.match(sql,/create trigger guard_hesabyar_vault_membership\\s+before insert or update on public\\.encrypted_vaults/i);
+});
