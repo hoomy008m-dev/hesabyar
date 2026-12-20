@@ -97,6 +97,22 @@ test('purchase return creates supplier receivable and reduces inventory',()=>{
  assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
 });
 
+test('purchase return posts inventory at book cost and isolates purchase price variance',()=>{
+ const above=core.voucherLines('purchase_return',1045,0,'1001',950,95,800,{'1301':800},{'1301':950},0);
+ const total=(rows,key)=>rows.reduce((n,x)=>n+x[key],0);
+ assert.equal(above.find(x=>x.accountCode==='1301').credit,800);
+ assert.equal(above.find(x=>x.accountCode==='4090').credit,150);
+ assert.equal(above.find(x=>x.accountCode==='1401').credit,95);
+ assert.equal(total(above,'debit'),1045);
+ assert.equal(total(above,'credit'),1045);
+ const below=core.voucherLines('purchase_return',825,0,'1001',750,75,800,{'1301':800},{'1301':750},0);
+ assert.equal(below.find(x=>x.accountCode==='1301').credit,800);
+ assert.equal(below.find(x=>x.accountCode==='4090').debit,50);
+ assert.equal(total(below,'debit'),825+50);
+ assert.equal(total(below,'credit'),875);
+});
+
+
 
 test('barcode lookup normalizes Persian digits and rejects duplicate item codes',()=>{
  const api=global.window.HesabyarBusiness;
