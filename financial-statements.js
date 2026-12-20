@@ -53,7 +53,7 @@
   for(const v of data.vouchers)if(atDate(v))for(const l of v.lines){const row=totals.get(l.accountCode);row.debit=addSafe(row.debit,l.debit,'جمع بدهکار حساب');row.credit=addSafe(row.credit,l.credit,'جمع بستانکار حساب');}
   const balance=(row)=>row.account.type==='asset'||row.account.type==='expense'?row.debit-row.credit:row.credit-row.debit;
   const trial=[...totals.values()].map(row=>({...row,balance:balance(row)})).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code,'en'));
-  const tbDebit=trial.reduce((n,x)=>n+x.debit,0),tbCredit=trial.reduce((n,x)=>n+x.credit,0);
+  const tbDebit=trial.reduce((n,x)=>addSafe(n,x.debit,'جمع بدهکار تراز آزمایشی'),0),tbCredit=trial.reduce((n,x)=>addSafe(n,x.credit,'جمع بستانکار تراز آزمایشی'),0);
   const plRows=data.accounts.filter(a=>['revenue','expense'].includes(a.type)).map(account=>{let debit=0,credit=0;for(const v of data.vouchers)if(inRange(v))for(const l of v.lines)if(l.accountCode===account.code){debit=addSafe(debit,l.debit,'بدهکار صورت سود و زیان');credit=addSafe(credit,l.credit,'بستانکار صورت سود و زیان')}return {account,debit,credit,balance:account.type==='revenue'?credit-debit:debit-credit}}).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code,'en'));
   const periodNet=data.accounts.reduce((n,a)=>{
    if(!['revenue','expense'].includes(a.type))return n;
@@ -68,7 +68,8 @@
    let d=0,c=0;for(const v of data.vouchers)if(atDate(v))for(const l of v.lines)if(l.accountCode===a.code){d+=l.debit;c+=l.credit}
    cumulativeNet=addSafe(cumulativeNet,a.type==='revenue'?c-d:d-c,'سود و زیان انباشته');
   }
-  const balanceSheet={assets:balances.asset,liabilities:balances.liability,equity:balances.equity+cumulativeNet,currentEarnings:cumulativeNet,liabilitiesAndEquity:balances.liability+balances.equity+cumulativeNet};
+  const reportedEquity=addSafe(balances.equity,cumulativeNet,'حقوق مالکانه ترازنامه'),liabilitiesAndEquity=addSafe(balances.liability,reportedEquity,'جمع بدهی و حقوق مالکانه');
+  const balanceSheet={assets:balances.asset,liabilities:balances.liability,equity:reportedEquity,currentEarnings:cumulativeNet,liabilitiesAndEquity};
   const ledgerCode=options.accountCode?String(options.accountCode):null;
   if(ledgerCode&&!totals.has(ledgerCode))throw new Error('حساب انتخاب‌شده در کدینگ وجود ندارد.');
   const ledger=[];let running=0;
