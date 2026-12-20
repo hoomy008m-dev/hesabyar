@@ -31,6 +31,8 @@ async function restoreInternalBackup(id){
  const target=item.keys,entries=Object.entries(target);
  if(!entries.length||entries.length>500||entries.some(([k,v])=>typeof k!=='string'||!k.startsWith('hesabyar_')||k===PINKEY||k===INTERNALBACKUPKEY||typeof v!=='string'))return alert('ساختار نسخه داخلی معتبر نیست.');
  try{for(const [,v] of entries)JSON.parse(v)}catch(e){return alert('یکی از بخش‌های نسخه داخلی ناقص یا خراب است؛ اطلاعات فعلی دست‌نخورده باقی ماند.')}
+ if(!window.HesabyarBackupValidation||typeof window.HesabyarBackupValidation.validateStorage!=='function')return alert('اعتبارسنج مشترک نسخه پشتیبان بارگذاری نشده است؛ اطلاعات فعلی دست‌نخورده باقی ماند.');
+ try{window.HesabyarBackupValidation.validateStorage(target)}catch(e){return alert('ساختار حسابداری نسخه داخلی معتبر نیست؛ اطلاعات فعلی دست‌نخورده باقی ماند. '+(e.message||''))}
  if(!confirm('این نسخه جایگزین اطلاعات فعلی شود؟ ابتدا یک نسخه داخلی از وضعیت فعلی نگه‌داری می‌شود.'))return;
  const before=collectLocalSnapshot();
  try{
