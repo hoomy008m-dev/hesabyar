@@ -183,6 +183,19 @@ test('linked sales returns use source line pricing and reject cumulative over-re
  assert.equal(api.stockBalance(good.id,warehouse.id),10);
 });
 
+test('linked partial returns allocate source VAT exactly across rounded partial documents',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری تخصیص مالیات برگشت',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار تخصیص مالیات برگشت'});
+ const good=api.createGood({name:'کالای مالیات‌دار برگشتی',kind:'goods',unit:'عدد',price:15,cost:5,taxRate:10,initialQty:3,warehouseId:warehouse.id});
+ const source=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:3,unitPrice:15}]});
+ assert.equal(source.tax,5);
+ const returned=[];
+ for(let i=0;i<3;i++)returned.push(api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/'+String(25+i),partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]}));
+ assert.deepEqual(returned.map(x=>x.tax),[2,1,2]);
+ assert.equal(returned.reduce((sum,x)=>sum+x.tax,0),source.tax);
+});
+
 test('linked purchase returns require a purchase source and preserve its line identity',()=>{
  const api=global.window.HesabyarBusiness;
  const supplier=api.createParty({name:'تأمین‌کننده برگشت متصل',type:'supplier'});
