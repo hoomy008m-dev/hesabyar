@@ -319,7 +319,7 @@ test('production UI retry reuses its request ID after a vault flush failure', as
   await page.locator('.biz-recipe-qty').first().fill('2');
   await page.locator('#bizRecipeForm button[type="submit"]').click();
 
-  await page.locator('#bizProductionRecipe').selectOption({ label: /فرمول retry تولید/ });
+  await page.locator('#bizProductionRecipe').selectOption({ label: 'فرمول retry تولید · محصول نهایی retry تولید' });
   await page.locator('#bizProductionBatches').fill('2');
   await page.locator('#bizProductionWarehouse').selectOption({ label: 'انبار retry تولید' });
 
