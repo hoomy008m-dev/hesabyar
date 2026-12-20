@@ -14,7 +14,7 @@ declare
  expiry timestamptz := now()+interval '7 days';
 begin
  if auth.uid() is null then raise exception 'authentication required'; end if;
- if clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then raise exception 'ایمیل معتبر نیست'; end if;
+ if clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'ایمیل معتبر نیست'; end if;
  -- Hash collisions only cause harmless extra serialization; they cannot bypass it.
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(target_workspace::text||':'||clean_email,0));
  select m.role into actor_role
