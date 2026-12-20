@@ -80,3 +80,11 @@ test('rejects journal entries that reference an unknown account when a custom ch
  };
  assert.throws(()=>validator()(storage),/ردیف سند حسابداری/);
 });
+
+
+test('rejects custom charts with missing or duplicate account codes',()=>{
+ const duplicate={hesabyar_chart_accounts_v1:encode([{code:'1001'},{code:'1001'}])};
+ const missing={hesabyar_chart_accounts_v1:encode([{name:'بدون کد'}])};
+ assert.throws(()=>validator()(duplicate),/کدینگ حساب‌ها/);
+ assert.throws(()=>validator()(missing),/کدینگ حساب‌ها/);
+});
