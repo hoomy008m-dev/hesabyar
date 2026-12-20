@@ -183,6 +183,19 @@ test('linked sales returns use source line pricing and reject cumulative over-re
  assert.equal(api.stockBalance(good.id,warehouse.id),10);
 });
 
+test('linked serial returns cannot reuse a serial already returned from the same source line',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده کالای سریالی برگشتی',type:'supplier'});
+ const customer=api.createParty({name:'مشتری کالای سریالی برگشتی',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار کالای سریالی برگشتی'});
+ const good=api.createGood({name:'کالای سریالی برگشتی',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,trackSerials:true,initialQty:0});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:50,serialNumbers:['SN-RET-1','SN-RET-2']}]});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:100,serialNumbers:['SN-RET-1','SN-RET-2']}]});
+ api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:sale.lines[0].id,quantity:1,unitPrice:100,serialNumbers:['SN-RET-1']}]});
+ api.postInvoice({type:'sale',date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100,serialNumbers:['SN-RET-1']}]});
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/28',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:sale.lines[0].id,quantity:1,unitPrice:100,serialNumbers:['SN-RET-1']}] }),/قبلاً از همین فاکتور مبدأ برگشت خورده/);
+});
+
 test('linked partial returns allocate source VAT exactly across rounded partial documents',()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری تخصیص مالیات برگشت',type:'customer'});
