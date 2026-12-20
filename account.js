@@ -198,15 +198,27 @@
  }
  const roleLabels={owner:'مالک',admin:'مدیر',editor:'ویرایشگر',viewer:'فقط مشاهده'};
  async function loadWorkspaceMembers(id,role,guard=()=>{}){
+  const clearMemberManagement=()=>{
+   $('memberManagement').hidden=true;
+   $('memberList').replaceChildren();
+   $('invitationList').replaceChildren();
+  };
+  guard();
+  role=await activeRole(id);
   guard();
   const manager=role==='owner'||role==='admin';
-  $('memberManagement').hidden=!manager;
-  if(!manager)return;
+  if(!manager){clearMemberManagement();return}
+  $('memberManagement').hidden=false;
   const [members,invitations]=await Promise.all([
    request('/rest/v1/workspace_members?select=user_id,role,created_at&workspace_id=eq.'+encodeURIComponent(id)+'&order=created_at.asc',{token:current()}),
    request('/rest/v1/workspace_invitations?select=id,email,role,expires_at,accepted_at,revoked_at&workspace_id=eq.'+encodeURIComponent(id)+'&accepted_at=is.null&revoked_at=is.null&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&order=created_at.desc',{token:current()})
   ]);
   guard();
+  const confirmedRole=await activeRole(id);
+  guard();
+  if(confirmedRole!=='owner'&&confirmedRole!=='admin'){clearMemberManagement();return}
+  role=confirmedRole;
+  $('memberManagement').hidden=false;
   $('memberList').replaceChildren();
   members.forEach(member=>{
    const item=document.createElement('div');item.className='workspace';
