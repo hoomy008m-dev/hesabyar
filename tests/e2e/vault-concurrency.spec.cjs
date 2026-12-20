@@ -1,4 +1,6 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('node:fs/promises');
+const { webcrypto } = require('node:crypto');
 const { startFinancialApp } = require('./financial-workflow-helpers.cjs');
 
 test('encrypted vault compare-and-set rejects a stale concurrent tab without overwriting the winner', async ({ page, context }) => {
@@ -33,6 +35,33 @@ test('encrypted vault compare-and-set rejects a stale concurrent tab without ove
   });
   expect(blockedWrite, 'a stale tab must reject further financial writes').toBe(true);
   expect(await staleTab.evaluate(() => localStorage.getItem('hesabyar_after_conflict_must_not_write_v1'))).toBeNull();
+
+  // The recovery export must contain the stale tab's unsaved data, encrypted.
+  staleTab.once('dialog', dialog => dialog.accept('conflict-recovery-passphrase-2026'));
+  const downloadPromise = staleTab.waitForEvent('download');
+  await staleTab.locator('#hesabyarConflictBackup').click();
+  const download = await downloadPromise;
+  const backupText = await fs.readFile(await download.path(), 'utf8');
+  const backup = JSON.parse(backupText);
+  expect(backup).toMatchObject({
+    format: 'hesabyar-encrypted-backup',
+    version: 2,
+    algorithm: 'AES-256-GCM',
+    kdf: 'PBKDF2-SHA-256',
+    iterations: 310000
+  });
+  const salt = Buffer.from(backup.salt, 'base64');
+  const iv = Buffer.from(backup.iv, 'base64');
+  const ciphertext = Buffer.from(backup.ciphertext, 'base64');
+  const material = await webcrypto.subtle.importKey('raw', new TextEncoder().encode('conflict-recovery-passphrase-2026'), 'PBKDF2', false, ['deriveKey']);
+  const key = await webcrypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: backup.iterations, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plaintext = await webcrypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('hesabyar-backup-v2'), tagLength: 128 }, key, ciphertext);
+  const recovered = JSON.parse(new TextDecoder().decode(plaintext));
+  expect(recovered.app).toBe('hesabyar');
+  expect(recovered.version).toBe(2);
+  expect(recovered.storage.hesabyar_concurrency_probe_tab_a_v1 || recovered.storage.hesabyar_concurrency_probe_tab_b_v1).toMatch(/^tab-[ab]$/);
+  expect(recovered.storage.hesabyar_after_conflict_must_not_write_v1).toBeUndefined();
+  await fs.rm(await download.path(), { force: true });
 
   // Reload one tab to read the winning encrypted snapshot from IndexedDB.
   await page.reload({ waitUntil: 'domcontentloaded' });
