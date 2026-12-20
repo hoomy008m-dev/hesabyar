@@ -171,6 +171,8 @@ test('linked sales returns use source line pricing and reject cumulative over-re
  const source=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:1000,discount:100}]});
  assert.ok(source.lines[0].id);
  assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:other.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]}),/طرف حساب/);
+ const otherWarehouse=api.createWarehouse({name:'انبار نامرتبط برگشت متصل'});
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:customer.id,warehouseId:otherWarehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]}),/انبار/);
  const first=api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1,discount:0}]});
  assert.equal(first.originalInvoiceId,source.id);
  assert.equal(first.lines[0].originalLineId,source.lines[0].id);
