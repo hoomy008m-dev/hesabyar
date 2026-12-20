@@ -16,7 +16,7 @@ async function startFinancialApp(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarAppReady === 'true'), { timeout: 45000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarAppReady === 'true' && !!document.querySelector('#businessSection') && typeof window.HesabyarBusiness?.normalizeDimensions === 'function'), { timeout: 45000 }).toBe(true);
   return pageErrors;
 }
 
