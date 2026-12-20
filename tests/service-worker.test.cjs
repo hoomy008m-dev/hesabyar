@@ -160,7 +160,9 @@ test('SKIP_WAITING is refused when multiple app tabs are open', async () => {
   });
   await completion;
   assert.equal(harness.skipWaitingCalls, 0);
-  assert.equal(messages.length, 1);\n  assert.equal(messages[0].type, 'UPDATE_BLOCKED_MULTITAB');\n  assert.equal(messages[0].openTabs, 2);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].type, 'UPDATE_BLOCKED_MULTITAB');
+  assert.equal(messages[0].openTabs, 2);
 });
 
 test('GET_VERSION message reports version and cache name', () => {
