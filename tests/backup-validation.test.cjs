@@ -89,3 +89,50 @@ test('rejects custom charts with missing or duplicate account codes',()=>{
  assert.throws(()=>validator()(duplicate),/کدینگ حساب‌ها/);
  assert.throws(()=>validator()(missing),/کدینگ حساب‌ها/);
 });
+
+
+test('validates invoice line goods and stock ledger source references',()=>{
+ const missingInvoiceGood={
+  hesabyar_business_invoices_v1:encode([{id:'i1',lines:[{goodsId:'missing'}]}]),
+  hesabyar_business_goods_v1:encode([])
+ };
+ const missingStockInvoice={
+  hesabyar_business_stock_ledger_v1:encode([{id:'s1',goodsId:'g1',warehouseId:'w1',invoiceId:'missing'}]),
+  hesabyar_business_goods_v1:encode([{id:'g1'}]),
+  hesabyar_business_warehouses_v1:encode([{id:'w1'}]),
+  hesabyar_business_invoices_v1:encode([])
+ };
+ const missingProduction={
+  hesabyar_business_stock_ledger_v1:encode([{id:'s2',goodsId:'g1',warehouseId:'w1',productionId:'missing'}]),
+  hesabyar_business_goods_v1:encode([{id:'g1'}]),
+  hesabyar_business_warehouses_v1:encode([{id:'w1'}]),
+  hesabyar_business_productions_v1:encode([])
+ };
+ assert.throws(()=>validator()(missingInvoiceGood),/کالای یکی از ردیف‌های فاکتور/);
+ assert.throws(()=>validator()(missingStockInvoice),/فاکتور مرتبط با گردش موجودی/);
+ assert.throws(()=>validator()(missingProduction),/دستور تولید مرتبط با گردش موجودی/);
+});
+
+test('validates payment installment and production output goods references',()=>{
+ const missingInstallment={
+  hesabyar_business_payments_v1:encode([{id:'p1',invoiceId:'i1',installmentId:'missing'}]),
+  hesabyar_business_invoices_v1:encode([{id:'i1'}]),
+  hesabyar_business_installments_v1:encode([])
+ };
+ const missingOutput={
+  hesabyar_business_productions_v1:encode([{id:'prod1',outputGoodId:'missing'}]),
+  hesabyar_business_goods_v1:encode([])
+ };
+ assert.throws(()=>validator()(missingInstallment),/قسط مرتبط با پرداخت/);
+ assert.throws(()=>validator()(missingOutput),/کالای خروجی دستور تولید/);
+});
+
+test('validates business journal voucher source links to operational records',()=>{
+ const baseVoucher=(sourceKey)=>encode([{id:'j1',sourceKey,lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}]);
+ const invoiceMissing={hesabyar_journal_entries_v1:baseVoucher('business:invoice:i-missing'),hesabyar_chart_accounts_v1:encode([{code:'1001'},{code:'4001'}]),hesabyar_business_invoices_v1:encode([])};
+ const productionMissing={hesabyar_journal_entries_v1:baseVoucher('business:production:p-missing'),hesabyar_chart_accounts_v1:encode([{code:'1001'},{code:'4001'}]),hesabyar_business_productions_v1:encode([])};
+ const chequeMissing={hesabyar_journal_entries_v1:baseVoucher('business:cheque:c-missing:received'),hesabyar_chart_accounts_v1:encode([{code:'1001'},{code:'4001'}]),hesabyar_business_cheques_v1:encode([])};
+ assert.throws(()=>validator()(invoiceMissing),/سند دفتر روزنامه به فاکتور/);
+ assert.throws(()=>validator()(productionMissing),/سند دفتر روزنامه به تولید/);
+ assert.throws(()=>validator()(chequeMissing),/سند دفتر روزنامه به چک/);
+});
