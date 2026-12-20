@@ -341,6 +341,16 @@ test('production UI retry reuses its request ID after a vault flush failure', as
 
   await page.locator('#bizProductionForm button[type="submit"]').click();
   await expect.poll(() => page.evaluate(() => window.__retryAlerts.length)).toBe(1);
+
+  // Simulate a page reload after the business records were written but the vault flush failed.
+  // sessionStorage must preserve the pending request ID for this stable form ID.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizProductionRecipe').selectOption({ label: 'فرمول retry تولید · محصول نهایی retry تولید' });
+  await page.locator('#bizProductionBatches').fill('2');
+  await page.locator('#bizProductionWarehouse').selectOption({ label: 'انبار retry تولید' });
   await page.locator('#bizProductionForm button[type="submit"]').click();
   await expect(page.locator('#bizProductionList')).toContainText('P-000001');
 
