@@ -136,3 +136,12 @@ test('validates business journal voucher source links to operational records',()
  assert.throws(()=>validator()(productionMissing),/سند دفتر روزنامه به تولید/);
  assert.throws(()=>validator()(chequeMissing),/سند دفتر روزنامه به چک/);
 });
+
+
+test('accepts legacy journal entries using a custom bank account retained in bank data',()=>{
+ const storage={
+  hesabyar_business_bank_accounts_v1:encode([{id:'b1',accountCode:'1015',name:'بانک سفارشی'}]),
+  hesabyar_journal_entries_v1:encode([{id:'j5',lines:[{accountCode:'1015',debit:750,credit:0},{accountCode:'4001',debit:0,credit:750}]}])
+ };
+ assert.equal(validator()(storage),true);
+});
