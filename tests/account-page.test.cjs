@@ -387,3 +387,18 @@ test('Supabase auth error redirects are sanitized and surfaced instead of silent
  assert.match(js,/const authError=params\.get\('error'\)\|\|query\.get\('error'\)/);
  assert.match(js,/if\(authError\)\{history\.replaceState\(\{\},'',window\.location\.pathname\);message\('لینک تأیید یا بازیابی معتبر نیست یا منقضی شده است/);
 });
+
+test('account tables enforce explicit least-privilege column grants',()=>{
+ const sql=read('supabase/migrations/202612200003_least_privilege_account_tables.sql');
+ assert.match(sql,/revoke all on table[\s\S]*public\.workspace_invitations[\s\S]*from anon, authenticated/i);
+ assert.match(sql,/grant select \(id, display_name\) on public\.profiles to authenticated/i);
+ assert.match(sql,/grant update \(display_name, updated_at\) on public\.profiles to authenticated/i);
+ assert.match(sql,/grant select \(id, name, created_at\) on public\.workspaces to authenticated/i);
+ assert.match(sql,/grant update \(name, updated_at\) on public\.workspaces to authenticated/i);
+ assert.match(sql,/grant select \(workspace_id, user_id, role, created_at\)[\s\S]*on public\.workspace_members to authenticated/i);
+ assert.match(sql,/grant select \(workspace_id, envelope, revision, updated_at\)[\s\S]*on public\.encrypted_vaults to authenticated/i);
+ assert.match(sql,/grant insert \(workspace_id, envelope, revision, updated_by\)[\s\S]*on public\.encrypted_vaults to authenticated/i);
+ assert.match(sql,/grant update \(envelope, revision, updated_by, updated_at\)[\s\S]*on public\.encrypted_vaults to authenticated/i);
+ assert.match(sql,/grant select \(id, workspace_id, email, role, created_at, expires_at, accepted_at, revoked_at\)[\s\S]*on public\.workspace_invitations to authenticated/i);
+ assert.doesNotMatch(sql,/grant\s+(?:select|insert|update|delete|all)[^;]*on public\.workspace_invitations to authenticated/i);
+});
