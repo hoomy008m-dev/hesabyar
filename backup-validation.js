@@ -36,7 +36,7 @@ function validateBackupStorage(storage){
    let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('ساختار '+key+' باید یک شیء معتبر باشد؛ اطلاعات فعلی تغییری نکردند.');
    for(const [name,entry] of Object.entries(value)){
-    if(!name.trim()||(kind==='balance'&&((typeof entry!=='number'&&typeof entry!=='string')||(typeof entry==='string'&&!entry.trim())||!Number.isSafeInteger(Number(entry))))||(kind==='date'&&(typeof entry!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(entry)||(()=>{const d=new Date(entry+'T12:00:00');return !Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==entry})())))
+    if(!name.trim()||(kind==='balance'&&((typeof entry!=='number'&&typeof entry!=='string')||(typeof entry==='string'&&!entry.trim())||!Number.isSafeInteger(Number(entry))))||(kind==='date'&&(typeof entry!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(entry)||(()=>{const d=new Date(entry+'T12:00:00');return !Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==entry})())))
      throw Error('یکی از مقادیر '+key+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
