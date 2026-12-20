@@ -5,7 +5,7 @@
  const status=$('accountStatus');
  const sessionKey='hesabyar_cloud_session_v1';
  let accountLoadGeneration=0,authFlowGeneration=0,resetRequestGeneration=0;
- const beginAuthFlow=()=>++authFlowGeneration;
+ const beginAuthFlow=()=>{resetRequestGeneration++;return ++authFlowGeneration;};
  const assertAuthFlow=generation=>{if(generation!==authFlowGeneration)throw Error('درخواست احراز هویت قدیمی است؛ نتیجه آن نادیده گرفته شد.');};
  const readSession=()=>{try{return JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{return null}};
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
@@ -71,7 +71,7 @@
  const activeWorkspaceKey='hesabyar_active_workspace_v1', accountUserKey='hesabyar_account_user_v1', pendingInvitationKey='hesabyar_pending_invitation_v1';
  const activeWorkspace=()=>sessionStorage.getItem(activeWorkspaceKey)||'';
  const workspaceVaultKey=id=>'workspace:'+id;
- function switchTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==tab)}
+ function switchTab(tab){beginAuthFlow();document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==tab)}
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
  $('signUpForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;const flow=beginAuthFlow();
