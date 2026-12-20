@@ -967,8 +967,9 @@ $('updateApp').onclick=async()=>{
    if(hadController){
     setStatus('در حال نهایی‌سازی…');
     const changed=await waitForController();
-    if(!changed&&candidate&&candidate.state!=='activated')throw new Error('نسخه دریافت شد اما فعال‌سازی آن تأیید نشد. صفحه را نبند و دوباره تلاش کن.');
-    if(candidate&&candidate.state==='activated'||controllerChanged){reloading=true;setStatus('نسخه جدید فعال شد؛ در حال بارگذاری…');location.reload();return}
+    if(!changed)throw new Error('فعال‌سازی نسخه جدید از سوی مرورگر تأیید نشد؛ صفحه بارگذاری مجدد نمی‌شود و نسخه قبلی حفظ می‌شود.');
+    if(!controllerChanged)throw new Error('کنترل صفحه به نسخه جدید منتقل نشد؛ برای جلوگیری از بارگذاری ناامن، صفحه تازه‌سازی نمی‌شود.');
+    reloading=true;setStatus('نسخه جدید فعال شد؛ در حال بارگذاری…');location.reload();return
    }else if(candidate&&candidate.state==='activated'){
     reloading=true;setStatus('نسخه آماده شد؛ در حال بارگذاری…');location.reload();return;
    }
