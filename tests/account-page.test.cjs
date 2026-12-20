@@ -485,3 +485,12 @@ test('invitation create, accept, and revoke serialize on the same workspace/emai
  assert.match(accept,/insert into public\.workspace_members[\s\S]*?on conflict\(workspace_id,user_id\) do nothing[\s\S]*?if not found then raise exception/i);
  assert.match(create,/exists\(select 1 from public\.workspace_members[\s\S]*?lower\(u\.email\)=clean_email/);
 });
+
+
+test('email verification preserves a pending invitation token across a new browser tab',()=>{
+ const js=read('account.js');
+ assert.match(js,/signupRedirect=new URL\(window\.location\.pathname,window\.location\.origin\)/);
+ assert.match(js,/signupRedirect\.searchParams\.set\('invite',pendingInvite\)/);
+ assert.match(js,/const redirectInvite=query\.get\('invite'\)\|\|sessionStorage\.getItem\(pendingInvitationKey\)/);
+ assert.match(js,/window\.location\.pathname\+\(redirectInvite\?'#invite='/);
+});
