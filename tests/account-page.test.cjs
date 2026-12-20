@@ -240,8 +240,11 @@ test('authenticated API retries stay bound to the initiating account during acco
  assert.ok(js.includes("session?.user?.id!==boundUserId"));
  assert.ok(js.includes("latest?.user?.id!==boundUserId"));
  assert.ok(js.includes("const stillSame=readSession()?.user?.id===boundUserId&&readSession()?.refresh_token===outcome.refreshToken"));
+ assert.ok(js.includes("const refreshInFlight=new Map()"));
+ assert.ok(js.includes("let task=refreshInFlight.get(session.refresh_token)"));
  assert.ok(js.includes("task={refreshToken,promise:null}"));
- assert.ok(js.includes("if(refreshInFlight===task)refreshInFlight=null"));
+ assert.ok(js.includes("refreshInFlight.set(refreshToken,task)"));
+ assert.ok(js.includes("if(refreshInFlight.get(refreshToken)===task)refreshInFlight.delete(refreshToken)"));
 });
 
 
@@ -361,4 +364,12 @@ test('account sign-out revokes only the current Supabase session, not every devi
  const js=read('account.js');
  assert.ok(js.includes("request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken})"));
  assert.doesNotMatch(js,/request\('\/auth\/v1\/logout'\s*,/);
+});
+
+test('refresh requests are deduplicated independently for each refresh token',()=>{
+ const js=read('account.js');
+ assert.match(js,/const refreshInFlight=new Map\(\)/);
+ assert.match(js,/let task=refreshInFlight\.get\(session\.refresh_token\)/);
+ assert.match(js,/refreshInFlight\.set\(refreshToken,task\)/);
+ assert.match(js,/if\(refreshInFlight\.get\(refreshToken\)===task\)refreshInFlight\.delete\(refreshToken\)/);
 });
