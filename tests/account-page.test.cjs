@@ -256,3 +256,17 @@ test('cloud sync operations revalidate the initiating account and workspace afte
  assert.match(js,/await vaultRead\(workspaceVaultKey\(id\)\);assertCloudContext\(syncUserId,id\)/);
  assert.ok(js.includes('updated_by:syncUserId'));
 });
+
+
+test('membership role changes and removals lock actor and target rows during authorization',()=>{
+ const sql=read('supabase/migrations/202612200001_serialize_workspace_membership_admin.sql');
+ const roleFn=sql.split('create or replace function public.set_hesabyar_member_role')[1].split('create or replace function public.remove_hesabyar_member')[0];
+ const removeFn=sql.split('create or replace function public.remove_hesabyar_member')[1];
+ for(const fn of [roleFn,removeFn]){
+  assert.match(fn,/where workspace_id=target_workspace and user_id=auth\.uid\(\)\s+for update/i,'actor membership must be locked');
+  assert.match(fn,/where workspace_id=target_workspace and user_id=target_user\s+for update/i,'target membership must be locked');
+  assert.match(fn,/security definer set search_path=''/i);
+ }
+ assert.match(sql,/revoke all on function public\.remove_hesabyar_member\(uuid,uuid\) from public/i);
+ assert.match(sql,/grant execute on function public\.remove_hesabyar_member\(uuid,uuid\) to authenticated/i);
+});
