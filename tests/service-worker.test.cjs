@@ -124,3 +124,34 @@ test('PWA manifest declares valid 192 and 512 PNG icons and precaches them', () 
   assert.ok(source.includes("'./icons/icon-192.png'"));
   assert.ok(source.includes("'./icons/icon-512.png'"));
 });
+
+
+test('install does not force activation and failed precache removes only the new cache', () => {
+  const start = source.indexOf("addEventListener('install'");
+  const end = source.indexOf("addEventListener('message'", start);
+  assert.ok(start >= 0 && end > start, 'install handler must exist before message handler');
+  const install = source.slice(start, end);
+  assert.ok(!/skipWaiting\\s*\\(/.test(install), 'install must not call skipWaiting');
+  assert.match(install, /caches\\.delete\\(C\\)/, 'failed precache must discard the new cache');
+});
+
+test('explicit SKIP_WAITING message activates the waiting version', () => {
+  assert.match(source, /data\\.type===['"]SKIP_WAITING['"]\\s*\\)\\s*\\{\\s*self\\.skipWaiting\\(\\)/);
+});
+
+test('GET_VERSION message reports version and cache name', () => {
+  assert.match(source, /GET_VERSION/);
+  assert.match(source, /type:['"]VERSION['"]/);
+  assert.match(source, /version:APP_VERSION/);
+  assert.match(source, /cache:C/);
+});
+
+test('activate deletes only old Hesabyar caches and then claims clients', () => {
+  assert.match(source, /key\\.startsWith\\(CACHE_PREFIX\\)\\s*&&\\s*key\\s*!==\\s*C/);
+  assert.match(source, /self\\.clients\\.claim\\(\\)/);
+});
+
+test('version and cache name are explicit constants', () => {
+  assert.match(source, /const APP_VERSION=['"]\\d+\\.\\d+\\.\\d+['"]/);
+  assert.match(source, /const C=['"]hesabyar-pwa-v\\d+['"]/);
+});
