@@ -892,3 +892,33 @@ test('production request id prevents duplicate material consumption, finished st
  assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:production:'+first.id).length,voucherCount);
  assert.throws(()=>api.runProduction({...request,overhead:80}),/شناسه درخواست قبلاً/);
 });
+
+
+test('quick sale request id replays the original invoice without a second stock movement',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری idempotency فروش سریع',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار idempotency فروش سریع'});
+ const good=api.createGood({name:'کالای فروش سریع idempotency',kind:'goods',unit:'عدد',price:150,cost:60,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const request={requestId:'quick-sale-submit-20261220-001',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/24',cashCode:'1001',lines:[{goodsId:good.id,quantity:1,unit:'عدد',unitPrice:150,discount:0}]};
+ const first=api.quickSale(request),balance=api.stockBalance(good.id,warehouse.id);
+ const replay=api.quickSale(request);
+ assert.equal(replay.id,first.id);
+ assert.equal(api.stockBalance(good.id,warehouse.id),balance);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).filter(x=>x.requestKey==='invoice:'+request.requestId).length,1);
+});
+
+test('installment settlement request id prevents duplicate payment and journal voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری idempotency قسط',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار idempotency قسط'});
+ const good=api.createGood({name:'کالای قسط idempotency',kind:'goods',unit:'عدد',price:500,cost:100,taxRate:0,initialQty:3,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:500,discount:0}]});
+ const rows=api.scheduleInstallments(invoice.id,2,'1405/10/01',30),requestId='installment-submit-20261220-001';
+ const first=api.settleInstallment(rows[0].id,'1001','1405/10/01',requestId);
+ const journalCount=global.journalEntries.filter(x=>x.sourceKey==='business:installment:'+first.payment.id).length;
+ const replay=api.settleInstallment(rows[0].id,'1001','1405/10/01',requestId);
+ assert.equal(replay.payment.id,first.payment.id);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestKey==='installment-payment:'+requestId).length,1);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:installment:'+first.payment.id).length,journalCount);
+ assert.throws(()=>api.settleInstallment(rows[0].id,'1001','1405/10/02',requestId),/شناسه درخواست قبلاً/);
+});
