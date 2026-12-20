@@ -286,7 +286,11 @@ test('invoice-linked cheque settles receivable, allocates installments and reope
 test('issued cheque bounce reverses the original payable recognition',()=>{
  const api=global.window.HesabyarBusiness;
  const party=api.createParty({name:'ذی‌نفع چک پرداختی',type:'supplier'});
+ global.journalEntries.push({id:'legacy-cheque',sourceKey:'business:cheque:legacy:issued',lines:[{accountCode:'2002',debit:1,credit:0},{accountCode:'2101',debit:0,credit:1}]});
  const cheque=api.registerCheque({direction:'issued',number:'IS-200',bankName:'بانک صادرکننده',partyId:party.id,amount:90000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ const migrated=global.journalEntries.find(x=>x.id==='legacy-cheque');
+ assert.equal(migrated.lines.find(x=>x.accountCode==='2102').credit,1);
+ assert.equal(migrated.lines.some(x=>x.accountCode==='2101'),false);
  assert.equal(global.chartAccounts.find(x=>x.code==='2101').name,'تسهیلات و وام');
  assert.equal(global.chartAccounts.find(x=>x.code==='2102').name,'چک‌های پرداختنی');
  const original=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':issued');
