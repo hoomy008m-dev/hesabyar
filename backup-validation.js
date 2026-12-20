@@ -121,6 +121,13 @@ function validateBackupStorage(storage){
     }
     if(debit<=0||debit!==credit)throw Error('سند حسابداری شماره '+(index+1)+' تراز نیست؛ اطلاعات فعلی تغییری نکردند.');
    }
+   const seenSourceKeys=new Set();
+   for(const [index,voucher] of get('hesabyar_journal_entries_v1').entries()){
+    const sourceKey=typeof voucher.sourceKey==='string'?voucher.sourceKey.trim():'';
+    if(!sourceKey)continue;
+    if(seenSourceKeys.has(sourceKey))throw Error('شناسه منبع تکراری در اسناد حسابداری وجود دارد؛ اطلاعات فعلی تغییری نکردند.');
+    seenSourceKeys.add(sourceKey);
+   }
   }
   return true;
  }
