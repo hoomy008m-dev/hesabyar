@@ -83,8 +83,9 @@ test('rejects journal entries that reference an unknown account when a custom ch
 
 
 test('rejects custom charts with missing or duplicate account codes',()=>{
- const duplicate={hesabyar_chart_accounts_v1:encode([{code:'1001'},{code:'1001'}])};
- const missing={hesabyar_chart_accounts_v1:encode([{name:'بدون کد'}])};
+ const journal=encode([{id:'j4',lines:[{accountCode:'1001',debit:1,credit:0},{accountCode:'1001',debit:0,credit:1}]}]);
+ const duplicate={hesabyar_chart_accounts_v1:encode([{code:'1001'},{code:'1001'}]),hesabyar_journal_entries_v1:journal};
+ const missing={hesabyar_chart_accounts_v1:encode([{name:'بدون کد'}]),hesabyar_journal_entries_v1:journal};
  assert.throws(()=>validator()(duplicate),/کدینگ حساب‌ها/);
  assert.throws(()=>validator()(missing),/کدینگ حساب‌ها/);
 });
