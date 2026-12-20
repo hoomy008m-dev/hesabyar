@@ -826,6 +826,8 @@ test('failed partial persistence restores in-memory state before the next busine
  };
  try{
   assert.throws(()=>api.createParty({name:'طرف حساب ناموفق تراکنش',type:'customer'}),/simulated storage quota failure/);
+  const afterFailure=JSON.parse(localStorage.getItem(partiesKey)||'[]');
+  assert.equal(afterFailure.some(x=>x.name==='طرف حساب ناموفق تراکنش'),false);
   api.createParty({name:'طرف حساب موفق بعدی',type:'customer'});
   const persisted=JSON.parse(localStorage.getItem(partiesKey)||'[]');
   assert.equal(persisted.some(x=>x.name==='طرف حساب ناموفق تراکنش'),false);
