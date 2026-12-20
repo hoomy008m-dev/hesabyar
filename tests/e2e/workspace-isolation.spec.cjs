@@ -98,3 +98,67 @@ test('existing workspace refuses origin-wide plaintext residue instead of import
   expect(backup.storage.hesabyar_transactions_v1).toContain('must not cross workspace boundary');
   expect(await page.locator('#vaultOrphanStatus').textContent()).toContain('فضای مالی فعلی تغییر نکرد');
 });
+
+test('an unlocked tab cannot persist stale data after its account or workspace identity changes', async ({ page }) => {
+  await startFinancialApp(page);
+
+  const baseline = await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([
+      { id: 'before-switch', amount: 125000, note: 'original workspace record' }
+    ]));
+    await window.HesabyarVault.flush();
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('hesabyar-secure-vault', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const envelope = await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readonly');
+      const request = tx.objectStore('vault').get('primary');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      tx.oncomplete = () => db.close();
+    });
+    return envelope;
+  });
+
+  await page.evaluate(() => {
+    sessionStorage.setItem('hesabyar_account_user_v1', 'different-account-after-unlock');
+    sessionStorage.setItem('hesabyar_active_workspace_v1', '33333333-3333-4333-8333-333333333333');
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([
+      { id: 'after-switch', amount: 990000, note: 'must remain only in stale tab memory' }
+    ]));
+  });
+
+  await expect(page.locator('#hesabyarVaultConflict')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#hesabyarVaultConflict')).toContainText('حساب یا فضای مالی');
+
+  const result = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('hesabyar-secure-vault', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const values = await new Promise((resolve, reject) => {
+      const tx = db.transaction('vault', 'readonly');
+      const store = tx.objectStore('vault');
+      const primary = store.get('primary');
+      const workspace = store.get('workspace:33333333-3333-4333-8333-333333333333');
+      const out = {};
+      primary.onsuccess = () => { out.primary = primary.result; };
+      workspace.onsuccess = () => { out.workspace = workspace.result; };
+      tx.oncomplete = () => { db.close(); resolve(out); };
+      tx.onerror = () => reject(tx.error);
+    });
+    return {
+      ...values,
+      memory: JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]')
+    };
+  });
+
+  expect(result.primary).toEqual(baseline);
+  expect(result.workspace).toBeUndefined();
+  expect(result.memory).toContainEqual({
+    id: 'after-switch', amount: 990000, note: 'must remain only in stale tab memory'
+  });
+});
