@@ -825,6 +825,7 @@ test('failed partial persistence restores in-memory state before the next busine
   return original(key,value)
  };
  try{
+  const api=global.window.HesabyarBusiness;
   assert.throws(()=>api.createParty({name:'طرف حساب ناموفق تراکنش',type:'customer'}),/simulated storage quota failure/);
   const afterFailure=JSON.parse(localStorage.getItem(partiesKey)||'[]');
   assert.equal(afterFailure.some(x=>x.name==='طرف حساب ناموفق تراکنش'),false);
