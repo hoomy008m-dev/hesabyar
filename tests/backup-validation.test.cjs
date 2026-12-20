@@ -82,6 +82,14 @@ test('rejects journal entries that reference an unknown account when a custom ch
 });
 
 
+test('rejects an explicitly empty chart instead of treating it as a legacy missing chart',()=>{
+ const storage={
+  hesabyar_chart_accounts_v1:encode([]),
+  hesabyar_journal_entries_v1:encode([{id:'j-empty-chart',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}])
+ };
+ assert.throws(()=>validator()(storage),/کدینگ حساب‌ها در فایل پشتیبان خالی است/);
+});
+
 test('rejects custom charts with missing or duplicate account codes',()=>{
  const journal=encode([{id:'j4',lines:[{accountCode:'1001',debit:1,credit:0},{accountCode:'1001',debit:0,credit:1}]}]);
  const duplicate={hesabyar_chart_accounts_v1:encode([{code:'1001'},{code:'1001'}]),hesabyar_journal_entries_v1:journal};
