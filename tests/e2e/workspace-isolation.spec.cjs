@@ -22,7 +22,6 @@ test('existing workspace refuses origin-wide plaintext residue instead of import
       device.onsuccess = () => { values.deviceKey = device.result; };
       tx.oncomplete = () => {
         if (!values.envelope) return reject(new Error('primary envelope missing'));
-        store; // keep the transaction scope explicit for the setup below
         resolve(values);
       };
       tx.onerror = () => reject(tx.error);
