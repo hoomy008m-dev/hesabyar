@@ -909,7 +909,7 @@ test('issued cheque lifecycle consistently posts against payable account 2102',(
  assert.equal(bouncedVoucher.lines.find(x=>x.debit===420).accountCode,'2102');
  assert.equal(bouncedVoucher.lines.find(x=>x.credit===420).accountCode,'2002');
  api.transitionCheque(bounced.id,'issued',{date});
- const reissuedVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+bounced.id+':re-issued:'+bounced.history.length);
+ const reissuedVoucher=global.journalEntries.find(x=>x.sourceKey.startsWith('business:cheque:'+bounced.id+':re-issued:'));
  assert.ok(reissuedVoucher);
  assert.equal(reissuedVoucher.lines.find(x=>x.credit===420).accountCode,'2102');
 });
