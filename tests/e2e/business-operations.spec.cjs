@@ -283,7 +283,7 @@ test('invoice UI retry reuses its request ID after a vault flush failure', async
     journal: JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]')
   }));
   expect(result.invoices.filter(row => row.number === 'B-000001')).toHaveLength(1);
-  expect(result.stock.filter(row => row.reference === 'INV')).toHaveLength(1);
+  expect(result.stock.filter(row => row.invoiceId === result.invoices[0].id)).toHaveLength(1);
   expect(result.journal.filter(row => row.sourceKey === 'business:invoice:' + result.invoices[0].id)).toHaveLength(1);
   expect(pageErrors, 'invoice retry must not create browser runtime errors').toEqual([]);
 });
