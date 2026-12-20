@@ -901,3 +901,20 @@ test('backdated inventory valuation excludes future receipts and rejects undated
  assert.equal(core.averageUnitCost('g-hist','w-hist',ledger),300);
  assert.throws(()=>core.averageUnitCost('g-hist','w-hist',[{goodsId:'g-hist',warehouseId:'w-hist',quantity:2,unitCost:50}],'2026-02-01'),/بدون تاریخ/);
 });
+
+
+test('partial sales return reverses original sale cost and uses refund payable',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت کالا',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده خرید جدید',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون بهای تاریخی'});
+ const good=api.createGood({name:'کالای آزمون برگشت',kind:'goods',unit:'عدد',price:200,cost:100,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:200,discount:0}]});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:10,unitPrice:500,discount:0}]});
+ const returned=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200,discount:0}]});
+ const returnMovement=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+returned.id);
+ assert.equal(returnMovement.unitCost,100);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='2001').credit,200);
+ assert.equal(voucher.lines.some(x=>x.accountCode==='2002'&&x.credit>0),false);
+});
