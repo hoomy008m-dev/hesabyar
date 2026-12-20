@@ -295,6 +295,17 @@ test('automatic sync also aborts when the selected workspace changes during work
  assert.match(tick,/activeWorkspace\(\)===syncWorkspaceId/);
 });
 
+ 
+test('member-management UI rechecks the live role and clears stale member and invitation data after demotion',()=>{
+ const js=read('account.js');
+ const loader=js.slice(js.indexOf('async function loadWorkspaceMembers'),js.indexOf("$('inviteForm').addEventListener"));
+ assert.match(loader,/role=await activeRole\(id\);\s*guard\(\)/);
+ assert.match(loader,/const confirmedRole=await activeRole\(id\);\s*guard\(\)/);
+ assert.match(loader,/if\(confirmedRole!=='owner'&&confirmedRole!=='admin'\)\{clearMemberManagement\(\);return\}/);
+ assert.match(loader,/\$\('memberList'\)\.replaceChildren\(\)/);
+ assert.match(loader,/\$\('invitationList'\)\.replaceChildren\(\)/);
+ assert.match(loader,/\$\('memberManagement'\)\.hidden=true/);
+});
 
 
 test('membership role changes and removals lock actor and target rows during authorization',()=>{
