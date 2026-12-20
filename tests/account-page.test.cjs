@@ -402,3 +402,14 @@ test('account tables enforce explicit least-privilege column grants',()=>{
  assert.match(sql,/grant select \(id, workspace_id, email, role, created_at, expires_at, accepted_at, revoked_at\)[\s\S]*on public\.workspace_invitations to authenticated/i);
  assert.doesNotMatch(sql,/grant\s+(?:select|insert|update|delete|all)[^;]*on public\.workspace_invitations to authenticated/i);
 });
+
+
+test('vault PATCH responses request only columns granted to authenticated users',()=>{
+ const js=read('account.js');
+ const patchUrls=[...js.matchAll(/request\('(\/rest\/v1\/encrypted_vaults\?[^']+)'\s*,\{method:'PATCH'/g)].map(match=>match[1]);
+ assert.equal(patchUrls.length,2,'automatic and manual vault updates must both be covered');
+ for(const url of patchUrls){
+  assert.match(url,/&select=workspace_id,envelope,revision,updated_at/);
+  assert.doesNotMatch(url,/select=\*/);
+ }
+});
