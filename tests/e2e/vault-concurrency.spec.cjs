@@ -186,8 +186,8 @@ test('failed IndexedDB commit rolls back replacement in memory and preserves the
       conflicted: window.HesabyarVault.conflicted
     };
 
-    // A transient storage failure must not poison the write queue or prevent a later save.
-    await window.HesabyarVault.flush();
+    // Do not manually flush: the failed replacement must re-arm the pending
+    // debounce write so the restored pre-attempt snapshot becomes durable.
     return { before, afterFailure };
   });
 
@@ -199,6 +199,7 @@ test('failed IndexedDB commit rolls back replacement in memory and preserves the
     conflicted: false
   });
 
+  await page.waitForTimeout(600); // allow the restored pending snapshot retry to commit
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
