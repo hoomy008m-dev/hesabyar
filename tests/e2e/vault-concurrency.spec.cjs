@@ -208,3 +208,48 @@ test('failed IndexedDB commit rolls back replacement in memory and preserves the
   }));
   expect(durable).toEqual({ baseline: 'original-value', probe: null });
 });
+
+
+test('vault rejects financial writes while an atomic restore is committing', async ({ page }) => {
+  await startFinancialApp(page);
+  await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_restore_lock_baseline_v1', 'before');
+    await window.HesabyarVault.flush();
+  });
+
+  const result = await page.evaluate(async () => {
+    const replacement = Object.fromEntries(
+      Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+        .filter(key => key && key.startsWith('hesabyar_') && key !== 'hesabyar_security_pin_v1')
+        .map(key => [key, localStorage.getItem(key)])
+    );
+    replacement.hesabyar_restore_lock_baseline_v1 = 'after';
+    const restoring = window.HesabyarVault.replaceStorage(replacement);
+    let concurrentWriteBlocked = false;
+    try {
+      localStorage.setItem('hesabyar_restore_during_commit_v1', 'must-be-rejected');
+    } catch {
+      concurrentWriteBlocked = true;
+    }
+    await restoring;
+    return {
+      concurrentWriteBlocked,
+      baseline: localStorage.getItem('hesabyar_restore_lock_baseline_v1'),
+      concurrentValue: localStorage.getItem('hesabyar_restore_during_commit_v1')
+    };
+  });
+
+  expect(result).toEqual({
+    concurrentWriteBlocked: true,
+    baseline: 'after',
+    concurrentValue: null
+  });
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  expect(await page.evaluate(() => ({
+    baseline: localStorage.getItem('hesabyar_restore_lock_baseline_v1'),
+    concurrentValue: localStorage.getItem('hesabyar_restore_during_commit_v1')
+  }))).toEqual({ baseline: 'after', concurrentValue: null });
+});
