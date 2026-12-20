@@ -92,14 +92,14 @@ test('rejects malformed transaction records in authenticated backups',()=>{
   {id:3,type:'expense',amount:100,date:'not-a-date',category:'هزینه'},
   {id:4,type:'expense',amount:100,date:'2026-12-10',category:''}
  ];
- for(const row of invalid)assert.throws(()=>validator()({hesabyar_transactions_v1:encode([row])}),/تراکنش شماره ۱/);
+ for(const row of invalid)assert.throws(()=>validator()({hesabyar_transactions_v1:encode([row])}),/تراکنش شماره 1/);
 });
 test('rejects transactions linked to accounts absent from the backup',()=>{
  const storage={
   hesabyar_transactions_v1:encode([{id:1,type:'expense',amount:100,date:'2026-12-10',category:'هزینه',account:'حساب حذف‌شده'}]),
   hesabyar_accounts_v1:encode(['نقدی','بانک'])
  };
- assert.throws(()=>validator()(storage),/تراکنش شماره ۱/);
+ assert.throws(()=>validator()(storage),/تراکنش شماره 1/);
 });
 test('accepts valid transaction backups with Persian categories and accounts',()=>{
  const storage={
