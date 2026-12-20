@@ -272,14 +272,16 @@ test('authenticated API retries stay bound to the initiating account during acco
 });
 
 
-test('cloud sync operations revalidate the initiating account and workspace after asynchronous boundaries',()=>{
+test('cloud sync binds each operation to the workspace selected when the user clicked',()=>{
  const js=read('account.js');
  assert.ok(js.includes('function assertCloudContext(userId,workspaceId)'));
- assert.ok(js.includes('async function workspaceId(expectedUserId)'));
- assert.ok(js.includes('if(expectedUserId&&readSession()?.user?.id!==expectedUserId)throw Error'));
-
- assert.ok(js.includes('const syncUserId=readSession()?.user?.id'));
- assert.match(js,/const id=await workspaceId\(\);assertCloudContext\(syncUserId,id\)/);
+ assert.ok(js.includes('async function workspaceId(expectedUserId,expectedWorkspaceId=activeWorkspace())'));
+ assert.ok(js.includes('if(activeWorkspace()!==expectedWorkspaceId)throw Error'));
+ assert.ok(js.includes('const session=assertSelection()'));
+ assert.ok(js.includes('const rows=await request(\'/rest/v1/workspaces?select=id&order=created_at.asc\''));
+ assert.ok(js.includes('assertSelection();'));
+ assert.ok(js.includes('const syncUserId=readSession()?.user?.id,syncWorkspaceId=activeWorkspace()'));
+ assert.equal((js.match(/workspaceId\(syncUserId,syncWorkspaceId\)/g)||[]).length,2,'upload and restore must use the initiating workspace snapshot');
  assert.match(js,/await remoteVault\(id\);assertCloudContext\(syncUserId,id\)/);
  assert.match(js,/await vaultRead\(workspaceVaultKey\(id\)\);assertCloudContext\(syncUserId,id\)/);
  assert.ok(js.includes('updated_by:syncUserId'));
