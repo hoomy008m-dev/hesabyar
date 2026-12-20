@@ -17,7 +17,9 @@ test('vault loader resolves financial dependencies before their consumers', () =
     "loadScript('./financial-reports.js')",
     "loadScript('./financial-reports-ui.js')",
     'window.HesabyarReportsUI?.install()',
-    "loadScript('./business-operations.js')"
+    "loadScript('./business-operations.js')",
+    "loadScript('./financial-statements.js')",
+    'window.HesabyarFinancialStatements?.install()'
   ];
   const positions = ordered.map(token => loader.indexOf(token));
   assert.ok(positions.every(position => position >= 0), 'all financial modules must be loaded');
