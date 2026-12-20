@@ -137,7 +137,7 @@ test('failed storage write rolls back the entire encrypted restore to the exact 
     };
   });
   const envelope = await makeEnvelope(page, backupPass, {
-    hesabyar_transactions_v1: JSON.stringify([{ id: 9901, type: 'expense', amount: 1, note: 'نباید باقی بماند' }]),
+    hesabyar_transactions_v1: JSON.stringify([{ id: 9901, type: 'expense', amount: 1, date: '2026-12-10', category: 'هزینه', account: 'نقدی', note: 'نباید باقی بماند' }]),
     hesabyar_categories_v1: JSON.stringify(['دسته جایگزین']),
     hesabyar_accounts_v1: JSON.stringify(['حساب جایگزین'])
   });
