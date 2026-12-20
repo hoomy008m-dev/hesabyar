@@ -954,10 +954,12 @@ $('updateApp').onclick=async()=>{
   }
   candidate=reg.waiting||reg.installing||candidate;
   if(reg.waiting){
-   setStatus('در حال فعال‌سازی نسخه جدید…');
-   reg.waiting.postMessage({type:'SKIP_WAITING'});
-  }
-  if(candidate&&candidate.state==='installed'&&reg.waiting){
+   setStatus('در حال ذخیره امن اطلاعات…');
+   /* A failed vault flush aborts activation and keeps the old worker active. */
+   if(window.HesabyarVault?.enabled){
+    if(typeof window.HesabyarVault.flush!=='function')throw new Error('ذخیره امن در دسترس نیست؛ نسخه قبلی فعال باقی ماند.');
+    await window.HesabyarVault.flush();
+   }
    setStatus('در حال فعال‌سازی نسخه جدید…');
    reg.waiting.postMessage({type:'SKIP_WAITING'});
   }
