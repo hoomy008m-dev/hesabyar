@@ -41,7 +41,11 @@
   }
   return parsed;
  }
- const api=Object.freeze({validateStorage,ARRAY_KEYS:Object.freeze({...ARRAY_KEYS}),OBJECT_KEYS:Object.freeze({...OBJECT_KEYS})});
+ function validateData(data){
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('ساختار داده‌های مالی معتبر نیست؛ اطلاعات قبلی دست‌نخورده باقی ماندند.');
+  return validateStorage({getItem(key){return Object.prototype.hasOwnProperty.call(data,key)?data[key]:null}});
+ }
+ const api=Object.freeze({validateStorage,validateData,ARRAY_KEYS:Object.freeze({...ARRAY_KEYS}),OBJECT_KEYS:Object.freeze({...OBJECT_KEYS})});
  root.HesabyarStartupDataGuard=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
