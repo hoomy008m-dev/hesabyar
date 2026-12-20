@@ -132,8 +132,8 @@ test('install does not force activation and failed precache removes only the new
   const end = source.indexOf("addEventListener('message'", start);
   assert.ok(start >= 0 && end > start, 'install handler must exist before message handler');
   const install = source.slice(start, end);
-  assert.ok(!/skipWaiting\\s*\\(/.test(install), 'install must not call skipWaiting');
-  assert.match(install, /caches\\.delete\\(C\\)/, 'failed precache must discard the new cache');
+  assert.ok(!install.includes('skipWaiting('), 'install must not call skipWaiting');
+  assert.ok(install.includes('caches.delete(C)'), 'failed precache must discard the new cache');
 });
 
 test('SKIP_WAITING activates only when one app tab is open', async () => {
@@ -173,11 +173,11 @@ test('GET_VERSION message reports version and cache name', () => {
 });
 
 test('activate deletes only old Hesabyar caches and then claims clients', () => {
-  assert.match(source, /key\\.startsWith\\(CACHE_PREFIX\\)\\s*&&\\s*key\\s*!==\\s*C/);
-  assert.match(source, /self\\.clients\\.claim\\(\\)/);
+  assert.ok(source.includes('key.startsWith(CACHE_PREFIX) && key !== C'));
+  assert.ok(source.includes('self.clients.claim()'));
 });
 
 test('version and cache name are explicit constants', () => {
-  assert.match(source, /const APP_VERSION=['"]\\d+\\.\\d+\\.\\d+['"]/);
-  assert.match(source, /const C=['"]hesabyar-pwa-v\\d+['"]/);
+  assert.ok(source.includes("const APP_VERSION='1.1.6'"));
+  assert.ok(source.includes("const C='hesabyar-pwa-v220'"));
 });
