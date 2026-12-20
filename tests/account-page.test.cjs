@@ -333,7 +333,8 @@ test('workspace invitation, member administration, and workspace creation UI ign
 test('sign-in, sign-up, password recovery, and auth redirects ignore stale asynchronous responses',()=>{
  const js=read('account.js');
  assert.match(js,/let accountLoadGeneration=0,authFlowGeneration=0,resetRequestGeneration=0/);
- assert.match(js,/const beginAuthFlow=\(\)=>\+\+authFlowGeneration/);
+ assert.match(js,/const beginAuthFlow=\(\)=>\{resetRequestGeneration\+\+;return \+\+authFlowGeneration;\}/);
+ assert.match(js,/function switchTab\(tab\)\{beginAuthFlow\(\);/);
  assert.match(js,/const flow=beginAuthFlow\(\)/);
  assert.match(js,/assertAuthFlow\(flow\)/);
  assert.match(js,/if\(flow===authFlowGeneration\)message\(err\.message,true\)/);
@@ -341,4 +342,10 @@ test('sign-in, sign-up, password recovery, and auth redirects ignore stale async
  assert.match(js,/const flow=beginAuthFlow\(\),session=readSession\(\),userId=session\?\.user\?\.id,accessToken=session\?\.access_token/);
  assert.match(js,/assertAuthFlow\(flow\);saveSession\(session\)/);
  assert.match(js,/accountLoadGeneration\+\+;authFlowGeneration\+\+/);
+});
+
+test('changing authentication tabs invalidates pending sign-in and sign-up responses',()=>{
+ const js=read('account.js');
+ assert.match(js,/function switchTab\(tab\)\{beginAuthFlow\(\);/);
+ assert.match(js,/const beginAuthFlow=\(\)=>\{resetRequestGeneration\+\+;return \+\+authFlowGeneration;\}/);
 });
