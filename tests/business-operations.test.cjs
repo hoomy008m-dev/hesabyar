@@ -76,7 +76,8 @@ test('sales return creates customer refund liability and restores inventory cost
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
  assert.equal(debit,1190);
  assert.equal(credit,1190);
- assert.equal(lines.find(x=>x.accountCode==='2002').credit,690);
+ assert.equal(lines.find(x=>x.accountCode==='2001').credit,690);
+ assert.equal(lines.some(x=>x.accountCode==='2002'),false);
  assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
 });
 
@@ -85,7 +86,8 @@ test('purchase return creates supplier receivable and reduces inventory',()=>{
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
  assert.equal(debit,990);
  assert.equal(credit,990);
- assert.equal(lines.find(x=>x.accountCode==='1101').debit,690);
+ assert.equal(lines.find(x=>x.accountCode==='2002').debit,690);
+ assert.equal(lines.some(x=>x.accountCode==='1101'),false);
  assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
 });
 
@@ -887,4 +889,15 @@ test('new issued cheques use the dedicated 2102 payable account',()=>{
  assert.ok(voucher);
  assert.equal(voucher.lines.find(x=>x.credit===250).accountCode,'2102');
  assert.equal(global.chartAccounts.find(x=>x.code==='2101').name,'تسهیلات و وام');
+});
+
+
+test('backdated inventory valuation excludes future receipts and rejects undated history',()=>{
+ const ledger=[
+  {goodsId:'g-hist',warehouseId:'w-hist',quantity:10,unitCost:100,date:'2026-01-01'},
+  {goodsId:'g-hist',warehouseId:'w-hist',quantity:10,unitCost:500,date:'2026-03-01'}
+ ];
+ assert.equal(core.averageUnitCost('g-hist','w-hist',ledger,'2026-02-01'),100);
+ assert.equal(core.averageUnitCost('g-hist','w-hist',ledger),300);
+ assert.throws(()=>core.averageUnitCost('g-hist','w-hist',[{goodsId:'g-hist',warehouseId:'w-hist',quantity:2,unitCost:50}],'2026-02-01'),/بدون تاریخ/);
 });
