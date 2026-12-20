@@ -298,3 +298,34 @@ test('account loading ignores stale profile, workspace, and member-list response
  assert.match(js,/const signingOutUserId=readSession\(\)\?\.user\?\.id/);
  assert.match(js,/if\(readSession\(\)\?\.user\?\.id!==signingOutUserId\)return/);
 });
+
+
+test('invitation administration locks the initiating membership against concurrent role changes',()=>{
+ const sql=read('supabase/migrations/202612200002_serialize_invitation_admin.sql');
+ const create=sql.split('create or replace function public.create_hesabyar_invitation')[1].split('create or replace function public.revoke_hesabyar_invitation')[0];
+ const revoke=sql.split('create or replace function public.revoke_hesabyar_invitation')[1];
+ for(const fn of [create,revoke]){
+  assert.match(fn,/security definer set search_path=''/i);
+  assert.match(fn,/where m\.workspace_id=[^;\n]+and m\.user_id=auth\.uid\(\)\s+for share/i,'actor membership must be locked before invitation writes');
+ }
+ assert.match(revoke,/select workspace_id into invitation_workspace[\s\S]*?for share[\s\S]*?from public\.workspace_invitations where id=target_invitation for update/i,'revocation must lock membership before invitation row');
+ assert.match(revoke,/actor_role='admin' and inv\.role='admin'/i);
+ assert.match(sql,/revoke all on function public\.create_hesabyar_invitation\(uuid,text,text\) from public/i);
+ assert.match(sql,/grant execute on function public\.create_hesabyar_invitation\(uuid,text,text\) to authenticated/i);
+ assert.match(sql,/revoke all on function public\.revoke_hesabyar_invitation\(uuid\) from public/i);
+ assert.match(sql,/grant execute on function public\.revoke_hesabyar_invitation\(uuid\) to authenticated/i);
+});
+
+test('workspace invitation, member administration, and workspace creation UI ignore stale account or workspace responses',()=>{
+ const js=read('account.js');
+ assert.match(js,/const inviteUserId=readSession\(\)\?\.user\?\.id;let inviteWorkspaceId=''/);
+ assert.match(js,/await workspaceId\(inviteUserId\);assertInviteContext\(\)/);
+ assert.match(js,/await request\('\/rest\/v1\/rpc\/create_hesabyar_invitation'[\s\S]*?assertInviteContext\(\)/);
+ assert.match(js,/await loadWorkspaceMembers\(inviteWorkspaceId,refreshedRole,assertInviteContext\);assertInviteContext\(\)/);
+ assert.match(js,/select\.addEventListener\('change',async\(\)=>\{\s*try\{guard\(\);[\s\S]*?guard\(\);message\('نقش عضو تغییر کرد/);
+ assert.match(js,/remove\.addEventListener\('click',async\(\)=>\{[\s\S]*?try\{guard\(\);[\s\S]*?guard\(\);message\('عضو حذف شد/);
+ assert.match(js,/revoke\.addEventListener\('click',async\(\)=>\{[\s\S]*?guard\(\);[\s\S]*?guard\(\);message\('دعوت‌نامه لغو شد/);
+ assert.match(js,/const creatingUserId=readSession\(\)\?\.user\?\.id,creatingWorkspaceId=activeWorkspace\(\)/);
+ assert.match(js,/if\(activeWorkspace\(\)!==creatingWorkspaceId\)throw Error/);
+ assert.match(js,/await request\('\/rest\/v1\/rpc\/create_hesabyar_workspace'[\s\S]*?assertCreatingUser\(\)/);
+});
