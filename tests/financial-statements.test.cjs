@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const original=global.jalaliToIso;
 global.jalaliToIso=value=>{
- const m=String(value).match(/^(\\d{4})[\\/](\\d{2})[\\/](\\d{2})$/);if(!m)return null;
+ const m=String(value).match(/^(\d{4})[\\/](\d{2})[\\/](\d{2})$/);if(!m)return null;
  const map={'1405/01/01':'2026-03-21','1405/01/02':'2026-03-22','1405/02/01':'2026-04-21'};
  return map[value]||null;
 };
@@ -46,6 +46,11 @@ test('invalid and unbalanced vouchers stop reports instead of hiding errors',()=
 test('void and draft vouchers are excluded from financial statements',()=>{
  const r=R.calculate(accounts,[...vouchers,{date:'2026-03-22',status:'void',lines:[{accountCode:'1001',debit:999,credit:0},{accountCode:'3001',debit:0,credit:999}]}],{asOf:'2026-03-22'});
  assert.equal(r.balanceSheet.assets,1500);
+});
+test('Jalali report dates are normalized through the application calendar',()=>{
+ const r=R.calculate(accounts,vouchers,{from:'1405/01/01',to:'1405/01/02',asOf:'1405/02/01'});
+ assert.equal(r.profitLoss.net,500);
+ assert.equal(r.balanceSheet.assets,1400);
 });
 test('duplicate account codes and malformed dates are rejected',()=>{
  assert.throws(()=>R.calculate([...accounts,accounts[0]],vouchers),/کد حساب تکراری/);
