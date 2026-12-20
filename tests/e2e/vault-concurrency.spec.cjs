@@ -75,3 +75,48 @@ test('encrypted vault compare-and-set rejects a stale concurrent tab without ove
   expect(persisted.tabA === 'tab-a' || persisted.tabB === 'tab-b').toBe(true);
   await second.close();
 });
+
+
+test('atomic restore keeps the stale tab snapshot when a concurrent vault write wins', async ({ page, context }) => {
+  await startFinancialApp(page);
+  await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_atomic_restore_baseline_v1', 'preserve-this-snapshot');
+    await window.HesabyarVault.flush();
+  });
+  const second = await context.newPage();
+  await startFinancialApp(second);
+  await expect.poll(() => second.evaluate(() => localStorage.getItem('hesabyar_atomic_restore_baseline_v1'))).toBe('preserve-this-snapshot');
+
+  const outcomes = await Promise.all([
+    page.evaluate(async () => {
+      const storage = Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean).map(key => [key, localStorage.getItem(key)]));
+      try {
+        await window.HesabyarVault.replaceStorage({ ...storage, hesabyar_restore_attempt_tab_a_v1: 'replacement-a' });
+        return 'saved';
+      } catch { return 'conflict'; }
+    }),
+    second.evaluate(async () => {
+      const storage = Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean).map(key => [key, localStorage.getItem(key)]));
+      try {
+        await window.HesabyarVault.replaceStorage({ ...storage, hesabyar_restore_attempt_tab_b_v1: 'replacement-b' });
+        return 'saved';
+      } catch { return 'conflict'; }
+    })
+  ]);
+
+  expect(outcomes.filter(value => value === 'saved')).toHaveLength(1);
+  expect(outcomes.filter(value => value === 'conflict')).toHaveLength(1);
+  const staleTab = outcomes[0] === 'conflict' ? page : second;
+  const staleState = await staleTab.evaluate(() => ({
+    baseline: localStorage.getItem('hesabyar_atomic_restore_baseline_v1'),
+    a: localStorage.getItem('hesabyar_restore_attempt_tab_a_v1'),
+    b: localStorage.getItem('hesabyar_restore_attempt_tab_b_v1'),
+    conflicted: window.HesabyarVault.conflicted
+  }));
+  expect(staleState.baseline).toBe('preserve-this-snapshot');
+  expect(staleState.a).toBeNull();
+  expect(staleState.b).toBeNull();
+  expect(staleState.conflicted).toBe(true);
+  await expect(staleTab.locator('#hesabyarVaultConflict')).toBeVisible();
+  await second.close();
+});
