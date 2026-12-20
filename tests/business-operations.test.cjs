@@ -873,3 +873,22 @@ test('cheque event id prevents duplicate state transition and duplicate voucher'
  assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced').length,voucherCount);
  assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{...event,date:'1405/09/26'}),/شناسه رویداد چک قبلاً/);
 });
+
+
+test('production request id prevents duplicate material consumption, finished stock and voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const warehouse=api.createWarehouse({name:'کارگاه idempotency تولید'});
+ const raw=api.createGood({name:'ماده اولیه idempotency',kind:'goods',unit:'کیلو',price:100,cost:50,taxRate:0,initialQty:20,warehouseId:warehouse.id});
+ const finished=api.createGood({name:'محصول idempotency',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0});
+ const recipe=api.createRecipe({name:'فرمول idempotency',outputGoodId:finished.id,outputQuantity:1,inputs:[{goodsId:raw.id,quantity:2}]});
+ const request={requestId:'production-submit-20261220-001',recipeId:recipe.id,batchCount:3,warehouseId:warehouse.id,date:'1405/09/24',overhead:60,overheadAccount:'1001'};
+ const first=api.runProduction(request),rawAfterFirst=api.stockBalance(raw.id,warehouse.id),finishedAfterFirst=api.stockBalance(finished.id,warehouse.id);
+ const voucherCount=global.journalEntries.filter(x=>x.sourceKey==='business:production:'+first.id).length;
+ const replay=api.runProduction(request);
+ assert.equal(replay.id,first.id);
+ assert.equal(api.stockBalance(raw.id,warehouse.id),rawAfterFirst);
+ assert.equal(api.stockBalance(finished.id,warehouse.id),finishedAfterFirst);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_productions_v1')).filter(x=>x.requestKey==='production:'+request.requestId).length,1);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:production:'+first.id).length,voucherCount);
+ assert.throws(()=>api.runProduction({...request,overhead:80}),/شناسه درخواست قبلاً/);
+});
