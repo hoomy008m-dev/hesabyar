@@ -58,7 +58,7 @@
     const refreshCode=String(outcome.data.error||outcome.data.code||'').toLowerCase();
     if(outcome.status===400&&['invalid_grant','refresh_token_not_found','invalid_refresh_token'].includes(refreshCode)){
      const stillSame=readSession()?.user?.id===boundUserId&&readSession()?.refresh_token===outcome.refreshToken;
-     if(stillSame)saveSession(null);
+     if(stillSame){saveSession(null);renderSignedOut();}
      throw Error('نشست حساب منقضی شده است؛ دوباره وارد حساب شو.');
     }
    }
