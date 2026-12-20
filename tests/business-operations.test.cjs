@@ -845,3 +845,31 @@ test('settlement request id prevents duplicate payment and duplicate journal pos
  assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:settlement:'+first.id).length,journalCount);
  assert.throws(()=>api.settleInvoice(invoice.id,90,'1001','1405/09/24','settlement-submit-20261220-001'),/شناسه درخواست قبلاً/);
 });
+
+
+test('payroll request id replays the original payroll and rejects changed payload',()=>{
+ const api=global.window.HesabyarBusiness;
+ const employee=api.createEmployee({name:'کارمند idempotency حقوق',baseSalary:100000,code:'IDEMP-PAY-01'});
+ const request={employeeId:employee.id,period:'1405-09',date:'1405/09/24',base:100000,allowances:10000,overtime:0,bonus:0,deductions:0,requestId:'payroll-submit-20261220-001'};
+ const first=api.postPayroll(request);
+ const replay=api.postPayroll(request);
+ assert.equal(replay.id,first.id);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_payroll_v1')).filter(x=>x.requestKey==='payroll:'+request.requestId).length,1);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:payroll:'+first.id).length,1);
+ assert.throws(()=>api.postPayroll({...request,allowances:20000}),/شناسه درخواست قبلاً/);
+});
+
+test('cheque event id prevents duplicate state transition and duplicate voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده idempotency چک',type:'supplier'});
+ const cheque=api.registerCheque({direction:'issued',number:'IDEMP-CHQ-01',bankName:'بانک آزمون',partyId:supplier.id,amount:50000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ const event={date:'1405/09/25',eventId:'cheque-event-20261220-001'};
+ const first=api.transitionCheque(cheque.id,'bounced',event);
+ const voucherCount=global.journalEntries.filter(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced').length;
+ const historyCount=first.history.length;
+ const replay=api.transitionCheque(cheque.id,'bounced',event);
+ assert.equal(replay.status,'bounced');
+ assert.equal(replay.history.length,historyCount);
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced').length,voucherCount);
+ assert.throws(()=>api.transitionCheque(cheque.id,'bounced',{...event,date:'1405/09/26'}),/شناسه رویداد چک قبلاً/);
+});
