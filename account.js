@@ -64,6 +64,7 @@
   return data;
  }
  const current=()=>readSession()?.access_token||'';
+ function assertCloudContext(userId,workspaceId){const session=readSession();if(!userId||session?.user?.id!==userId||!session?.access_token)throw Error('حساب هنگام همگام‌سازی تغییر کرد؛ عملیات متوقف شد.');if(workspaceId&&activeWorkspace()!==workspaceId)throw Error('فضای مالی فعال هنگام همگام‌سازی تغییر کرد؛ عملیات متوقف شد.');return session.access_token;}
  const activeWorkspaceKey='hesabyar_active_workspace_v1', accountUserKey='hesabyar_account_user_v1', pendingInvitationKey='hesabyar_pending_invitation_v1';
  const activeWorkspace=()=>sessionStorage.getItem(activeWorkspaceKey)||'';
  const workspaceVaultKey=id=>'workspace:'+id;
@@ -211,23 +212,26 @@
   if(!autoSyncTimer||document.hidden||!navigator.onLine||!readSession()?.access_token||!configured())return;
   if(autoSyncBusy){autoSyncPending=true;return;}
   autoSyncBusy=true;
+  const syncUserId=readSession()?.user?.id;
   try{
-   const id=await workspaceId(),role=await activeRole(id);
+   const id=await workspaceId();assertCloudContext(syncUserId,id);
+   const role=await activeRole(id);assertCloudContext(syncUserId,id);
    if(role==='viewer')return;
-   const local=await vaultRead(workspaceVaultKey(id));
+   const local=await vaultRead(workspaceVaultKey(id));assertCloudContext(syncUserId,id);
    if(!validEnvelope(local))return;
-   const remote=await remoteVault(id),localMark=fingerprint(local),remoteMark=fingerprint(remote?.envelope);
-   if(!autoSyncTimer||!readSession()?.access_token)return;
+   const remote=await remoteVault(id);assertCloudContext(syncUserId,id);
+   const localMark=fingerprint(local),remoteMark=fingerprint(remote?.envelope);
+   if(!autoSyncTimer)return;
    if(!autoSyncBaseline||autoSyncBaseline.workspace!==id){
     autoSyncNeedsReview=false;
     autoSyncBaseline={workspace:id,local:localMark,remote:remoteMark,revision:remote?.revision||0};
     if(!remote){
      try{
-      await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope:local,revision:1,updated_by:readSession().user.id}});
+      assertCloudContext(syncUserId,id);await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope:local,revision:1,updated_by:syncUserId}});assertCloudContext(syncUserId,id);
       autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:1};
       $('syncStatus').textContent='اولین نسخه این فضا به‌طور خودکار در ابر ذخیره شد.';
      }catch(error){
-      const latest=await remoteVault(id);
+      assertCloudContext(syncUserId,id);const latest=await remoteVault(id);assertCloudContext(syncUserId,id);
       if(!latest)throw error;
       const latestMark=fingerprint(latest.envelope);autoSyncNeedsReview=localMark!==latestMark;
       autoSyncBaseline={workspace:id,local:localMark,remote:latestMark,revision:latest.revision};
@@ -264,7 +268,7 @@
     }
     return;
    }
-   const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
+   assertCloudContext(syncUserId,id);const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});
    if(!result.length){
     const latest=await remoteVault(id);
     autoSyncNeedsReview=true;
@@ -274,7 +278,7 @@
    }
    autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:Number(autoSyncBaseline.revision)+1};
    $('syncStatus').textContent='تغییرات به‌طور خودکار همگام‌سازی شد.';
-  }catch(error){$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
+  }catch(error){if(readSession()?.user?.id===syncUserId)$('syncStatus').textContent='همگام‌سازی خودکار موقتاً ناموفق بود: '+(error.message||'خطای نامشخص')}
   finally{
    autoSyncBusy=false;
    if(autoSyncPending){
@@ -317,7 +321,7 @@
   try{
    const id=await workspaceId(),role=await activeRole(id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));
    if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده این فضای مالی روی دستگاه پیدا نشد. ابتدا همین فضای مالی را در برنامه اصلی باز کن تا مخزن مستقل آن ساخته یا منتقل شود.');
-   const remote=await remoteVault(id);
+   const remote=await remoteVault(id);assertCloudContext(syncUserId,id);
    if(remote&&fingerprint(remote.envelope)===fingerprint(envelope)){autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:remote.revision};message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
    if(!remote){
     await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:readSession().user.id}});
@@ -336,9 +340,9 @@
    if(!remote)throw Error('هنوز نسخه‌ای در فضای ابری این حساب وجود ندارد.');
    if(!validEnvelope(remote.envelope))throw Error('ساختار نسخه ابری معتبر نیست؛ مخزن این دستگاه تغییری نکرد.');
    if(!confirm('نسخه ابری با revision '+remote.revision+' روی این دستگاه جایگزین شود؟ نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود.'))return;
-   const local=await vaultRead(workspaceVaultKey(id));
+   const local=await vaultRead(workspaceVaultKey(id));assertCloudContext(syncUserId,id);
    if(local)await vaultWrite('pre-cloud-restore:'+id+':'+Date.now(),local);
-   await vaultWrite(workspaceVaultKey(id),remote.envelope);
+   assertCloudContext(syncUserId,id);await vaultWrite(workspaceVaultKey(id),remote.envelope);assertCloudContext(syncUserId,id);
    autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope),remote:fingerprint(remote.envelope),revision:remote.revision};
    message('نسخه رمزگذاری‌شده دریافت شد. برای بازکردن آن، برنامه اصلی را دوباره بارگذاری و گذرواژه مخزن را وارد کن.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
