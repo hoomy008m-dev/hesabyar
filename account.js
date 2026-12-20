@@ -170,13 +170,23 @@
   if(!e||e.format!=='hesabyar-vault'||e.version!==1||e.algorithm!=='AES-256-GCM'||e.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(e.iterations)||e.iterations<200000||e.iterations>1000000||typeof e.salt!=='string'||typeof e.iv!=='string'||typeof e.ciphertext!=='string')return false;
   try{return atob(e.salt).length===16&&atob(e.iv).length===12&&atob(e.ciphertext).length>=16&&atob(e.ciphertext).length<=50*1024*1024+16}catch{return false}
  }
- async function workspaceId(expectedUserId){
-  const session=readSession();if(expectedUserId&&session?.user?.id!==expectedUserId)throw Error('حساب هنگام انتخاب فضای مالی تغییر کرد؛ عملیات متوقف شد.');
+ async function workspaceId(expectedUserId,expectedWorkspaceId=activeWorkspace()){
+  const assertSelection=()=>{
+   const session=readSession();
+   if(expectedUserId&&session?.user?.id!==expectedUserId)throw Error('حساب هنگام انتخاب فضای مالی تغییر کرد؛ عملیات متوقف شد.');
+   if(activeWorkspace()!==expectedWorkspaceId)throw Error('فضای مالی هنگام دریافت فهرست تغییر کرد؛ عملیات متوقف شد.');
+   return session;
+  };
+  const session=assertSelection();
   const rows=await request('/rest/v1/workspaces?select=id&order=created_at.asc',{token:session?.access_token||current()});
-  if(expectedUserId&&readSession()?.user?.id!==expectedUserId)throw Error('حساب هنگام دریافت فضاهای مالی تغییر کرد؛ عملیات متوقف شد.');
+  assertSelection();
   if(!rows.length)throw Error('فضای مالی برای این حساب پیدا نشد.');
-  const selected=rows.find(w=>w.id===activeWorkspace());
-  if(!selected){sessionStorage.setItem(activeWorkspaceKey,rows[0].id);return rows[0].id}
+  const selected=rows.find(w=>w.id===expectedWorkspaceId);
+  if(!selected){
+   if(expectedWorkspaceId)throw Error('فضای مالی انتخاب‌شده دیگر در دسترس نیست؛ عملیات متوقف شد.');
+   sessionStorage.setItem(activeWorkspaceKey,rows[0].id);
+   return rows[0].id;
+  }
   return selected.id;
  }
  async function activeRole(id){
@@ -387,9 +397,9 @@
   }catch(err){try{assertCreatingUser();message(err.message,true)}catch(_){/* account changed while workspace creation was pending */}}finally{button.disabled=false}
  });
  $('cloudUpload').addEventListener('click',async()=>{
-  const button=$('cloudUpload');button.disabled=true;const syncUserId=readSession()?.user?.id;
+  const button=$('cloudUpload');button.disabled=true;const syncUserId=readSession()?.user?.id,syncWorkspaceId=activeWorkspace();
   try{
-   const id=await workspaceId(syncUserId);assertCloudContext(syncUserId,id);const role=await activeRole(id);assertCloudContext(syncUserId,id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));assertCloudContext(syncUserId,id);
+   const id=await workspaceId(syncUserId,syncWorkspaceId);assertCloudContext(syncUserId,id);const role=await activeRole(id);assertCloudContext(syncUserId,id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));assertCloudContext(syncUserId,id);
    if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده این فضای مالی روی دستگاه پیدا نشد. ابتدا همین فضای مالی را در برنامه اصلی باز کن تا مخزن مستقل آن ساخته یا منتقل شود.');
    const remote=await remoteVault(id);assertCloudContext(syncUserId,id);
    if(remote&&fingerprint(remote.envelope)===fingerprint(envelope)){autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:remote.revision};message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
@@ -404,9 +414,9 @@
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('cloudDownload').addEventListener('click',async()=>{
-  const button=$('cloudDownload');button.disabled=true;const syncUserId=readSession()?.user?.id;
+  const button=$('cloudDownload');button.disabled=true;const syncUserId=readSession()?.user?.id,syncWorkspaceId=activeWorkspace();
   try{
-   const id=await workspaceId(syncUserId);assertCloudContext(syncUserId,id);const remote=await remoteVault(id);assertCloudContext(syncUserId,id);
+   const id=await workspaceId(syncUserId,syncWorkspaceId);assertCloudContext(syncUserId,id);const remote=await remoteVault(id);assertCloudContext(syncUserId,id);
    if(!remote)throw Error('هنوز نسخه‌ای در فضای ابری این حساب وجود ندارد.');
    if(!validEnvelope(remote.envelope))throw Error('ساختار نسخه ابری معتبر نیست؛ مخزن این دستگاه تغییری نکرد.');
    if(!confirm('نسخه ابری با revision '+remote.revision+' روی این دستگاه جایگزین شود؟ نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود.'))return;
