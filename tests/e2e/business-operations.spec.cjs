@@ -36,6 +36,7 @@ test('DB11405 business workflows create balanced sales, stock and production rec
   await page.locator('#bizGoodCost').fill('0');
   await page.locator('#bizGoodTax').fill('0');
   await page.locator('#bizGoodOpening').fill('0');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار retry تولید' });
   await page.locator('#bizGoodForm button[type="submit"]').click();
   await expect(page.locator('#bizGoodList')).toContainText('محصول نهایی آزمون');
 
