@@ -10,7 +10,8 @@ async function start(page, restorePassword = backupPass) {
     const prompts = [vaultPass, vaultPass, restorePassword];
     window.prompt = () => prompts.shift() || restorePassword;
     window.confirm = () => true;
-    window.__testAlerts = [];\n    window.alert = message => window.__testAlerts.push(String(message));
+    window.__testAlerts = [];
+    window.alert = message => window.__testAlerts.push(String(message));
   }, { vaultPass, restorePassword });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
