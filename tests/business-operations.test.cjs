@@ -892,6 +892,28 @@ test('new issued cheques use the dedicated 2102 payable account',()=>{
 });
 
 
+
+test('issued cheque lifecycle consistently posts against payable account 2102',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده چرخه چک',type:'supplier'});
+ const bank=api.createBankAccount({name:'بانک چرخه چک',kind:'bank',accountCode:'991903'});
+ const date='1405/09/24';
+ const cleared=api.registerCheque({direction:'issued',number:'CHK-CLEAR-2102',bankName:'بانک چرخه',partyId:supplier.id,amount:310,dueDate:date,issueDate:date});
+ api.transitionCheque(cleared.id,'cleared',{date,accountCode:bank.accountCode});
+ const clearedVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cleared.id+':cleared');
+ assert.equal(clearedVoucher.lines.find(x=>x.debit===310).accountCode,'2102');
+ assert.equal(clearedVoucher.lines.find(x=>x.credit===310).accountCode,bank.accountCode);
+ const bounced=api.registerCheque({direction:'issued',number:'CHK-BOUNCE-2102',bankName:'بانک چرخه',partyId:supplier.id,amount:420,dueDate:date,issueDate:date});
+ api.transitionCheque(bounced.id,'bounced',{date});
+ const bouncedVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+bounced.id+':bounced');
+ assert.equal(bouncedVoucher.lines.find(x=>x.debit===420).accountCode,'2102');
+ assert.equal(bouncedVoucher.lines.find(x=>x.credit===420).accountCode,'2002');
+ api.transitionCheque(bounced.id,'issued',{date});
+ const reissuedVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+bounced.id+':re-issued:'+bounced.history.length);
+ assert.ok(reissuedVoucher);
+ assert.equal(reissuedVoucher.lines.find(x=>x.credit===420).accountCode,'2102');
+});
+
 test('backdated inventory valuation excludes future receipts and rejects undated history',()=>{
  const ledger=[
   {goodsId:'g-hist',warehouseId:'w-hist',quantity:10,unitCost:100,date:'2026-01-01'},
