@@ -43,7 +43,17 @@ self.addEventListener('install',event=>{
 
 self.addEventListener('message',event=>{
   const data=event.data||{};
-  if(data.type==='SKIP_WAITING'){self.skipWaiting();return;}
+  if(data.type==='SKIP_WAITING'){
+    event.waitUntil((async()=>{
+      const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+      if(windows.length>1){
+        event.source?.postMessage({type:'UPDATE_BLOCKED_MULTITAB',openTabs:windows.length});
+        return;
+      }
+      await self.skipWaiting();
+    })());
+    return;
+  }
   if(data.type==='GET_VERSION'&&event.source){
     event.source.postMessage({type:'VERSION',version:APP_VERSION,cache:C});
   }
