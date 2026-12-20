@@ -153,3 +153,23 @@ test('accepts legacy journal entries using a custom bank account retained in ban
  };
  assert.equal(validator()(storage),true);
 });
+
+
+test('validates core financial record collections and rejects malformed non-array sections',()=>{
+ const valid={hesabyar_transfers_v1:encode([{id:'tr1',from:'نقدی',to:'بانک',amount:100}]),hesabyar_debts_v1:encode([{id:'d1',type:'receivable',amount:100}]),hesabyar_checks_v1:encode([{id:'c1',amount:100}])};
+ assert.equal(validator()(valid),true);
+ assert.throws(()=>validator()({hesabyar_loans_v1:encode({id:'l1'})}),/باید فهرست باشد/);
+ assert.throws(()=>validator()({hesabyar_assets_v1:encode([null])}),/ساختار معتبری ندارد/);
+});
+
+test('validates account and category string lists without duplicates',()=>{
+ assert.equal(validator()({hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_categories_v1:encode(['فروش','هزینه'])}),true);
+ assert.throws(()=>validator()({hesabyar_accounts_v1:encode(['نقدی','نقدی'])}),/متن‌های غیرخالی و بدون تکرار/);
+ assert.throws(()=>validator()({hesabyar_categories_v1:encode(['فروش',null])}),/متن‌های غیرخالی و بدون تکرار/);
+});
+
+test('validates opening balance maps and rejects impossible opening dates',()=>{
+ assert.equal(validator()({hesabyar_opening_balances_v1:encode({'نقدی':100}),hesabyar_opening_dates_v1:encode({'نقدی':'2026-12-20'})}),true);
+ assert.throws(()=>validator()({hesabyar_opening_balances_v1:encode({'نقدی':'not-a-number'})}),/مقادیر/);
+ assert.throws(()=>validator()({hesabyar_opening_dates_v1:encode({'نقدی':'2026-02-31'})}),/مقادیر/);
+});
