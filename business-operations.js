@@ -418,7 +418,8 @@ function refreshReturnSourceUI(){
  const type=$('bizInvoiceType')?.value,isReturn=type==='sale_return'||type==='purchase_return',wrap=$('bizInvoiceSourceWrap'),source=$('bizInvoiceSourceInvoice'),previousSource=source?.value||'',sourceType=type==='sale_return'?'sale':'purchase',partyId=$('bizInvoiceParty')?.value;
  if(wrap)wrap.style.display=isReturn?'':'none';
  if(source){source.innerHTML='<option value="">انتخاب فاکتور مبدأ</option>'+invoices.filter(x=>isReturn&&x.status==='posted'&&x.type===sourceType&&(!partyId||x.partyId===partyId)&&Array.isArray(x.lines)&&x.lines.some(line=>line.id)).slice().reverse().map(x=>'<option value="'+esc(x.id)+'">'+esc(x.number)+' · '+esc(x.date)+' · '+esc(x.partyName)+'</option>').join('');source.value=[...source.options].some(x=>x.value===previousSource)?previousSource:''}
- const sourceId=source?.value||'';
+ const sourceId=source?.value||'',sourceInvoice=sourceId?invoices.find(x=>x.id===sourceId&&x.status==='posted'):null,warehouseSelect=$('bizInvoiceWarehouse');
+ if(warehouseSelect){if(isReturn&&sourceInvoice){warehouseSelect.value=sourceInvoice.warehouseId;warehouseSelect.disabled=true}else warehouseSelect.disabled=false}
  document.querySelectorAll('.biz-invoice-line').forEach(row=>{
   const select=row.querySelector('.biz-line-source');if(!select)return;
   select.style.display=isReturn?'':'none';
