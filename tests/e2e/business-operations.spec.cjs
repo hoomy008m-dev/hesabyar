@@ -231,3 +231,59 @@ test('quick sale applies customer-group quantity price tiers as quantity changes
   await expect(page.locator('.biz-quick-price').first()).toHaveValue('900');await page.locator('.biz-quick-qty').first().fill('10');await expect(page.locator('.biz-quick-price').first()).toHaveValue('800');await page.locator('.biz-quick-qty').first().fill('20');await expect(page.locator('.biz-quick-price').first()).toHaveValue('700');
   await page.locator('#bizQuickSaleForm button[type="submit"]').click();await expect(page.locator('#bizQuickSaleList')).toContainText('مشتری عمده پلکانی');await page.evaluate(() => window.HesabyarVault.flush());expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('invoice UI retry reuses its request ID after a vault flush failure', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار retry فاکتور');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری retry فاکتور');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای retry فاکتور');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('1000');
+  await page.locator('#bizGoodCost').fill('400');
+  await page.locator('#bizGoodOpening').fill('5');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار retry فاکتور' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizInvoiceType').selectOption('sale');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری retry فاکتور' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار retry فاکتور' });
+  await page.locator('.biz-line-good').first().selectOption({ label: 'کالای retry فاکتور' });
+  await page.locator('.biz-line-qty').first().fill('1');
+
+  await page.evaluate(() => {
+    window.__retryAlerts = [];
+    window.alert = message => window.__retryAlerts.push(String(message));
+    window.__realVaultFlush = window.HesabyarVault.flush.bind(window.HesabyarVault);
+    window.__failVaultFlushOnce = true;
+    window.HesabyarVault.flush = async () => {
+      if (window.__failVaultFlushOnce) {
+        window.__failVaultFlushOnce = false;
+        throw new Error('injected vault flush failure after posting');
+      }
+      return window.__realVaultFlush();
+    };
+  });
+
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => window.__retryAlerts.length)).toBe(1);
+
+  // The same form payload is retried; its original request ID must be reused.
+  await page.locator('#bizInvoiceForm button[type="submit"]').click();
+  await expect(page.locator('#bizInvoiceList')).toContainText('B-000001');
+
+  const result = await page.evaluate(() => ({
+    invoices: JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]'),
+    stock: JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1') || '[]'),
+    journal: JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]')
+  }));
+  expect(result.invoices.filter(row => row.number === 'B-000001')).toHaveLength(1);
+  expect(result.stock.filter(row => row.invoiceId === result.invoices[0].id)).toHaveLength(1);
+  expect(result.journal.filter(row => row.sourceKey === 'business:invoice:' + result.invoices[0].id)).toHaveLength(1);
+  expect(pageErrors, 'invoice retry must not create browser runtime errors').toEqual([]);
+});
