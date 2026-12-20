@@ -242,3 +242,14 @@ test('authenticated API retries stay bound to the initiating account during acco
  assert.ok(js.includes("task={refreshToken,promise:null}"));
  assert.ok(js.includes("if(refreshInFlight===task)refreshInFlight=null"));
 });
+
+
+test('cloud sync operations revalidate the initiating account and workspace after asynchronous boundaries',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes('function assertCloudContext(userId,workspaceId)'));
+ assert.ok(js.includes('const syncUserId=readSession()?.user?.id'));
+ assert.match(js,/const id=await workspaceId\(\);assertCloudContext\(syncUserId,id\)/);
+ assert.match(js,/await remoteVault\(id\);assertCloudContext\(syncUserId,id\)/);
+ assert.match(js,/await vaultRead\(workspaceVaultKey\(id\)\);assertCloudContext\(syncUserId,id\)/);
+ assert.ok(js.includes('updated_by:syncUserId'));
+});
