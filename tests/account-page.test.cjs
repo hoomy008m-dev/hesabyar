@@ -96,6 +96,7 @@ test('expired account sessions are cleared while transient failures are preserve
  const js=read('account.js');
  assert.match(js,/error\.status=response\.status/);
  assert.match(js,/if\(err\.status===401\)\{saveSession\(null\);renderSignedOut\(\)/);
+ assert.match(js,/if\(stillSame\)\{saveSession\(null\);renderSignedOut\(\)\}/);
  assert.match(js,/نشست حساب منقضی شده است/);
  assert.match(js,/اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است/);
 });
@@ -348,4 +349,10 @@ test('changing authentication tabs invalidates pending sign-in and sign-up respo
  const js=read('account.js');
  assert.match(js,/function switchTab\(tab\)\{beginAuthFlow\(\);/);
  assert.match(js,/const beginAuthFlow=\(\)=>\{resetRequestGeneration\+\+;return \+\+authFlowGeneration;\}/);
+});
+
+test('invalid refresh-token responses clear the session and render the signed-out state together',()=>{
+ const js=read('account.js');
+ assert.match(js,/if\(stillSame\)\{saveSession\(null\);renderSignedOut\(\)\}/);
+ assert.match(js,/function renderSignedOut\(\)\{accountLoadGeneration\+\+;stopAutomaticSync\(\);sessionStorage\.removeItem\(accountUserKey\);sessionStorage\.removeItem\(activeWorkspaceKey\);\$\('authPanel'\)\.hidden=false;\$\('profilePanel'\)\.hidden=true\}/);
 });
