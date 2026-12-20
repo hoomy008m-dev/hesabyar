@@ -850,3 +850,11 @@ test('voucher operations fail closed when ledger synchronization is unavailable 
  assert.deepEqual(global.journalEntries,beforeJournal);
  assert.doesNotThrow(()=>api.createGood({name:'کالای تست fail-closed',code:'ATOMIC-SYNC-9917',kind:'goods',price:100,cost:50,initialQty:2,warehouseId:warehouse.id}));
 });
+
+
+test('cheque duplicate detection normalizes Persian digits, whitespace and bank casing',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری شماره چک نرمال',type:'customer'});
+ api.registerCheque({direction:'received',number:'۱۲۳۴۵۶',bankName:'Bank Test',partyId:customer.id,amount:12000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ assert.throws(()=>api.registerCheque({direction:'received',number:' 123456 ',bankName:' bank   test ',partyId:customer.id,amount:12000,issueDate:'1405/09/24',dueDate:'1405/10/24'}),/قبلاً ثبت شده/);
+});
