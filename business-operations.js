@@ -63,6 +63,9 @@ function atomicPersist(next){
   if(next.chartAccounts){chartAccounts=next.chartAccounts;save('hesabyar_chart_accounts_v1',chartAccounts)}
   if(next.voucher){
    chartAccounts=ensureChart();
+   // Historical cheque vouchers used 2101 before it was recognized as the loan account.
+   // Migrate only explicitly tagged cheque-source lines; unrelated loan entries remain untouched.
+   journalEntries=journalEntries.map(v=>String(v.sourceKey||'').startsWith('business:cheque:')&&Array.isArray(v.lines)&&v.lines.some(line=>String(line.accountCode)==='2101')?{...v,lines:v.lines.map(line=>String(line.accountCode)==='2101'?{...line,accountCode:'2102'}:line)}:v);
    journalEntries=journalEntries.filter(x=>x.sourceKey!==next.voucher.sourceKey);
    journalEntries.push(next.voucher);
    save('hesabyar_journal_entries_v1',journalEntries);save('hesabyar_chart_accounts_v1',chartAccounts);
