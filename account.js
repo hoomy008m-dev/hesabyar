@@ -11,7 +11,7 @@
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
  const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.supabaseUrl||'')&&typeof cfg.supabaseAnonKey==='string'&&cfg.supabaseAnonKey.length>20;
  function message(text,error=false){status.textContent=text;status.dataset.state=error?'error':'ok'}
- let refreshInFlight=null;
+ const refreshInFlight=new Map();
  async function request(path,{method='GET',body,token,headers={},retry=true}={}){
   if(!configured())throw Error('اتصال ابری هنوز پیکربندی نشده است. ابتدا URL و کلید عمومی پروژه را در cloud-config.js قرار بده.');
   const url=cfg.supabaseUrl.replace(/\/$/,'')+path;
@@ -29,8 +29,8 @@
    if(session?.refresh_token){
     // Share refresh only for the same account/token. A concurrent sign-out or
     // account switch must never lend its replacement token to this request.
-    let task=refreshInFlight;
-    if(!task||task.refreshToken!==session.refresh_token){
+    let task=refreshInFlight.get(session.refresh_token);
+    if(!task){
      const refreshToken=session.refresh_token,userId=boundUserId;
      const promise=(async()=>{
       const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshToken})});
@@ -44,8 +44,8 @@
      })();
      let tracked;
      task={refreshToken,promise:null};
-     tracked=promise.finally(()=>{if(refreshInFlight===task)refreshInFlight=null});
-     task.promise=tracked;refreshInFlight=task;
+     tracked=promise.finally(()=>{if(refreshInFlight.get(refreshToken)===task)refreshInFlight.delete(refreshToken)});
+     task.promise=tracked;refreshInFlight.set(refreshToken,task);
     }
     const outcome=await task.promise;
     if(outcome.ok){
