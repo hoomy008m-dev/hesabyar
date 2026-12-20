@@ -174,7 +174,7 @@ test('GET_VERSION message reports version and cache name', () => {
 
 test('activate deletes only old Hesabyar caches and then claims clients', () => {
   assert.ok(source.includes('key.startsWith(CACHE_PREFIX)'));
-  assert.ok(source.includes('key !== C'));
+  assert.ok(source.includes('key!==C'));
   assert.ok(source.includes('self.clients.claim()'));
 });
 
