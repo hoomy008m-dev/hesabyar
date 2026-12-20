@@ -342,8 +342,8 @@
   return rows[0]||null;
  }
  $('createWorkspace').addEventListener('click',async()=>{
-  const button=$('createWorkspace');button.disabled=true;const creatingUserId=readSession()?.user?.id;
-  const assertCreatingUser=()=>assertCloudContext(creatingUserId);
+  const button=$('createWorkspace');button.disabled=true;const creatingUserId=readSession()?.user?.id,creatingWorkspaceId=activeWorkspace();
+  const assertCreatingUser=()=>{assertCloudContext(creatingUserId);if(activeWorkspace()!==creatingWorkspaceId)throw Error('فضای مالی هنگام ساخت فضای جدید تغییر کرد؛ نتیجهٔ قدیمی اعمال نشد.');};
   try{
    const name=prompt('نام فضای مالی جدید را وارد کن:');if(name===null)return;
    if(!name.trim()||name.trim().length>100)throw Error('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.');
