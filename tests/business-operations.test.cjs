@@ -850,3 +850,18 @@ test('voucher operations fail closed when ledger synchronization is unavailable 
  assert.deepEqual(global.journalEntries,beforeJournal);
  assert.doesNotThrow(()=>api.createGood({name:'کالای تست fail-closed',code:'ATOMIC-SYNC-9917',kind:'goods',price:100,cost:50,initialQty:2,warehouseId:warehouse.id}));
 });
+
+
+test('business invoices reject duplicate numbers within the same document type',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری شماره تکراری',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده شماره تکراری',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار شماره تکراری'});
+ const good=api.createGood({name:'کالای شماره تکراری',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const sale={type:'sale',number:'INV-DUP-01',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}]};
+ const first=api.postInvoice(sale);
+ assert.equal(first.number,'INV-DUP-01');
+ assert.throws(()=>api.postInvoice({...sale,number:' inv-dup-01 '}),/شماره فاکتور/);
+ const purchase=api.postInvoice({...sale,type:'purchase',partyId:supplier.id});
+ assert.equal(purchase.number,'INV-DUP-01');
+});
