@@ -5,6 +5,14 @@ const ACCOUNT_USER_KEY='hesabyar_account_user_v1', ACTIVE_WORKSPACE_KEY='hesabya
 function selectedWorkspaceId(){try{const user=sessionStorage.getItem(ACCOUNT_USER_KEY)||'',id=sessionStorage.getItem(ACTIVE_WORKSPACE_KEY)||'';return user&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)?id:''}catch{return ''}}
 function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}
 function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}
+function assertVaultIdentity(){
+ const selected=currentVaultKey(),device=currentDeviceKey();
+ if(!activeVaultKey||selected!==activeVaultKey||device!==activeDeviceKey){
+  const reason='حساب یا فضای مالی این تب پس از بازشدن مخزن تغییر کرده است؛ ذخیره متوقف شد تا اطلاعات به فضای اشتباه نوشته نشوند.';
+  enterVaultConflict(activeVaultKey||selected,reason);
+  throw Error(reason);
+ }
+}
 const ITER=310000, enc=new TextEncoder(), dec=new TextDecoder();
 const raw=window.localStorage, proto=Storage.prototype;
 const native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:proto.key,clear:proto.clear,length:Object.getOwnPropertyDescriptor(proto,'length')};
@@ -84,27 +92,29 @@ function showVaultConflict(){
  if(document.getElementById('hesabyarVaultConflict'))return;
  const overlay=document.createElement('section');overlay.id='hesabyarVaultConflict';overlay.dir='rtl';overlay.setAttribute('role','alertdialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','hesabyarVaultConflictTitle');
  overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#080d16f5;color:#f7f8fb;display:grid;place-items:center;padding:20px;font:15px/2 Tahoma,Arial';
- overlay.innerHTML='<div style="width:min(560px,100%);max-height:90vh;overflow:auto;background:#151d2a;border:1px solid #c49b55;border-radius:18px;padding:22px;box-shadow:0 20px 80px #000"><h2 id="hesabyarVaultConflictTitle" style="color:#e8c477;margin:0 0 10px">تعارض اطلاعات بین دو تب</h2><p>این تب بر اساس نسخه قدیمی اطلاعات باز بوده است. تب دیگر تغییرات جدیدتری را ذخیره کرده؛ بنابراین حساب‌یار جلوی هر ذخیره بعدی از این تب را گرفته است.</p><p><strong>تغییرات محلی این تب هنوز در حافظه همین صفحه هستند، اما در مخزن امن ذخیره نشده‌اند.</strong> صفحه را نبند، تازه‌سازی نکن و از فضای مالی خارج نشو تا از تغییرات محلی نسخه پشتیبان بگیری.</p><button id="hesabyarConflictBackup" type="button" style="width:100%;padding:13px;border:0;border-radius:10px;background:#d8b46a;color:#111;font-weight:bold">دریافت پشتیبان رمزگذاری‌شده از تغییرات این تب</button><p id="hesabyarConflictStatus" role="status" style="min-height:2em"></p><button id="hesabyarConflictReload" type="button" hidden style="width:100%;padding:12px;border:1px solid #8793a5;border-radius:10px;background:transparent;color:#fff">بارگذاری نسخه جدید مخزن</button></div>';
+ overlay.innerHTML='<div style="width:min(560px,100%);max-height:90vh;overflow:auto;background:#151d2a;border:1px solid #c49b55;border-radius:18px;padding:22px;box-shadow:0 20px 80px #000"><h2 id="hesabyarVaultConflictTitle" style="color:#e8c477;margin:0 0 10px">تعارض اطلاعات بین دو تب</h2><p>نسخه مخزن، حساب یا فضای مالی این تب تغییر کرده است. حساب‌یار ذخیره را متوقف کرده تا اطلاعات به فضای اشتباه نوشته نشوند.</p><p><strong>تغییرات محلی این تب هنوز در حافظه همین صفحه هستند، اما در مخزن امن ذخیره نشده‌اند.</strong> صفحه را نبند، تازه‌سازی نکن و از فضای مالی خارج نشو تا از تغییرات محلی نسخه پشتیبان بگیری.</p><button id="hesabyarConflictBackup" type="button" style="width:100%;padding:13px;border:0;border-radius:10px;background:#d8b46a;color:#111;font-weight:bold">دریافت پشتیبان رمزگذاری‌شده از تغییرات این تب</button><p id="hesabyarConflictStatus" role="status" style="min-height:2em"></p><button id="hesabyarConflictReload" type="button" hidden style="width:100%;padding:12px;border:1px solid #8793a5;border-radius:10px;background:transparent;color:#fff">بارگذاری نسخه جدید مخزن</button></div>';
  document.body.appendChild(overlay);
  const status=overlay.querySelector('#hesabyarConflictStatus'),backup=overlay.querySelector('#hesabyarConflictBackup'),reload=overlay.querySelector('#hesabyarConflictReload');
  backup.addEventListener('click',async()=>{const pass=prompt('برای پشتیبان رمزگذاری‌شده یک گذرواژه جداگانه و حداقل ۱۲ نویسه‌ای وارد کن:');if(pass===null)return;if(pass.length<12){status.textContent='گذرواژه باید حداقل ۱۲ نویسه داشته باشد.';return}backup.disabled=true;try{await makeBackup(snapshot(),pass);status.textContent='درخواست ساخت پشتیبان انجام شد. فایل دانلودشده را در محل امن نگه دار.';reload.hidden=false}catch(error){status.textContent=error.message||'ساخت پشتیبان ناموفق بود.'}finally{backup.disabled=false}});
  reload.addEventListener('click',()=>{if(confirm('آیا فایل پشتیبان تغییرات محلی را دریافت و در محل امن نگهداری کرده‌ای؟ پس از ادامه، این تب با نسخه جدید مخزن بارگذاری می‌شود.'))location.reload()});
 }
-function enterVaultConflict(key){
+function enterVaultConflict(key,message='مخزن در تب یا دستگاه دیگری تغییر کرده است.'){
  if(conflicted)return;
  conflicted=true;clearTimeout(timer);
- const detail={key,message:'مخزن در تب یا دستگاه دیگری تغییر کرده است.'};
+ const detail={key,message};
  window.dispatchEvent(new CustomEvent('hesabyar-vault-conflict',{detail}));
  showVaultConflict();
 }
 async function persistNow(){
  if(!active)return;
  if(conflicted)throw Error('این تب به علت تعارض نسخه مخزن قفل شده است؛ ابتدا پشتیبان تغییرات محلی را دریافت کن.');
+ assertVaultIdentity();
  const target=revision, snap=snapshot();
  chain=chain.catch(()=>{}).then(async()=>{
   if(conflicted)throw Error('ذخیره از تب قدیمی پس از تعارض مسدود شد.');
   const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
-  const key=activeVaultKey||currentVaultKey(),expected=lastPersistedEnvelope;
+  assertVaultIdentity();
+  const key=activeVaultKey,expected=lastPersistedEnvelope;
   if(!expected)throw Error('نسخه مبنای مخزن مشخص نیست؛ برای جلوگیری از بازنویسی ناخواسته ذخیره متوقف شد.');
   const stored=await vaultCompareAndSet(env,key,expected);
   if(!stored){enterVaultConflict(key);throw Error('تعارض نوشتن هم‌زمان شناسایی شد؛ نسخه جدیدتر دست‌نخورده ماند. تغییرات محلی این تب فقط تا زمان بسته‌شدن صفحه در حافظه باقی می‌مانند.');}
