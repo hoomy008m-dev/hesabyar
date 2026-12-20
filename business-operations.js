@@ -49,7 +49,7 @@ function atomicPersist(next){
   if(oldChart)chartAccounts=oldChart;if(oldJournal)journalEntries=oldJournal;
   let rollbackError=null;
   for(let i=keys.length-1;i>=0;i--)try{if(before[i]===null)localStorage.removeItem(keys[i]);else localStorage.setItem(keys[i],before[i])}catch(failure){rollbackError=rollbackError||failure}
-  if(rollbackError){const failure=new Error('ذخیره عملیات ناموفق بود و بازگردانی کامل فضای ذخیره‌سازی نیز با خطا روبه‌رو شد.');failure.cause=error;failure.rollbackError=rollbackError;throw failure}
+  if(rollbackError){error.rollbackError=rollbackError;console.error('Business transaction rollback failed',rollbackError)}
   throw error
  }
 }
