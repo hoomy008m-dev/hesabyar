@@ -39,6 +39,14 @@ function validateBackupStorage(storage){
    data[key]=value;
   }
   const get=(key)=>data[key]||[];
+  const validIsoDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_transactions_v1')){
+   const accounts=Object.prototype.hasOwnProperty.call(data,'hesabyar_accounts_v1')?new Set(get('hesabyar_accounts_v1')):null;
+   for(const [index,row] of get('hesabyar_transactions_v1').entries()){
+    if(!row||!['income','expense'].includes(row.type)||!Number.isSafeInteger(Number(row.amount))||Number(row.amount)<=0||!validIsoDate(row.date)||typeof row.category!=='string'||!row.category.trim()||(row.account!==undefined&&typeof row.account!=='string')||(accounts&& !accounts.has(row.account||'نقدی')))
+     throw Error('تراکنش شماره '+(index+1)+' در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
   const ids=(key)=>new Set(get(key).filter(x=>x.id!==undefined&&x.id!==null).map(x=>String(x.id)));
   const has=(key,id)=>id===undefined||id===null||id===''||ids(key).has(String(id));
   const links=[
