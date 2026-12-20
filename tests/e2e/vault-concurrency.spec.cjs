@@ -89,7 +89,7 @@ test('atomic restore keeps the stale tab snapshot when a concurrent vault write 
 
   const outcomes = await Promise.all([
     page.evaluate(async () => {
-      const storage = Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean).map(key => [key, localStorage.getItem(key)]));
+      const storage = Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(key => key && key.startsWith('hesabyar_') && key !== 'hesabyar_security_pin_v1').map(key => [key, localStorage.getItem(key)]));
       try {
         await window.HesabyarVault.replaceStorage({ ...storage, hesabyar_restore_attempt_tab_a_v1: 'replacement-a' });
         return 'saved';
