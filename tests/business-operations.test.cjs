@@ -821,7 +821,7 @@ test('invoice request id returns the original invoice and rejects changed payloa
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری idempotency فاکتور',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار idempotency فاکتور'});
- const good=api.createGood({name:'کالای idempotency',kind:'goods',unit:'عدد',price:120,cost:70,taxRate:0,initialQty:10});
+ const good=api.createGood({name:'کالای idempotency',kind:'goods',unit:'عدد',price:120,cost:70,taxRate:0,initialQty:10,warehouseId:warehouse.id});
  const request={requestId:'invoice-submit-20261220-001',type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:120,discount:0}]};
  const first=api.postInvoice(request),stockAfterFirst=api.stockBalance(good.id,warehouse.id);
  const replay=api.postInvoice(request);
@@ -835,7 +835,7 @@ test('settlement request id prevents duplicate payment and duplicate journal pos
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری idempotency تسویه',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار idempotency تسویه'});
- const good=api.createGood({name:'کالای تسویه idempotency',kind:'goods',unit:'عدد',price:250,cost:100,taxRate:0,initialQty:4});
+ const good=api.createGood({name:'کالای تسویه idempotency',kind:'goods',unit:'عدد',price:250,cost:100,taxRate:0,initialQty:4,warehouseId:warehouse.id});
  const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:250,discount:0}]});
  const first=api.settleInvoice(invoice.id,100,'1001','1405/09/24','settlement-submit-20261220-001');
  const journalCount=global.journalEntries.filter(x=>x.sourceKey==='business:settlement:'+first.id).length;
