@@ -850,3 +850,36 @@ test('voucher operations fail closed when ledger synchronization is unavailable 
  assert.deepEqual(global.journalEntries,beforeJournal);
  assert.doesNotThrow(()=>api.createGood({name:'کالای تست fail-closed',code:'ATOMIC-SYNC-9917',kind:'goods',price:100,cost:50,initialQty:2,warehouseId:warehouse.id}));
 });
+
+
+test('cheque payable migration moves only historical cheque vouchers from 2101 to 2102 and is idempotent',()=>{
+ const api=global.window.HesabyarBusiness;
+ global.chartAccounts.push({code:'2101',name:'تسهیلات و وام',type:'liability'});
+ global.journalEntries=[
+  {id:'cheque-old',sourceKey:'business:cheque:c1:issued',lines:[{accountCode:'2002',debit:100,credit:0},{accountCode:'2101',debit:0,credit:100}]},
+  {id:'loan-old',sourceKey:'loan:legacy:l1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'2101',debit:0,credit:100}]},
+  {id:'manual-old',sourceKey:'manual:1',lines:[{accountCode:'1001',debit:50,credit:0},{accountCode:'2101',debit:0,credit:50}]}
+ ];
+ const first=api.migrateChequePayableAccount();
+ assert.equal(first.voucherCount,1);
+ assert.equal(first.lineCount,1);
+ assert.equal(global.chartAccounts.find(x=>x.code==='2101').name,'تسهیلات و وام');
+ assert.equal(global.chartAccounts.find(x=>x.code==='2102').name,'چک‌های پرداختنی');
+ assert.equal(global.journalEntries.find(x=>x.id==='cheque-old').lines[1].accountCode,'2102');
+ assert.equal(global.journalEntries.find(x=>x.id==='loan-old').lines[1].accountCode,'2101');
+ assert.equal(global.journalEntries.find(x=>x.id==='manual-old').lines[1].accountCode,'2101');
+ const second=api.migrateChequePayableAccount();
+ assert.equal(second.voucherCount,0);
+ assert.equal(second.lineCount,0);
+ assert.equal(second.alreadyApplied,true);
+});
+
+test('new issued cheques use the dedicated 2102 payable account',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده چک آزمایشی',type:'supplier'});
+ const cheque=api.registerCheque({direction:'issued',number:'CHK-2102-TEST',bankName:'بانک آزمایشی',partyId:supplier.id,amount:250,dueDate:'1405/09/24',issueDate:'1405/09/24'});
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':issued');
+ assert.ok(voucher);
+ assert.equal(voucher.lines.find(x=>x.credit===250).accountCode,'2102');
+ assert.equal(global.chartAccounts.find(x=>x.code==='2101').name,'تسهیلات و وام');
+});
