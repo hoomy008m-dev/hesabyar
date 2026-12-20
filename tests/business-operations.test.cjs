@@ -67,9 +67,17 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
   {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
   {goodsId:'g1',warehouseId:'w1',quantity:-1,unitCost:150}
  ];
- assert.equal(core.averageUnitCost('g1','w1',ledger),163);
+ assert.equal(core.averageUnitCost('g1','w1',ledger),162.5);
 });
 
+
+test('production inventory valuation preserves total cost when unit cost is fractional',()=>{
+ const ledger=[{goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:361/3}];
+ assert.equal(core.averageUnitCost('g1','w1',ledger),361/3);
+ const rows=core.inventoryValuation([{id:'g1',name:'محصول',kind:'goods',active:true}],[{id:'w1',name:'انبار'}],ledger);
+ assert.equal(rows[0].value,361);
+ assert.equal(Math.round(rows[0].quantity*rows[0].unitCost),361);
+});
 
 test('sales return creates customer refund liability and restores inventory cost',()=>{
  const lines=core.voucherLines('sale_return',990,300,'1001',900,90,200);
