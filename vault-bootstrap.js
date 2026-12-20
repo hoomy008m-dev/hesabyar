@@ -47,7 +47,7 @@ async function migrateLegacyVaultToWorkspace(){
    if(targetReq.result){moved=targetReq.result;return}
    const legacyReq=store.get('primary');legacyReq.onsuccess=()=>{
     if(!legacyReq.result)return;
-    if(!confirm('اطلاعات رمزگذاری‌شده قدیمی این دستگاه هنوز به فضای مالی مشخصی متصل نیست. آیا آن را فقط به فضای مالی انتخاب‌شده منتقل کنیم؟ نسخه اصلی پس از انتقال موفق حذف می‌شود و سایر فضاها خالی و مستقل می‌مانند.'))return
+    if(!confirm('اطلاعات رمزگذاری‌شده قدیمی این دستگاه هنوز به فضای مالی مشخصی متصل نیست. آیا آن را فقط به فضای مالی انتخاب‌شده منتقل کنیم؟ نسخه اصلی پس از انتقال موفق حذف می‌شود و سایر فضاها خالی و مستقل می‌مانند.')){moved={__hesabyarMigrationDeclined:true};return}
     moved=legacyReq.result;store.put(moved,target);
     const deviceReq=store.get('device-key');deviceReq.onsuccess=()=>{if(deviceReq.result)store.put(deviceReq.result,currentDeviceKey());store.delete('primary');store.delete('device-key')};
    };
@@ -208,6 +208,7 @@ async function initialize(){
  if(!crypto.subtle||!window.isSecureContext)throw Error('رمزگذاری فقط در مرورگر امن و HTTPS در دسترس است. برنامه را از نشانی رسمی HTTPS باز کن.');
  activeVaultKey=currentVaultKey();activeDeviceKey=currentDeviceKey();
  let existing=await migrateLegacyVaultToWorkspace();
+ if(existing?.__hesabyarMigrationDeclined)throw Error('انتقال مخزن قدیمی به فضای مالی جدید رد شد؛ برای جلوگیری از ساخت فضای مالی با داده‌های نامشخص، راه‌اندازی متوقف شد. فضای قدیمی دست‌نخورده باقی مانده است.');
  if(!existing)existing=await vaultGet();
  if(!existing&&rawGet(VAULT_KEY)){existing=JSON.parse(rawGet(VAULT_KEY));await vaultSet(existing);rawRemove(VAULT_KEY)}
  if(existing){
