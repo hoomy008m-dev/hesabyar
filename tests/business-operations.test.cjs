@@ -291,11 +291,11 @@ test('issued cheque bounce reverses the original payable recognition',()=>{
  const cheque=api.registerCheque({direction:'issued',number:'IS-200',bankName:'بانک صادرکننده',partyId:party.id,amount:90000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
  const original=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':issued');
  assert.equal(original.lines.find(x=>x.accountCode==='2002').debit,90000);
- assert.equal(original.lines.find(x=>x.accountCode==='2101').credit,90000);
+ assert.equal(original.lines.find(x=>x.accountCode==='2102').credit,90000);
  const bounced=api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
  assert.equal(bounced.status,'bounced');
  const reversal=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced');
- assert.equal(reversal.lines.find(x=>x.accountCode==='2101').debit,90000);
+ assert.equal(reversal.lines.find(x=>x.accountCode==='2102').debit,90000);
  assert.equal(reversal.lines.find(x=>x.accountCode==='2002').credit,90000);
 });
 
@@ -442,7 +442,7 @@ test('bounced cheques can be re-received or reissued with a new balanced voucher
  assert.equal(reIssued.status,'issued');
  const reIssueVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+issued.id+':re-issued:2');
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2002').debit,50000);
- assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2101').credit,50000);
+ assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2102').credit,50000);
 });
 
 test('cheque direction must match the counterparty role and treasury accounts must be assets',()=>{
@@ -857,6 +857,7 @@ test('voucher operations fail closed when ledger synchronization is unavailable 
 test('cheque payable migration moves only historical cheque vouchers from 2101 to 2102 and is idempotent',()=>{
  const api=global.window.HesabyarBusiness;
  global.chartAccounts.push({code:'2101',name:'تسهیلات و وام',type:'liability'});
+ const chartBeforeDryRun=JSON.parse(JSON.stringify(global.chartAccounts));
  global.journalEntries=[
   {id:'cheque-old',sourceKey:'business:cheque:c1:issued',lines:[{accountCode:'2002',debit:100,credit:0},{accountCode:'2101',debit:0,credit:100}]},
   {id:'loan-old',sourceKey:'loan:legacy:l1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'2101',debit:0,credit:100}]},
@@ -865,7 +866,7 @@ test('cheque payable migration moves only historical cheque vouchers from 2101 t
  const dryRun=api.migrateChequePayableAccount({dryRun:true});
  assert.equal(dryRun.dryRun,true);
  assert.equal(dryRun.voucherCount,1);
- assert.equal(global.chartAccounts.some(x=>x.code==='2102'),false);
+ assert.deepEqual(global.chartAccounts,chartBeforeDryRun);
  assert.equal(global.journalEntries.find(x=>x.id==='cheque-old').lines[1].accountCode,'2101');
  const first=api.migrateChequePayableAccount();
  assert.equal(first.voucherCount,1);
