@@ -256,11 +256,11 @@
    if(!localChanged)return;
    if(!remote){
     try{
-     await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope:local,revision:1,updated_by:readSession().user.id}});
+     assertCloudContext(syncUserId,id);await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope:local,revision:1,updated_by:syncUserId}});assertCloudContext(syncUserId,id);
      autoSyncBaseline={workspace:id,local:localMark,remote:localMark,revision:1};
      $('syncStatus').textContent='نسخه محلی به‌طور خودکار در ابر ذخیره شد.';
     }catch(error){
-     const latest=await remoteVault(id);
+     assertCloudContext(syncUserId,id);const latest=await remoteVault(id);assertCloudContext(syncUserId,id);
      if(!latest)throw error;
      const latestMark=fingerprint(latest.envelope);autoSyncNeedsReview=localMark!==latestMark;
      autoSyncBaseline={workspace:id,local:localMark,remote:latestMark,revision:latest.revision};
@@ -268,9 +268,9 @@
     }
     return;
    }
-   assertCloudContext(syncUserId,id);const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});
+   assertCloudContext(syncUserId,id);const result=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(autoSyncBaseline.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope:local,revision:Number(autoSyncBaseline.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});assertCloudContext(syncUserId,id);
    if(!result.length){
-    const latest=await remoteVault(id);
+    const latest=await remoteVault(id);assertCloudContext(syncUserId,id);
     autoSyncNeedsReview=true;
     autoSyncBaseline={workspace:id,local:autoSyncBaseline.local,remote:fingerprint(latest?.envelope),revision:latest?.revision||0};
     $('syncStatus').textContent='تعارض نسخه شناسایی شد؛ نسخه ابری تغییر کرده و ارسال خودکار متوقف شد.';
