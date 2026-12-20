@@ -206,11 +206,15 @@ async function initialize(){
   }
   data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
   const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
+  if(!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنج ساختار داده‌ها بارگذاری نشده است؛ مخزن فعلی تغییر نکرد.');
+  window.HesabyarStartupDataGuard.validateData(data);
   active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
   if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
   rawRemove(PIN_KEY);startupGrant=true;return;
  }
  const plain=collectPlain();
+ if(!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنج ساختار داده‌ها بارگذاری نشده است؛ اطلاعات قبلی دست‌نخورده باقی ماندند.');
+ window.HesabyarStartupDataGuard.validateData(plain);
  const pass=await askPass(true);
  const backupPass=await askBackupPass(pass);
  const salt=rand(16);window.__hesabyarVaultSalt=b64(salt);
@@ -239,6 +243,6 @@ window.HesabyarVault={
  async unlock(){if(active)return true;return false}
 };
 window.addEventListener('pageshow',event=>{if(event.persisted){const vault=window.HesabyarVault;Promise.resolve(vault?.flush?.()).catch(error=>{alert('ذخیره اطلاعات پیش از تغییر فضای مالی ناموفق بود. نسخه قبلی دست‌نخورده باقی مانده است. '+(error.message||''))}).finally(()=>location.reload())}});
-(async()=>{try{await initialize();await loadScript('./error-boundary.js');window.HesabyarErrorBoundary?.install();await loadScript('./domain/money.js');await loadScript('./csv-crypto.js');await loadScript('./csv-export-ui.js');await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./financial-reports.js');await loadScript('./financial-intelligence.js');await loadScript('./enhancements.js');await loadScript('./financial-reports-ui.js');window.HesabyarReportsUI?.install();await loadScript('./financial-calendar.js');await loadScript('./retail-shifts.js');await loadScript('./sales-commission.js');await loadScript('./hr-attendance.js');await loadScript('./crm-pipeline.js');await loadScript('./education-tuition.js');await loadScript('./contracting-progress.js');await loadScript('./service-workorders.js');await loadScript('./report-builder.js');await loadScript('./module-vouchers.js');await loadScript('./distribution-routes.js');await loadScript('./production-planning.js');await loadScript('./clinic-appointments.js');await loadScript('./business-operations.js')}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
+(async()=>{try{await initialize();await loadScript('./error-boundary.js');window.HesabyarErrorBoundary?.install();window.HesabyarStartupDataGuard.validateStorage(window.localStorage);await loadScript('./domain/money.js');await loadScript('./csv-crypto.js');await loadScript('./csv-export-ui.js');await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./financial-reports.js');await loadScript('./financial-intelligence.js');await loadScript('./enhancements.js');await loadScript('./financial-reports-ui.js');window.HesabyarReportsUI?.install();await loadScript('./financial-calendar.js');await loadScript('./retail-shifts.js');await loadScript('./sales-commission.js');await loadScript('./hr-attendance.js');await loadScript('./crm-pipeline.js');await loadScript('./education-tuition.js');await loadScript('./contracting-progress.js');await loadScript('./service-workorders.js');await loadScript('./report-builder.js');await loadScript('./module-vouchers.js');await loadScript('./distribution-routes.js');await loadScript('./production-planning.js');await loadScript('./clinic-appointments.js');await loadScript('./business-operations.js')}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
 function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('بارگذاری فایل برنامه ناموفق بود: '+src));document.body.appendChild(s)})}
 })();
