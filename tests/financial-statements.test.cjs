@@ -52,6 +52,10 @@ test('Jalali report dates are normalized through the application calendar',()=>{
  assert.equal(r.profitLoss.net,500);
  assert.equal(r.balanceSheet.assets,1400);
 });
+test('financial report aggregation rejects unsafe integer overflow',()=>{
+ const huge=[{id:'max',date:'2026-03-21',lines:[{accountCode:'1001',debit:Number.MAX_SAFE_INTEGER,credit:0},{accountCode:'3001',debit:0,credit:Number.MAX_SAFE_INTEGER}]},{id:'extra',date:'2026-03-22',lines:[{accountCode:'1001',debit:1,credit:0},{accountCode:'3001',debit:0,credit:1}]}];
+ assert.throws(()=>R.calculate(accounts,huge,{asOf:'2026-03-22'}),/محدوده عدد صحیح امن/);
+});
 test('duplicate account codes and malformed dates are rejected',()=>{
  assert.throws(()=>R.calculate([...accounts,accounts[0]],vouchers),/کد حساب تکراری/);
  assert.throws(()=>R.calculate(accounts,[{date:'2026-02-30',lines:[{accountCode:'1001',debit:1,credit:0},{accountCode:'3001',debit:0,credit:1}]}]),/تاریخ سند معتبر نیست/);
