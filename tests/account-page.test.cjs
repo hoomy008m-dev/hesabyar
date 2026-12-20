@@ -209,6 +209,17 @@ test('invitation tokens are placed in URL fragments and removed after acceptance
  assert.ok(js.includes("inviteUrl.hash='';history.replaceState"));
 });
 
+test('vault writes stop and preserve local recovery data if account or workspace identity changes after unlock',()=>{
+ const js=read('vault-bootstrap.js');
+ assert.match(js,/function assertVaultIdentity\(\)[\s\S]*?currentVaultKey\(\),device=currentDeviceKey\(\)/);
+ assert.match(js,/selected!==activeVaultKey\|\|device!==activeDeviceKey/);
+ assert.match(js,/enterVaultConflict\(activeVaultKey\|\|selected,reason\)/);
+ const persist=js.slice(js.indexOf('async function persistNow'),js.indexOf('function schedule'));
+ assert.match(persist,/assertVaultIdentity\(\);[\s\S]*?const target=revision/);
+ assert.match(persist,/await seal\([\s\S]*?assertVaultIdentity\(\);[\s\S]*?vaultCompareAndSet\(env,key,expected\)/);
+ assert.match(js,/حساب یا فضای مالی این تب پس از بازشدن مخزن تغییر کرده است/);
+});
+
 test('local encrypted vault and device key are scoped to the authenticated workspace',()=>{
  const js=read('vault-bootstrap.js'),account=read('account.js');
  for(const fragment of ["function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}","function currentDeviceKey(){const id=selectedWorkspaceId();return id?'device-key:'+id:'device-key'}","migrateLegacyVaultToWorkspace","store.put(moved,target)","store.delete('primary')"])assert.ok(js.includes(fragment),fragment);
