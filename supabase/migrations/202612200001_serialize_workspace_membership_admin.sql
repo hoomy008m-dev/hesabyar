@@ -71,7 +71,7 @@ grant execute on function public.remove_hesabyar_member(uuid,uuid) to authentica
 -- FOR SHARE conflicts with UPDATE/DELETE of the membership row, so a write
 -- either completes before a revocation/demotion or observes the new role.
 create or replace function public.guard_hesabyar_vault_membership()
-returns trigger language plpgsql set search_path=''
+returns trigger language plpgsql security definer set search_path=''
 as $$
 declare member_role text;
 begin
