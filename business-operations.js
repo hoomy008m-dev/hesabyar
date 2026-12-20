@@ -6,8 +6,10 @@ const K={parties:'hesabyar_business_parties_v1',goods:'hesabyar_business_goods_v
 const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x));
 const makeId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
 const requestIdCache=new WeakMap();
-function requestIdFor(target,payload){const fingerprint=payloadFingerprint(payload),prior=requestIdCache.get(target);if(prior&&prior.fingerprint===fingerprint)return prior.id;const id='biz-'+makeId()+'-'+makeId();requestIdCache.set(target,{fingerprint,id});return id}
-function clearRequestId(target){requestIdCache.delete(target)}
+const requestStorageKey=target=>'hesabyar_pending_request_v1:'+String(target&&target.id||'').slice(0,100);
+function readPendingRequest(target){try{if(!target||!target.id||typeof sessionStorage==='undefined')return null;const raw=sessionStorage.getItem(requestStorageKey(target));if(!raw)return null;const value=JSON.parse(raw);return value&&typeof value.id==='string'&&typeof value.fingerprint==='string'?value:null}catch(error){return null}}
+function requestIdFor(target,payload){const fingerprint=payloadFingerprint(payload),persisted=readPendingRequest(target),prior=requestIdCache.get(target);if(persisted&&persisted.fingerprint===fingerprint){requestIdCache.set(target,persisted);return persisted.id}if(prior&&prior.fingerprint===fingerprint)return prior.id;const value={fingerprint,id:'biz-'+makeId()+'-'+makeId()};requestIdCache.set(target,value);try{if(target&&target.id&&typeof sessionStorage!=='undefined')sessionStorage.setItem(requestStorageKey(target),JSON.stringify(value))}catch(error){/* Keep the in-memory retry fallback when session storage is unavailable. */}return value.id}
+function clearRequestId(target){requestIdCache.delete(target);try{if(target&&target.id&&typeof sessionStorage!=='undefined')sessionStorage.removeItem(requestStorageKey(target))}catch(error){/* The successful posting must not fail because request cleanup is unavailable. */}}
 const stablePayload=value=>{if(Array.isArray(value))return value.map(stablePayload);if(value&&typeof value==='object'){const out={};for(const key of Object.keys(value).filter(k=>k!=='requestId'&&k!=='eventId').sort())if(value[key]!==undefined)out[key]=stablePayload(value[key]);return out}return value};
 const payloadFingerprint=value=>JSON.stringify(stablePayload(value));
 function findIdempotentRecord(records,operation,requestId,payload){
