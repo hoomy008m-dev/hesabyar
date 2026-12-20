@@ -295,4 +295,6 @@ test('account loading ignores stale profile, workspace, and member-list response
  assert.match(js,/Promise\.all\(\[[\s\S]*?\]\);\s*guard\(\);\s*\$\('memberList'\)\.replaceChildren\(\)/);
  assert.match(js,/function renderSignedOut\(\)\{accountLoadGeneration\+\+/);
  assert.match(js,/\$\('signOut'\)\.addEventListener\('click',async\(\)=>\{\s*accountLoadGeneration\+\+/);
+ assert.match(js,/const signingOutUserId=readSession\(\)\?\.user\?\.id/);
+ assert.match(js,/if\(readSession\(\)\?\.user\?\.id!==signingOutUserId\)return/);
 });
