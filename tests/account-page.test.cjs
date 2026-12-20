@@ -231,3 +231,14 @@ test('workspace RPCs use a locked search path and least-privilege execute grants
  assert.match(invitations,/grant select on public\.workspace_invitations to authenticated/i);
  assert.doesNotMatch(invitations,/grant[^;]*(?:insert|update|delete)[^;]*public\.workspace_invitations/is);
 });
+
+test('authenticated API retries stay bound to the initiating account during account switches',()=>{
+ const js=read('account.js');
+ assert.ok(js.includes("const boundUserId=token&&initialSession?.access_token===token?initialSession.user?.id:null"));
+ assert.ok(js.includes("if(response.status===401&&retry&&boundUserId)"));
+ assert.ok(js.includes("session?.user?.id!==boundUserId"));
+ assert.ok(js.includes("latest?.user?.id!==boundUserId"));
+ assert.ok(js.includes("const stillSame=readSession()?.user?.id===boundUserId&&readSession()?.refresh_token===outcome.refreshToken"));
+ assert.ok(js.includes("task={refreshToken,promise:null}"));
+ assert.ok(js.includes("if(refreshInFlight===task)refreshInFlight=null"));
+});
