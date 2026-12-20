@@ -40,8 +40,8 @@ test('closing a shift uses real invoices from the shared core and records the va
 });
 
 test('shift module is loaded, cached offline and validated in backups', () => {
-  assert.match(read('vault-bootstrap.js'), /loadScript\('\.\/retail-shifts\.js'\);(?:await loadScript\('\.\/sales-commission\.js'\);)?await loadScript\('\.\/business-operations\.js'\)/);
-  assert.match(read('sw.js'), /'\.\/retail-shifts\.js',(?:'\.\/sales-commission\.js',)?'\.\/business-operations\.js'/);
+  assert.match(read('vault-bootstrap.js'), /loadScript\('\.\/retail-shifts\.js'\);(?:await loadScript\('[^']*'\);)*await loadScript\('\.\/business-operations\.js'\)/);
+  assert.match(read('sw.js'), /'\.\/retail-shifts\.js',(?:'[^']*',)*'\.\/business-operations\.js'/);
   assert.match(read('backup-validation.js'), /hesabyar_business_shifts_v1/);
   require('../backup-validation.js');
   assert.throws(() => global.window.HesabyarBackupValidation.validateStorage({ hesabyar_business_shifts_v1: '{"a":1}' }), /باید فهرست باشد/);
