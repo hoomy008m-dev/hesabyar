@@ -298,9 +298,10 @@ test('account loading ignores stale profile, workspace, and member-list response
  assert.match(js,/await loadWorkspaceMembers\(activeWorkspace\(\),role,assertCurrent\);\s*assertCurrent\(\)/);
  assert.match(js,/Promise\.all\(\[[\s\S]*?\]\);\s*guard\(\);\s*\$\('memberList'\)\.replaceChildren\(\)/);
  assert.match(js,/function renderSignedOut\(\)\{accountLoadGeneration\+\+/);
- assert.match(js,/\$\('signOut'\)\.addEventListener\('click',async\(\)=>\{\s*accountLoadGeneration\+\+/);
+ assert.match(js,/\$\('signOut'\)\.addEventListener\('click',async\(\)=>\{\s*accountLoadGeneration\+\+;const signingOutGeneration=\+\+authFlowGeneration/);
  assert.match(js,/const signingOutUserId=readSession\(\)\?\.user\?\.id/);
- assert.match(js,/if\(readSession\(\)\?\.user\?\.id!==signingOutUserId\)return/);
+ assert.match(js,/authFlowGeneration===signingOutGeneration\)message\('نشست محلی بسته شد/);
+ assert.match(js,/if\(readSession\(\)\?\.user\?\.id!==signingOutUserId\|\|authFlowGeneration!==signingOutGeneration\)return/);
 });
 
 
@@ -372,4 +373,17 @@ test('refresh requests are deduplicated independently for each refresh token',()
  assert.match(js,/let task=refreshInFlight\.get\(session\.refresh_token\)/);
  assert.match(js,/refreshInFlight\.set\(refreshToken,task\)/);
  assert.match(js,/if\(refreshInFlight\.get\(refreshToken\)===task\)refreshInFlight\.delete\(refreshToken\)/);
+});
+
+test('late sign-out responses cannot clear a newer sign-in to the same account',()=>{
+ const js=read('account.js');
+ assert.match(js,/const signingOutGeneration=\+\+authFlowGeneration/);
+ assert.match(js,/if\(readSession\(\)\?\.user\?\.id!==signingOutUserId\|\|authFlowGeneration!==signingOutGeneration\)return/);
+ assert.match(js,/authFlowGeneration===signingOutGeneration\)message\('نشست محلی بسته شد/);
+});
+
+test('Supabase auth error redirects are sanitized and surfaced instead of silently ignored',()=>{
+ const js=read('account.js');
+ assert.match(js,/const authError=params\.get\('error'\)\|\|query\.get\('error'\)/);
+ assert.match(js,/if\(authError\)\{history\.replaceState\(\{\},'',window\.location\.pathname\);message\('لینک تأیید یا بازیابی معتبر نیست یا منقضی شده است/);
 });
