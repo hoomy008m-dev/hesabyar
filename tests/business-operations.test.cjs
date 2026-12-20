@@ -990,13 +990,16 @@ test('installment settlement request id prevents duplicate payment and journal v
 test('cheque installment allocation rejects partial coverage and guards unsafe reversal',()=>{
  const fs=require('node:fs');
  const source=fs.readFileSync(require('node:path').join(__dirname,'..','business-operations.js'),'utf8');
- const apply=source.match(/function applyChequeInvoiceSettlement\\([\\s\\S]*?\\nfunction reverseChequeInvoiceSettlement/);
- assert.ok(apply,'cheque allocation helper must exist');
- assert.match(apply[0],/remaining!==0&&installments\\.some\\(item=>item\\.invoiceId===invoice\\.id&&item\\.status!=='cancelled'\\)/);
- assert.match(apply[0],/مجموع مانده اقساط از مبلغ چک کمتر است/);
- const reverse=source.match(/function reverseChequeInvoiceSettlement\\([\\s\\S]*?\\nfunction registerCheque/);
- assert.ok(reverse,'cheque reversal helper must exist');
- assert.match(reverse[0],/hasAllocationSnapshot=Array\\.isArray\\(cheque\\.invoiceInstallmentAllocations\\)/);
- assert.match(reverse[0],/allocatedTotal!==cheque\\.amount/);
- assert.match(reverse[0],/برگشت خودکار متوقف شد/);
+ const applyStart=source.indexOf('function applyChequeInvoiceSettlement');
+ const reverseStart=source.indexOf('function reverseChequeInvoiceSettlement',applyStart);
+ assert.ok(applyStart>=0&&reverseStart>applyStart,'cheque allocation helper must exist');
+ const apply=source.slice(applyStart,reverseStart);
+ assert.ok(apply.includes("remaining!==0&&installments.some(item=>item.invoiceId===invoice.id&&item.status!=='cancelled')"));
+ assert.ok(apply.includes('مجموع مانده اقساط از مبلغ چک کمتر است'));
+ const registerStart=source.indexOf('function registerCheque',reverseStart);
+ assert.ok(registerStart>reverseStart,'cheque reversal helper must exist');
+ const reverse=source.slice(reverseStart,registerStart);
+ assert.ok(reverse.includes('hasAllocationSnapshot=Array.isArray(cheque.invoiceInstallmentAllocations)'));
+ assert.ok(reverse.includes('allocatedTotal!==cheque.amount'));
+ assert.ok(reverse.includes('برگشت خودکار متوقف شد'));
 });
