@@ -61,3 +61,22 @@ test('rejects kitchen tickets whose line index or goods do not match the order',
  };
  assert.throws(()=>validator()(storage),/تیکت آشپزخانه/);
 });
+
+
+test('accepts balanced journal entries in legacy backups without a stored chart',()=>{
+ const storage={hesabyar_journal_entries_v1:encode([{id:'j1',status:'posted',lines:[{accountCode:'1001',debit:250,credit:0},{accountCode:'4001',debit:0,credit:250}]}])};
+ assert.equal(validator()(storage),true);
+});
+
+test('accepts business-operation accounts in legacy backups without a stored chart',()=>{
+ const storage={hesabyar_journal_entries_v1:encode([{id:'j2',status:'posted',lines:[{accountCode:'1302',debit:500,credit:0},{accountCode:'1301',debit:0,credit:500}]}])};
+ assert.equal(validator()(storage),true);
+});
+
+test('rejects journal entries that reference an unknown account when a custom chart exists',()=>{
+ const storage={
+  hesabyar_chart_accounts_v1:encode([{code:'1001',name:'صندوق',type:'asset'},{code:'4001',name:'درآمد',type:'revenue'}]),
+  hesabyar_journal_entries_v1:encode([{id:'j3',status:'posted',lines:[{accountCode:'9999',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]}])
+ };
+ assert.throws(()=>validator()(storage),/ردیف سند حسابداری/);
+});
