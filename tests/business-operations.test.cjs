@@ -162,6 +162,40 @@ test('barcode lookup normalizes Persian digits and rejects duplicate item codes'
  assert.throws(()=>api.createGood({name:'بارکد تکراری',kind:'goods',unit:'عدد',code:'6261234567890',price:100,cost:50,taxRate:0,initialQty:0}),/قبلاً/);
 });
 
+test('linked sales returns use source line pricing and reject cumulative over-returns',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت متصل',type:'customer'});
+ const other=api.createParty({name:'مشتری نامرتبط برگشت',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت متصل'});
+ const good=api.createGood({name:'کالای برگشت متصل',kind:'goods',unit:'عدد',price:1200,cost:500,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const source=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:1000,discount:100}]});
+ assert.ok(source.lines[0].id);
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:other.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]}),/طرف حساب/);
+ const first=api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1,discount:0}]});
+ assert.equal(first.originalInvoiceId,source.id);
+ assert.equal(first.lines[0].originalLineId,source.lines[0].id);
+ assert.equal(first.lines[0].unitPrice,1000);
+ assert.equal(first.lines[0].discount,50);
+ assert.equal(first.total,950);
+ const second=api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]});
+ assert.equal(second.lines[0].discount,50);
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:source.id,date:'1405/09/27',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1000}]}),/مانده قابل برگشت/);
+ assert.equal(api.stockBalance(good.id,warehouse.id),10);
+});
+
+test('linked purchase returns require a purchase source and preserve its line identity',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت متصل',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت خرید متصل'});
+ const good=api.createGood({name:'کالای خرید برگشت متصل',kind:'goods',unit:'عدد',price:1000,cost:700,taxRate:0,initialQty:0});
+ const source=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:700}]});
+ const returned=api.postInvoice({type:'purchase_return',originalInvoiceId:source.id,date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,originalLineId:source.lines[0].id,quantity:1,unitPrice:1}]});
+ assert.equal(returned.originalInvoiceId,source.id);
+ assert.equal(returned.lines[0].originalLineId,source.lines[0].id);
+ assert.equal(returned.lines[0].unitPrice,700);
+ assert.equal(api.stockBalance(good.id,warehouse.id),1);
+});
+
 test('business invoice posts stock and a balanced journal voucher atomically',async()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری آزمایشی',type:'customer'});
