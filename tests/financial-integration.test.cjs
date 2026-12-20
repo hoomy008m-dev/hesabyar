@@ -40,7 +40,9 @@ test('extended reports are installed and their offline assets are precached', ()
   const loader = read('vault-bootstrap.js');
   const sw = read('sw.js');
   assert.match(loader, /HesabyarReportsUI\?\.install\(\)/);
-  for (const asset of ['./domain/money.js', './csv-crypto.js', './csv-export-ui.js', './financial-reports.js', './financial-reports-ui.js']) {
+  assert.match(loader, /HesabyarFinancialStatements\?\.install\(\)/);
+  assert.match(loader, /loadScript\('\.\/financial-statements\.js'\)/);
+  for (const asset of ['./domain/money.js', './csv-crypto.js', './csv-export-ui.js', './financial-reports.js', './financial-reports-ui.js', './financial-statements.js']) {
     assert.ok(sw.includes(asset), 'missing precache asset: ' + asset);
   }
 });
