@@ -40,7 +40,10 @@ test('closing a shift uses real invoices from the shared core and records the va
 });
 
 test('shift module is loaded, cached offline and validated in backups', () => {
-  assert.match(read('vault-bootstrap.js'), /loadScript\('\.\/retail-shifts\.js'\);(?:await loadScript\('[^']*'\);)*await loadScript\('\.\/business-operations\.js'\)/);
+  const loader = read('vault-bootstrap.js');
+  assert.match(loader, /function loadIndustryModules\(\)/);
+  assert.match(loader, /loadScript\('\.\/retail-shifts\.js'\)/);
+  assert.match(loader, /await loadIndustryModules\(\);[\s\S]*await loadScript\('\.\/business-operations\.js'\)/);
   assert.match(read('sw.js'), /'\.\/retail-shifts\.js',(?:'[^']*',)*'\.\/business-operations\.js'/);
   assert.match(read('backup-validation.js'), /hesabyar_business_shifts_v1/);
   require('../backup-validation.js');
