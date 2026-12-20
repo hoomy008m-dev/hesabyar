@@ -59,7 +59,16 @@ test('unused categories can be deleted and category order survives reload', asyn
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="categoriesSection"]').click();
+  const categoriesNavAfterReload = page.locator('#appDrawer [data-target="categoriesSection"]');
+  await categoriesNavAfterReload.evaluate(el => {
+    const drawer = el.closest('.drawer');
+    if (!drawer) throw new Error('Application drawer is missing');
+    const item = el.getBoundingClientRect();
+    const panel = drawer.getBoundingClientRect();
+    drawer.scrollTop += item.top - panel.top - Math.max(0, (drawer.clientHeight - el.offsetHeight) / 2);
+  });
+  await expect(categoriesNavAfterReload).toBeInViewport();
+  await categoriesNavAfterReload.click();
   await expect.poll(names).toEqual(afterMove);
 
   // An unused category should be deletable after explicit confirmation.
