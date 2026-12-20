@@ -413,3 +413,10 @@ test('vault PATCH responses request only columns granted to authenticated users'
   assert.doesNotMatch(url,/select=\*/);
  }
 });
+
+
+test('account tables and the auth bootstrap trigger revoke inherited PUBLIC privileges',()=>{
+ const sql=read('supabase/migrations/202612200004_revoke_public_account_privileges.sql');
+ assert.match(sql,/revoke all on table[\\s\\S]*public\\.profiles[\\s\\S]*public\\.workspace_invitations[\\s\\S]*from public/i);
+ assert.match(sql,/revoke all on function public\\.handle_new_hesabyar_user\\(\\) from public/i);
+});
