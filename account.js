@@ -114,7 +114,7 @@
   const signingOutToken=current();
   accountLoadGeneration++;authFlowGeneration++;
   stopAutomaticSync();
-  try{if(signingOutToken)await request('/auth/v1/logout',{method:'POST',token:signingOutToken})}catch(err){if(readSession()?.user?.id===signingOutUserId)message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
+  try{if(signingOutToken)await request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken})}catch(err){if(readSession()?.user?.id===signingOutUserId)message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
   finally{
    if(readSession()?.user?.id!==signingOutUserId)return;
    saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut();
