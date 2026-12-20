@@ -81,11 +81,13 @@
  }
  const api=Object.freeze({calculate,normalize,readStored,install});
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
- function money(v){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0}).format(v)+' ریال'}
+ function money(v){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0}).format(v)+' تومان'}
  function table(rows,cols){return '<div class="table-wrap"><table><thead><tr>'+cols.map(c=>'<th>'+c.label+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(c.value(r))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
  function install(){
   const $=id=>root.document?.getElementById(id);if(!$('fsRefresh')||$('fsRefresh').dataset.ledgerReady==='1')return false;
   const today=typeof root.todayJalali==='function'?root.todayJalali():new Date().toISOString().slice(0,10);
+  for(const id of ['fsCloseYear','fsReopenYear']){const button=$(id);if(button){button.disabled=true;button.title='بستن و بازگشایی سال مالی هنوز در گردش حسابداری پیاده‌سازی نشده است.'}}
+  const closeStatus=$('fsCloseStatus');if(closeStatus)closeStatus.textContent='بستن و بازگشایی سال مالی تا زمان تکمیل گردش بستن حساب‌ها غیرفعال است؛ گزارش‌ها صرفاً از اسناد ثبت‌شده محاسبه می‌شوند.';
   if(!$('fsFrom').value)$('fsFrom').value=today.slice(0,4)+'/01/01';
   if(!$('fsTo').value)$('fsTo').value=today;
   if(!$('fsAsOf').value)$('fsAsOf').value=today;
