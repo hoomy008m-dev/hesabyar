@@ -82,6 +82,13 @@
     alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload();
    }catch(e){
     if(window.HesabyarVault?.conflicted){alert('تعارض هم‌زمان هنگام بازیابی شناسایی شد. تغییرات پیش از بازیابی این تب در حافظه حفظ شده‌اند؛ از پنجره تعارض پشتیبان رمزگذاری‌شده بگیر و صفحه را نبند. '+(e.message||''));return}
+    if(typeof window.HesabyarVault?.replaceStorage==='function'&&window.HesabyarVault.enabled){
+     // The Vault replacement is atomic and restores its own in-memory snapshot
+     // when IndexedDB commit fails. Do not run the legacy key-by-key rollback:
+     // it would create a second write sequence after the failed transaction.
+     alert('بازیابی انجام نشد؛ مخزن قبلی دست‌نخورده باقی ماند. '+(e.message||'خطای ذخیره‌سازی'));
+     return;
+    }
     try{
      for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1')localStorage.removeItem(k)}
      for(const [k,v] of Object.entries(before))localStorage.setItem(k,v);
