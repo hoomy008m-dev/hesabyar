@@ -112,11 +112,11 @@
  $('signOut').addEventListener('click',async()=>{
   const signingOutUserId=readSession()?.user?.id;
   const signingOutToken=current();
-  accountLoadGeneration++;authFlowGeneration++;
+  accountLoadGeneration++;const signingOutGeneration=++authFlowGeneration;
   stopAutomaticSync();
-  try{if(signingOutToken)await request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken})}catch(err){if(readSession()?.user?.id===signingOutUserId)message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
+  try{if(signingOutToken)await request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken})}catch(err){if(readSession()?.user?.id===signingOutUserId&&authFlowGeneration===signingOutGeneration)message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
   finally{
-   if(readSession()?.user?.id!==signingOutUserId)return;
+   if(readSession()?.user?.id!==signingOutUserId||authFlowGeneration!==signingOutGeneration)return;
    saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut();
   }
  });
@@ -452,6 +452,8 @@
   const query=new URLSearchParams(window.location.search);
   const access=params.get('access_token'),refresh=params.get('refresh_token'),type=params.get('type')||query.get('type');
   const tokenHash=query.get('token_hash');
+  const authError=params.get('error')||query.get('error');
+  if(authError){history.replaceState({},'',window.location.pathname);message('لینک تأیید یا بازیابی معتبر نیست یا منقضی شده است. دوباره درخواست بده.',true);return false;}
   if(!access&&!tokenHash)return false;
   try{
    let session;
