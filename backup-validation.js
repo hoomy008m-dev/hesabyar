@@ -86,6 +86,7 @@ function validateBackupStorage(storage){
      throw Error('کالای خروجی دستور تولید در فایل پشتیبان پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_chart_accounts_v1')&&get('hesabyar_chart_accounts_v1').length===0)throw Error('کدینگ حساب‌ها در فایل پشتیبان خالی است؛ اطلاعات فعلی تغییری نکردند.');
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_journal_entries_v1')){
    const linkedCollections=[
     ['business:invoice:','hesabyar_business_invoices_v1','فاکتور'],
