@@ -65,3 +65,32 @@ revoke all on function public.set_hesabyar_member_role(uuid,uuid,text) from publ
 revoke all on function public.remove_hesabyar_member(uuid,uuid) from public;
 grant execute on function public.set_hesabyar_member_role(uuid,uuid,text) to authenticated;
 grant execute on function public.remove_hesabyar_member(uuid,uuid) to authenticated;
+
+
+-- Serialize encrypted-vault writes with membership revocation and role changes.
+-- FOR SHARE conflicts with UPDATE/DELETE of the membership row, so a write
+-- either completes before a revocation/demotion or observes the new role.
+create or replace function public.guard_hesabyar_vault_membership()
+returns trigger language plpgsql set search_path=''
+as $$
+declare member_role text;
+begin
+ select role into member_role
+ from public.workspace_members
+ where workspace_id=new.workspace_id and user_id=(select auth.uid())
+ for share;
+
+ if member_role is null or member_role not in ('owner','admin','editor') then
+   raise exception 'عضویت یا سطح دسترسی این حساب برای تغییر نسخه ابری معتبر نیست';
+ end if;
+ if new.updated_by is distinct from (select auth.uid()) then
+   raise exception 'ثبت‌کننده نسخه ابری با حساب واردشده مطابقت ندارد';
+ end if;
+ return new;
+end $$;
+
+revoke all on function public.guard_hesabyar_vault_membership() from public;
+drop trigger if exists guard_hesabyar_vault_membership on public.encrypted_vaults;
+create trigger guard_hesabyar_vault_membership
+before insert or update on public.encrypted_vaults
+for each row execute function public.guard_hesabyar_vault_membership();
