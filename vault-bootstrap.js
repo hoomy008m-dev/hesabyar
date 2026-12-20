@@ -281,6 +281,8 @@ function loadIndustryModules(){
   await loadScript('./financial-calendar.js');
   await loadIndustryModules();
   await loadScript('./business-operations.js');
+  await loadScript('./financial-statements.js');
+  window.HesabyarFinancialStatements?.install();
   window.dispatchEvent(new Event('hesabyar:app-ready'));
  }catch(e){
   blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.');
