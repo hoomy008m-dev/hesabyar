@@ -317,26 +317,26 @@
  }
  $('createWorkspace').addEventListener('click',async()=>{const button=$('createWorkspace');button.disabled=true;try{const name=prompt('نام فضای مالی جدید را وارد کن:');if(name===null)return;if(!name.trim()||name.trim().length>100)throw Error('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.');const result=await request('/rest/v1/rpc/create_hesabyar_workspace',{method:'POST',token:current(),body:{workspace_name:name.trim()}});const id=typeof result==='string'?result:result?.create_hesabyar_workspace;if(!id)throw Error('فضای جدید ایجاد شد اما شناسه آن دریافت نشد؛ صفحه را تازه‌سازی کن.');sessionStorage.setItem(activeWorkspaceKey,id);await loadAccount();message('فضای مالی جدید ساخته و فعال شد.')}catch(err){message(err.message,true)}finally{button.disabled=false}});
  $('cloudUpload').addEventListener('click',async()=>{
-  const button=$('cloudUpload');button.disabled=true;
+  const button=$('cloudUpload');button.disabled=true;const syncUserId=readSession()?.user?.id;
   try{
-   const id=await workspaceId(),role=await activeRole(id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));
+   const id=await workspaceId();assertCloudContext(syncUserId,id);const role=await activeRole(id);assertCloudContext(syncUserId,id);if(role==='viewer')throw Error('نقش فقط مشاهده اجازه ارسال یا ویرایش نسخه ابری را ندارد.');const envelope=await vaultRead(workspaceVaultKey(id));assertCloudContext(syncUserId,id);
    if(!validEnvelope(envelope))throw Error('مخزن رمزگذاری‌شده این فضای مالی روی دستگاه پیدا نشد. ابتدا همین فضای مالی را در برنامه اصلی باز کن تا مخزن مستقل آن ساخته یا منتقل شود.');
    const remote=await remoteVault(id);assertCloudContext(syncUserId,id);
    if(remote&&fingerprint(remote.envelope)===fingerprint(envelope)){autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:remote.revision};message('نسخه این دستگاه با نسخه ابری یکسان است.');return}
    if(!remote){
-    await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:readSession().user.id}});
+    assertCloudContext(syncUserId,id);await request('/rest/v1/encrypted_vaults',{method:'POST',token:current(),headers:{Prefer:'return=minimal'},body:{workspace_id:id,envelope,revision:1,updated_by:syncUserId}});assertCloudContext(syncUserId,id);
     autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:1};message('نسخه رمزگذاری‌شده با موفقیت در فضای ابری ذخیره شد.');return;
    }
    if(!confirm('نسخه ابری با revision '+remote.revision+' جایگزین نسخه فعلی این دستگاه شود؟ نسخه فعلی ابر بازنویسی خواهد شد.'))return;
-   const updated=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(remote.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope,revision:Number(remote.revision)+1,updated_by:readSession().user.id,updated_at:new Date().toISOString()}});
+   assertCloudContext(syncUserId,id);const updated=await request('/rest/v1/encrypted_vaults?workspace_id=eq.'+encodeURIComponent(id)+'&revision=eq.'+encodeURIComponent(remote.revision),{method:'PATCH',token:current(),headers:{Prefer:'return=representation'},body:{envelope,revision:Number(remote.revision)+1,updated_by:syncUserId,updated_at:new Date().toISOString()}});assertCloudContext(syncUserId,id);
    if(!updated.length)throw Error('نسخه ابری هم‌زمان تغییر کرده است؛ برای جلوگیری از حذف تغییرات، دوباره نسخه را بررسی کن.');
    autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(envelope),remote:fingerprint(envelope),revision:Number(remote.revision)+1};message('نسخه رمزگذاری‌شده با موفقیت به‌روزرسانی شد.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('cloudDownload').addEventListener('click',async()=>{
-  const button=$('cloudDownload');button.disabled=true;
+  const button=$('cloudDownload');button.disabled=true;const syncUserId=readSession()?.user?.id;
   try{
-   const id=await workspaceId(),remote=await remoteVault(id);
+   const id=await workspaceId();assertCloudContext(syncUserId,id);const remote=await remoteVault(id);assertCloudContext(syncUserId,id);
    if(!remote)throw Error('هنوز نسخه‌ای در فضای ابری این حساب وجود ندارد.');
    if(!validEnvelope(remote.envelope))throw Error('ساختار نسخه ابری معتبر نیست؛ مخزن این دستگاه تغییری نکرد.');
    if(!confirm('نسخه ابری با revision '+remote.revision+' روی این دستگاه جایگزین شود؟ نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود.'))return;
