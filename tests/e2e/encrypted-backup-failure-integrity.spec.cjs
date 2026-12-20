@@ -10,7 +10,7 @@ async function start(page, restorePassword = backupPass) {
     const prompts = [vaultPass, vaultPass, restorePassword];
     window.prompt = () => prompts.shift() || restorePassword;
     window.confirm = () => true;
-    window.alert = () => {};
+    window.__testAlerts = [];\n    window.alert = message => window.__testAlerts.push(String(message));
   }, { vaultPass, restorePassword });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
@@ -124,12 +124,13 @@ test('malformed JSON inside an authenticated backup is rejected before replaceme
   expect(errors).toEqual([]);
 });
 
-test('failed storage write rolls back the entire encrypted restore to the exact prior state', async ({ page }) => {
+test('failed IndexedDB commit keeps encrypted restore atomic and preserves the durable snapshot', async ({ page }) => {
   const errors = await start(page);
-  const before = await page.evaluate(() => {
+  const before = await page.evaluate(async () => {
     localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7201, type: 'income', amount: 250000, date: '2026-12-10', category: 'درآمد متفرقه', account: 'نقدی', note: 'تراکنش قبل از بازیابی' }]));
     localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته قبل از بازیابی']));
     localStorage.setItem('hesabyar_accounts_v1', JSON.stringify(['نقدی', 'حساب بانکی']));
+    await window.HesabyarVault.flush();
     return {
       transactions: localStorage.getItem('hesabyar_transactions_v1'),
       categories: localStorage.getItem('hesabyar_categories_v1'),
@@ -137,32 +138,49 @@ test('failed storage write rolls back the entire encrypted restore to the exact 
     };
   });
   const envelope = await makeEnvelope(page, backupPass, {
-    hesabyar_transactions_v1: JSON.stringify([{ id: 9901, type: 'expense', amount: 1, note: 'نباید باقی بماند' }]),
+    hesabyar_transactions_v1: JSON.stringify([{ id: 9901, type: 'expense', amount: 1, note: 'نباید وارد شود' }]),
     hesabyar_categories_v1: JSON.stringify(['دسته جایگزین']),
     hesabyar_accounts_v1: JSON.stringify(['حساب جایگزین'])
   });
 
-  // Fail exactly once during the replacement phase. The rollback writes must then work.
+  // Abort the next Vault IndexedDB write after its put is queued.
   await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
+    const original = IDBDatabase.prototype.transaction;
     let failed = false;
-    Storage.prototype.setItem = function(key, value) {
-      if (!failed && key === 'hesabyar_categories_v1' && String(value).includes('دسته جایگزین')) {
+    IDBDatabase.prototype.transaction = function(storeNames, mode, options) {
+      const tx = original.call(this, storeNames, mode, options);
+      if (!failed && mode === 'readwrite' && (storeNames === 'vault' || (Array.isArray(storeNames) && storeNames.includes('vault')))) {
         failed = true;
-        throw new Error('E2E injected storage write failure');
+        const originalObjectStore = tx.objectStore.bind(tx);
+        tx.objectStore = name => {
+          const store = originalObjectStore(name);
+          if (name === 'vault') {
+            const originalPut = store.put.bind(store);
+            store.put = (...args) => {
+              const request = originalPut(...args);
+              queueMicrotask(() => { try { tx.abort(); } catch {} });
+              return request;
+            };
+          }
+          return store;
+        };
       }
-      return original.call(this, key, value);
+      return tx;
     };
   });
 
   await openRestore(page, envelope);
   await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
-  await expect.poll(() => page.locator('#appToastRegion .app-toast-message').last().textContent()).toContain('اطلاعات قبلی با موفقیت بازگردانده شد');
+  await expect.poll(() => page.evaluate(() => window.__testAlerts || [])).toContainEqual(
+    expect.stringContaining('مخزن قبلی دست‌نخورده باقی ماند')
+  );
 
-  const after = await readState(page);
-  expect(after).toEqual(before);
-  await expect(page.locator('#hesabyarConfirmDialog')).toBeHidden();
+  expect(await readState(page)).toEqual(before);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  expect(await readState(page)).toEqual(before);
   expect(errors).toEqual([]);
 });
 
