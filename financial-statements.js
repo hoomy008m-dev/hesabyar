@@ -77,7 +77,10 @@
  function readStored(){
   const storage=root.localStorage;if(!storage)throw new Error('فضای ذخیره‌سازی در دسترس نیست.');
   const read=(key,label)=>{let raw;try{raw=storage.getItem(key)}catch(e){throw new Error('خواندن '+label+' ناموفق بود.')}if(raw===null)return [];let value;try{value=JSON.parse(raw)}catch(e){throw new Error('داده‌های '+label+' خراب است؛ گزارش متوقف شد.')}if(!Array.isArray(value))throw new Error('ساختار '+label+' معتبر نیست.');return value};
-  return {accounts:read('hesabyar_chart_accounts_v1','کدینگ حساب‌ها'),vouchers:read('hesabyar_journal_entries_v1','اسناد دفتر کل')};
+  const storedAccounts=read('hesabyar_chart_accounts_v1','کدینگ حساب‌ها'),storedVouchers=read('hesabyar_journal_entries_v1','اسناد دفتر کل');
+  const liveAccounts=typeof chartAccounts!=='undefined'&&Array.isArray(chartAccounts)?chartAccounts:storedAccounts;
+  const liveVouchers=typeof journalEntries!=='undefined'&&Array.isArray(journalEntries)?journalEntries:storedVouchers;
+  return {accounts:liveAccounts,vouchers:liveVouchers};
  }
  const api=Object.freeze({calculate,normalize,readStored,install});
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
