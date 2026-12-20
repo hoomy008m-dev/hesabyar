@@ -1,10 +1,10 @@
-/* Hesabyar Service Worker — v219
+/* Hesabyar Service Worker — v220
  * A new worker remains waiting until the page confirms that encrypted data
  * has been flushed. A failed precache removes only this version's cache.
  */
 const CACHE_PREFIX='hesabyar-pwa-';
-const APP_VERSION='1.1.5';
-const C='hesabyar-pwa-v219';
+const APP_VERSION='1.1.6';
+const C='hesabyar-pwa-v220';
 const A=[
   './','./index.html','./manifest.webmanifest','./icons/icon.svg',
   './icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable.svg',
@@ -14,7 +14,7 @@ const A=[
   './enhancements.js','./financial-intelligence.js','./financial-calendar.js',
   './retail-shifts.js','./sales-commission.js','./hr-attendance.js','./crm-pipeline.js',
   './education-tuition.js','./contracting-progress.js','./service-workorders.js',
-  './report-builder.js','./module-vouchers.js','./distribution-routes.js',
+  './financial-statements.js','./report-builder.js','./module-vouchers.js','./distribution-routes.js',
   './production-planning.js','./clinic-appointments.js','./business-operations.js',
   './account.html','./account.js','./cloud-config.js'
 ];
