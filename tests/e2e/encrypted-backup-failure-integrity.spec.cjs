@@ -219,3 +219,90 @@ test('internal backup restore atomically replaces the vault and preserves the re
   expect(restored.backups.some(item => item.reason === 'پیش از بازیابی')).toBe(true);
   expect(errors).toEqual([]);
 });
+
+
+test('failed IndexedDB commit keeps internal restore atomic and preserves the current recovery snapshot', async ({ page }) => {
+  const errors = await start(page);
+  const before = await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7401, type: 'income', amount: 315000, note: 'وضعیت فعلی پیش از بازیابی داخلی' }]));
+    localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته فعلی']));
+    localStorage.setItem('hesabyar_accounts_v1', JSON.stringify(['نقدی', 'حساب بانکی']));
+    await window.HesabyarVault.flush();
+    if (typeof window.createInternalBackup !== 'function' || typeof window.restoreInternalBackup !== 'function') {
+      throw new Error('Internal backup functions are not exposed to the page');
+    }
+    if (!window.createInternalBackup('E2E internal failure baseline')) throw new Error('Could not create baseline backup');
+    const list = JSON.parse(localStorage.getItem('hesabyar_internal_backups_v1') || '[]');
+    const baseline = list.find(item => item.reason === 'E2E internal failure baseline');
+    if (!baseline) throw new Error('Baseline backup was not created');
+
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7499, type: 'expense', amount: 9, note: 'وضعیت جاری که باید حفظ شود' }]));
+    localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته جاری']));
+    await window.HesabyarVault.flush();
+    return {
+      id: baseline.id,
+      transactions: localStorage.getItem('hesabyar_transactions_v1'),
+      categories: localStorage.getItem('hesabyar_categories_v1'),
+      accounts: localStorage.getItem('hesabyar_accounts_v1')
+    };
+  });
+
+  // Abort the next Vault IndexedDB write after its put is queued.
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction;
+    let failed = false;
+    IDBDatabase.prototype.transaction = function(storeNames, mode, options) {
+      const tx = original.call(this, storeNames, mode, options);
+      if (!failed && mode === 'readwrite' && (storeNames === 'vault' || (Array.isArray(storeNames) && storeNames.includes('vault')))) {
+        failed = true;
+        const originalObjectStore = tx.objectStore.bind(tx);
+        tx.objectStore = name => {
+          const store = originalObjectStore(name);
+          if (name === 'vault') {
+            const originalPut = store.put.bind(store);
+            store.put = (...args) => {
+              const request = originalPut(...args);
+              queueMicrotask(() => { try { tx.abort(); } catch {} });
+              return request;
+            };
+          }
+          return store;
+        };
+      }
+      return tx;
+    };
+  });
+
+  await page.evaluate(id => window.restoreInternalBackup(id), before.id);
+  await expect.poll(() => page.evaluate(() => window.__testAlerts || [])).toContainEqual(
+    expect.stringContaining('مخزن قبلی دست‌نخورده باقی ماند')
+  );
+
+  const failedRestore = await page.evaluate(() => ({
+    transactions: localStorage.getItem('hesabyar_transactions_v1'),
+    categories: localStorage.getItem('hesabyar_categories_v1'),
+    accounts: localStorage.getItem('hesabyar_accounts_v1'),
+    backups: JSON.parse(localStorage.getItem('hesabyar_internal_backups_v1') || '[]')
+  }));
+  expect(failedRestore.transactions).toBe(before.transactions);
+  expect(failedRestore.categories).toBe(before.categories);
+  expect(failedRestore.accounts).toBe(before.accounts);
+  expect(failedRestore.backups.some(item => item.reason === 'E2E internal failure baseline')).toBe(true);
+  expect(failedRestore.backups.some(item => item.reason === 'پیش از بازیابی')).toBe(true);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const afterReload = await page.evaluate(() => ({
+    transactions: localStorage.getItem('hesabyar_transactions_v1'),
+    categories: localStorage.getItem('hesabyar_categories_v1'),
+    accounts: localStorage.getItem('hesabyar_accounts_v1'),
+    backups: JSON.parse(localStorage.getItem('hesabyar_internal_backups_v1') || '[]')
+  }));
+  expect(afterReload.transactions).toBe(before.transactions);
+  expect(afterReload.categories).toBe(before.categories);
+  expect(afterReload.accounts).toBe(before.accounts);
+  expect(afterReload.backups.some(item => item.reason === 'E2E internal failure baseline')).toBe(true);
+  expect(afterReload.backups.some(item => item.reason === 'پیش از بازیابی')).toBe(true);
+  expect(errors).toEqual([]);
+});
