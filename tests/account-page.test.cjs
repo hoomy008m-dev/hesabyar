@@ -467,3 +467,21 @@ test('account tables and the auth bootstrap trigger revoke inherited PUBLIC priv
  assert.match(sql,/revoke all on table[\\s\\S]*public\\.profiles[\\s\\S]*public\\.workspace_invitations[\\s\\S]*from public/i);
  assert.match(sql,/revoke all on function public\\.handle_new_hesabyar_user\\(\\) from public/i);
 });
+
+
+test('invitation create, accept, and revoke serialize on the same workspace/email scope',()=>{
+ const sql=read('supabase/migrations/202612200005_serialize_invitation_lifecycle.sql');
+ const create=sql.split('create or replace function public.create_hesabyar_invitation')[1].split('create or replace function public.accept_hesabyar_invitation')[0];
+ const accept=sql.split('create or replace function public.accept_hesabyar_invitation')[1].split('create or replace function public.revoke_hesabyar_invitation')[0];
+ const revoke=sql.split('create or replace function public.revoke_hesabyar_invitation')[1];
+ const lock="pg_advisory_xact_lock(pg_catalog.hashtextextended(";
+ for(const fn of [create,accept,revoke]){
+  assert.ok(fn.includes(lock),'each lifecycle RPC must take the shared workspace/email lock');
+  assert.match(fn,/security definer set search_path=''/i);
+ }
+ assert.ok(create.indexOf(lock)<create.indexOf('from public.workspace_members'),'create locks the invitation scope before checking membership');
+ assert.ok(accept.indexOf(lock)<accept.indexOf('for update'),'accept locks the invitation scope before locking the invitation row');
+ assert.ok(revoke.indexOf(lock)<revoke.indexOf('for share'),'revoke locks the invitation scope before locking actor membership');
+ assert.match(accept,/insert into public\\.workspace_members[\\s\\S]*?on conflict\\(workspace_id,user_id\\) do nothing[\\s\\S]*?if not found then raise exception/i);
+ assert.match(create,/exists\\(select 1 from public\\.workspace_members[\\s\\S]*?lower\\(u\\.email\\)=clean_email/);
+});
