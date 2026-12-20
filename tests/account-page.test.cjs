@@ -286,6 +286,15 @@ test('cloud sync binds each operation to the workspace selected when the user cl
  assert.match(js,/await vaultRead\(workspaceVaultKey\(id\)\);assertCloudContext\(syncUserId,id\)/);
  assert.ok(js.includes('updated_by:syncUserId'));
 });
+ 
+test('automatic sync also aborts when the selected workspace changes during workspace lookup',()=>{
+ const js=read('account.js');
+ const tick=js.slice(js.indexOf('async function automaticSyncTick'),js.indexOf('function stopAutomaticSync'));
+ assert.match(tick,/const syncUserId=readSession\(\)\?\.user\?\.id,syncWorkspaceId=activeWorkspace\(\)/);
+ assert.match(tick,/await workspaceId\(syncUserId,syncWorkspaceId\);assertCloudContext\(syncUserId,id\)/);
+ assert.match(tick,/activeWorkspace\(\)===syncWorkspaceId/);
+});
+
 
 
 test('membership role changes and removals lock actor and target rows during authorization',()=>{
