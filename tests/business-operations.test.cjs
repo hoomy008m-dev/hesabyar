@@ -860,6 +860,11 @@ test('cheque payable migration moves only historical cheque vouchers from 2101 t
   {id:'loan-old',sourceKey:'loan:legacy:l1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'2101',debit:0,credit:100}]},
   {id:'manual-old',sourceKey:'manual:1',lines:[{accountCode:'1001',debit:50,credit:0},{accountCode:'2101',debit:0,credit:50}]}
  ];
+ const dryRun=api.migrateChequePayableAccount({dryRun:true});
+ assert.equal(dryRun.dryRun,true);
+ assert.equal(dryRun.voucherCount,1);
+ assert.equal(global.chartAccounts.some(x=>x.code==='2102'),false);
+ assert.equal(global.journalEntries.find(x=>x.id==='cheque-old').lines[1].accountCode,'2101');
  const first=api.migrateChequePayableAccount();
  assert.equal(first.voucherCount,1);
  assert.equal(first.lineCount,1);
