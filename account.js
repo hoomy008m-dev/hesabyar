@@ -139,6 +139,28 @@
    tx.onabort=()=>{db.close();reject(tx.error||Error('ذخیره مخزن محلی لغو شد.'))};
   });
  }
+ async function vaultReplaceWithBackup(key,expected,replacement,backupKey){
+  const db=await vaultDatabase();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('vault','readwrite'),store=tx.objectStore('vault');
+   let failure=null;
+   const req=store.get(key);
+   req.onsuccess=()=>{
+    const current=req.result||null;
+    if(JSON.stringify(current)!==JSON.stringify(expected)){
+     failure=Error('نسخه محلی هنگام دریافت از ابر تغییر کرده است؛ برای جلوگیری از حذف تغییرات، دریافت لغو شد.');
+     try{tx.abort()}catch{}
+     return;
+    }
+    if(current&&backupKey)store.put(current,backupKey);
+    store.put(replacement,key);
+   };
+   req.onerror=()=>{failure=req.error||Error('بررسی نسخه محلی ناموفق بود.');try{tx.abort()}catch{}};
+   tx.oncomplete=()=>{db.close();resolve()};
+   tx.onerror=()=>{db.close();reject(failure||tx.error||Error('ذخیره اتمی نسخه ابری ناموفق بود.'))};
+   tx.onabort=()=>{db.close();reject(failure||tx.error||Error('ذخیره اتمی نسخه ابری لغو شد.'))};
+  });
+ }
  function validEnvelope(e){
   if(!e||e.format!=='hesabyar-vault'||e.version!==1||e.algorithm!=='AES-256-GCM'||e.kdf!=='PBKDF2-SHA-256'||!Number.isInteger(e.iterations)||e.iterations<200000||e.iterations>1000000||typeof e.salt!=='string'||typeof e.iv!=='string'||typeof e.ciphertext!=='string')return false;
   try{return atob(e.salt).length===16&&atob(e.iv).length===12&&atob(e.ciphertext).length>=16&&atob(e.ciphertext).length<=50*1024*1024+16}catch{return false}
@@ -384,8 +406,10 @@
    if(!validEnvelope(remote.envelope))throw Error('ساختار نسخه ابری معتبر نیست؛ مخزن این دستگاه تغییری نکرد.');
    if(!confirm('نسخه ابری با revision '+remote.revision+' روی این دستگاه جایگزین شود؟ نسخه فعلی دستگاه به‌عنوان پشتیبان محلی نگه داشته می‌شود.'))return;
    const local=await vaultRead(workspaceVaultKey(id));assertCloudContext(syncUserId,id);
-   if(local)await vaultWrite('pre-cloud-restore:'+id+':'+Date.now(),local);
-   assertCloudContext(syncUserId,id);await vaultWrite(workspaceVaultKey(id),remote.envelope);assertCloudContext(syncUserId,id);
+   const recoveryKey=local?'pre-cloud-restore:'+id+':'+Date.now():null;
+   assertCloudContext(syncUserId,id);
+   await vaultReplaceWithBackup(workspaceVaultKey(id),local,remote.envelope,recoveryKey);
+   assertCloudContext(syncUserId,id);
    autoSyncNeedsReview=false;autoSyncBaseline={workspace:id,local:fingerprint(remote.envelope),remote:fingerprint(remote.envelope),revision:remote.revision};
    message('نسخه رمزگذاری‌شده دریافت شد. برای بازکردن آن، برنامه اصلی را دوباره بارگذاری و گذرواژه مخزن را وارد کن.');
   }catch(err){message(err.message,true)}finally{button.disabled=false}
