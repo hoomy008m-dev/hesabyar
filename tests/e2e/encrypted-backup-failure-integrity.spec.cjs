@@ -165,3 +165,38 @@ test('failed storage write rolls back the entire encrypted restore to the exact 
   await expect(page.locator('#hesabyarConfirmDialog')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+
+test('internal backup restore atomically replaces the vault and preserves the recovery list', async ({ page }) => {
+  const errors = await start(page);
+  const fixture = await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7301, type: 'income', amount: 125000, note: 'نسخه اصلی' }]));
+    localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته اصلی']));
+    await window.HesabyarVault.flush();
+    if (typeof window.createInternalBackup !== 'function' || typeof window.restoreInternalBackup !== 'function') {
+      throw new Error('Internal backup functions are not exposed to the page');
+    }
+    if (!window.createInternalBackup('E2E atomic restore baseline')) throw new Error('Could not create baseline backup');
+    const list = JSON.parse(localStorage.getItem('hesabyar_internal_backups_v1') || '[]');
+    const baseline = list.find(item => item.reason === 'E2E atomic restore baseline');
+    if (!baseline) throw new Error('Baseline backup was not created');
+    localStorage.setItem('hesabyar_transactions_v1', JSON.stringify([{ id: 7399, type: 'expense', amount: 1, note: 'تغییر بعدی' }]));
+    localStorage.setItem('hesabyar_categories_v1', JSON.stringify(['دسته جدید']));
+    await window.HesabyarVault.flush();
+    return { id: baseline.id };
+  });
+
+  await page.evaluate(id => window.restoreInternalBackup(id), fixture.id);
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const restored = await page.evaluate(() => ({
+    transactions: JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || 'null'),
+    categories: JSON.parse(localStorage.getItem('hesabyar_categories_v1') || 'null'),
+    backups: JSON.parse(localStorage.getItem('hesabyar_internal_backups_v1') || '[]')
+  }));
+  expect(restored.transactions).toEqual([{ id: 7301, type: 'income', amount: 125000, note: 'نسخه اصلی' }]);
+  expect(restored.categories).toEqual(['دسته اصلی']);
+  expect(restored.backups.some(item => item.reason === 'E2E atomic restore baseline')).toBe(true);
+  expect(restored.backups.some(item => item.reason === 'پیش از بازیابی')).toBe(true);
+  expect(errors).toEqual([]);
+});
