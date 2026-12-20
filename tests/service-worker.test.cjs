@@ -36,7 +36,7 @@ function createHarness(fetchImpl, seedIndex = true) {
     skipWaiting: async () => {}
   };
   vm.runInNewContext(source, { self, caches, fetch: fetchImpl, URL, Promise, Response });
-  return { handlers, store };
+  return { handlers, store, self, get skipWaitingCalls() { return skipWaitingCalls; } };
 }
 
 async function requestNavigation(harness) {
@@ -135,8 +135,31 @@ test('install does not force activation and failed precache removes only the new
   assert.match(install, /caches\\.delete\\(C\\)/, 'failed precache must discard the new cache');
 });
 
-test('explicit SKIP_WAITING message activates the waiting version', () => {
-  assert.match(source, /data\\.type===['"]SKIP_WAITING['"]\\s*\\)\\s*\\{\\s*self\\.skipWaiting\\(\\)/);
+test('SKIP_WAITING activates only when one app tab is open', async () => {
+  const harness = createHarness(async () => new Response('ok'));
+  let completion;
+  harness.handlers.message({
+    data: { type: 'SKIP_WAITING' },
+    source: { postMessage() {} },
+    waitUntil(promise) { completion = promise; }
+  });
+  await completion;
+  assert.equal(harness.skipWaitingCalls, 1);
+});
+
+test('SKIP_WAITING is refused when multiple app tabs are open', async () => {
+  const harness = createHarness(async () => new Response('ok'));
+  harness.self.clients.matchAll = async () => [{ id: 'tab-1' }, { id: 'tab-2' }];
+  const messages = [];
+  let completion;
+  harness.handlers.message({
+    data: { type: 'SKIP_WAITING' },
+    source: { postMessage(message) { messages.push(message); } },
+    waitUntil(promise) { completion = promise; }
+  });
+  await completion;
+  assert.equal(harness.skipWaitingCalls, 0);
+  assert.deepEqual(messages, [{ type: 'UPDATE_BLOCKED_MULTITAB', openTabs: 2 }]);
 });
 
 test('GET_VERSION message reports version and cache name', () => {
