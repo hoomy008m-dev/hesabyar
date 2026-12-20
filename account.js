@@ -4,7 +4,9 @@
  const $=id=>document.getElementById(id);
  const status=$('accountStatus');
  const sessionKey='hesabyar_cloud_session_v1';
- let accountLoadGeneration=0;
+ let accountLoadGeneration=0,authFlowGeneration=0,resetRequestGeneration=0;
+ const beginAuthFlow=()=>++authFlowGeneration;
+ const assertAuthFlow=generation=>{if(generation!==authFlowGeneration)throw Error('درخواست احراز هویت قدیمی است؛ نتیجه آن نادیده گرفته شد.');};
  const readSession=()=>{try{return JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{return null}};
  const saveSession=s=>s?sessionStorage.setItem(sessionKey,JSON.stringify(s)):sessionStorage.removeItem(sessionKey);
  const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.supabaseUrl||'')&&typeof cfg.supabaseAnonKey==='string'&&cfg.supabaseAnonKey.length>20;
@@ -72,33 +74,35 @@
  function switchTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==tab)}
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
  $('signUpForm').addEventListener('submit',async e=>{
-  e.preventDefault();const button=e.submitter;button.disabled=true;
+  e.preventDefault();const button=e.submitter;button.disabled=true;const flow=beginAuthFlow();
   try{
    const inviteUrl=new URL(window.location.href),pendingInvite=inviteUrl.hash.startsWith('#invite=')?new URLSearchParams(inviteUrl.hash.slice(1)).get('invite'):inviteUrl.searchParams.get('invite');
    if(pendingInvite)sessionStorage.setItem(pendingInvitationKey,pendingInvite);
    const data=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('signupEmail').value.trim(),password:$('signupPassword').value, data:{display_name:$('signupName').value.trim()}}});
-   if(data.access_token){saveSession(data);if(await loadAccount())message('حساب ساخته شد و وارد شدی.')}
+   assertAuthFlow(flow);
+   if(data.access_token){saveSession(data);const loaded=await loadAccount();assertAuthFlow(flow);if(loaded)message('حساب ساخته شد و وارد شدی.')}
    else message('حساب ساخته شد. ایمیل تأیید را باز کن؛ سپس وارد حساب شو.');
-  }catch(err){message(err.message,true)}finally{button.disabled=false}
+  }catch(err){if(flow===authFlowGeneration)message(err.message,true)}finally{button.disabled=false}
  });
  $('signInForm').addEventListener('submit',async e=>{
-  e.preventDefault();const button=e.submitter;button.disabled=true;
-  try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('loginEmail').value.trim(),password:$('loginPassword').value}});const invitePending=window.location.hash.startsWith('#invite=')||new URLSearchParams(window.location.search).has('invite');saveSession(data);const loaded=await loadAccount();if(loaded&&!invitePending)message('ورود موفق بود.')}
-  catch(err){message(err.message,true)}finally{button.disabled=false}
+  e.preventDefault();const button=e.submitter;button.disabled=true;const flow=beginAuthFlow();
+  try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('loginEmail').value.trim(),password:$('loginPassword').value}});assertAuthFlow(flow);const invitePending=window.location.hash.startsWith('#invite=')||new URLSearchParams(window.location.search).has('invite');saveSession(data);const loaded=await loadAccount();assertAuthFlow(flow);if(loaded&&!invitePending)message('ورود موفق بود.')}
+  catch(err){if(flow===authFlowGeneration)message(err.message,true)}finally{button.disabled=false}
  });
  $('resetForm').addEventListener('submit',async e=>{
-  e.preventDefault();const button=e.submitter;button.disabled=true;
-  try{await request('/auth/v1/recover?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('resetEmail').value.trim()}});message('اگر این ایمیل ثبت شده باشد، لینک بازیابی ارسال می‌شود.')}
-  catch(err){message(err.message,true)}finally{button.disabled=false}
+  e.preventDefault();const button=e.submitter;button.disabled=true;const resetGeneration=++resetRequestGeneration;
+  try{await request('/auth/v1/recover?redirect_to='+encodeURIComponent(window.location.origin+window.location.pathname),{method:'POST',body:{email:$('resetEmail').value.trim()}});if(resetGeneration===resetRequestGeneration)message('اگر این ایمیل ثبت شده باشد، لینک بازیابی ارسال می‌شود.')}
+  catch(err){if(resetGeneration===resetRequestGeneration)message(err.message,true)}finally{button.disabled=false}
  });
  $('recoveryForm').addEventListener('submit',async e=>{
-  e.preventDefault();const button=e.submitter;button.disabled=true;
+  e.preventDefault();const button=e.submitter;button.disabled=true;const flow=beginAuthFlow(),session=readSession(),userId=session?.user?.id,accessToken=session?.access_token;
   try{
-   if(!current())throw Error('نشست بازیابی معتبر نیست؛ دوباره از لینک ایمیل وارد شو.');
-   await request('/auth/v1/user',{method:'PUT',token:current(),body:{password:$('newPassword').value}});
+   if(!accessToken||!userId)throw Error('نشست بازیابی معتبر نیست؛ دوباره از لینک ایمیل وارد شو.');
+   await request('/auth/v1/user',{method:'PUT',token:accessToken,body:{password:$('newPassword').value}});
+   assertAuthFlow(flow);if(readSession()?.user?.id!==userId)throw Error('حساب هنگام بازیابی تغییر کرد؛ نتیجه قدیمی نادیده گرفته شد.');
    $('recoveryPanel').hidden=true;$('newPassword').value='';
-   await loadAccount();message('گذرواژه جدید با موفقیت ذخیره شد.');
-  }catch(err){message(err.message,true)}finally{button.disabled=false}
+   await loadAccount();assertAuthFlow(flow);message('گذرواژه جدید با موفقیت ذخیره شد.');
+  }catch(err){if(flow===authFlowGeneration)message(err.message,true)}finally{button.disabled=false}
  });
  $('profileForm').addEventListener('submit',async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
@@ -108,7 +112,7 @@
  $('signOut').addEventListener('click',async()=>{
   const signingOutUserId=readSession()?.user?.id;
   const signingOutToken=current();
-  accountLoadGeneration++;
+  accountLoadGeneration++;authFlowGeneration++;
   stopAutomaticSync();
   try{if(signingOutToken)await request('/auth/v1/logout',{method:'POST',token:signingOutToken})}catch(err){if(readSession()?.user?.id===signingOutUserId)message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
   finally{
@@ -443,6 +447,7 @@
  }
  function renderSignedOut(){accountLoadGeneration++;stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
  async function handleAuthRedirect(){
+  const flow=beginAuthFlow();
   const params=new URLSearchParams(window.location.hash.slice(1));
   const query=new URLSearchParams(window.location.search);
   const access=params.get('access_token'),refresh=params.get('refresh_token'),type=params.get('type')||query.get('type');
@@ -452,24 +457,24 @@
    let session;
    if(tokenHash){
     session=await request('/auth/v1/verify',{method:'POST',body:{token_hash:tokenHash,type}});
-    history.replaceState({},'',window.location.pathname);
+    assertAuthFlow(flow);history.replaceState({},'',window.location.pathname);
    }else{
     const user=await request('/auth/v1/user',{token:access});
-    session={access_token:access,refresh_token:refresh||'',user};
+    assertAuthFlow(flow);session={access_token:access,refresh_token:refresh||'',user};
     history.replaceState({},'',window.location.pathname+window.location.search);
    }
-   saveSession(session);
+   assertAuthFlow(flow);saveSession(session);
    if(type==='recovery'){
     $('authPanel').hidden=true;$('profilePanel').hidden=true;$('recoveryPanel').hidden=false;
     message('لینک بازیابی تأیید شد؛ گذرواژه جدید را وارد کن.');
    }else{
     const pendingInvite=type==='signup'?sessionStorage.getItem(pendingInvitationKey):null;
     if(pendingInvite)history.replaceState({},'',window.location.pathname+'#invite='+encodeURIComponent(pendingInvite));
-    const loaded=await loadAccount();
+    const loaded=await loadAccount();assertAuthFlow(flow);
     if(loaded)message(type==='signup'?'ایمیل حساب تأیید شد و وارد حساب شدی.':'تأیید حساب با موفقیت انجام شد.');
    }
    return true;
-  }catch(err){message('لینک ورود یا بازیابی معتبر نیست یا منقضی شده است: '+err.message,true);return false}
+  }catch(err){if(flow===authFlowGeneration)message('لینک ورود یا بازیابی معتبر نیست یا منقضی شده است: '+err.message,true);return false}
  }
  if(!configured())message('برای فعال شدن حساب واقعی، ابتدا URL و کلید عمومی Supabase را در cloud-config.js تنظیم کن.',true);
  handleAuthRedirect().then(handled=>{if(!handled)loadAccount()});
