@@ -36,7 +36,7 @@ test('DB11405 business workflows create balanced sales, stock and production rec
   await page.locator('#bizGoodCost').fill('0');
   await page.locator('#bizGoodTax').fill('0');
   await page.locator('#bizGoodOpening').fill('0');
-  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار retry تولید' });
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار آزمون بازرگانی' });
   await page.locator('#bizGoodForm button[type="submit"]').click();
   await expect(page.locator('#bizGoodList')).toContainText('محصول نهایی آزمون');
 
@@ -312,6 +312,7 @@ test('production UI retry reuses its request ID after a vault flush failure', as
   await page.locator('#bizGoodPrice').fill('200');
   await page.locator('#bizGoodCost').fill('0');
   await page.locator('#bizGoodOpening').fill('0');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار retry تولید' });
   await page.locator('#bizGoodForm button[type="submit"]').click();
 
   await page.locator('#bizRecipeName').fill('فرمول retry تولید');
