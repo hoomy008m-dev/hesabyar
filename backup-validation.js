@@ -93,6 +93,14 @@ function validateBackupStorage(storage){
    const chart=get('hesabyar_chart_accounts_v1');
    // Older valid backups may omit the chart key; mirror the app's built-in chart plus business-operation accounts.
    const fallbackCodes=['1001','1002','1101','1201','2001','2101','3001','3101','4001','4101','5001','5101','1102','1301','1302','1401','2002','2101','2201','4010','5102','2003'];
+   if(chart.length){
+    const seenCodes=new Set();
+    for(const account of chart){
+     const code=account&&account.code!==undefined&&account.code!==null?String(account.code).trim():'';
+     if(!code||seenCodes.has(code))throw Error('کدینگ حساب‌ها در فایل پشتیبان دارای کد خالی یا تکراری است؛ اطلاعات فعلی تغییری نکردند.');
+     seenCodes.add(code);
+    }
+   }
    const effectiveChart=chart.length?chart:fallbackCodes.map(code=>({code}));
    const codes=new Set(effectiveChart.map(x=>String(x.code)));
    for(const [index,v] of get('hesabyar_journal_entries_v1').entries()){
