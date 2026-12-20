@@ -12,36 +12,47 @@
  async function request(path,{method='GET',body,token,headers={},retry=true}={}){
   if(!configured())throw Error('اتصال ابری هنوز پیکربندی نشده است. ابتدا URL و کلید عمومی پروژه را در cloud-config.js قرار بده.');
   const url=cfg.supabaseUrl.replace(/\/$/,'')+path;
+  const initialSession=readSession();
+  // Bind authenticated requests to the account that initiated them. Never
+  // replay an old account's request with a newly signed-in user's token.
+  const boundUserId=token&&initialSession?.access_token===token?initialSession.user?.id:null;
   const makeHeaders=access=>({apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+(access||cfg.supabaseAnonKey),'Content-Type':'application/json',...headers});
   const response=await fetch(url,{method,headers:makeHeaders(token),body:body===undefined?undefined:JSON.stringify(body)});
   const data=await response.json().catch(()=>({}));
-  if(response.status===401&&retry){
+  if(response.status===401&&retry&&boundUserId){
    const session=readSession();
+   if(session?.user?.id!==boundUserId)throw Error('حساب هنگام اجرای درخواست تغییر کرد؛ برای جلوگیری از جابه‌جایی اطلاعات، عملیات لغو شد.');
    if(session?.access_token&&session.access_token!==token)return request(path,{method,body,token:session.access_token,headers,retry:false});
    if(session?.refresh_token){
-    // Share one refresh request across concurrent 401 responses. Supabase rotates refresh tokens,
-    // so parallel refresh calls with the same token can invalidate one another.
-    if(!refreshInFlight){
-     refreshInFlight=(async()=>{
-      const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})});
+    // Share refresh only for the same account/token. A concurrent sign-out or
+    // account switch must never lend its replacement token to this request.
+    let task=refreshInFlight;
+    if(!task||task.refreshToken!==session.refresh_token){
+     const refreshToken=session.refresh_token,userId=boundUserId;
+     const promise=(async()=>{
+      const refresh=await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshToken})});
       const renewed=await refresh.json().catch(()=>({}));
       if(refresh.ok&&renewed.access_token){
-       // Do not let a late response from a previous user overwrite a newly signed-in session.
        const latest=readSession();
-       if(latest?.refresh_token!==session.refresh_token)return {ok:false,superseded:true,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
-       saveSession(renewed);return {ok:true,session:renewed};
+       if(latest?.user?.id!==userId||latest?.refresh_token!==refreshToken)return {ok:false,superseded:true,status:refresh.status,data:renewed,refreshToken,userId};
+       saveSession(renewed);return {ok:true,session:renewed,userId};
       }
-      return {ok:false,status:refresh.status,data:renewed,refreshToken:session.refresh_token};
-     })().finally(()=>{refreshInFlight=null});
+      return {ok:false,status:refresh.status,data:renewed,refreshToken,userId};
+     })();
+     task={refreshToken,promise};refreshInFlight=task;
+     promise.finally(()=>{if(refreshInFlight===task)refreshInFlight=null});
     }
-    const outcome=await refreshInFlight;
-    if(outcome.ok)return request(path,{method,body,token:outcome.session.access_token,headers,retry:false});
-    // Another request may have completed a refresh just before this one joined the shared promise.
+    const outcome=await task.promise;
+    if(outcome.ok){
+     if(readSession()?.user?.id!==boundUserId)throw Error('حساب هنگام تمدید نشست تغییر کرد؛ عملیات لغو شد.');
+     return request(path,{method,body,token:outcome.session.access_token,headers,retry:false});
+    }
     const latest=readSession();
+    if(latest?.user?.id!==boundUserId)throw Error('حساب هنگام تمدید نشست تغییر کرد؛ عملیات لغو شد.');
     if(latest?.access_token&&latest.access_token!==token)return request(path,{method,body,token:latest.access_token,headers,retry:false});
     const refreshCode=String(outcome.data.error||outcome.data.code||'').toLowerCase();
     if(outcome.status===400&&['invalid_grant','refresh_token_not_found','invalid_refresh_token'].includes(refreshCode)){
-     const stillSame=readSession()?.refresh_token===outcome.refreshToken;
+     const stillSame=readSession()?.user?.id===boundUserId&&readSession()?.refresh_token===outcome.refreshToken;
      if(stillSame)saveSession(null);
      throw Error('نشست حساب منقضی شده است؛ دوباره وارد حساب شو.');
     }
