@@ -287,3 +287,68 @@ test('invoice UI retry reuses its request ID after a vault flush failure', async
   expect(result.journal.filter(row => row.sourceKey === 'business:invoice:' + result.invoices[0].id)).toHaveLength(1);
   expect(pageErrors, 'invoice retry must not create browser runtime errors').toEqual([]);
 });
+
+
+test('production UI retry reuses its request ID after a vault flush failure', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار retry تولید');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('ماده اولیه retry تولید');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodRole').selectOption('raw');
+  await page.locator('#bizGoodPrice').fill('100');
+  await page.locator('#bizGoodCost').fill('50');
+  await page.locator('#bizGoodOpening').fill('10');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار retry تولید' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('محصول نهایی retry تولید');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodRole').selectOption('finished');
+  await page.locator('#bizGoodPrice').fill('200');
+  await page.locator('#bizGoodCost').fill('0');
+  await page.locator('#bizGoodOpening').fill('0');
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizRecipeName').fill('فرمول retry تولید');
+  await page.locator('#bizRecipeOutput').selectOption({ label: 'محصول نهایی retry تولید' });
+  await page.locator('.biz-recipe-good').first().selectOption({ label: 'ماده اولیه retry تولید' });
+  await page.locator('.biz-recipe-qty').first().fill('2');
+  await page.locator('#bizRecipeForm button[type="submit"]').click();
+
+  await page.locator('#bizProductionRecipe').selectOption({ label: /فرمول retry تولید/ });
+  await page.locator('#bizProductionBatches').fill('2');
+  await page.locator('#bizProductionWarehouse').selectOption({ label: 'انبار retry تولید' });
+
+  await page.evaluate(() => {
+    window.__retryAlerts = [];
+    window.alert = message => window.__retryAlerts.push(String(message));
+    window.__realVaultFlush = window.HesabyarVault.flush.bind(window.HesabyarVault);
+    window.__failVaultFlushOnce = true;
+    window.HesabyarVault.flush = async () => {
+      if (window.__failVaultFlushOnce) {
+        window.__failVaultFlushOnce = false;
+        throw new Error('injected vault flush failure after production');
+      }
+      return window.__realVaultFlush();
+    };
+  });
+
+  await page.locator('#bizProductionForm button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => window.__retryAlerts.length)).toBe(1);
+  await page.locator('#bizProductionForm button[type="submit"]').click();
+  await expect(page.locator('#bizProductionList')).toContainText('P-000001');
+
+  const result = await page.evaluate(() => ({
+    productions: JSON.parse(localStorage.getItem('hesabyar_business_productions_v1') || '[]'),
+    stock: JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1') || '[]'),
+    journal: JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]')
+  }));
+  expect(result.productions.filter(row => row.number === 'P-000001')).toHaveLength(1);
+  expect(result.stock.filter(row => row.productionId === result.productions[0].id)).toHaveLength(2);
+  expect(result.journal.filter(row => row.sourceKey === 'business:production:' + result.productions[0].id)).toHaveLength(1);
+  expect(pageErrors, 'production retry must not create browser runtime errors').toEqual([]);
+});
