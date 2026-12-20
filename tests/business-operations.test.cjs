@@ -985,3 +985,18 @@ test('installment settlement request id prevents duplicate payment and journal v
  assert.equal(global.journalEntries.filter(x=>x.sourceKey==='business:installment:'+first.payment.id).length,journalCount);
  assert.throws(()=>api.settleInstallment(rows[0].id,'1001','1405/10/02',requestId),/شناسه درخواست قبلاً/);
 });
+
+
+test('cheque installment allocation rejects partial coverage and guards unsafe reversal',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'..','business-operations.js'),'utf8');
+ const apply=source.match(/function applyChequeInvoiceSettlement\\([\\s\\S]*?\\nfunction reverseChequeInvoiceSettlement/);
+ assert.ok(apply,'cheque allocation helper must exist');
+ assert.match(apply[0],/remaining!==0&&installments\\.some\\(item=>item\\.invoiceId===invoice\\.id&&item\\.status!=='cancelled'\\)/);
+ assert.match(apply[0],/مجموع مانده اقساط از مبلغ چک کمتر است/);
+ const reverse=source.match(/function reverseChequeInvoiceSettlement\\([\\s\\S]*?\\nfunction registerCheque/);
+ assert.ok(reverse,'cheque reversal helper must exist');
+ assert.match(reverse[0],/hasAllocationSnapshot=Array\\.isArray\\(cheque\\.invoiceInstallmentAllocations\\)/);
+ assert.match(reverse[0],/allocatedTotal!==cheque\\.amount/);
+ assert.match(reverse[0],/برگشت خودکار متوقف شد/);
+});
