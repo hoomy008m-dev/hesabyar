@@ -112,6 +112,45 @@ test('purchase return posts inventory at book cost and isolates purchase price v
  assert.equal(total(below,'credit'),875);
 });
 
+test('settling a purchase return clears supplier receivable and preserves cash journal direction',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت و تسویه',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت خرید'});
+ const good=api.createGood({name:'کالای برگشت خرید',kind:'goods',unit:'عدد',price:100,cost:80,taxRate:0,warehouseId:warehouse.id});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:80}]});
+ const returned=api.postInvoice({type:'purchase_return',date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ assert.equal(returned.due,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===supplier.id).receivable,100);
+ assert.equal(api.stockBalance(good.id,warehouse.id),1);
+ const payment=api.settleInvoice(returned.id,100,'1001','1405/09/26');
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1001').debit,100);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1101').credit,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===supplier.id).receivable,0);
+ assert.equal(api.stockBalance(good.id,warehouse.id),1);
+});
+
+test('settling a sales return clears customer refund payable with the opposite cash direction',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده موجودی برای برگشت فروش',type:'supplier'});
+ const customer=api.createParty({name:'مشتری برگشت و تسویه',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت فروش'});
+ const good=api.createGood({name:'کالای برگشت فروش',kind:'goods',unit:'عدد',price:100,cost:80,taxRate:0,warehouseId:warehouse.id});
+ api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:2,unitPrice:80}]});
+ api.postInvoice({type:'sale',date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const returned=api.postInvoice({type:'sale_return',date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ assert.equal(returned.due,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===customer.id).payable,100);
+ assert.equal(api.stockBalance(good.id,warehouse.id),2);
+ const payment=api.settleInvoice(returned.id,100,'1001','1405/09/27');
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='2002').debit,100);
+ assert.equal(voucher.lines.find(x=>x.accountCode==='1001').credit,100);
+ assert.equal(api.partyBalances().find(x=>x.party.id===customer.id).payable,0);
+ assert.equal(api.stockBalance(good.id,warehouse.id),2);
+});
+
+
 
 
 test('barcode lookup normalizes Persian digits and rejects duplicate item codes',()=>{
