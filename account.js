@@ -110,14 +110,19 @@
   catch(err){message(err.message,true)}finally{button.disabled=false}
  });
  $('signOut').addEventListener('click',async()=>{
-  const signingOutUserId=readSession()?.user?.id;
   const signingOutToken=current();
   accountLoadGeneration++;const signingOutGeneration=++authFlowGeneration;
   stopAutomaticSync();
-  try{if(signingOutToken)await request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken})}catch(err){if(readSession()?.user?.id===signingOutUserId&&authFlowGeneration===signingOutGeneration)message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
-  finally{
-   if(readSession()?.user?.id!==signingOutUserId||authFlowGeneration!==signingOutGeneration)return;
-   saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut();
+  // Local sign-out must not wait for a network request: a stalled/offline
+  // Supabase endpoint must never leave the old account active in this tab.
+  saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut();
+  if(!signingOutToken)return;
+  try{
+   await request('/auth/v1/logout?scope=local',{method:'POST',token:signingOutToken,retry:false});
+  }catch(err){
+   // A later sign-in may already be in progress. Never let this old response
+   // alter the newer authentication UI or session.
+   if(authFlowGeneration===signingOutGeneration&&!readSession())message('از این دستگاه خارج شدی؛ ارتباط با سرور برای بستن نشست ابری برقرار نشد: '+err.message,true);
   }
  });
  const vaultDatabase=()=>new Promise((resolve,reject)=>{
