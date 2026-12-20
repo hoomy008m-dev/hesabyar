@@ -11,7 +11,7 @@ const native={get:proto.getItem,set:proto.setItem,remove:proto.removeItem,key:pr
 const b64=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode(...a.subarray(i,Math.min(i+0x8000,a.length)));return btoa(s)}, unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const rand=n=>crypto.getRandomValues(new Uint8Array(n));
 const copy=o=>JSON.parse(JSON.stringify(o));
-let data=Object.create(null), cryptoKey=null, activeVaultKey=null, activeDeviceKey=null, lastPersistedEnvelope=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, busy=false, startupGrant=false;
+let data=Object.create(null), cryptoKey=null, activeVaultKey=null, activeDeviceKey=null, lastPersistedEnvelope=null, revision=0, savedRevision=0, timer=0, chain=Promise.resolve(), active=false, conflicted=false, busy=false, startupGrant=false;
 function rawGet(k){return native.get.call(raw,k)}
 function rawSet(k,v){return native.set.call(raw,k,v)}
 function rawRemove(k){return native.remove.call(raw,k)}
@@ -80,21 +80,40 @@ async function openEnvelope(env,pass){
  return {key,storage:obj.storage};
 }
 function snapshot(){return Object.fromEntries(Object.entries(data))}
+function showVaultConflict(){
+ if(document.getElementById('hesabyarVaultConflict'))return;
+ const overlay=document.createElement('section');overlay.id='hesabyarVaultConflict';overlay.dir='rtl';overlay.setAttribute('role','alertdialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','hesabyarVaultConflictTitle');
+ overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#080d16f5;color:#f7f8fb;display:grid;place-items:center;padding:20px;font:15px/2 Tahoma,Arial';
+ overlay.innerHTML='<div style="width:min(560px,100%);max-height:90vh;overflow:auto;background:#151d2a;border:1px solid #c49b55;border-radius:18px;padding:22px;box-shadow:0 20px 80px #000"><h2 id="hesabyarVaultConflictTitle" style="color:#e8c477;margin:0 0 10px">تعارض اطلاعات بین دو تب</h2><p>این تب بر اساس نسخه قدیمی اطلاعات باز بوده است. تب دیگر تغییرات جدیدتری را ذخیره کرده؛ بنابراین حساب‌یار جلوی هر ذخیره بعدی از این تب را گرفته است.</p><p><strong>تغییرات محلی این تب هنوز در حافظه همین صفحه هستند، اما در مخزن امن ذخیره نشده‌اند.</strong> صفحه را نبند، تازه‌سازی نکن و از فضای مالی خارج نشو تا از تغییرات محلی نسخه پشتیبان بگیری.</p><button id="hesabyarConflictBackup" type="button" style="width:100%;padding:13px;border:0;border-radius:10px;background:#d8b46a;color:#111;font-weight:bold">دریافت پشتیبان رمزگذاری‌شده از تغییرات این تب</button><p id="hesabyarConflictStatus" role="status" style="min-height:2em"></p><button id="hesabyarConflictReload" type="button" hidden style="width:100%;padding:12px;border:1px solid #8793a5;border-radius:10px;background:transparent;color:#fff">بارگذاری نسخه جدید مخزن</button></div>';
+ document.body.appendChild(overlay);
+ const status=overlay.querySelector('#hesabyarConflictStatus'),backup=overlay.querySelector('#hesabyarConflictBackup'),reload=overlay.querySelector('#hesabyarConflictReload');
+ backup.addEventListener('click',async()=>{const pass=prompt('برای پشتیبان رمزگذاری‌شده یک گذرواژه جداگانه و حداقل ۱۲ نویسه‌ای وارد کن:');if(pass===null)return;if(pass.length<12){status.textContent='گذرواژه باید حداقل ۱۲ نویسه داشته باشد.';return}backup.disabled=true;try{await makeBackup(snapshot(),pass);status.textContent='درخواست ساخت پشتیبان انجام شد. فایل دانلودشده را در محل امن نگه دار.';reload.hidden=false}catch(error){status.textContent=error.message||'ساخت پشتیبان ناموفق بود.'}finally{backup.disabled=false}});
+ reload.addEventListener('click',()=>{if(confirm('آیا فایل پشتیبان تغییرات محلی را دریافت و در محل امن نگهداری کرده‌ای؟ پس از ادامه، این تب با نسخه جدید مخزن بارگذاری می‌شود.'))location.reload()});
+}
+function enterVaultConflict(key){
+ if(conflicted)return;
+ conflicted=true;clearTimeout(timer);
+ const detail={key,message:'مخزن در تب یا دستگاه دیگری تغییر کرده است.'};
+ window.dispatchEvent(new CustomEvent('hesabyar-vault-conflict',{detail}));
+ showVaultConflict();
+}
 async function persistNow(){
  if(!active)return;
+ if(conflicted)throw Error('این تب به علت تعارض نسخه مخزن قفل شده است؛ ابتدا پشتیبان تغییرات محلی را دریافت کن.');
  const target=revision, snap=snapshot();
  chain=chain.catch(()=>{}).then(async()=>{
+  if(conflicted)throw Error('ذخیره از تب قدیمی پس از تعارض مسدود شد.');
   const env=await seal({app:'hesabyar',version:1,updatedAt:new Date().toISOString(),storage:snap},cryptoKey);
   const key=activeVaultKey||currentVaultKey(),expected=lastPersistedEnvelope;
   if(!expected)throw Error('نسخه مبنای مخزن مشخص نیست؛ برای جلوگیری از بازنویسی ناخواسته ذخیره متوقف شد.');
   const stored=await vaultCompareAndSet(env,key,expected);
-  if(!stored){window.dispatchEvent(new CustomEvent('hesabyar-vault-conflict',{detail:{key,message:'مخزن در تب یا دستگاه دیگری تغییر کرده است.'}}));throw Error('تعارض نوشتن هم‌زمان شناسایی شد؛ نسخه جدیدتر دست‌نخورده ماند. این تب را تازه‌سازی نکن تا تغییرات محلی را بررسی و پشتیبان‌گیری کنی.');}
+  if(!stored){enterVaultConflict(key);throw Error('تعارض نوشتن هم‌زمان شناسایی شد؛ نسخه جدیدتر دست‌نخورده ماند. تغییرات محلی این تب فقط تا زمان بسته‌شدن صفحه در حافظه باقی می‌مانند.');}
   lastPersistedEnvelope=copy(env);savedRevision=target;window.dispatchEvent(new Event('hesabyar:data-changed'));
  });
  await chain;
  if(revision!==savedRevision)await persistNow();
 }
-function schedule(){revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350)}
+function schedule(){if(conflicted)return;revision++;clearTimeout(timer);timer=setTimeout(()=>persistNow().catch(e=>{console.error('Hesabyar vault save failed',e);window.dispatchEvent(new CustomEvent('hesabyar-vault-error',{detail:String(e.message||e)}))}),350)}
 function keysForStorage(){
  const keys=Object.keys(data);
  for(const k of rawKeys()){if(k&&k!==VAULT_KEY&&!keys.includes(k))keys.push(k)}
@@ -104,11 +123,11 @@ function patchStorage(){
  if(proto.__hesabyarVaultPatched)return;
  Object.defineProperty(proto,'__hesabyarVaultPatched',{value:true});
  proto.getItem=function(k){if(this!==raw)return native.get.call(this,k);k=String(k);if(k===VAULT_KEY)return null;if(k.startsWith('hesabyar_')&&k!==PIN_KEY)return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null;return native.get.call(this,k)};
- proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){data[k]=v;rawRemove(k);schedule();return}return native.set.call(this,k,v)};
- proto.removeItem=function(k){if(this!==raw)return native.remove.call(this,k);k=String(k);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){delete data[k];rawRemove(k);schedule();return}return native.remove.call(this,k)};
+ proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){if(conflicted)throw Error('این تب به علت تعارض مخزن قفل شده است؛ ابتدا پشتیبان تغییرات محلی را دریافت کن.');data[k]=v;rawRemove(k);schedule();return}return native.set.call(this,k,v)};
+ proto.removeItem=function(k){if(this!==raw)return native.remove.call(this,k);k=String(k);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){if(conflicted)throw Error('این تب به علت تعارض مخزن قفل شده است؛ ابتدا پشتیبان تغییرات محلی را دریافت کن.');delete data[k];rawRemove(k);schedule();return}return native.remove.call(this,k)};
  proto.key=function(i){if(this!==raw)return native.key.call(this,i);const ks=keysForStorage();return Number.isInteger(i)&&i>=0?ks[i]??null:null};
  const vaultLengthGetter=function(){if(this!==raw)return native.length&&native.length.get?native.length.get.call(this):0;return keysForStorage().length};try{Object.defineProperty(proto,'length',{configurable:true,get:vaultLengthGetter})}catch(e){try{Object.defineProperty(raw,'length',{configurable:true,get:vaultLengthGetter})}catch(e2){console.warn('Storage length wrapper unavailable',e2)}}
- proto.clear=function(){if(this!==raw)return native.clear.call(this);data=Object.create(null);for(const k of rawKeys().reverse()){if(k&&k!==VAULT_KEY&&k!==PIN_KEY)rawRemove(k)}schedule()};
+ proto.clear=function(){if(this!==raw)return native.clear.call(this);if(conflicted)throw Error('این تب به علت تعارض مخزن قفل شده است؛ ابتدا پشتیبان تغییرات محلی را دریافت کن.');data=Object.create(null);for(const k of rawKeys().reverse()){if(k&&k!==VAULT_KEY&&k!==PIN_KEY)rawRemove(k)}schedule()};
 }
 function collectPlain(){
  const out=Object.create(null);
@@ -232,6 +251,7 @@ async function initialize(){
 }
 window.HesabyarVault={
  get enabled(){return active},
+ get conflicted(){return conflicted},
  async flush(){if(active){clearTimeout(timer);await persistNow()}},
  async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;startupGrant=false;if(document.hidden){const reloadOnReturn=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',reloadOnReturn);location.reload()}};document.addEventListener('visibilitychange',reloadOnReturn);return}location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
  consumeStartupGrant(){if(startupGrant){startupGrant=false;return true}return false},
