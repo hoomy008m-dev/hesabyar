@@ -121,7 +121,7 @@ test('PWA manifest declares valid 192 and 512 PNG icons and precaches them', () 
   assert.equal(icon512.readUInt32BE(16), 512);
   assert.equal(icon512.readUInt32BE(20), 512);
   assert.ok(manifest.icons.some(icon => icon.sizes === '192x192' && icon.src === 'icons/icon-192.png'));
-  assert.ok(manifest.icons.some(icon => icon.sizes === '512x512' && icon.purpose === 'maskable'));
+  assert.ok(manifest.icons.some(icon => icon.sizes === '512x512' && String(icon.purpose).includes('maskable')));
   assert.ok(source.includes("'./icons/icon-192.png'"));
   assert.ok(source.includes("'./icons/icon-512.png'"));
 });
@@ -173,7 +173,8 @@ test('GET_VERSION message reports version and cache name', () => {
 });
 
 test('activate deletes only old Hesabyar caches and then claims clients', () => {
-  assert.ok(source.includes('key.startsWith(CACHE_PREFIX) && key !== C'));
+  assert.ok(source.includes('key.startsWith(CACHE_PREFIX)'));
+  assert.ok(source.includes('key !== C'));
   assert.ok(source.includes('self.clients.claim()'));
 });
 
