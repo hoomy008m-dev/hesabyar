@@ -49,11 +49,11 @@
   if(from&&to&&from>to)throw new RangeError('بازه گزارش معکوس است.');
   const inRange=v=>v.date>= (from||'0000-01-01')&&(!to||v.date<=to),atDate=v=>!asOf||v.date<=asOf;
   const totals=new Map(data.accounts.map(a=>[a.code,{account:a,debit:0,credit:0}]));
-  for(const v of data.vouchers)for(const l of v.lines){const row=totals.get(l.accountCode);row.debit+=l.debit;row.credit+=l.credit;if(!Number.isSafeInteger(row.debit)||!Number.isSafeInteger(row.credit))throw new RangeError('مانده حساب از محدوده عدد صحیح امن خارج شد.');}
+  for(const v of data.vouchers)if(atDate(v))for(const l of v.lines){const row=totals.get(l.accountCode);row.debit+=l.debit;row.credit+=l.credit;if(!Number.isSafeInteger(row.debit)||!Number.isSafeInteger(row.credit))throw new RangeError('مانده حساب از محدوده عدد صحیح امن خارج شد.');}
   const balance=(row)=>row.account.type==='asset'||row.account.type==='expense'?row.debit-row.credit:row.credit-row.debit;
   const trial=[...totals.values()].map(row=>({...row,balance:balance(row)})).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code,'en'));
   const tbDebit=trial.reduce((n,x)=>n+x.debit,0),tbCredit=trial.reduce((n,x)=>n+x.credit,0);
-  const plRows=trial.filter(x=>['revenue','expense'].includes(x.account.type)&&data.vouchers.some(v=>inRange(v)&&v.lines.some(l=>l.accountCode===x.account.code)));
+  const plRows=data.accounts.filter(a=>['revenue','expense'].includes(a.type)).map(account=>{let debit=0,credit=0;for(const v of data.vouchers)if(inRange(v))for(const l of v.lines)if(l.accountCode===account.code){debit+=l.debit;credit+=l.credit}return {account,debit,credit,balance:account.type==='revenue'?credit-debit:debit-credit}}).filter(x=>x.debit||x.credit).sort((a,b)=>a.account.code.localeCompare(b.account.code,'en'));
   const periodNet=data.accounts.reduce((n,a)=>{
    if(!['revenue','expense'].includes(a.type))return n;
    let d=0,c=0;for(const v of data.vouchers)if(inRange(v))for(const l of v.lines)if(l.accountCode===a.code){d+=l.debit;c+=l.credit}
