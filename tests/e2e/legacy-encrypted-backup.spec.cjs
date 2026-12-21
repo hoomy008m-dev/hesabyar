@@ -5,14 +5,11 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   const vaultPass = 'Hesabyar-E2E-Vault-2026!';
   const backupPass = 'Hesabyar-Legacy-Backup-2026!';
   page.on('pageerror', error => pageErrors.push(error.message));
-  await page.addInitScript(({ vaultPass, backupPass }) => {
-      window.prompt = message => {
-        const promptText = String(message || '');
-        return promptText.includes('هنگام ساخت این فایل') || promptText.includes('برای فایل پشتیبان') || promptText.includes('گذرواژه فایل پشتیبان را دوباره') ? backupPass : vaultPass;
-      };
-    window.confirm = () => true;
+  await page.addInitScript(() => {
+    // app-core replaces native prompt() with an accessible in-app dialog.
+    // The test must interact with that dialog instead of overriding window.prompt.
     window.alert = () => {};
-  }, { vaultPass, backupPass });
+  });
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
@@ -76,6 +73,12 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
     mimeType: 'application/vnd.hesabyar.encrypted+json',
     buffer: Buffer.from(JSON.stringify(legacyEnvelope), 'utf8')
   });
+
+  const passwordDialog = page.locator('#hesabyarInputDialog');
+  await expect(passwordDialog).toBeVisible({ timeout: 15000 });
+  await expect(passwordDialog.locator('.app-input-label')).toContainText('هنگام ساخت این فایل');
+  await passwordDialog.locator('.app-input-control').fill(backupPass);
+  await passwordDialog.locator('.app-input-accept').click();
 
   await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
