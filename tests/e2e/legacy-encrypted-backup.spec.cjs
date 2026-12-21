@@ -8,7 +8,7 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   await page.addInitScript(({ vaultPass, backupPass }) => {
       window.prompt = message => {
         const promptText = String(message || '');
-        return promptText.includes('برای فایل پشتیبان') || promptText.includes('گذرواژه فایل پشتیبان را دوباره') ? backupPass : vaultPass;
+        return promptText.includes('هنگام ساخت این فایل') || promptText.includes('برای فایل پشتیبان') || promptText.includes('گذرواژه فایل پشتیبان را دوباره') ? backupPass : vaultPass;
       };
     window.confirm = () => true;
     window.alert = () => {};
