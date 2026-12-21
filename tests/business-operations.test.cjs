@@ -895,3 +895,46 @@ test('installment settlement clears customer refund payable and supplier return 
   assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
  }
 });
+
+
+test('business invoice numbers are normalized and unique within each document type',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری شماره یکتا',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده شماره یکتا',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار شماره یکتا'});
+ const good=api.createGood({name:'کالای شماره یکتا',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const sale={type:'sale',number:'INV-1405-01',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]};
+ api.postInvoice(sale);
+ assert.throws(()=>api.postInvoice({...sale,number:' inv-1405-01 '}),/شماره فاکتور/);
+ assert.throws(()=>api.postInvoice({...sale,number:'INV-۱۴۰۵-۰۱'}),/شماره فاکتور/);
+ assert.equal(api.postInvoice({...sale,type:'purchase',partyId:supplier.id}).number,'INV-1405-01');
+});
+
+test('linked sales returns enforce original party and cumulative quantity and restore historical cost',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت متصل',type:'customer'});
+ const other=api.createParty({name:'مشتری دیگر برگشت',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده برای میانگین',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت متصل'});
+ const good=api.createGood({name:'کالای برگشت متصل',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',number:'SALE-RET-01',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:100}]});
+ api.postInvoice({type:'purchase',number:'PUR-RET-02',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:200}]});
+ const returned=api.postInvoice({type:'sale_return',number:'SALE-RET-R1',originalInvoiceId:sale.id,date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ assert.equal(returned.originalInvoiceId,sale.id);
+ const returnMove=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
+ assert.equal(returnMove.unitCost,50);
+ assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R2',originalInvoiceId:sale.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:100}]}),/مقدار برگشت/);
+ assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R3',originalInvoiceId:sale.id,date:'1405/09/26',partyId:other.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/طرف حساب/);
+});
+
+test('linked purchase returns use the original purchase unit cost instead of current weighted average',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت متصل',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار خرید برگشت متصل'});
+ const good=api.createGood({name:'کالای خرید برگشت متصل',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',number:'PUR-ORIG-01',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:200}]});
+ api.postInvoice({type:'purchase',number:'PUR-ORIG-02',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:300}]});
+ const returned=api.postInvoice({type:'purchase_return',number:'PUR-RET-01',originalInvoiceId:purchase.id,date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200}]});
+ const returnMove=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
+ assert.equal(returnMove.unitCost,200);
+});
