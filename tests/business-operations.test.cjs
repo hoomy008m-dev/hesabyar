@@ -962,6 +962,7 @@ test('return invoices reject missing original invoice links',()=>{
 
 test('cheque payable migration only changes generated cheque vouchers and preserves loans',()=>{
  const api=global.window.HesabyarBusiness;
+ if(!global.chartAccounts.some(x=>x.code==='2101'))global.chartAccounts.push({code:'2101',name:'تسهیلات و وام',type:'liability'});
  global.journalEntries.push(
   {id:'legacy-cheque-migration',sourceKey:'business:cheque:legacy:issued',lines:[{accountCode:'2002',debit:500,credit:0},{accountCode:'2101',debit:0,credit:500}]},
   {id:'legacy-loan-migration',sourceKey:'loan:legacy:issued',lines:[{accountCode:'1001',debit:500,credit:0},{accountCode:'2101',debit:0,credit:500}]},
@@ -983,6 +984,7 @@ test('cheque payable migration only changes generated cheque vouchers and preser
 
 test('output VAT is isolated from long-term liabilities and legacy invoice vouchers migrate safely',()=>{
  const api=global.window.HesabyarBusiness;
+ if(!global.chartAccounts.some(x=>x.code==='2201'))global.chartAccounts.push({code:'2201',name:'بدهی‌های بلندمدت',type:'liability'});
  const saleLines=core.voucherLines('sale',110,0,'1001',100,10,0);
  const returnLines=core.voucherLines('sale_return',110,0,'1001',100,10,0);
  assert.equal(saleLines.find(x=>x.accountCode==='2202').credit,10);
