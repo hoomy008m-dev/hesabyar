@@ -1056,9 +1056,17 @@ test('central financial posting commits through atomic business persistence and 
  const duplicate=await api.commitExternalVoucher(input);
  assert.equal(duplicate.status,'already_posted');
  assert.equal(global.journalEntries.filter(x=>x.sourceKey===input.sourceKey).length,1);
- await assert.rejects(api.commitExternalVoucher({...input,posting:{...input.posting,fingerprint:'different'}}),/محتوای متفاوت/);
+ await assert.rejects(api.commitExternalVoucher({...input,posting:{...input.posting,fingerprint:'different'}}),/اثر انگشت/);
 });
 
+test('central financial posting rejects payload tampering and mismatched idempotency keys',async()=>{
+ const api=global.window.HesabyarBusiness;
+ const input={id:'central-tamper-01',date:'2026-12-15',description:'سند برای آزمون اثرانگشت',sourceKey:'',lines:[{accountCode:'1001',debit:75,credit:0},{accountCode:'4001',debit:0,credit:75}],posting:{version:1,key:'',fingerprint:'',operationId:'op-tamper',source:'test.sale',sourceId:'sale-tamper'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
+ await assert.rejects(api.commitExternalVoucher({...input,description:'شرح دست‌کاری‌شده'}),/اثر انگشت/);
+ await assert.rejects(api.commitExternalVoucher({...input,posting:{...input.posting,key:'wrong-key'}}),/کلید یکتای سند/);
+ assert.equal(global.journalEntries.some(x=>x.sourceKey===input.sourceKey),false);
+});
 test('central financial posting restores the prior journal when durable vault flush fails',async()=>{
  const api=global.window.HesabyarBusiness,key='test-central-flush-failure',input={id:'central-0002',date:'2026-12-15',description:'سند متمرکز با خطای ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:200,credit:0},{accountCode:'4001',debit:0,credit:200}],posting:{version:1,key:'',fingerprint:'',operationId:'op-2',source:'test.sale',sourceId:'sale-2'}};
  const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
