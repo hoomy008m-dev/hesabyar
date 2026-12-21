@@ -12,12 +12,14 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   // The startup sequence asks for the vault password twice, then the independent
   // backup password twice, followed by a native confirmation after backup download.
   page.on('dialog', async dialog => {
-    if (vaultStartupReady) {
-      await dialog.dismiss();
+    if (dialog.type() === 'prompt') {
+      // crypto-backup.js uses the native prompt for the encrypted-file password,
+      // even after app-core has initialized its separate in-app dialogs.
+      await dialog.accept(vaultStartupReady ? backupPass : (startupPrompts[startupPromptIndex++] || backupPass));
       return;
     }
-    if (dialog.type() === 'prompt') {
-      await dialog.accept(startupPrompts[startupPromptIndex++] || backupPass);
+    if (vaultStartupReady) {
+      await dialog.dismiss();
       return;
     }
     if (dialog.type() === 'confirm') {
