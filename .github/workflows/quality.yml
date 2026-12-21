@@ -34,6 +34,8 @@ jobs:
         run: npm run test:syntax
       - name: Run financial and application regression tests
         run: npm test
+      - name: Run PWA, offline shell, and startup integrity tests
+        run: npm run test:pwa
       - name: Install browser test dependencies
         run: npm ci
       - name: Install Chromium
