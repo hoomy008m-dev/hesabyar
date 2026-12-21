@@ -5,7 +5,7 @@ global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
 const storage=new Map();
 global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
 global.document={readyState:'loading',addEventListener(){}};
-global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2001',name:'پرداختنی عمومی',type:'liability'},{code:'2002',name:'پرداختنی تجاری',type:'liability'},{code:'2101',name:'تسهیلات و وام',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
+global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2001',name:'پرداختنی عمومی',type:'liability'},{code:'2002',name:'پرداختنی تجاری',type:'liability'},{code:'2101',name:'تسهیلات و وام',type:'liability'},{code:'2201',name:'بدهی‌های بلندمدت',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
 global.journalEntries=[];
 global.syncAccountingSources=()=>true;
 global.todayJalali=()=> '1405/09/24';
@@ -975,4 +975,32 @@ test('cheque payable migration only changes generated cheque vouchers and preser
  assert.equal(global.journalEntries.find(x=>x.id==='manual-2101').lines.find(x=>x.accountCode==='2101').credit,500);
  assert.equal(global.chartAccounts.find(x=>x.code==='2101').name,'تسهیلات و وام');
  assert.equal(global.chartAccounts.find(x=>x.code==='2102').name,'چک‌های پرداختنی');
+});
+
+
+test('output VAT is isolated from long-term liabilities and legacy invoice vouchers migrate safely',()=>{
+ const api=global.window.HesabyarBusiness;
+ const saleLines=core.voucherLines('sale',110,0,'1001',100,10,0);
+ const returnLines=core.voucherLines('sale_return',110,0,'1001',100,10,0);
+ assert.equal(saleLines.find(x=>x.accountCode==='2202').credit,10);
+ assert.equal(returnLines.find(x=>x.accountCode==='2202').debit,10);
+ const customer=api.createParty({name:'مشتری مهاجرت مالیات',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار مهاجرت مالیات'});
+ const good=api.createGood({name:'کالای مهاجرت مالیات',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:10,initialQty:2,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);
+ const vatLine=voucher.lines.find(x=>x.accountCode==='2202');
+ assert.equal(vatLine.credit,10);
+ voucher.lines=voucher.lines.map(x=>x.accountCode==='2202'?{...x,accountCode:'2201'}:x);
+ global.journalEntries.push({id:'manual-2201',description:'سند دستی بدهی بلندمدت',lines:[{accountCode:'1001',debit:10,credit:0},{accountCode:'2201',debit:0,credit:10}]});
+ const preview=api.migrateBusinessVatAccount({dryRun:true});
+ assert.equal(preview.voucherCount,1);
+ assert.equal(preview.lineCount,1);
+ assert.equal(global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id).lines.find(x=>x.accountCode==='2201').credit,10);
+ const applied=api.migrateBusinessVatAccount();
+ assert.equal(applied.voucherCount,1);
+ assert.equal(global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id).lines.find(x=>x.accountCode==='2202').credit,10);
+ assert.equal(global.journalEntries.find(x=>x.id==='manual-2201').lines.find(x=>x.accountCode==='2201').credit,10);
+ assert.equal(global.chartAccounts.find(x=>x.code==='2201').name,'بدهی‌های بلندمدت');
+ assert.equal(global.chartAccounts.find(x=>x.code==='2202').name,'مالیات بر ارزش افزوده فروش');
 });
