@@ -98,12 +98,8 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
     buffer: Buffer.from(JSON.stringify(legacyEnvelope), 'utf8')
   });
 
-  const passwordDialog = page.locator('#hesabyarInputDialog');
-  await expect(passwordDialog).toBeVisible({ timeout: 15000 });
-  await expect(passwordDialog.locator('.app-input-label')).toContainText('هنگام ساخت این فایل');
-  await passwordDialog.locator('.app-input-control').fill(backupPass);
-  await passwordDialog.locator('.app-input-accept').click();
-
+  // crypto-backup.js deliberately retains the native browser prompt for file passwords.
+  // The dialog listener above supplies backupPass; only the restore confirmation is in-app.
   await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
 
