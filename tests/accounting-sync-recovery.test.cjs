@@ -51,3 +51,8 @@ test('ledger sync does not create a recovery lock when rollback succeeds',()=>{
  assert.equal(state.storage.get('assets'),'old-assets');
  assert.equal(state.storage.get('liabilities'),'old-liabilities');
 });
+
+
+test('ledger sync preserves centrally posted financial vouchers',()=>{
+ assert.match(source,/String\(v\.sourceKey\)\.startsWith\('financial-posting:'\)/);
+});
