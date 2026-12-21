@@ -166,6 +166,17 @@ test('honors the shared recovery-required marker and unlocks after verified reco
  assert.equal(journal.length,1);
 });
 
+test('uses Web Locks to serialize financial posts across tabs when supported',async()=>{
+ const previous=Object.getOwnPropertyDescriptor(global,'navigator');let calls=0;
+ Object.defineProperty(global,'navigator',{configurable:true,value:{locks:{async request(name,options,callback){calls++;assert.equal(name,'hesabyar-financial-posting');assert.equal(options.mode,'exclusive');return callback()}}}});
+ try{
+  const result=await api.post(request());
+  assert.equal(result.status,'posted');
+  assert.equal(calls,1);
+ }finally{
+  if(previous)Object.defineProperty(global,'navigator',previous);else delete global.navigator;
+ }
+});
 test('fails closed if both commit and rollback flush fail',async()=>{
  flushImpl=async()=>{throw Error('vault unavailable')};
  await assert.rejects(api.post(request()),/بازگردانی پایدار ناموفق/);
