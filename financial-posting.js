@@ -59,9 +59,10 @@
  }
  async function postNow(request){
   const business=root.HesabyarBusiness,ledger=root.HesabyarLedgerState;
-  if(blocked)throw Error('ثبت مالی در این تب به‌دلیل شکست بازیابی متوقف شده است؛ ابتدا وضعیت مخزن را بررسی کن.');
   if(!business||typeof business.commitExternalVoucher!=='function'||typeof business.getRecoveryStatus!=='function'||!ledger||typeof ledger.getJournalEntries!=='function')throw Error('مسیر ثبت اتمیک سند یا سرویس دفتر کل آماده نیست.');
-  if(business.getRecoveryStatus().required){blocked=true;throw Error('ثبت مالی به‌دلیل نیاز به بازیابی مخزن متوقف شده است.')}
+  const recovery=business.getRecoveryStatus();
+  if(recovery.required){blocked=true;throw Error('ثبت مالی به‌دلیل نیاز به بازیابی مخزن متوقف شده است.')}
+  if(blocked)blocked=false;
   const normalized=normalize(request);
   const key=stable([normalized.source,normalized.sourceId,normalized.operationId]);
   const sourceKey='financial-posting:'+key;
