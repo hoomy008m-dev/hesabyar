@@ -1103,3 +1103,35 @@ test('central financial posting locks writes when both vault flush and rollback 
   assert.throws(()=>api.createParty({name:'ثبت مسدود پس از خطای خزانه',type:'customer'}),/ثبت عملیات مالی متوقف است/);
  }finally{global.window.HesabyarVault.flush=originalFlush}
 });
+
+test('durable invoice transaction restores stock, invoice, voucher and storage after vault flush failure',async()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری تراکنش پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار تراکنش پایدار'}),good=api.createGood({name:'کالای تراکنش پایدار',kind:'goods',unit:'عدد',price:200,cost:100,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const keys=['hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1','hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1','hesabyar_business_transfers_v1','hesabyar_business_adjustments_v1','hesabyar_business_bank_accounts_v1','hesabyar_business_cheques_v1','hesabyar_business_recipes_v1','hesabyar_business_productions_v1','hesabyar_business_branches_v1','hesabyar_business_employees_v1','hesabyar_business_payroll_v1','hesabyar_business_installments_v1','hesabyar_business_reconciliations_v1','hesabyar_business_audit_events_v1','hesabyar_business_cost_centers_v1','hesabyar_business_projects_v1','hesabyar_business_serials_v1','hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'];
+ const before=new Map(keys.map(key=>[key,storage.get(key)??null])),journalBefore=global.journalEntries.map(x=>JSON.stringify(x)),invoiceCount=api.partyBalances().length,stockBefore=api.stockBalance(good.id,warehouse.id),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary invoice vault failure')};
+ try{
+  await assert.rejects(api.postInvoiceDurable({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:200,discount:0}]}),/temporary invoice vault failure/);
+  assert.equal(calls,2);
+  for(const key of keys)assert.equal(storage.get(key)??null,before.get(key),key);
+  assert.equal(api.stockBalance(good.id,warehouse.id),stockBefore);
+  assert.deepEqual(global.journalEntries.map(x=>JSON.stringify(x)),journalBefore);
+  assert.equal(api.partyBalances().length,invoiceCount);
+  global.window.HesabyarVault.flush=async()=>{};
+  const saved=await api.postInvoiceDurable({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200,discount:0}]});
+  assert.equal(saved.total,200);
+  assert.equal(api.stockBalance(good.id,warehouse.id),stockBefore-1);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
+test('durable invoice transaction locks financial writes when vault rollback flush also fails',async()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری قفل تراکنش پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار قفل تراکنش پایدار'}),good=api.createGood({name:'کالای قفل تراکنش پایدار',kind:'goods',unit:'عدد',price:300,cost:150,taxRate:0,initialQty:3,warehouseId:warehouse.id});
+ const before=api.stockBalance(good.id,warehouse.id),invoiceCount=api.partyBalances().length,originalFlush=global.window.HesabyarVault.flush;
+ global.window.HesabyarVault.flush=async()=>{throw Error('persistent invoice vault failure')};
+ try{
+  await assert.rejects(api.postInvoiceDurable({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:300,discount:0}]}),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.equal(api.stockBalance(good.id,warehouse.id),before);
+  assert.equal(api.partyBalances().length,invoiceCount);
+  assert.throws(()=>api.createParty({name:'ثبت پس از قفل تراکنش',type:'customer'}),/ثبت عملیات مالی متوقف است/);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
