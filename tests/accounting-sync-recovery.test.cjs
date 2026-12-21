@@ -6,7 +6,7 @@ const path=require('node:path');
 
 const source=fs.readFileSync(path.join(__dirname,'..','app-security.js'),'utf8');
 const start=source.indexOf('function syncAccountingSources(){');
-const end=source.indexOf('\\n\\nfunction fsYearRange',start);
+const end=source.indexOf('\n\nfunction fsYearRange',start);
 if(start<0||end<0)throw Error('Could not isolate syncAccountingSources wrapper from app-security.js');
 const wrapperSource=source.slice(start,end);
 
