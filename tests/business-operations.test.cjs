@@ -1200,7 +1200,7 @@ test('durable payroll, production and cheque operations roll back all records wh
  assert.deepEqual(journalBefore(),journalProduction);
 
  const chequeBefore=storage.get('hesabyar_business_cheques_v1')??null,journalCheque=journalBefore();
- await rejectFlushOnce(()=>api.registerChequeDurable({direction:'received',number:'DURABLE-CHEQUE-01',bankName:'بانک آزمون دوام',partyId:party.id,amount:10000,issueDate:'1405/09/30',dueDate:'1405/10/30}), 'cheque vault flush failure');
+ await rejectFlushOnce(async function(){ return api.registerChequeDurable({direction:"received",number:"DURABLE-CHEQUE-01",bankName:"بانک آزمون دوام",partyId:party.id,amount:10000,issueDate:"1405/09/30",dueDate:"1405/10/30"}); }, "cheque vault flush failure");
  assert.equal(storage.get('hesabyar_business_cheques_v1')??null,chequeBefore);
  assert.deepEqual(journalBefore(),journalCheque);
 });
