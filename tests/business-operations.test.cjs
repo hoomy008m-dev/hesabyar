@@ -1123,6 +1123,21 @@ test('durable invoice transaction restores stock, invoice, voucher and storage a
  }finally{global.window.HesabyarVault.flush=originalFlush}
 });
 
+test('durable invoice settlement restores receivable, payment and voucher when vault flush fails',async()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری تسویه پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار تسویه پایدار'}),good=api.createGood({name:'کالای تسویه پایدار',kind:'goods',unit:'عدد',price:250,cost:100,taxRate:0,initialQty:4,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:250,discount:0}]});
+ const storedInvoices=JSON.parse(storage.get('hesabyar_business_invoices_v1')),storedPayments=storage.get('hesabyar_business_payments_v1')??null,journalBefore=global.journalEntries.map(x=>JSON.stringify(x)),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary settlement vault failure')};
+ try{
+  await assert.rejects(api.settleInvoiceDurable(invoice.id,200,'1001','1405/09/24'),/temporary settlement vault failure/);
+  assert.equal(calls,2);
+  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,invoice.total);
+  assert.equal(storage.get('hesabyar_business_payments_v1')??null,storedPayments);
+  assert.deepEqual(global.journalEntries.map(x=>JSON.stringify(x)),journalBefore);
+  assert.deepEqual(JSON.parse(storage.get('hesabyar_business_invoices_v1')),storedInvoices);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
 test('durable invoice transaction locks financial writes when vault rollback flush also fails',async()=>{
  const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری قفل تراکنش پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار قفل تراکنش پایدار'}),good=api.createGood({name:'کالای قفل تراکنش پایدار',kind:'goods',unit:'عدد',price:300,cost:150,taxRate:0,initialQty:3,warehouseId:warehouse.id});
  const before=api.stockBalance(good.id,warehouse.id),invoiceCount=JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,originalFlush=global.window.HesabyarVault.flush;
