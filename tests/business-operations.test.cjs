@@ -1171,3 +1171,36 @@ test('durable invoice transaction locks financial writes when vault rollback flu
   assert.throws(()=>api.createParty({name:'ثبت پس از قفل تراکنش',type:'customer'}),/ثبت عملیات مالی متوقف است/);
  }finally{global.window.HesabyarVault.flush=originalFlush}
 });
+
+
+test('durable payroll, production and cheque operations roll back all records when vault flush fails',async()=>{
+ const api=global.window.HesabyarBusiness;
+ if(api.getRecoveryStatus().required)api.verifyRecoveryAfterRestore({backupRestored:true});
+ const employee=api.createEmployee({name:'کارمند آزمون دوام',baseSalary:500000});
+ const warehouse=api.createWarehouse({name:'انبار آزمون دوام'});
+ const material=api.createGood({name:'ماده اولیه آزمون دوام',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const product=api.createGood({name:'محصول آزمون دوام',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const recipe=api.createRecipe({name:'فرمول آزمون دوام',outputGoodId:product.id,outputQuantity:1,inputs:[{goodsId:material.id,quantity:2}]});
+ const party=api.createParty({name:'طرف حساب آزمون دوام',type:'customer'});
+ const originalFlush=global.window.HesabyarVault.flush;
+ async function rejectFlushOnce(action,message){
+  let calls=0;global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error(message)};
+  try{await assert.rejects(action(),new RegExp(message));assert.equal(calls,2)}finally{global.window.HesabyarVault.flush=originalFlush}
+ }
+ const journalBefore=()=>global.journalEntries.map(x=>JSON.stringify(x));
+ const payrollBefore=storage.get('hesabyar_business_payroll_v1')??null,journalPayroll=journalBefore();
+ await rejectFlushOnce(()=>api.postPayrollDurable({employeeId:employee.id,period:'2026-12',date:'2026-12-20',base:500000}), 'payroll vault flush failure');
+ assert.equal(storage.get('hesabyar_business_payroll_v1')??null,payrollBefore);
+ assert.deepEqual(journalBefore(),journalPayroll);
+
+ const stockBefore=api.stockBalance(material.id,warehouse.id),productionBefore=storage.get('hesabyar_business_productions_v1')??null,journalProduction=journalBefore();
+ await rejectFlushOnce(()=>api.runProductionDurable({recipeId:recipe.id,batchCount:1,warehouseId:warehouse.id,date:'1405/09/30'}), 'production vault flush failure');
+ assert.equal(api.stockBalance(material.id,warehouse.id),stockBefore);
+ assert.equal(storage.get('hesabyar_business_productions_v1')??null,productionBefore);
+ assert.deepEqual(journalBefore(),journalProduction);
+
+ const chequeBefore=storage.get('hesabyar_business_cheques_v1')??null,journalCheque=journalBefore();
+ await rejectFlushOnce(()=>api.registerChequeDurable({direction:'received',number:'DURABLE-CHEQUE-01',bankName:'بانک آزمون دوام',partyId:party.id,amount:10000,issueDate:'1405/09/30',dueDate:'1405/10/30}), 'cheque vault flush failure');
+ assert.equal(storage.get('hesabyar_business_cheques_v1')??null,chequeBefore);
+ assert.deepEqual(journalBefore(),journalCheque);
+});
