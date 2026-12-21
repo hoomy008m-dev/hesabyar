@@ -206,11 +206,15 @@ async function initialize(){
   }
   data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
   const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
+  if(!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنج ساختار داده‌ها بارگذاری نشده است؛ مخزن فعلی تغییر نکرد.');
+  window.HesabyarStartupDataGuard.validateData(data);
   active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
   if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
   rawRemove(PIN_KEY);startupGrant=true;return;
  }
  const plain=collectPlain();
+ if(!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنج ساختار داده‌ها بارگذاری نشده است؛ اطلاعات قبلی دست‌نخورده باقی ماندند.');
+ window.HesabyarStartupDataGuard.validateData(plain);
  const pass=await askPass(true);
  const backupPass=await askBackupPass(pass);
  const salt=rand(16);window.__hesabyarVaultSalt=b64(salt);
