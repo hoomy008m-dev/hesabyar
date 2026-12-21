@@ -633,7 +633,7 @@ test('serial tracked goods receive unique serials, issue them on sale and restor
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'sold');
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]}),/موجود نیست/);
- const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
+ const returned=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(returned.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'in_stock');
  assert.deepEqual(api.serialHistory(good.id,'SN-001').map(x=>x.action),['purchase','sale','sale_return']);
 });
@@ -859,11 +859,15 @@ test('invoice settlement posts to the correct counterparty account for all four 
  const warehouse=api.createWarehouse({name:'انبار آزمون تسویه'});
  const good=api.createGood({name:'کالای آزمون تسویه',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:10,initialQty:20,warehouseId:warehouse.id});
  const line=[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}];
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const saleReturn=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchaseReturn=api.postInvoice({type:'purchase_return',originalInvoiceId:purchase.id,date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
  const invoices=[
-  {invoice:api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'1101',side:'credit'},
-  {invoice:api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'2002',side:'debit'},
-  {invoice:api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'2001',side:'debit'},
-  {invoice:api.postInvoice({type:'purchase_return',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'2002',side:'credit'}
+  {invoice:sale,account:'1101',side:'credit'},
+  {invoice:purchase,account:'2002',side:'debit'},
+  {invoice:saleReturn,account:'2001',side:'debit'},
+  {invoice:purchaseReturn,account:'2002',side:'credit'}
  ];
  for(const item of invoices){
   const payment=api.settleInvoice(item.invoice.id,item.invoice.due,'1001','1405/09/24');
@@ -883,9 +887,10 @@ test('installment settlement clears customer refund payable and supplier return 
  const warehouse=api.createWarehouse({name:'انبار آزمون قسط برگشت'});
  const good=api.createGood({name:'کالای آزمون قسط برگشت',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:10,initialQty:20,warehouseId:warehouse.id});
  const line=[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}];
- const saleReturn=api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
  const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
- const purchaseReturn=api.postInvoice({type:'purchase_return',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const saleReturn=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchaseReturn=api.postInvoice({type:'purchase_return',originalInvoiceId:purchase.id,date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
  for(const [invoice,account,side] of [[saleReturn,'2001','debit'],[purchaseReturn,'2002','credit']]){
   const installments=api.scheduleInstallments(invoice.id,2,'1405/09/25',30);
   const result=api.settleInstallment(installments[0].id,'1001','1405/09/25');
@@ -937,4 +942,16 @@ test('linked purchase returns use the original purchase unit cost instead of cur
  const returned=api.postInvoice({type:'purchase_return',number:'PUR-RET-01',originalInvoiceId:purchase.id,date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200}]});
  const returnMove=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
  assert.equal(returnMove.unitCost,200);
+});
+
+
+test('return invoices reject missing original invoice links',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت بدون مرجع',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت بدون مرجع',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت بدون مرجع'});
+ const good=api.createGood({name:'کالای برگشت بدون مرجع',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100}];
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line}),/فاکتور اصلی/);
+ assert.throws(()=>api.postInvoice({type:'purchase_return',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line}),/فاکتور اصلی/);
 });
