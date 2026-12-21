@@ -147,10 +147,14 @@ test('rejects inactive or unknown financial dimensions',async()=>{
  costCenters=[{id:'cc-off',active:false}];
  await assert.rejects(api.post(request({dimensions:{costCenterId:'cc-off'}})),/مرکز هزینه/);
 });
-test('honors the shared recovery-required marker before posting',async()=>{
+test('honors the shared recovery-required marker and unlocks after verified recovery',async()=>{
  recoveryRequired=true;
  await assert.rejects(api.post(request()),/بازیابی مخزن/);
  assert.equal(journal.length,0);
+ recoveryRequired=false;
+ const result=await api.post(request());
+ assert.equal(result.status,'posted');
+ assert.equal(journal.length,1);
 });
 
 test('fails closed if both commit and rollback flush fail',async()=>{
