@@ -745,6 +745,27 @@ test('restaurant settlement recovers an existing invoice by stable order number 
 });
 
 
+test('restaurant settlement resumes from its durable invoice when order-state flush fails',async()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری بازیابی پایدار رستوران',type:'customer'}),warehouse=api.createWarehouse({name:'انبار بازیابی پایدار رستوران'}),good=api.createGood({name:'غذای بازیابی پایدار رستوران',kind:'goods',price:900,cost:300,initialQty:5,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز بازیابی پایدار',area:'سالن',seats:2}),order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:1,unitPrice:900}]});
+ const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready');
+ const before=api.stockBalance(good.id,warehouse.id),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===2)throw Error('temporary restaurant state flush failure')};
+ try{
+  await assert.rejects(api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:900,cashCode:'1001'}),/temporary restaurant state flush failure/);
+  assert.equal(calls,3);
+  const invoiceNumber='REST-'+order.number,invoice=JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.number===invoiceNumber);
+  assert.ok(invoice);
+  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'ready');
+  assert.equal(api.stockBalance(good.id,warehouse.id),before-1);
+  global.window.HesabyarVault.flush=async()=>{calls++};
+  const recovered=await api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:900,cashCode:'1001'});
+  assert.equal(recovered.recovered,true);
+  assert.equal(api.stockBalance(good.id,warehouse.id),before-1);
+  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
 test('restaurant order validates service type, warehouse and customer before accepting orders',()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری اعتبارسنجی رستوران',type:'customer'});
