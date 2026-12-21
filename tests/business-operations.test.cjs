@@ -633,6 +633,8 @@ test('serial tracked goods receive unique serials, issue them on sale and restor
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'sold');
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]}),/موجود نیست/);
+ const secondSale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-002']}]});
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-002']}]}),/فاکتور فروش انتخاب‌شده/);
  const returned=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(returned.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'in_stock');
  assert.deepEqual(api.serialHistory(good.id,'SN-001').map(x=>x.action),['purchase','sale','sale_return']);
@@ -929,6 +931,7 @@ test('linked sales returns enforce original party and cumulative quantity and re
  const returnMove=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
  assert.equal(returnMove.unitCost,50);
  assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R2',originalInvoiceId:sale.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:100}]}),/مقدار برگشت/);
+ assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R2A',originalInvoiceId:sale.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200}]}),/مبلغ خالص/);
  assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R3',originalInvoiceId:sale.id,date:'1405/09/26',partyId:other.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/طرف حساب/);
 });
 
