@@ -6,10 +6,22 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   const backupPass = 'Hesabyar-Legacy-Backup-2026!';
   page.on('pageerror', error => pageErrors.push(error.message));
   let vaultStartupReady = false;
-  // vault-bootstrap runs before app-core and uses the native prompt for startup unlock.
+  const startupPrompts = [vaultPass, vaultPass, backupPass, backupPass];
+  let startupPromptIndex = 0;
+  // First-run vault creation uses native prompts before app-core replaces prompt().
+  // The startup sequence asks for the vault password twice, then the independent
+  // backup password twice, followed by a native confirmation after backup download.
   page.on('dialog', async dialog => {
-    if (!vaultStartupReady && dialog.type() === 'prompt') {
-      await dialog.accept(vaultPass);
+    if (vaultStartupReady) {
+      await dialog.dismiss();
+      return;
+    }
+    if (dialog.type() === 'prompt') {
+      await dialog.accept(startupPrompts[startupPromptIndex++] || backupPass);
+      return;
+    }
+    if (dialog.type() === 'confirm') {
+      await dialog.accept();
       return;
     }
     await dialog.dismiss();
