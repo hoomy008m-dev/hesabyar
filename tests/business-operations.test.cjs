@@ -1061,3 +1061,16 @@ test('central financial posting restores the prior journal when durable vault fl
   assert.equal(global.journalEntries.some(x=>x.sourceKey===input.sourceKey),false);
  }finally{global.window.HesabyarVault.flush=originalFlush}
 });
+
+
+test('central financial posting locks writes when both vault flush and rollback flush fail',async()=>{
+ const api=global.window.HesabyarBusiness,key='test-central-persistent-flush-failure',input={id:'central-0003',date:'2026-12-15',description:'سند متمرکز با خطای پایدار ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:300,credit:0},{accountCode:'4001',debit:0,credit:300}],posting:{version:1,key,fingerprint:'fingerprint-3',operationId:'op-3',source:'test.sale',sourceId:'sale-3'}};
+ const before=global.journalEntries.slice(),originalFlush=global.window.HesabyarVault.flush;
+ global.window.HesabyarVault.flush=async()=>{throw Error('persistent central vault failure')};
+ try{
+  await assert.rejects(api.commitExternalVoucher(input),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.deepEqual(global.journalEntries,before);
+  assert.throws(()=>api.createParty({name:'ثبت مسدود پس از خطای خزانه',type:'customer'}),/ثبت عملیات مالی متوقف است/);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
