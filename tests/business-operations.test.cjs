@@ -1131,7 +1131,7 @@ test('durable invoice transaction locks financial writes when vault rollback flu
   await assert.rejects(api.postInvoiceDurable({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:300,discount:0}]}),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
   assert.equal(api.getRecoveryStatus().required,true);
   assert.equal(api.stockBalance(good.id,warehouse.id),before);
-  assert.equal(api.partyBalances().length,invoiceCount);
+  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,invoiceCount);
   assert.throws(()=>api.createParty({name:'ثبت پس از قفل تراکنش',type:'customer'}),/ثبت عملیات مالی متوقف است/);
  }finally{global.window.HesabyarVault.flush=originalFlush}
 });
