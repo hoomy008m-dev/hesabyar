@@ -1032,9 +1032,18 @@ test('failed rollback locks financial writes until verified backup recovery',()=
 });
 
 
+function centralPostingFingerprint(input,api){
+ const stable=value=>Array.isArray(value)?'['+value.map(stable).join(',')+']':value&&typeof value==='object'?'{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stable(value[k])).join(',')+'}':JSON.stringify(value);
+ const dimensions=api.normalizeDimensions({costCenterId:input.costCenterId||null,projectId:input.projectId||null});
+ const lines=input.lines.map(line=>{const row={accountCode:String(line.accountCode),debit:Number(line.debit||0),credit:Number(line.credit||0)};const d=api.normalizeDimensions({costCenterId:line.costCenterId??dimensions.costCenterId,projectId:line.projectId??dimensions.projectId});if(d.costCenterId)row.costCenterId=d.costCenterId;if(d.projectId)row.projectId=d.projectId;return row});
+ const debit=lines.reduce((sum,line)=>sum+line.debit,0),credit=lines.reduce((sum,line)=>sum+line.credit,0);
+ const canonical={operationId:input.posting.operationId.trim(),source:input.posting.source.trim(),sourceId:input.posting.sourceId.trim(),occurredOn:input.date,description:String(input.description||'').trim(),dimensions,lines,debit,credit};
+ return {key:stable([canonical.source,canonical.sourceId,canonical.operationId]),fingerprint:stable(canonical)};
+}
 test('central financial posting commits through atomic business persistence and validates dimensions',async()=>{
  const api=global.window.HesabyarBusiness,center=api.createCostCenter({name:'مرکز هزینه ثبت متمرکز'}),project=api.createProject({name:'پروژه ثبت متمرکز',costCenterId:center.id});
- const key='test-central-op-1',input={id:'central-0001',date:'2026-12-15',ref:'GL-CENTRAL-1',description:'سند متمرکز آزمایشی',sourceKey:'financial-posting:'+key,costCenterId:center.id,projectId:project.id,lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}],posting:{version:1,key,fingerprint:'fingerprint-1',operationId:'op-1',source:'test.sale',sourceId:'sale-1'}};
+ const key='test-central-op-1',input={id:'central-0001',date:'2026-12-15',ref:'GL-CENTRAL-1',description:'سند متمرکز آزمایشی',sourceKey:'financial-posting:'+key,costCenterId:center.id,projectId:project.id,lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}],posting:{version:1,key:'',fingerprint:'',operationId:'op-1',source:'test.sale',sourceId:'sale-1'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
  const result=await api.commitExternalVoucher(input);
  assert.equal(result.status,'posted');
  const saved=global.journalEntries.find(x=>x.sourceKey===input.sourceKey);
@@ -1051,7 +1060,8 @@ test('central financial posting commits through atomic business persistence and 
 });
 
 test('central financial posting restores the prior journal when durable vault flush fails',async()=>{
- const api=global.window.HesabyarBusiness,key='test-central-flush-failure',input={id:'central-0002',date:'2026-12-15',description:'سند متمرکز با خطای ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:200,credit:0},{accountCode:'4001',debit:0,credit:200}],posting:{version:1,key,fingerprint:'fingerprint-2',operationId:'op-2',source:'test.sale',sourceId:'sale-2'}};
+ const api=global.window.HesabyarBusiness,key='test-central-flush-failure',input={id:'central-0002',date:'2026-12-15',description:'سند متمرکز با خطای ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:200,credit:0},{accountCode:'4001',debit:0,credit:200}],posting:{version:1,key:'',fingerprint:'',operationId:'op-2',source:'test.sale',sourceId:'sale-2'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
  const before=global.journalEntries.slice(),originalFlush=global.window.HesabyarVault.flush;let calls=0;
  global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary central vault failure')};
  try{
@@ -1064,7 +1074,8 @@ test('central financial posting restores the prior journal when durable vault fl
 
 
 test('central financial posting locks writes when both vault flush and rollback flush fail',async()=>{
- const api=global.window.HesabyarBusiness,key='test-central-persistent-flush-failure',input={id:'central-0003',date:'2026-12-15',description:'سند متمرکز با خطای پایدار ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:300,credit:0},{accountCode:'4001',debit:0,credit:300}],posting:{version:1,key,fingerprint:'fingerprint-3',operationId:'op-3',source:'test.sale',sourceId:'sale-3'}};
+ const api=global.window.HesabyarBusiness,key='test-central-persistent-flush-failure',input={id:'central-0003',date:'2026-12-15',description:'سند متمرکز با خطای پایدار ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:300,credit:0},{accountCode:'4001',debit:0,credit:300}],posting:{version:1,key:'',fingerprint:'',operationId:'op-3',source:'test.sale',sourceId:'sale-3'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
  const before=global.journalEntries.slice(),originalFlush=global.window.HesabyarVault.flush;
  global.window.HesabyarVault.flush=async()=>{throw Error('persistent central vault failure')};
  try{
