@@ -29,12 +29,12 @@ global.HesabyarBusiness={
   if(recoveryRequired){const error=Error('بازیابی لازم است');error.code='HESABYAR_RECOVERY_REQUIRED';throw error}
   const previous=journal.slice();
   try{
-   global.HesabyarLedgerState.replaceJournalEntries([...previous,voucher]);
+   journal=[...previous,voucher];storage.set('journal',JSON.stringify(journal));
    if(typeof global.HesabyarVault.flush==='function')await global.HesabyarVault.flush();
    return {status:'posted',voucher};
   }catch(error){
    try{
-    global.HesabyarLedgerState.replaceJournalEntries(previous);
+    journal=previous;storage.set('journal',JSON.stringify(journal));
     if(typeof global.HesabyarVault.flush==='function')await global.HesabyarVault.flush();
    }catch(rollbackError){
     recoveryRequired=true;
@@ -121,6 +121,15 @@ test('concurrent identical calls are serialized until the first durable commit',
  assert.equal(journal.length,1);assert.equal(flushes,1);
 });
 
+test('delegates writes to the atomic business API rather than replacing the ledger directly',async()=>{
+ const original=global.HesabyarLedgerState.replaceJournalEntries;
+ global.HesabyarLedgerState.replaceJournalEntries=()=>{throw Error('unsafe direct ledger replacement')};
+ try{
+  const result=await api.post(request());
+  assert.equal(result.status,'posted');
+  assert.equal(journal.length,1);
+ }finally{global.HesabyarLedgerState.replaceJournalEntries=original}
+});
 test('supports posting when vault encryption is inactive and flush is a safe no-op',async()=>{
  global.HesabyarVault.enabled=false;
  const result=await api.post(request());
