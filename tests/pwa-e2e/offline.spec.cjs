@@ -28,6 +28,8 @@ test('PWA registers a real service worker and restores encrypted finance data af
   const note = 'E2E PWA offline encrypted persistence';
   await createIncome(page, 43210, note);
   await expect(page.locator('#registrationTxList')).toContainText(note);
+  // The vault batches localStorage mutations; force an encrypted durable commit before going offline.
+  await page.evaluate(() => window.HesabyarVault.flush());
 
   await context.setOffline(true);
   await page.goto('/?pwa-offline-check=1', { waitUntil: 'domcontentloaded' });
