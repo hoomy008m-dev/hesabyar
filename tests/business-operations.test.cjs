@@ -76,7 +76,7 @@ test('sales return creates customer refund liability and restores inventory cost
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
  assert.equal(debit,1190);
  assert.equal(credit,1190);
- assert.equal(lines.find(x=>x.accountCode==='2002').credit,690);
+ assert.equal(lines.find(x=>x.accountCode==='2001').credit,690);
  assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
 });
 
@@ -85,7 +85,7 @@ test('purchase return creates supplier receivable and reduces inventory',()=>{
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
  assert.equal(debit,990);
  assert.equal(credit,990);
- assert.equal(lines.find(x=>x.accountCode==='1101').debit,690);
+ assert.equal(lines.find(x=>x.accountCode==='2002').debit,690);
  assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
 });
 
@@ -849,4 +849,49 @@ test('voucher operations fail closed when ledger synchronization is unavailable 
  assert.deepEqual(global.chartAccounts,beforeChart);
  assert.deepEqual(global.journalEntries,beforeJournal);
  assert.doesNotThrow(()=>api.createGood({name:'کالای تست fail-closed',code:'ATOMIC-SYNC-9917',kind:'goods',price:100,cost:50,initialQty:2,warehouseId:warehouse.id}));
+});
+
+
+test('invoice settlement posts to the correct counterparty account for all four invoice types',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمون تسویه',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون تسویه',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون تسویه'});
+ const good=api.createGood({name:'کالای آزمون تسویه',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:10,initialQty:20,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}];
+ const invoices=[
+  {invoice:api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'1101',side:'credit'},
+  {invoice:api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'2002',side:'debit'},
+  {invoice:api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'2001',side:'debit'},
+  {invoice:api.postInvoice({type:'purchase_return',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line}),account:'2002',side:'credit'}
+ ];
+ for(const item of invoices){
+  const payment=api.settleInvoice(item.invoice.id,item.invoice.due,'1001','1405/09/24');
+  const voucher=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+  assert.ok(voucher,'settlement voucher exists');
+  const row=voucher.lines.find(x=>x.accountCode===item.account);
+  assert.ok(row,'correct counterparty account exists');
+  assert.equal(row[item.side],payment.amount);
+  assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+ }
+});
+
+test('installment settlement clears customer refund payable and supplier return receivable correctly',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمون قسط برگشت',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون قسط برگشت',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون قسط برگشت'});
+ const good=api.createGood({name:'کالای آزمون قسط برگشت',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:10,initialQty:20,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}];
+ const saleReturn=api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchaseReturn=api.postInvoice({type:'purchase_return',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ for(const [invoice,account,side] of [[saleReturn,'2001','debit'],[purchaseReturn,'2002','credit']]){
+  const installments=api.scheduleInstallments(invoice.id,2,'1405/09/25',30);
+  const result=api.settleInstallment(installments[0].id,'1001','1405/09/25');
+  const voucher=global.journalEntries.find(x=>x.sourceKey==='business:installment:'+result.payment.id);
+  assert.ok(voucher);
+  assert.equal(voucher.lines.find(x=>x.accountCode===account)[side],result.payment.amount);
+  assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+ }
 });
