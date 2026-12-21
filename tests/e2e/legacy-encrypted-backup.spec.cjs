@@ -5,6 +5,17 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   const vaultPass = 'Hesabyar-E2E-Vault-2026!';
   const backupPass = 'Hesabyar-Legacy-Backup-2026!';
   page.on('pageerror', error => pageErrors.push(error.message));
+  let vaultStartupReady = false;
+  // vault-bootstrap.js runs before app-core.js and still uses the native prompt
+  // for the initial vault unlock/create flow. Accept that startup prompt here;
+  // the later backup-import password is handled by app-core's in-app dialog.
+  page.on('dialog', async dialog => {
+    if (!vaultStartupReady && dialog.type() === 'prompt') {
+      await dialog.accept(vaultPass);
+      return;
+    }
+    await dialog.dismiss();
+  });
   await page.addInitScript(() => {
     // app-core replaces native prompt() with an accessible in-app dialog.
     // The test must interact with that dialog instead of overriding window.prompt.
@@ -14,6 +25,7 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  vaultStartupReady = true;
 
   const legacyEnvelope = await page.evaluate(async (password) => {
     const accounts = JSON.parse(localStorage.getItem('hesabyar_accounts_v1') || '["نقدی"]');
