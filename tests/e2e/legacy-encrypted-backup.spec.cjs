@@ -6,8 +6,7 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   const backupPass = 'Hesabyar-Legacy-Backup-2026!';
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(({ vaultPass, backupPass }) => {
-    const prompts = [vaultPass, vaultPass, backupPass];
-    window.prompt = () => prompts.shift() || backupPass;
+      window.prompt = message => String(message || '').includes('هنگام ساخت این فایل') ? backupPass : vaultPass;
     window.confirm = () => true;
     window.alert = () => {};
   }, { vaultPass, backupPass });
