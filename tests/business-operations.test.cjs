@@ -828,9 +828,13 @@ test('business persistence restores in-memory state when a storage write fails',
   return originalSet.call(this,key,value);
  };
  try{
-  assert.throws(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}),/simulated business storage failure/);
+  assert.throws(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
  }finally{global.localStorage.setItem=originalSet}
- assert.deepEqual([...storage.entries()].sort((a,b)=>a[0].localeCompare(b[0])),before);
+ assert.deepEqual([...storage.entries()].filter(([key])=>key!=='hesabyar_business_recovery_required_v1').sort((a,b)=>a[0].localeCompare(b[0])),before);
+ assert.equal(api.getRecoveryStatus().required,true);
+ assert.throws(()=>api.createBankAccount({name:'حساب مسدود rollback',accountCode:'991712',kind:'bank'}),/ثبت عملیات مالی متوقف است/);
+ assert.equal(api.verifyRecoveryAfterRestore({backupRestored:true}).verified,true);
+ assert.equal(api.getRecoveryStatus().required,false);
  assert.doesNotThrow(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}));
 });
 
@@ -1013,7 +1017,7 @@ test('output VAT is isolated from long-term liabilities and legacy invoice vouch
 
 test('failed rollback locks financial writes until verified backup recovery',()=>{
  const api=global.window.HesabyarBusiness;
- storage.set('hesabyar_business_goods_v1','[]');
+ if(!storage.has('hesabyar_business_goods_v1'))storage.set('hesabyar_business_goods_v1','[]');
  const originalSet=global.localStorage.setItem;
  global.localStorage.setItem=function(key,value){if(key==='hesabyar_business_goods_v1')throw Error('simulated persistent storage failure');return originalSet.call(this,key,value)};
  try{
