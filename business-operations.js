@@ -530,6 +530,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
 }
 window.HesabyarBusiness={refresh:render,migrateChequePayableAccount,migrateBusinessVatAccount,parseBankStatementCsv,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
 try{migrateBusinessVatAccount()}catch(error){console.error('Business VAT account migration failed; financial posting is blocked until the chart conflict is resolved.',error)}
+try{migrateChequePayableAccount()}catch(error){console.error('Cheque payable account migration failed; cheque posting is blocked until the chart conflict is resolved.',error)}
 
 /* Restaurant service workflow: dining tables, order lifecycle, kitchen tickets and settlement. */
 (function(){
