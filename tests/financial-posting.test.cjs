@@ -45,7 +45,7 @@ global.HesabyarBusiness={
   }
  }
 };
-const api=require('../financial-posting.js');
+let api=require('../financial-posting.js');
 function reset(){
  storage.clear();journal=[];recoveryRequired=false;costCenters=[];projects=[];global.HesabyarVault.enabled=true;accounts=[
   {code:'1001',name:'صندوق',type:'asset'},
@@ -54,6 +54,7 @@ function reset(){
   {code:'5001',name:'هزینه',type:'expense'}
  ];
  flushImpl=async()=>{};
+ delete require.cache[require.resolve('../financial-posting.js')];api=require('../financial-posting.js');
 }
 function request(overrides={}){
  return {operationId:'op-001',source:'test.sale',sourceId:'invoice-001',occurredOn:'2026-12-19',description:'ثبت فروش آزمایشی',lines:[
