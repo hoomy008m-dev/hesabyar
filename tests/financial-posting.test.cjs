@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const storage=new Map();
-let journal=[],accounts=[],flushImpl;
+let journal=[],accounts=[],flushImpl,recoveryRequired=false,costCenters=[],projects=[];
 global.window=global;
 global.localStorage={
  getItem(k){return storage.has(k)?storage.get(k):null},
@@ -15,10 +15,39 @@ global.HesabyarLedgerState={
  getJournalEntries(){return journal},
  replaceJournalEntries(next){journal=next;storage.set('hesabyar_journal_entries_v1',JSON.stringify(next))}
 };
-global.HesabyarVault={enabled:true,async flush(){return flushImpl()}};
+global.HesabyarVault={enabled:true,async flush(){if(this.enabled===false)return;return flushImpl()}};
+global.HesabyarBusiness={
+ normalizeDimensions({costCenterId=null,projectId=null}={}){
+  const project=projectId&&projects.find(x=>x.id===projectId&&x.active!==false);
+  if(projectId&&!project)throw Error('پروژه انتخاب‌شده معتبر یا فعال نیست.');
+  if(costCenterId&&!costCenters.some(x=>x.id===costCenterId&&x.active!==false))throw Error('مرکز هزینه انتخاب‌شده معتبر یا فعال نیست.');
+  if(project?.costCenterId&&costCenterId&&project.costCenterId!==costCenterId)throw Error('مرکز هزینه با پروژه همخوانی ندارد.');
+  return {costCenterId:costCenterId||(project?.costCenterId||null),projectId:projectId||null};
+ },
+ getRecoveryStatus(){return {required:recoveryRequired}},
+ async commitExternalVoucher(voucher){
+  if(recoveryRequired){const error=Error('بازیابی لازم است');error.code='HESABYAR_RECOVERY_REQUIRED';throw error}
+  const previous=journal.slice();
+  try{
+   global.HesabyarLedgerState.replaceJournalEntries([...previous,voucher]);
+   if(typeof global.HesabyarVault.flush==='function')await global.HesabyarVault.flush();
+   return {status:'posted',voucher};
+  }catch(error){
+   try{
+    global.HesabyarLedgerState.replaceJournalEntries(previous);
+    if(typeof global.HesabyarVault.flush==='function')await global.HesabyarVault.flush();
+   }catch(rollbackError){
+    recoveryRequired=true;
+    storage.set('hesabyar_business_recovery_required_v1',JSON.stringify({required:true,source:'test'}));
+    const failure=Error('ثبت مالی یا بازگردانی پایدار ناموفق است');failure.code='HESABYAR_RECOVERY_REQUIRED';failure.cause=error;failure.rollbackError=rollbackError;throw failure;
+   }
+   throw error;
+  }
+ }
+};
 const api=require('../financial-posting.js');
 function reset(){
- storage.clear();journal=[];accounts=[
+ storage.clear();journal=[];recoveryRequired=false;costCenters=[];projects=[];global.HesabyarVault.enabled=true;accounts=[
   {code:'1001',name:'صندوق',type:'asset'},
   {code:'1101',name:'دریافتنی',type:'asset'},
   {code:'4001',name:'فروش',type:'revenue'},
@@ -91,11 +120,36 @@ test('concurrent identical calls are serialized until the first durable commit',
  assert.equal(journal.length,1);assert.equal(flushes,1);
 });
 
-test('refuses to post when encrypted vault is inactive',async()=>{
+test('supports posting when vault encryption is inactive and flush is a safe no-op',async()=>{
  global.HesabyarVault.enabled=false;
- await assert.rejects(api.post(request()),/مخزن رمزگذاری‌شده فعال نیست/);
+ const result=await api.post(request());
+ assert.equal(result.status,'posted');
+ assert.equal(journal.length,1);
+});
+
+test('validates active cost centers and projects and inherits dimensions onto each line',async()=>{
+ const center={id:'cc-1',name:'مرکز یک',active:true};costCenters=[center];
+ const project={id:'pr-1',name:'پروژه یک',costCenterId:center.id,active:true};projects=[project];
+ const result=await api.post(request({dimensions:{projectId:project.id},lines:[
+  {accountCode:'1001',debit:125000,credit:0},
+  {accountCode:'4001',debit:0,credit:125000,costCenterId:center.id}
+ ]}));
+ assert.equal(result.status,'posted');
+ assert.equal(journal[0].costCenterId,center.id);
+ assert.equal(journal[0].projectId,project.id);
+ assert.equal(journal[0].lines[0].costCenterId,center.id);
+ assert.equal(journal[0].lines[0].projectId,project.id);
+ assert.equal(journal[0].lines[1].costCenterId,center.id);
+});
+test('rejects inactive or unknown financial dimensions',async()=>{
+ await assert.rejects(api.post(request({dimensions:{costCenterId:'missing'}})),/مرکز هزینه/);
+ costCenters=[{id:'cc-off',active:false}];
+ await assert.rejects(api.post(request({dimensions:{costCenterId:'cc-off'}})),/مرکز هزینه/);
+});
+test('honors the shared recovery-required marker before posting',async()=>{
+ recoveryRequired=true;
+ await assert.rejects(api.post(request()),/بازیابی مخزن/);
  assert.equal(journal.length,0);
- global.HesabyarVault.enabled=true;
 });
 
 test('fails closed if both commit and rollback flush fail',async()=>{
