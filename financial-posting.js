@@ -1,6 +1,6 @@
 /* HesabYar unified financial posting service.
  * Loaded after app-core.js and business-operations.js.
- * All amounts use the existing base unit (Toman); no implicit conversion.
+ * Amounts remain in the application's stored base unit; no implicit conversion.
  */
 (function(root){
  'use strict';
@@ -25,13 +25,11 @@
   if(!isoDate(occurredOn))throw Error('تاریخ ثبت باید تاریخ میلادی معتبر با قالب YYYY-MM-DD باشد.');
   const description=text(request.description,MAX_TEXT,'شرح سند');
   if(!Array.isArray(request.lines)||request.lines.length<2||request.lines.length>MAX_LINES)throw Error('سند باید بین ۲ تا ۵۰۰ ردیف معتبر داشته باشد.');
+  const business=root.HesabyarBusiness;
+  if(!business||typeof business.normalizeDimensions!=='function')throw Error('اعتبارسنجی مرکز هزینه و پروژه در دسترس نیست.');
   const dimensions=request.dimensions===undefined?{}:request.dimensions;
   if(!plain(dimensions)||Object.keys(dimensions).some(k=>!['costCenterId','projectId'].includes(k)))throw Error('ابعاد مالی ساختار معتبری ندارند.');
-  const cleanDimensions={};
-  for(const key of ['costCenterId','projectId']){
-   const value=dimensions[key];
-   if(value!==undefined&&value!==null&&value!=='')cleanDimensions[key]=text(value,100,'شناسه بعد مالی');
-  }
+  const cleanDimensions=business.normalizeDimensions({costCenterId:dimensions.costCenterId??null,projectId:dimensions.projectId??null});
   const lines=request.lines.map((line,index)=>{
    if(!plain(line)||Object.keys(line).some(k=>!['accountCode','debit','credit','costCenterId','projectId'].includes(k)))throw Error('ساختار ردیف '+(index+1)+' معتبر نیست.');
    const accountCode=text(line.accountCode,20,'کد حساب');
@@ -39,10 +37,9 @@
    const debit=line.debit===undefined?0:line.debit,credit=line.credit===undefined?0:line.credit;
    if(!Number.isSafeInteger(debit)||debit<0||!Number.isSafeInteger(credit)||credit<0||((debit>0)===(credit>0)))throw Error('هر ردیف باید فقط یک مبلغ بدهکار یا بستانکار صحیح و امن داشته باشد.');
    const row={accountCode,debit,credit};
-   for(const key of ['costCenterId','projectId']){
-    const value=line[key]===undefined?cleanDimensions[key]:line[key];
-    if(value!==undefined&&value!==null&&value!=='')row[key]=text(value,100,'شناسه بعد مالی');
-   }
+   const lineDimensions=business.normalizeDimensions({costCenterId:line.costCenterId??cleanDimensions.costCenterId,projectId:line.projectId??cleanDimensions.projectId});
+   if(lineDimensions.costCenterId)row.costCenterId=lineDimensions.costCenterId;
+   if(lineDimensions.projectId)row.projectId=lineDimensions.projectId;
    return row;
   });
   const accounts=root.HesabyarLedgerState?.getChartAccounts?.();
@@ -61,10 +58,10 @@
   return id;
  }
  async function postNow(request){
-  if(blocked)throw Error('ثبت مالی در این تب به‌دلیل شکست بازیابی متوقف شده است؛ صفحه را تازه‌سازی و وضعیت مخزن را بررسی کن.');
-  const vault=root.HesabyarVault,ledger=root.HesabyarLedgerState;
-  if(!vault||typeof vault.flush!=='function'||!ledger||typeof ledger.getJournalEntries!=='function'||typeof ledger.replaceJournalEntries!=='function')throw Error('سرویس دفتر کل یا ذخیره‌سازی امن آماده نیست.');
-  if(vault.enabled!==true)throw Error('مخزن رمزگذاری‌شده فعال نیست. ثبت مالی متوقف شد.');
+  const business=root.HesabyarBusiness,ledger=root.HesabyarLedgerState;
+  if(blocked)throw Error('ثبت مالی در این تب به‌دلیل شکست بازیابی متوقف شده است؛ ابتدا وضعیت مخزن را بررسی کن.');
+  if(!business||typeof business.commitExternalVoucher!=='function'||typeof business.getRecoveryStatus!=='function'||!ledger||typeof ledger.getJournalEntries!=='function')throw Error('مسیر ثبت اتمیک سند یا سرویس دفتر کل آماده نیست.');
+  if(business.getRecoveryStatus().required){blocked=true;throw Error('ثبت مالی به‌دلیل نیاز به بازیابی مخزن متوقف شده است.')}
   const normalized=normalize(request);
   const key=stable([normalized.source,normalized.sourceId,normalized.operationId]);
   const sourceKey='financial-posting:'+key;
@@ -76,29 +73,23 @@
    if(existing.posting?.version===1&&existing.posting.fingerprint===fingerprint)return {status:'already_posted',voucherId:existing.id,sourceKey};
    return {status:'conflict',voucherId:existing.id,sourceKey};
   }
-  const previous=current.slice(),id=nextId(current),voucher={
+  const id=nextId(current),voucher={
    id,date:normalized.occurredOn,ref:'GL-'+String(id),description:normalized.description,
    lines:normalized.lines.map(x=>({...x})),costCenterId:normalized.dimensions.costCenterId||null,projectId:normalized.dimensions.projectId||null,sourceKey,status:'posted',
    posting:{version:1,key,fingerprint,operationId:normalized.operationId,source:normalized.source,sourceId:normalized.sourceId},
    createdAt:new Date().toISOString()
   };
   try{
-   ledger.replaceJournalEntries([...previous,voucher]);
-   await vault.flush();
-   return {status:'posted',voucherId:id,sourceKey};
+   const result=await business.commitExternalVoucher(voucher);
+   if(business.getRecoveryStatus().required)blocked=true;
+   const committed=result&&result.voucher;
+   return {status:result?.status==='already_posted'?'already_posted':'posted',voucherId:committed?.id??id,sourceKey};
   }catch(error){
-   try{
-    ledger.replaceJournalEntries(previous);
-    await vault.flush();
-   }catch(rollbackError){
-    blocked=true;
-    const failure=new Error('ثبت مالی یا بازگردانی پایدار ناموفق بود؛ ثبت‌های بعدی در این تب متوقف شدند. صفحه را نبند و پس از بررسی تعارض، مخزن را تازه‌سازی کن.');
-    failure.cause=error;failure.rollbackError=rollbackError;throw failure;
-   }
+   if(error?.code==='HESABYAR_RECOVERY_REQUIRED'||business.getRecoveryStatus().required)blocked=true;
    throw error;
   }
  }
- function post(request){const task=queue.catch(()=>{}).then(()=>postNow(request));queue=task.catch(()=>{});return task;}
+ function post(request){const task=queue.catch(()=>{}).then(()=>{const locks=root.navigator?.locks;if(locks&&typeof locks.request==='function')return locks.request('hesabyar-financial-posting',{mode:'exclusive'},()=>postNow(request));return postNow(request)});queue=task.catch(()=>{});return task;}
  const api=Object.freeze({post,get blocked(){return blocked},version:'1.0.0'});
  root.HesabyarFinancialPosting=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
