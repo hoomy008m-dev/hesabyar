@@ -252,7 +252,8 @@ test('transaction form and transaction storage roll back when journal persistenc
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#amount')).not.toHaveValue('');
   await expect(page.locator('#note')).toHaveValue('E2E تراکنش با rollback');
-  expect(await rawFinancialStorage(page)).toEqual(before);
+  const afterFailedCommit = await rawFinancialStorage(page);
+  expect(afterFailedCommit, 'failed transaction must restore the exact storage snapshot; before=' + JSON.stringify(before) + '; after=' + JSON.stringify(afterFailedCommit)).toEqual(before);
 
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#registrationTxList')).toContainText('E2E تراکنش با rollback');
