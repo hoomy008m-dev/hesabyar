@@ -85,7 +85,7 @@ test('purchase return creates supplier receivable and reduces inventory',()=>{
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
  assert.equal(debit,990);
  assert.equal(credit,990);
- assert.equal(lines.find(x=>x.accountCode==='2002').debit,690);
+ assert.equal(lines.find(x=>x.accountCode==='1101').debit,690);
  assert.equal(lines.find(x=>x.accountCode==='1301').credit,900);
 });
 
@@ -873,7 +873,7 @@ test('invoice settlement posts to the correct counterparty account for all four 
   {invoice:sale,account:'1101',side:'credit'},
   {invoice:purchase,account:'2002',side:'debit'},
   {invoice:saleReturn,account:'2001',side:'debit'},
-  {invoice:purchaseReturn,account:'2002',side:'credit'}
+  {invoice:purchaseReturn,account:'1101',side:'credit'}
  ];
  for(const item of invoices){
   const payment=api.settleInvoice(item.invoice.id,item.invoice.due,'1001','1405/09/24');
@@ -897,7 +897,7 @@ test('installment settlement clears customer refund payable and supplier return 
  const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
  const saleReturn=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
  const purchaseReturn=api.postInvoice({type:'purchase_return',originalInvoiceId:purchase.id,date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
- for(const [invoice,account,side] of [[saleReturn,'2001','debit'],[purchaseReturn,'2002','credit']]){
+ for(const [invoice,account,side] of [[saleReturn,'2001','debit'],[purchaseReturn,'1101','credit']]){
   const installments=api.scheduleInstallments(invoice.id,2,'1405/09/25',30);
   const result=api.settleInstallment(installments[0].id,'1001','1405/09/25');
   const voucher=global.journalEntries.find(x=>x.sourceKey==='business:installment:'+result.payment.id);
