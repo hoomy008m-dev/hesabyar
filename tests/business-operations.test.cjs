@@ -703,7 +703,7 @@ test('manual journal vouchers retain validated analytical dimensions on every li
  assert.throws(()=>api.normalizeDimensions({projectId:project.id,costCenterId:'missing'}),/مرکز هزینه/);
 });
 
-test('restaurant workflow persists tables and KOT lifecycle and settles once through the sales ledger',()=>{
+test('restaurant workflow persists tables and KOT lifecycle and settles once through the sales ledger',async()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری رستوران',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار رستوران'});
@@ -714,20 +714,20 @@ test('restaurant workflow persists tables and KOT lifecycle and settles once thr
  assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'occupied');
  const tickets=api.sendRestaurantOrderToKitchen(order.id);
  assert.equal(tickets.length,2);assert.ok(tickets.every(ticket=>ticket.status==='queued'));
- assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
+ await assert.rejects(api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
  for(const ticket of tickets){api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready')}
- const settled=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945,cashCode:'1001'});
+ const settled=await api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945,cashCode:'1001'});
  assert.equal(settled.invoice.type,'sale');
  assert.equal(settled.invoice.total,2945);
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
  assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'available');
  assert.equal(api.stockBalance(good.id,warehouse.id),6);
  assert.equal(api.stockBalance(drink.id,warehouse.id),7);
- assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945}),/قبلاً/);
+ await assert.rejects(api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945}),/قبلاً/);
 });
 
 
-test('restaurant settlement recovers an existing invoice by stable order number without reposting stock',()=>{
+test('restaurant settlement recovers an existing invoice by stable order number without reposting stock',async()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری بازیابی رستوران',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار بازیابی رستوران'});
@@ -738,7 +738,7 @@ test('restaurant settlement recovers an existing invoice by stable order number 
  const expectedNumber='REST-'+order.number;
  const alreadyPosted=api.postInvoice({type:'sale',number:expectedNumber,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
  const stockAfterFirstPost=api.stockBalance(good.id,warehouse.id);
- const recovered=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:0});
+ const recovered=await api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:0});
  assert.equal(recovered.recovered,true);assert.equal(recovered.invoice.id,alreadyPosted.id);assert.equal(recovered.invoice.number,expectedNumber);
  assert.equal(api.stockBalance(good.id,warehouse.id),stockAfterFirstPost);
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
