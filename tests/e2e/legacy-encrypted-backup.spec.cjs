@@ -8,7 +8,7 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   let vaultStartupReady = false;
   const startupPrompts = [vaultPass, vaultPass, backupPass, backupPass];
   let startupPromptIndex = 0;
-  // First-run vault creation uses native prompts before app-core replaces prompt().
+  // First-run vault creation uses native dialogs before app-core replaces prompt().
   // The startup sequence asks for the vault password twice, then the independent
   // backup password twice, followed by a native confirmation after backup download.
   page.on('dialog', async dialog => {
