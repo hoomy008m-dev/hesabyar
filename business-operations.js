@@ -142,7 +142,13 @@ function createGood(d){const name=String(d.name||'').trim();if(name.length<2||na
 function validCashAccount(code){const value=String(code||'');return ['1001','1002'].includes(value)||banks.some(x=>x.accountCode===value&&x.active!==false)}
 function normalizeInvoiceNumber(value){return String(value??'').normalize('NFKC').replace(/[۰-۹٠-٩]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)>-1?'۰۱۲۳۴۵۶۷۸۹'.indexOf(c):'٠١٢٣٤٥٦٧٨٩'.indexOf(c))).trim().replace(/\s+/g,' ').toLocaleLowerCase('fa')}
 function originalInvoiceUnitCost(invoiceId,goodsId,returnType){const original=invoices.find(x=>x.id===invoiceId&&x.status==='posted'),sale=returnType==='sale_return';if(!original)throw Error('فاکتور اصلی برای محاسبه بهای تاریخی پیدا نشد.');const rows=stock.filter(x=>x.goodsId===goodsId&&(x.invoiceId===invoiceId||(!x.invoiceId&&String(x.reference||'')===String(original.number)))&&(sale?Number(x.quantity)<0:Number(x.quantity)>0));const quantityTotal=rows.reduce((n,x)=>n+Math.abs(Number(x.quantity||0)),0),valueTotal=rows.reduce((n,x)=>n+Math.abs(Number(x.quantity||0))*Number(x.unitCost||0),0);if(quantityTotal>0&&Number.isFinite(valueTotal/quantityTotal))return valueTotal/quantityTotal;const source=(original.lines||[]).filter(x=>x.goodsId===goodsId),q=source.reduce((n,x)=>n+Number(x.baseQuantity??x.quantity??0),0),v=source.reduce((n,x)=>n+Number(x.baseQuantity??x.quantity??0)*Number(x.cost||0),0);if(q>0&&Number.isFinite(v/q))return v/q;throw Error('بهای تاریخی کالا در فاکتور اصلی موجود نیست؛ برگشت متوقف شد.')}
+let durableBusinessQueue=Promise.resolve();
 async function runDurableBusinessTransaction(work){
+ const pending=durableBusinessQueue.then(()=>executeDurableBusinessTransaction(work),()=>executeDurableBusinessTransaction(work));
+ durableBusinessQueue=pending.catch(()=>{});
+ return pending;
+}
+async function executeDurableBusinessTransaction(work){
  if(typeof work!=='function')throw Error('عملیات تراکنش مالی معتبر نیست.');
  if(financialRecoveryRequired||getRecoveryStatus().required)throw Error('ثبت عملیات مالی متوقف است؛ ابتدا نسخه پشتیبان معتبر را بازیابی و وضعیت بازیابی حساب‌یار را تأیید کن.');
  const keys=[...new Set([...Object.values(K),'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'])];
