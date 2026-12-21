@@ -280,7 +280,7 @@ function syncAccountingSources(){
   if(state.openingDates!==undefined)openingDates=state.openingDates;
   const rollbackFailures=[];
   for(let i=keys.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(keys[i]);else localStorage.setItem(keys[i],before[i])}catch(rollbackError){rollbackFailures.push(keys[i]);console.error('Accounting reconciliation rollback failed for '+keys[i],rollbackError)}}
-  if(typeof accountingSaveInProgress!=='undefined'&&!accountingSaveInProgress&&typeof rollbackPendingAccountingBatch==='function')rollbackPendingAccountingBatch();
+  if(typeof accountingSaveInProgress!=='undefined'&&!accountingSaveInProgress&&typeof rollbackPendingAccountingBatch==='function'){try{rollbackPendingAccountingBatch()}catch(batchError){rollbackFailures.push('pendingAccountingBatch');console.error('Accounting pending batch rollback failed',batchError)}}
   if(rollbackFailures.length){const marker={version:1,required:true,source:'accounting-sync',createdAt:new Date().toISOString(),message:String(error&&error.message||error).slice(0,300),failedKeys:rollbackFailures};try{localStorage.setItem('hesabyar_business_recovery_required_v1',JSON.stringify(marker))}catch(markerError){console.error('Could not persist accounting recovery marker',markerError)}try{window.__hesabyarRecoveryRequired=true}catch(_){}const recoveryError=new Error('بازیابی همگام‌سازی دفتر کل ناموفق بود؛ عملیات مالی تا بازیابی نسخه پشتیبان و تأیید سلامت حساب‌یار متوقف شد.');recoveryError.code='HESABYAR_RECOVERY_REQUIRED';recoveryError.cause=error;throw recoveryError}
   throw error;
  }
