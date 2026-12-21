@@ -1009,3 +1009,20 @@ test('output VAT is isolated from long-term liabilities and legacy invoice vouch
  assert.equal(global.chartAccounts.find(x=>x.code==='2201').name,'بدهی‌های بلندمدت');
  assert.equal(global.chartAccounts.find(x=>x.code==='2202').name,'مالیات بر ارزش افزوده فروش');
 });
+
+
+test('failed rollback locks financial writes until verified backup recovery',()=>{
+ const api=global.window.HesabyarBusiness;
+ storage.set('hesabyar_business_goods_v1','[]');
+ const originalSet=global.localStorage.setItem;
+ global.localStorage.setItem=function(key,value){if(key==='hesabyar_business_goods_v1')throw Error('simulated persistent storage failure');return originalSet.call(this,key,value)};
+ try{
+  assert.throws(()=>api.createParty({name:'شخص در تراکنش ناموفق',type:'customer'}),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.throws(()=>api.createParty({name:'شخص بعد از خطای بازیابی',type:'customer'}),/ثبت عملیات مالی متوقف است/);
+ }finally{global.localStorage.setItem=originalSet}
+ assert.throws(()=>api.verifyRecoveryAfterRestore(),/نسخه پشتیبان معتبر/);
+ const result=api.verifyRecoveryAfterRestore({backupRestored:true});
+ assert.equal(result.verified,true);
+ assert.equal(api.getRecoveryStatus().required,false);
+});
