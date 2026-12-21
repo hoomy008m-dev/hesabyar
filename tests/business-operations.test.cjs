@@ -1030,3 +1030,34 @@ test('failed rollback locks financial writes until verified backup recovery',()=
  assert.equal(result.verified,true);
  assert.equal(api.getRecoveryStatus().required,false);
 });
+
+
+test('central financial posting commits through atomic business persistence and validates dimensions',async()=>{
+ const api=global.window.HesabyarBusiness,center=api.createCostCenter({name:'مرکز هزینه ثبت متمرکز'}),project=api.createProject({name:'پروژه ثبت متمرکز',costCenterId:center.id});
+ const key='test-central-op-1',input={id:'central-0001',date:'2026-12-15',ref:'GL-CENTRAL-1',description:'سند متمرکز آزمایشی',sourceKey:'financial-posting:'+key,costCenterId:center.id,projectId:project.id,lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}],posting:{version:1,key,fingerprint:'fingerprint-1',operationId:'op-1',source:'test.sale',sourceId:'sale-1'}};
+ const result=await api.commitExternalVoucher(input);
+ assert.equal(result.status,'posted');
+ const saved=global.journalEntries.find(x=>x.sourceKey===input.sourceKey);
+ assert.ok(saved);
+ assert.equal(saved.costCenterId,center.id);
+ assert.equal(saved.projectId,project.id);
+ assert.equal(saved.lines[0].costCenterId,center.id);
+ assert.equal(saved.lines[0].projectId,project.id);
+ assert.equal(saved.lines.reduce((n,x)=>n+x.debit,0),saved.lines.reduce((n,x)=>n+x.credit,0));
+ const duplicate=await api.commitExternalVoucher(input);
+ assert.equal(duplicate.status,'already_posted');
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey===input.sourceKey).length,1);
+ await assert.rejects(api.commitExternalVoucher({...input,posting:{...input.posting,fingerprint:'different'}}),/محتوای متفاوت/);
+});
+
+test('central financial posting restores the prior journal when durable vault flush fails',async()=>{
+ const api=global.window.HesabyarBusiness,key='test-central-flush-failure',input={id:'central-0002',date:'2026-12-15',description:'سند متمرکز با خطای ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:200,credit:0},{accountCode:'4001',debit:0,credit:200}],posting:{version:1,key,fingerprint:'fingerprint-2',operationId:'op-2',source:'test.sale',sourceId:'sale-2'}};
+ const before=global.journalEntries.slice(),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary central vault failure')};
+ try{
+  await assert.rejects(api.commitExternalVoucher(input),/temporary central vault failure/);
+  assert.equal(calls,2);
+  assert.deepEqual(global.journalEntries,before);
+  assert.equal(global.journalEntries.some(x=>x.sourceKey===input.sourceKey),false);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
