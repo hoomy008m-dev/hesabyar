@@ -852,7 +852,7 @@ test('bank reconciliation excludes void vouchers and does not auto-match multipl
 });
 
 
-test('business persistence restores in-memory state when a storage write fails',()=>{
+test('business persistence restores in-memory state when a storage write fails',async()=>{
  const api=window.HesabyarBusiness;
  const originalSet=global.localStorage.setItem;
  const before=[...storage.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
@@ -866,7 +866,7 @@ test('business persistence restores in-memory state when a storage write fails',
  assert.deepEqual([...storage.entries()].filter(([key])=>key!=='hesabyar_business_recovery_required_v1').sort((a,b)=>a[0].localeCompare(b[0])),before);
  assert.equal(api.getRecoveryStatus().required,true);
  assert.throws(()=>api.createBankAccount({name:'حساب مسدود rollback',accountCode:'991712',kind:'bank'}),/ثبت عملیات مالی متوقف است/);
- assert.equal(api.verifyRecoveryAfterRestore({backupRestored:true}).verified,true);
+ assert.equal((await api.verifyRecoveryAfterRestore({backupRestored:true})).verified,true);
  assert.equal(api.getRecoveryStatus().required,false);
  assert.doesNotThrow(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}));
 });
@@ -1048,7 +1048,7 @@ test('output VAT is isolated from long-term liabilities and legacy invoice vouch
 });
 
 
-test('failed rollback locks financial writes until verified backup recovery',()=>{
+test('failed rollback locks financial writes until verified backup recovery',async()=>{
  const api=global.window.HesabyarBusiness;
  if(!storage.has('hesabyar_business_goods_v1'))storage.set('hesabyar_business_goods_v1','[]');
  const originalSet=global.localStorage.setItem;
@@ -1058,10 +1058,20 @@ test('failed rollback locks financial writes until verified backup recovery',()=
   assert.equal(api.getRecoveryStatus().required,true);
   assert.throws(()=>api.createParty({name:'شخص بعد از خطای بازیابی',type:'customer'}),/ثبت عملیات مالی متوقف است/);
  }finally{global.localStorage.setItem=originalSet}
- assert.throws(()=>api.verifyRecoveryAfterRestore(),/نسخه پشتیبان معتبر/);
- const result=api.verifyRecoveryAfterRestore({backupRestored:true});
- assert.equal(result.verified,true);
- assert.equal(api.getRecoveryStatus().required,false);
+ await assert.rejects(api.verifyRecoveryAfterRestore(),/نسخه پشتیبان معتبر/);
+ const originalFlush=global.window.HesabyarVault.flush;let flushCalls=0;
+ global.window.HesabyarVault.flush=async()=>{flushCalls++;if(flushCalls===1)throw Error('simulated recovery-clear vault failure')};
+ try{
+  await assert.rejects(api.verifyRecoveryAfterRestore({backupRestored:true}),/ذخیره تأیید بازیابی ناموفق بود/);
+  assert.equal(flushCalls,2,'the recovery marker must be re-persisted after a failed unlock flush');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.ok(storage.has('hesabyar_business_recovery_required_v1'));
+  global.window.HesabyarVault.flush=async()=>{};
+  const result=await api.verifyRecoveryAfterRestore({backupRestored:true});
+  assert.equal(result.verified,true);
+  assert.equal(api.getRecoveryStatus().required,false);
+  assert.equal(storage.has('hesabyar_business_recovery_required_v1'),false);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
 });
 
 
@@ -1128,7 +1138,7 @@ test('central financial posting locks writes when both vault flush and rollback 
 });
 
 test('durable invoice transaction restores stock, invoice, voucher and storage after vault flush failure',async()=>{
- const api=global.window.HesabyarBusiness;if(api.getRecoveryStatus().required)api.verifyRecoveryAfterRestore({backupRestored:true});const customer=api.createParty({name:'مشتری تراکنش پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار تراکنش پایدار'}),good=api.createGood({name:'کالای تراکنش پایدار',kind:'goods',unit:'عدد',price:200,cost:100,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const api=global.window.HesabyarBusiness;if(api.getRecoveryStatus().required)await api.verifyRecoveryAfterRestore({backupRestored:true});const customer=api.createParty({name:'مشتری تراکنش پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار تراکنش پایدار'}),good=api.createGood({name:'کالای تراکنش پایدار',kind:'goods',unit:'عدد',price:200,cost:100,taxRate:0,initialQty:5,warehouseId:warehouse.id});
  const keys=['hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1','hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1','hesabyar_business_transfers_v1','hesabyar_business_adjustments_v1','hesabyar_business_bank_accounts_v1','hesabyar_business_cheques_v1','hesabyar_business_recipes_v1','hesabyar_business_productions_v1','hesabyar_business_branches_v1','hesabyar_business_employees_v1','hesabyar_business_payroll_v1','hesabyar_business_installments_v1','hesabyar_business_reconciliations_v1','hesabyar_business_audit_events_v1','hesabyar_business_cost_centers_v1','hesabyar_business_projects_v1','hesabyar_business_serials_v1','hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'];
  const before=new Map(keys.map(key=>[key,storage.get(key)??null])),journalBefore=global.journalEntries.map(x=>JSON.stringify(x)),invoiceCount=JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,stockBefore=api.stockBalance(good.id,warehouse.id),originalFlush=global.window.HesabyarVault.flush;let calls=0;
  global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary invoice vault failure')};
