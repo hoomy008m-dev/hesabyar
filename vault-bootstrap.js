@@ -328,6 +328,7 @@ async function withSharedBusinessOperation(options,work){
   await updateSharedOperationRecord(recordKey,old=>({version:1,draftId,operation,requestKey,payloadDigest:digest,collectionKey,status:'committed',resultId:String(savedRow.id||''),updatedAt:new Date().toISOString()}));
   return {status:'committed',result:savedRow,value,recovered:false};
  });
+}
 
 window.HesabyarVault={
  get enabled(){return active},
