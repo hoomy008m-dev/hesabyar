@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="حساب‌یار">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png" sizes="180x180">
-<title>حساب‌یار | حسابداری شخصی</title>
+<title>حساب‌یار | حسابداری و مدیریت کسب‌وکار</title>
 <style>
 :root{--bg:#0e0f12;--panel:#181a20;--panel2:#20232b;--text:#f4f4f5;--muted:#9a9da8;--line:#2c303a;--green:#49d6a1;--red:#ff737d;--gold:#e6c27a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Tahoma,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -1518,10 +1518,10 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
 <div id="securityLock" role="dialog" aria-modal="true" aria-labelledby="securityLockTitle" hidden><div class="lock-card"><div style="font-size:34px;color:#d8b46a">⌑</div><h2 id="securityLockTitle">حساب‌یار قفل است</h2><p>برای دسترسی به اطلاعات مالی، رمز عددی خود را وارد کن.</p><form id="unlockForm" style="display:grid;grid-template-columns:1fr;gap:12px"><input id="unlockPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="رمز عددی" required><button class="primary" type="submit">باز کردن برنامه</button></form><div class="lock-error" id="lockError"></div></div></div>
 
 <div class="wrap">
-<header class="top"><div class="top-left"><button class="menu-toggle" id="menuToggle" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false" type="button">☰</button><div class="brand-lockup"><img class="app-logo" src="icons/icon.svg" alt="" width="44" height="44"><div><div class="brand">حساب<span>‌یار</span></div><div class="sub">داشبورد مدیریت مالی شخصی</div></div></div></div><div style="display:flex;gap:7px;align-items:center"><button class="secondary home-back" id="homeBack" type="button">⌂ خانه</button><button class="secondary" id="updateApp" type="button">↻ بروزرسانی</button></div></header>
+<header class="top"><div class="top-left"><button class="menu-toggle" id="menuToggle" aria-label="باز کردن منو" aria-controls="appDrawer" aria-expanded="false" type="button">☰</button><div class="brand-lockup"><img class="app-logo" src="icons/icon.svg" alt="" width="44" height="44"><div><div class="brand">حساب<span>‌یار</span></div><div class="sub">سامانه جامع حسابداری و مدیریت کسب‌وکار</div></div></div></div><div style="display:flex;gap:7px;align-items:center"><button class="secondary home-back" id="homeBack" type="button">⌂ خانه</button><button class="secondary" id="updateApp" type="button">↻ بروزرسانی</button></div></header>
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <aside class="drawer" id="appDrawer" aria-label="منوی اصلی" aria-hidden="true" inert>
- <div class="drawer-head"><div><strong>حساب‌یار</strong><small>فضای مدیریت مالی تو</small></div><button class="drawer-close" id="drawerClose" type="button">✕</button></div>
+ <div class="drawer-head"><div><strong>حساب‌یار</strong><small>مدیریت یکپارچه امور مالی و عملیاتی</small></div><button class="drawer-close" id="drawerClose" type="button">✕</button></div>
  <div class="drawer-group-label">نمای کلی</div>
  <button class="nav-link active" data-target="dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>داشبورد مالی</button>
  <button class="nav-link" data-target="addTransaction"><span class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="9"/></svg></span>ثبت تراکنش</button>
