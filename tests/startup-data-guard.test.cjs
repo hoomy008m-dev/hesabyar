@@ -41,3 +41,8 @@ test('requires a valid recovery marker object when the financial recovery lock e
  assert.throws(()=>Guard.validateStorage(storage({'hesabyar_business_recovery_required_v1':'[]'})),/ساختار وضعیت بازیابی عملیات مالی معتبر نیست/);
  assert.deepEqual(Guard.validateStorage(storage({'hesabyar_business_recovery_required_v1':'{"required":true}'}))['hesabyar_business_recovery_required_v1'],{required:true});
 });
+
+test('rejects non-text values in core category and account arrays',()=>{
+ assert.throws(()=>Guard.validateStorage(storage({'hesabyar_categories_v1':'["خوراک",{"name":"سایر"}]'})),/مقادیر دسته‌بندی‌ها باید متن معتبر باشند/);
+ assert.throws(()=>Guard.validateData({'hesabyar_accounts_v1':'["نقدی",null]'}),/مقادیر حساب‌ها باید متن معتبر باشند/);
+});
