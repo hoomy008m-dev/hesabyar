@@ -46,3 +46,10 @@ test('rejects non-text values in core category and account arrays',()=>{
  assert.throws(()=>Guard.validateStorage(storage({'hesabyar_categories_v1':'["خوراک",{"name":"سایر"}]'})),/مقادیر دسته‌بندی‌ها باید متن معتبر باشند/);
  assert.throws(()=>Guard.validateData({'hesabyar_accounts_v1':'["نقدی",null]'}),/مقادیر حساب‌ها باید متن معتبر باشند/);
 });
+
+test('validates workflow snapshots and rejects duplicate operation identities',()=>{
+ const valid={id:'wf-1',workflowId:'wf-1',requestKey:'workflow:abc',requestHash:'{}',recordedAt:'2026-12-22T10:00:00.000Z',instance:{id:'wf-1',events:[{type:'created'}]}};
+ assert.doesNotThrow(()=>Guard.validateData({'hesabyar_workflow_instances_v1':JSON.stringify([valid])}));
+ assert.throws(()=>Guard.validateData({'hesabyar_workflow_instances_v1':JSON.stringify([{...valid,instance:{id:'other',events:[]}}])}),/سوابق گردش‌کار ساختار معتبری ندارد/);
+ assert.throws(()=>Guard.validateData({'hesabyar_workflow_instances_v1':JSON.stringify([valid,{...valid}])}),/شناسه عملیات تکراری/);
+});

@@ -15,6 +15,6 @@ test('light theme consistently styles drawer, dashboard hero, net worth and mobi
 });
 test('service worker cache namespace advances when the app shell theme changes',()=>{
  const sw=read('sw.js');
- assert.match(sw,/const C='hesabyar-pwa-v215';/);
+ assert.match(sw,/const C='hesabyar-pwa-v216';/);
  assert.ok(sw.includes("'./index.html'"),'index.html must be in the updated app-shell precache');
 });
