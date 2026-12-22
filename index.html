@@ -1690,4 +1690,57 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
 <script src="./vault-bootstrap.js"></script>
 <dialog id="transactionDetailDialog" class="app-confirm-dialog"><div class="app-confirm-card transaction-detail-card"><div class="app-confirm-mark" aria-hidden="true">▤</div><h3 class="app-confirm-title">جزئیات تراکنش</h3><div id="transactionDetailContent" class="transaction-detail-content"></div><div class="app-confirm-actions"><button type="button" class="secondary" id="closeTransactionDetail">بستن</button></div></div></dialog>
 
+
+<style>
+/* Hesabyar final light-gray and blue theme: keep this after all legacy visual layers. */
+:root{color-scheme:light;--bg:#eef2f7;--panel:#fff;--panel2:#f5f7fb;--text:#17243a;--muted:#5f6f85;--line:#dce4ef;--gold:#1769d2;--gold-bright:#1769d2;--green:#087a55;--red:#c33345;--focus:rgba(23,105,210,.18)}
+html,body{background:#eef2f7!important;color:#17243a!important}
+body{background:linear-gradient(180deg,#f7f9fc 0%,#eef2f7 100%)!important}
+::selection{background:rgba(23,105,210,.18);color:#17243a}
+.top{background:rgba(255,255,255,.94)!important;border-bottom:1px solid #dce4ef!important;box-shadow:0 6px 22px rgba(31,53,82,.07)!important}
+.brand,.brand span{color:#1769d2!important}.brand:before{background:#1769d2!important;box-shadow:0 0 0 4px rgba(23,105,210,.1)!important}
+.app-logo{border-color:#dce4ef!important;box-shadow:0 4px 14px rgba(31,53,82,.09)!important}
+.pill,.currency-chip{background:#f1f6ff!important;border-color:#d4e3fb!important;color:#315b91!important}
+.card,.panel,.metric{background:#fff!important;border:1px solid #dce4ef!important;color:#17243a!important;box-shadow:0 8px 24px rgba(31,53,82,.055)!important}
+.card.wide,.dashboard-cards .balance-hero,.networth-card{background:linear-gradient(135deg,#eaf2ff,#f7faff)!important;border:1px solid #cfe0fb!important;box-shadow:0 8px 22px rgba(31,83,145,.08)!important}
+.card.wide:after,.balance-hero:before,.balance-hero:after{border-color:rgba(23,105,210,.1)!important;box-shadow:0 0 0 20px rgba(23,105,210,.025)!important}
+.k,.card .k,.balance-hero .k,.summary-card .k,.networth-card .k,.heading h2,.tx-title{color:#42536b!important}
+.v,.balance,.balance-hero .v,.networth-card .v{color:#1769d2!important;text-shadow:none!important}
+.dashboard-eyebrow,.balance-hero-tag,.balance-hero-mark{color:#315b91!important}
+.balance-hero-bottom{color:#65758b!important;border-top-color:#dce7f5!important}
+.income-card{background:#f2fbf7!important;border-color:#cfeee0!important}
+.expense-card{background:#fff5f5!important;border-color:#f3d9dc!important}
+.income,.income-card .v{color:#087a55!important}.expense,.expense-card .v{color:#c33345!important}
+.summary-caption,.metric small,.hint,.sub,.tx-meta{color:#718096!important}
+.heading h2:before{background:#1769d2!important;box-shadow:none!important}
+input,select,textarea,input:focus,select:focus,textarea:focus{background:#fff!important;color:#17243a!important;border-color:#d5dfeb!important}
+input:focus,select:focus,textarea:focus{border-color:#1769d2!important;box-shadow:0 0 0 3px rgba(23,105,210,.12)!important}
+input::placeholder,textarea::placeholder{color:#8997a9!important}
+.primary,.home-action.primary,.app-confirm-accept,.menu-page .primary{background:#1769d2!important;color:#fff!important;border:1px solid #1769d2!important;box-shadow:0 5px 14px rgba(23,105,210,.16)!important}
+.secondary,.smallbtn,.menu-page .secondary{background:#f4f7fb!important;border:1px solid #dce4ef!important;color:#31506f!important;box-shadow:none!important}
+.danger{color:#c33345!important}
+.tx{border-bottom-color:#e7edf5!important}
+.home-trend{background:#fff!important;border-color:#dce4ef!important;box-shadow:0 8px 22px rgba(31,53,82,.05)!important}
+.home-trend-ranges .smallbtn.active{background:#e8f1ff!important;border-color:#bfd6fb!important;color:#1769d2!important}
+.mobile-nav{background:rgba(255,255,255,.97)!important;border:1px solid #dce4ef!important;box-shadow:0 10px 28px rgba(31,53,82,.12)!important}
+.mobile-nav-item{color:#728198!important}.mobile-nav-item.active{color:#1769d2!important;background:#eaf2ff!important;border-color:#d4e3fb!important}
+.mobile-nav-icon{color:inherit!important}
+.drawer{background:#fff!important;border-left:1px solid #dce4ef!important;box-shadow:-16px 0 42px rgba(31,53,82,.13)!important}
+.drawer-head{background:#f5f8fc!important;border-bottom:1px solid #e1e8f1!important}
+.drawer-head .brand,.drawer-head .brand span{color:#1769d2!important}
+.nav-link{color:#42536b!important;border:1px solid transparent!important}
+.nav-link .nav-icon{background:#eaf2ff!important;color:#1769d2!important;border:1px solid #d6e5fb!important;box-shadow:none!important}
+.nav-link.active,.nav-link[aria-current=page]{background:#eaf2ff!important;border-color:#cfe0fb!important;color:#1769d2!important;box-shadow:inset -3px 0 #1769d2!important}
+.menu-page th{color:#42536b!important;background:#f4f7fb!important}
+.foot{background:#f5f8fc!important;border-color:#dce4ef!important;color:#718096!important}
+.app-dialog,.app-confirm-card,.app-input-card,.app-confirm-card{background:#fff!important;border:1px solid #dce4ef!important;color:#17243a!important;box-shadow:0 18px 50px rgba(31,53,82,.18)!important}
+.app-confirm-title,.app-confirm-card h3{color:#17243a!important}
+.app-toast{background:rgba(255,255,255,.98)!important;border-color:#dce4ef!important;color:#17243a!important;box-shadow:0 10px 28px rgba(31,53,82,.14)!important}
+#securityLock{background:rgba(238,242,247,.97)!important}
+#securityLock .lock-card{background:#fff!important;border-color:#dce4ef!important;color:#17243a!important;box-shadow:0 18px 50px rgba(31,53,82,.18)!important}
+#securityLock p{color:#5f6f85!important}
+:focus-visible{outline:2px solid #1769d2!important;outline-offset:3px}
+@media(max-width:700px){.drawer{padding-bottom:calc(22px + env(safe-area-inset-bottom))!important}}
+</style>
+
 </body></html>
