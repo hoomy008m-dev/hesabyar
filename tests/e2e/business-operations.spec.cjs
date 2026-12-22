@@ -577,6 +577,7 @@ test('invoice form can save and load one shared draft in two tabs before posting
   await page.locator('.biz-line-qty').first().fill('1');
   await page.locator('#bizInvoiceNumber').fill('FORM-DRAFT-SHARED-01');
   await page.locator('#bizInvoiceForm [data-draft-save]').click();
+  await expect(page.locator('#bizInvoiceDraftSelect')).not.toHaveValue('');
   const draftId = await page.locator('#bizInvoiceDraftSelect').inputValue();
   expect(draftId).toBeTruthy();
 
