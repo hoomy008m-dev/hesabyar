@@ -41,6 +41,7 @@ function validateBackupStorage(storage){
   }
   const get=(key)=>data[key]||[];
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_workflow_instances_v1')){
+   if(get('hesabyar_workflow_instances_v1').length>5000)throw Error('تعداد سوابق گردش‌کار در فایل پشتیبان از سقف امن بیشتر است؛ اطلاعات فعلی تغییری نکردند.');
    const requestKeys=new Set();
    for(const row of get('hesabyar_workflow_instances_v1')){
     if(!row||typeof row.workflowId!=='string'||row.id!==row.workflowId||typeof row.requestKey!=='string'||typeof row.requestHash!=='string'||!row.instance||typeof row.instance!=='object'||Array.isArray(row.instance)||row.instance.id!==row.workflowId||!Array.isArray(row.instance.events)||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))throw Error('یکی از سوابق گردش‌کار در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
