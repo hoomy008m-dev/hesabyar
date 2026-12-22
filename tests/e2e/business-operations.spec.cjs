@@ -582,6 +582,7 @@ test('invoice form can save and load one shared draft in two tabs before posting
 
   const second = await page.context().newPage();
   await startFinancialApp(second);
+  await page.evaluate(() => window.HesabyarBusiness.refreshFromVault());
   await openSection(second, 'businessSection');
   await second.locator('#bizInvoiceDraftSelect').focus();
   await second.locator('#bizInvoiceDraftSelect').selectOption(draftId);
