@@ -1209,7 +1209,7 @@ test('durable payroll, production and cheque operations roll back all records wh
 
 test('financial forms use durable persistence for cheque registration and installment scheduling',()=>{
  const source=fs.readFileSync(path.join(__dirname,'..','business-operations.js'),'utf8');
- assert.match(source, /bizChequeForm'\\)\\.onsubmit=async e=>\\{e\\.preventDefault\\(\\);try\\{await registerChequeDurable\\(/, 'cheque registration form must await the durable transaction wrapper');
- assert.match(source, /bizInstallmentForm'\\)\\.onsubmit=async e=>\\{e\\.preventDefault\\(\\);try\\{const rows=await scheduleInstallmentsDurable\\(/, 'installment scheduling form must await the durable transaction wrapper');
- assert.match(source, /function scheduleInstallmentsDurable\\(\\.\\.\\.args\\)\\{return runDurableBusinessTransaction\\(\\(\\)=>scheduleInstallments\\(\\.\\.\\.args\\)\\)\\}/, 'installment scheduling must use the same rollback and vault-flush protection');
+ assert.ok(source.includes("$('bizChequeForm').onsubmit=async e=>{e.preventDefault();try{await registerChequeDurable("), 'cheque registration form must await the durable transaction wrapper');
+ assert.ok(source.includes("$('bizInstallmentForm').onsubmit=async e=>{e.preventDefault();try{const rows=await scheduleInstallmentsDurable("), 'installment scheduling form must await the durable transaction wrapper');
+ assert.ok(source.includes("function scheduleInstallmentsDurable(...args){return runDurableBusinessTransaction(()=>scheduleInstallments(...args))}"), 'installment scheduling must use the same rollback and vault-flush protection');
 });
