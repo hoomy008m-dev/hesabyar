@@ -133,3 +133,10 @@ test('validates restored transaction account references and legacy cash defaults
  assert.equal(validate({hesabyar_transactions_v1:encode([{type:'income',amount:120,date:'2026-12-10',category:'حقوق',account:'بانک'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),true);
  assert.throws(()=>validate({hesabyar_transactions_v1:encode([{type:'income',amount:120,date:'2026-12-10',category:'حقوق',account:'حساب حذف‌شده'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),/تراکنش شماره 1/);
 });
+
+test('validates append-only workflow snapshots in encrypted backups',()=>{
+ const valid={id:'wf-backup-1',workflowId:'wf-backup-1',requestKey:'workflow:one',requestHash:'{}',recordedAt:'2026-12-22T10:00:00.000Z',instance:{id:'wf-backup-1',events:[{type:'created'}]}};
+ assert.doesNotThrow(()=>Validator.validateStorage({'hesabyar_workflow_instances_v1':JSON.stringify([valid,{...valid,requestKey:'workflow:two'}])}));
+ assert.throws(()=>Validator.validateStorage({'hesabyar_workflow_instances_v1':JSON.stringify([valid,{...valid}])}),/شناسه عملیات تکراری/);
+ assert.throws(()=>Validator.validateStorage({'hesabyar_workflow_instances_v1':JSON.stringify([{...valid,instance:{id:'wrong',events:[]}}])}),/سوابق گردش‌کار.*معتبر نیست/);
+});
