@@ -128,3 +128,12 @@ test('allows manual journal entries without source keys and distinct generated s
  ];
  assert.equal(validator()({hesabyar_journal_entries_v1:encode(journal)}),true);
 });
+
+
+test('accepts issued-cheque vouchers using the dedicated payable account in a legacy backup without a chart',()=>{
+ const journal=[{id:'j1',sourceKey:'business:cheque:c1:registered',lines:[
+  {accountCode:'2002',debit:100,credit:0},
+  {accountCode:'2102',debit:0,credit:100}
+ ]}];
+ assert.equal(validator()({hesabyar_journal_entries_v1:encode(journal)}),true);
+});
