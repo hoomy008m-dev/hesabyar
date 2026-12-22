@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+async function enterPassword(page, password) {
+  const dialog = page.locator('#hesabyarInputDialog');
+  await expect(dialog).toBeVisible({ timeout: 15000 });
+  await dialog.locator('.app-input-control').fill(password);
+  await dialog.locator('.app-input-accept').click();
+}
+
 test('legacy v1 encrypted backup migrates into the current app data model', async ({ page }) => {
   const pageErrors = [];
   const vaultPass = 'Hesabyar-E2E-Vault-2026!';
@@ -98,8 +105,7 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
     buffer: Buffer.from(JSON.stringify(legacyEnvelope), 'utf8')
   });
 
-  // crypto-backup.js deliberately retains the native browser prompt for file passwords.
-  // The dialog listener above supplies backupPass; only the restore confirmation is in-app.
+  await enterPassword(page, backupPass);
   await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
 

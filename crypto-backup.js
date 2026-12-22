@@ -6,6 +6,7 @@
  const b64=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode(...a.subarray(i,Math.min(i+0x8000,a.length)));return btoa(s)};
  const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const random=n=>crypto.getRandomValues(new Uint8Array(n));
+ const askPassword=message=>typeof window.HesabyarDialogs?.prompt==='function'?window.HesabyarDialogs.prompt(message):Promise.resolve(prompt(message));
  async function derive(pass,salt,iterations){
   const material=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -17,10 +18,10 @@
  }
  async function exportEncrypted(){
   if(!crypto.subtle)throw Error('مرورگر از Web Crypto پشتیبانی نمی‌کند؛ برنامه را از HTTPS باز کن.');
-  const p=prompt('گذرواژه پشتیبان رمزگذاری‌شده را وارد کن (حداقل ۱۲ نویسه؛ بهتر است عبارت طولانی و غیرقابل‌حدس باشد):');
+  const p=await askPassword('گذرواژه پشتیبان رمزگذاری‌شده را وارد کن (حداقل ۱۲ نویسه؛ بهتر است عبارت طولانی و غیرقابل‌حدس باشد):');
   if(p===null)return;
   if(p.length<12)throw Error('گذرواژه باید حداقل ۱۲ نویسه داشته باشد.');
-  const p2=prompt('گذرواژه را دوباره وارد کن:');if(p2===null)return;if(p!==p2)throw Error('گذرواژه‌ها یکسان نیستند.');
+  const p2=await askPassword('گذرواژه را دوباره وارد کن:');if(p2===null)return;if(p!==p2)throw Error('گذرواژه‌ها یکسان نیستند.');
   const salt=random(16),iv=random(12),iterations=310000,key=await derive(p,salt,iterations);
   const plain=enc.encode(JSON.stringify(currentBackup()));
   if(plain.length+16>50*1024*1024)throw Error('حجم اطلاعات پشتیبان با سربار رمزگذاری از سقف امن ۵۰ مگابایت بیشتر است.');
@@ -45,7 +46,7 @@
   let salt,iv,ciphertext;try{salt=unb64(env.salt);iv=unb64(env.iv);ciphertext=unb64(env.ciphertext)}catch{throw Error('بخش‌های رمزگذاری فایل خراب یا نامعتبر هستند.')} 
   if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>50*1024*1024+16)throw Error('طول داده‌های رمزگذاری‌شده معتبر نیست.');
   if(!crypto.subtle)throw Error('مرورگر از Web Crypto پشتیبانی نمی‌کند؛ برنامه را از HTTPS باز کن.');
-  const pass=prompt('گذرواژه‌ای را که هنگام ساخت این فایل تعیین کردی وارد کن:');if(pass===null)return null;
+  const pass=await askPassword('گذرواژه‌ای را که هنگام ساخت این فایل تعیین کردی وارد کن:');if(pass===null)return null;
   const key=await derive(pass,salt,env.iterations);
   let bytes;try{bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128,...(env.version===2?{additionalData:enc.encode('hesabyar-backup-v2')}: {})},key,ciphertext)}catch{throw Error('گذرواژه اشتباه است یا فایل دستکاری/خراب شده است.')}
   const data=JSON.parse(dec.decode(bytes));
