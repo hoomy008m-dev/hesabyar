@@ -1440,3 +1440,38 @@ test('accounting balance records reject malformed identities, values and history
   assert.throws(() => validate(null, 'بدهی‌ها'));
   assert.throws(() => validate([{ id: 1, title: 'بدهی', value: 100, createdAt: '2026-13-01' }], 'بدهی‌ها'));
 });
+
+
+test('closed fiscal periods reject manual journal creation, edit, and deletion through the shared date guard',()=>{
+ const security=read('app-security.js');
+ const guard=extractFunction(security,'accountingAssertPeriodOpen');
+ const closed=[{sourceKey:'closing:1404'}];
+ const isoToJalali=date=>date.startsWith('2025-')?'1404/12/29':'1405/01/01';
+ const faDigits=value=>String(value);
+ const fsValidIsoDate=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'));
+ const check=new Function('date','operation','journalEntries','isoToJalali','faDigits','fsValidIsoDate',guard+';return accountingAssertPeriodOpen(date,operation);');
+ assert.throws(()=>check('2025-03-20','ثبت سند',closed,isoToJalali,faDigits,fsValidIsoDate),/دوره مالی 1404 بسته است/);
+ assert.equal(check('2026-03-21','ثبت سند',closed,isoToJalali,faDigits,fsValidIsoDate),true);
+ assert.throws(()=>check('invalid','ثبت سند',closed,isoToJalali,faDigits,fsValidIsoDate),/تاریخ عملیات مالی معتبر نیست/);
+});
+
+test('generated ledger reconciliation rejects changes to entries in a closed year',()=>{
+ const security=read('app-security.js');
+ const guard=extractFunction(security,'accountingAssertPeriodOpen');
+ const compare=extractFunction(security,'accountingAssertGeneratedPeriodsOpen');
+ const closed=[{sourceKey:'closing:1404'}];
+ const isoToJalali=date=>date.startsWith('2025-')?'1404/12/29':'1405/01/01';
+ const faDigits=value=>String(value);
+ const fsValidIsoDate=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T12:00:00'));
+ const run=new Function('previousEntries','nextEntries','journalEntries','isoToJalali','faDigits','fsValidIsoDate',guard+';'+compare+';return accountingAssertGeneratedPeriodsOpen(previousEntries,nextEntries);');
+ const before=[{sourceKey:'tx:1',date:'2025-02-01',lines:[{debit:10,credit:0}]}];
+ const changed=[{sourceKey:'tx:1',date:'2025-02-01',lines:[{debit:20,credit:0}]}];
+ assert.throws(()=>run(before,changed,closed,isoToJalali,faDigits,fsValidIsoDate),/دوره مالی 1404 بسته است/);
+ assert.throws(()=>run(before,[],closed,isoToJalali,faDigits,fsValidIsoDate),/دوره مالی 1404 بسته است/);
+ assert.equal(run(before,before,closed,isoToJalali,faDigits,fsValidIsoDate),true);
+});
+
+test('business voucher persistence delegates to the central closed-period guard',()=>{
+ const source=read('business-operations.js');
+ assert.match(source,/window\\.HesabyarAccountingPeriods\\.assertOpen\\(next\\.voucher\\.date/);
+});
