@@ -250,6 +250,30 @@ async function executeDurableBusinessTransaction(work){
   throw error;
  }
 }
+
+async function postInvoiceFromSharedDraft(draftId){
+ const draft=getBusinessDraft(draftId);if(!draft||draft.type!=='invoice')throw Error('پیش‌نویس فاکتور پیدا نشد.');
+ const payload={...copy(draft.payload),requestId:'draft-'+draft.id},requestHash=businessPayloadFingerprint(payload);
+ const shared=window.HesabyarVault?.withSharedBusinessOperation;
+ if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فاکتور ثبت نشد.');
+ const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},()=>postInvoiceDurable(payload));
+ if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
+ return result.result||result.value;
+}
+async function postQuickSaleFromSharedDraft(draftId){
+ const draft=getBusinessDraft(draftId);if(!draft||draft.type!=='quick-sale')throw Error('پیش‌نویس فروش سریع پیدا نشد.');
+ const source=copy(draft.payload),party=parties.find(x=>x.id===source.partyId);
+ if(!party)throw Error('مشتری پیش‌نویس فروش سریع پیدا نشد.');
+ const lines=(source.lines||[]).map(x=>{const good=goods.find(g=>g.id===x.goodsId&&g.active!==false);if(!good)throw Error('یکی از کالاهای پیش‌نویس فروش سریع دیگر فعال یا موجود نیست.');const unitName=String(x.unit||good.unit||'عدد'),unit=goodUnits(good).find(u=>u.name===unitName);if(!unit)throw Error('واحد یکی از اقلام پیش‌نویس معتبر نیست.');const baseQuantity=quantity(x.quantity)*unit.factor;return {...x,unit:unitName,unitPrice:x.unitPrice===undefined?unitPriceFor(good,party,unitName,baseQuantity):x.unitPrice}});
+ const totals=calculateInvoice(lines.map(x=>{const good=goods.find(g=>g.id===x.goodsId);return {...x,taxRate:good.taxRate}}));
+ const payload={...source,requestId:'draft-'+draft.id,description:source.description||'فروش سریع',type:'sale',lines,paid:source.paid===undefined?totals.total:money(source.paid),cashCode:source.cashCode||'1001'};
+ const requestHash=businessPayloadFingerprint(payload),shared=window.HesabyarVault?.withSharedBusinessOperation;
+ if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فروش ثبت نشد.');
+ const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},()=>quickSaleDurable(payload));
+ if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
+ return result.result||result.value;
+}
+
 async function postInvoiceDurable(d){return runDurableBusinessTransaction(()=>postInvoice(d))}
 async function quickSaleDurable(d){return runDurableBusinessTransaction(()=>quickSale(d))}
 async function settleInvoiceDurable(...args){return runDurableBusinessTransaction(()=>settleInvoice(...args))}
@@ -685,7 +709,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  $('bizProductionForm').onsubmit=async e=>{e.preventDefault();try{const payload={recipeId:$('bizProductionRecipe').value,batchCount:$('bizProductionBatches').value,warehouseId:$('bizProductionWarehouse').value,date:$('bizProductionDate').value,overhead:$('bizProductionOverhead').value,overheadAccount:$('bizProductionOverheadAccount').value,costCenterId:$('bizProductionDimCostCenter').value,projectId:$('bizProductionDimProject').value};payload.requestId=pendingBusinessRequestId('production',payload);const row=await runProductionDurable(payload);clearPendingBusinessRequestId('production');e.target.reset();$('bizProductionDate').value=dateNow();$('bizProductionBatches').value='1';$('bizProductionOverhead').value='0';render();notify('دستور تولید '+row.number+' ثبت شد؛ مواد مصرفی کسر و محصول نهایی به موجودی اضافه شد.')}catch(err){notify(err.message,true)}};
  render();addLine();addRecipeLine();
 }
-window.HesabyarBusiness={refresh:render,saveBusinessDraft,getBusinessDraft,listBusinessDrafts,markBusinessDraftCommitted,createBranch,migrateChequePayableAccount,migrateBusinessVatAccount,getRecoveryStatus,verifyRecoveryAfterRestore,commitExternalVoucher,postInvoiceDurable,quickSaleDurable,settleInvoiceDurable,settleInstallmentDurable,postPayrollDurable,runProductionDurable,transferStockDurable,adjustStockDurable,registerChequeDurable,transitionChequeDurable,parseBankStatementCsv,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
+window.HesabyarBusiness={refresh:render,saveBusinessDraft,getBusinessDraft,listBusinessDrafts,markBusinessDraftCommitted,postInvoiceFromSharedDraft,postQuickSaleFromSharedDraft,createBranch,migrateChequePayableAccount,migrateBusinessVatAccount,getRecoveryStatus,verifyRecoveryAfterRestore,commitExternalVoucher,postInvoiceDurable,quickSaleDurable,settleInvoiceDurable,settleInstallmentDurable,postPayrollDurable,runProductionDurable,transferStockDurable,adjustStockDurable,registerChequeDurable,transitionChequeDurable,parseBankStatementCsv,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
 try{migrateBusinessVatAccount()}catch(error){console.error('Business VAT account migration failed; financial posting is blocked until the chart conflict is resolved.',error)}
 try{migrateChequePayableAccount()}catch(error){console.error('Cheque payable account migration failed; cheque posting is blocked until the chart conflict is resolved.',error)}
 
