@@ -7,6 +7,9 @@ test('shift variance: shortage is an expense, overage is other income, zero is r
   const o=V.shiftVarianceVoucher(250);assert.equal(net(o,'1001'),250);assert.equal(net(o,'4101'),-250);
   assert.throws(()=>V.shiftVarianceVoucher(0),/صفر/);assert.throws(()=>V.shiftVarianceVoucher(1.5),/معتبر/);
 });
+test('commission maps to a dedicated expense account, not payroll wages',()=>{
+  assert.equal(V.DEFAULTS.commissionExpense,'5103');
+});
 test('commission voucher accrues expense against payable',()=>{
   const v=V.commissionVoucher(65000);assert.equal(net(v,'5103'),65000);assert.equal(net(v,'2002'),-65000);
   assert.throws(()=>V.commissionVoucher(-1),/مبلغ/);assert.throws(()=>V.commissionVoucher(0),/بدون مبلغ/);
