@@ -335,7 +335,7 @@ function fsClosingData(year){
 }
 function fsExistingClose(year){return journalEntries.find(v=>v.sourceKey==='closing:'+year)||null}
 function fsClosedYearForDate(date){
- if(typeof date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return null;
+ if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
  const closes=(journalEntries||[]).filter(v=>typeof v.sourceKey==='string'&&v.sourceKey.startsWith('closing:'));
  for(const close of closes){const year=Number(close.sourceKey.slice(8)),range=Number.isInteger(year)?fsYearRange(year):null;if(range&&date>=range.from&&date<=range.to)return year}
  return null;
