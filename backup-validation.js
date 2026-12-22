@@ -12,7 +12,7 @@ function validateBackupStorage(storage){
    'hesabyar_business_projects_v1','hesabyar_business_serials_v1',
    'hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1',
    'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1',
-   'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1',
+   'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1','hesabyar_workflow_instances_v1',
    'hesabyar_reminders_v1','hesabyar_budgets_v1',
    'hesabyar_transfers_v1','hesabyar_debts_v1','hesabyar_loans_v1',
    'hesabyar_assets_v1','hesabyar_liabilities_v1','hesabyar_checks_v1',
