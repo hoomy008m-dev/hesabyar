@@ -1357,3 +1357,12 @@ test('cheque duplicate detection normalizes Persian digits, whitespace and bank 
  api.registerCheque({direction:'received',number:'۱۲۳۴۵۶',bankName:'Bank Test',partyId:customer.id,amount:12000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
  assert.throws(()=>api.registerCheque({direction:'received',number:' 123456 ',bankName:' bank   test ',partyId:customer.id,amount:12000,issueDate:'1405/09/24',dueDate:'1405/10/24'}),/قبلاً ثبت شده/);
 });
+
+
+test('industry navigation entries include blue icon tiles and preserve their targets',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','business-operations.js'),'utf8');
+ assert.match(source,/b\.dataset\.target='businessSection';b\.innerHTML='<span class="nav-icon"><svg[^']+aria-hidden="true"[^']*><\/svg><\/span>فروش، خرید و انبار'/);
+ assert.match(source,/restaurantNav\.dataset\.target='restaurantSection';restaurantNav\.innerHTML='<span class="nav-icon"><svg[^']+aria-hidden="true"[^']*><\/svg><\/span>رستوران و کافه'/);
+ assert.match(source,/restaurantNav\.onclick=\(\)=>showPage\('restaurantSection'\)/);
+ assert.match(source,/b\.onclick=\(\)=>showPage\('businessSection'\)/);
+});

@@ -1741,6 +1741,22 @@ input::placeholder,textarea::placeholder{color:#8997a9!important}
 #securityLock p{color:#5f6f85!important}
 :focus-visible{outline:2px solid #1769d2!important;outline-offset:3px}
 @media(max-width:700px){.drawer{padding-bottom:calc(22px + env(safe-area-inset-bottom))!important}}
+
+
+/* Light blue drawer navigation: keep every menu item visually consistent. */
+.nav-link{color:#40536d!important;background:transparent!important;border-color:transparent!important}
+.nav-link .nav-icon{
+ color:#1769d2!important;background:#eaf2ff!important;border:1px solid #d4e4ff!important;
+ box-shadow:inset 0 1px rgba(255,255,255,.9),0 2px 6px rgba(30,80,145,.06)!important
+}
+.nav-link.active{color:#1769d2!important;background:#eaf2ff!important;border-color:#cfe0ff!important;box-shadow:inset -3px 0 #1769d2!important}
+.nav-link.active .nav-icon{color:#1769d2!important;background:#dceaff!important;border-color:#c4dbff!important;box-shadow:none!important}
+.drawer-head{background:#f5f8fd!important;color:#17243a!important;border-color:#dce6f3!important}
+.drawer-head strong,.drawer-head small,.drawer-head p{color:#17243a!important}
+.drawer-group-label{color:#60738e!important}
+.drawer-foot{color:#71839c!important;border-color:#dce6f3!important}
+@media(hover:hover){.nav-link:hover{background:#f4f7fc!important;border-color:#e1eaf6!important}.nav-link:hover .nav-icon{background:#e2edff!important}}
+
 </style>
 
 </body></html>
