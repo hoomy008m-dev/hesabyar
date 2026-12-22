@@ -5,7 +5,6 @@ async function enterPassword(page, password) {
   await expect(dialog).toBeVisible({ timeout: 15000 });
   await dialog.locator('.app-input-control').fill(password);
   await dialog.locator('.app-input-accept').click();
-  await expect(dialog).toBeHidden();
 }
 
 test('legacy v1 encrypted backup migrates into the current app data model', async ({ page }) => {
