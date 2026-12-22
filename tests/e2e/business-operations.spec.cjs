@@ -552,3 +552,51 @@ test('two tabs posting the same saved invoice draft receive one shared document'
   expect(state.draft.status).toBe('committed');
   expect(state.draft.documentId).toBe(results[0].id);
 });
+
+
+test('invoice form can save and load one shared draft in two tabs before posting', async ({ page }) => {
+  await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار فرم پیش‌نویس');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری فرم پیش‌نویس');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای فرم پیش‌نویس');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('88000');
+  await page.locator('#bizGoodCost').fill('30000');
+  await page.locator('#bizGoodOpening').fill('8');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار فرم پیش‌نویس' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizInvoiceType').selectOption('sale');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری فرم پیش‌نویس' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار فرم پیش‌نویس' });
+  await page.locator('.biz-line-good').first().selectOption({ label: 'کالای فرم پیش‌نویس' });
+  await page.locator('.biz-line-qty').first().fill('1');
+  await page.locator('#bizInvoiceNumber').fill('FORM-DRAFT-SHARED-01');
+  await page.locator('#bizInvoiceForm [data-draft-save]').click();
+  const draftId = await page.locator('#bizInvoiceDraftSelect').inputValue();
+  expect(draftId).toBeTruthy();
+
+  const second = await page.context().newPage();
+  await startFinancialApp(second);
+  await openSection(second, 'businessSection');
+  await second.locator('#bizInvoiceDraftSelect').focus();
+  await second.locator('#bizInvoiceDraftSelect').selectOption(draftId);
+  await second.locator('#bizInvoiceForm [data-draft-load]').click();
+  await expect(second.locator('#bizInvoiceNumber')).toHaveValue('FORM-DRAFT-SHARED-01');
+
+  await Promise.all([
+    page.locator('#bizInvoiceForm button[type="submit"]').click(),
+    second.locator('#bizInvoiceForm button[type="submit"]').click()
+  ]);
+  await expect(page.locator('#bizInvoiceList')).toContainText('FORM-DRAFT-SHARED-01');
+  await second.waitForTimeout(500);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const count = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').filter(x => x.number === 'FORM-DRAFT-SHARED-01').length);
+  expect(count).toBe(1);
+});
