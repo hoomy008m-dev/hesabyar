@@ -1488,6 +1488,30 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
  .panel:hover,.card:hover{border-color:#c5d8f1!important;box-shadow:0 8px 22px rgba(30,75,130,.08)!important}
 }
 
+
+/* Final light-theme pass: keep every navigation surface and dashboard card on one palette. */
+.drawer-head{background:#fff!important;color:#17243a!important;border-bottom:1px solid #e6ebf2!important;box-shadow:none!important}
+.drawer-head strong{color:#17243a!important}
+.drawer-head small{color:#5f6f85!important}
+.drawer-close{background:#f3f6fb!important;color:#1769d2!important;border:1px solid #dce4ef!important;box-shadow:none!important}
+.nav-link{color:#40536d!important}
+.nav-link .nav-icon{background:#edf4ff!important;color:#1769d2!important;border:1px solid #d4e5fb!important;box-shadow:none!important}
+.nav-link.active .nav-icon{background:#dcecff!important;color:#145fbe!important;border-color:#bcd6f7!important}
+.nav-link.active,.nav-link[aria-current=page]{background:#e8f1ff!important;color:#145fbe!important;border-color:#cfe1fb!important;box-shadow:inset -3px 0 #1769d2!important}
+.brand-intro,.networth-card{background:linear-gradient(145deg,#fff,#f5f8fd)!important;border:1px solid #dce4ef!important;color:#17243a!important;box-shadow:0 4px 16px rgba(30,57,90,.045)!important}
+.brand-intro h1,.brand-intro strong{color:#17243a!important}
+.brand-intro p,.brand-intro .sub{color:#5f6f85!important}
+.dashboard-eyebrow{color:#1769d2!important}
+.brand-intro-mark{background:#edf4ff!important;border:1px solid #d4e5fb!important;box-shadow:none!important}
+.balance-hero-tag{background:#edf4ff!important;color:#315274!important;border:1px solid #d4e5fb!important}
+.balance-hero-tag *{color:#1769d2!important}
+.networth-card .k,.networth-card .summary-caption{color:#5f6f85!important}
+.networth-card .v{color:#1769d2!important}
+.mobile-nav{background:rgba(255,255,255,.97)!important;border-color:#dce4ef!important;box-shadow:0 8px 28px rgba(30,57,90,.12)!important}
+.mobile-nav-item{color:#6b7d95!important}
+.mobile-nav-item.active{color:#145fbe!important;background:#e8f1ff!important;border-color:#cfe1fb!important}
+.mobile-nav-item.active .mobile-nav-icon{color:#1769d2!important}
+
 </style>
 </head>
 <body>
@@ -1514,7 +1538,7 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
  <div class="drawer-foot">حساب‌یار · مدیریت مالی شخصی<br>اطلاعات مالی روی دستگاه خودت می‌ماند.</div>
 </aside>
 <section class="dashboard-intro brand-intro" aria-label="معرفی داشبورد">
- <div class="brand-intro-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M17 13h-3a7 7 0 0 0-7 7v24a7 7 0 0 0 7 7h3M47 13h3a7 7 0 0 1 7 7v24a7 7 0 0 1-7 7h-3" stroke="#f1f4f8" stroke-width="4" stroke-linecap="round"/><path d="M20 48V35m12 13V27m12 21V19" stroke="#d8b46a" stroke-width="4" stroke-linecap="round"/><path d="m17 29 13-10 10 5 12-13m-7 0h7v7" stroke="#e9c982" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <div class="brand-intro-mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M17 13h-3a7 7 0 0 0-7 7v24a7 7 0 0 0 7 7h3M47 13h3a7 7 0 0 1 7 7v24a7 7 0 0 1-7 7h-3" stroke="#1769d2" stroke-width="4" stroke-linecap="round"/><path d="M20 48V35m12 13V27m12 21V19" stroke="#1769d2" stroke-width="4" stroke-linecap="round"/><path d="m17 29 13-10 10 5 12-13m-7 0h7v7" stroke="#1769d2" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
  <div class="brand-intro-copy"><div class="dashboard-eyebrow">نمای کلی حساب‌یار</div><h1>وضعیت مالی تو، یک‌جا</h1><p>درآمد، هزینه و دارایی‌ها را سریع و شفاف دنبال کن.</p></div>
 </section>
 <div class="dashboard-custom-tools"><button type="button" class="smallbtn" id="dashboardCustomize" aria-expanded="false">تنظیم نمای داشبورد</button><div id="dashboardCustomizePanel" class="dashboard-custom-panel" hidden><strong>نمایش بخش‌ها</strong><label><input type="checkbox" data-dashboard-widget="income" checked> درآمد</label><label><input type="checkbox" data-dashboard-widget="expense" checked> هزینه</label><label><input type="checkbox" data-dashboard-widget="networth" checked> ارزش خالص دارایی</label><label><input type="checkbox" data-dashboard-widget="trend" checked> نمودار روند</label><label><input type="checkbox" data-dashboard-widget="recent" checked> تراکنش‌های اخیر</label><label><input type="checkbox" data-dashboard-widget="period" checked> عملکرد ماهانه</label></div></div><section class="cards dashboard-cards" id="dashboard" aria-label="خلاصه وضعیت مالی">
