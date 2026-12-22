@@ -40,6 +40,14 @@ function validateBackupStorage(storage){
    data[key]=value;
   }
   const get=(key)=>data[key]||[];
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_workflow_instances_v1')){
+   const requestKeys=new Set();
+   for(const row of get('hesabyar_workflow_instances_v1')){
+    if(!row||typeof row.workflowId!=='string'||row.id!==row.workflowId||typeof row.requestKey!=='string'||typeof row.requestHash!=='string'||!row.instance||typeof row.instance!=='object'||Array.isArray(row.instance)||row.instance.id!==row.workflowId||!Array.isArray(row.instance.events)||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))throw Error('یکی از سوابق گردش‌کار در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+    if(requestKeys.has(row.requestKey))throw Error('شناسه عملیات تکراری در سوابق گردش‌کار فایل پشتیبان وجود دارد؛ اطلاعات فعلی تغییری نکردند.');
+    requestKeys.add(row.requestKey);
+   }
+  }
   const validIsoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
   const validPositiveAmount=value=>(typeof value==='number'||(typeof value==='string'&&/^\d+$/.test(value)))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_transactions_v1')){
