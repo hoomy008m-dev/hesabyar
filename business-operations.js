@@ -26,6 +26,7 @@ function findBusinessReplay(records,operation,requestId,payload){
  return existing;
 }
 
+function selectedWorkspaceIdForBusinessDraft(){try{const id=sessionStorage.getItem('hesabyar_active_workspace_v1')||'';return id?'workspace:'+id:'primary'}catch{return 'primary'}}
 function readBusinessDraftsStrict(){
  const raw=localStorage.getItem(BUSINESS_DRAFTS_KEY);
  if(raw===null)return [];
@@ -48,13 +49,22 @@ async function saveBusinessDraft(type,payload,draftId){
  const id=draftId?String(draftId):(typeof crypto?.randomUUID==='function'?crypto.randomUUID():makeId()+'-'+makeId());
  if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))throw Error('شناسه پیش‌نویس معتبر نیست.');
  const snapshot=JSON.stringify(payload);if(snapshot.length>100000)throw Error('حجم پیش‌نویس از سقف مجاز بیشتر است.');
- return runDurableBusinessTransaction(()=>{
-  const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
-  if(prior&&prior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
-  if(prior&&prior.type!==type)throw Error('نوع پیش‌نویس قابل تغییر نیست.');
-  const row={id,type,payload:JSON.parse(snapshot),status:'draft',createdAt:prior?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
-  save(BUSINESS_DRAFTS_KEY,[...rows.filter(x=>x.id!==id),row]);
-  return copy(row);
+ const localPrior=readBusinessDraftsStrict().find(x=>x.id===id);
+ if(localPrior&&localPrior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
+ if(localPrior&&localPrior.type===type&&JSON.stringify(localPrior.payload)===snapshot)return copy(localPrior);
+ if(!navigator.locks||typeof navigator.locks.request!=='function')throw Error('این مرورگر قفل بین‌تبّی امن را پشتیبانی نمی‌کند؛ پیش‌نویس ذخیره نشد.');
+ const vaultKey=selectedWorkspaceIdForBusinessDraft(),lockName='hesabyar-business-operation:'+vaultKey+':'+id;
+ return navigator.locks.request(lockName,{mode:'exclusive'},async()=>{
+  const assertCurrent=window.HesabyarVault?.assertCurrent;if(typeof assertCurrent!=='function')throw Error('بررسی تازگی مخزن امن در دسترس نیست.');
+  await assertCurrent();
+  return runDurableBusinessTransaction(()=>{
+   const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
+   if(prior&&prior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
+   if(prior&&prior.type!==type)throw Error('نوع پیش‌نویس قابل تغییر نیست.');
+   const row={id,type,payload:JSON.parse(snapshot),status:'draft',createdAt:prior?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+   save(BUSINESS_DRAFTS_KEY,[...rows.filter(x=>x.id!==id),row]);
+   return copy(row);
+  });
  });
 }
 async function markBusinessDraftCommitted(draftId,documentId){
@@ -256,7 +266,7 @@ async function postInvoiceFromSharedDraft(draftId){
  const payload={...copy(draft.payload),requestId:'draft-'+draft.id},requestHash=businessPayloadFingerprint(payload);
  const shared=window.HesabyarVault?.withSharedBusinessOperation;
  if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فاکتور ثبت نشد.');
- const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},()=>postInvoiceDurable(payload));
+ const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},async()=>{const row=await postInvoiceDurable(payload);await markBusinessDraftCommitted(draft.id,row.id);return row});
  if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
  return result.result||result.value;
 }
@@ -269,7 +279,7 @@ async function postQuickSaleFromSharedDraft(draftId){
  const payload={...source,requestId:'draft-'+draft.id,description:source.description||'فروش سریع',type:'sale',lines,paid:source.paid===undefined?totals.total:money(source.paid),cashCode:source.cashCode||'1001'};
  const requestHash=businessPayloadFingerprint(payload),shared=window.HesabyarVault?.withSharedBusinessOperation;
  if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فروش ثبت نشد.');
- const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},()=>quickSaleDurable(payload));
+ const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},async()=>{const row=await quickSaleDurable(payload);await markBusinessDraftCommitted(draft.id,row.id);return row});
  if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
  return result.result||result.value;
 }
