@@ -33,6 +33,12 @@
   return rows;
  }
  function latest(rows,id){for(let i=rows.length-1;i>=0;i--)if(rows[i].workflowId===id)return rows[i];return null}
+ function assertAppendOnly(prior,next){
+  if(!prior){if(next.events.length!==1||next.events[0].type!=='created')throw Error('گردش‌کار جدید باید فقط با رویداد ایجاد آغاز شود.');return}
+  const before=prior.instance,immutable=['workflow','requesterId','workspaceId','branchId','amount','payload'];
+  for(const key of immutable)if(stable(before[key])!==stable(next[key]))throw Error('اطلاعات پایه گردش‌کار پس از ایجاد قابل تغییر نیست.');
+  if(next.events.length!==before.events.length+1||before.events.some((event,index)=>stable(event)!==stable(next.events[index])))throw Error('تاریخچه گردش‌کار فقط به‌صورت الحاقی قابل تغییر است.');
+ }
  async function digest(value){
   const subtle=root.crypto?.subtle;
   if(!subtle||typeof subtle.digest!=='function')throw Error('رمزنگاری لازم برای شناسه امن عملیات در دسترس نیست.');
@@ -49,6 +55,7 @@
    const rows=readRows(),prior=latest(rows,workflowId);
    const instance=await work(prior?clone(prior.instance):null,rows);
    if(!plain(instance)||instance.id!==workflowId||!Array.isArray(instance.events))throw Error('نتیجه اجرای گردش‌کار ساختار معتبری ندارد.');
+   assertAppendOnly(prior,instance);
    if(rows.length>=MAX_ROWS)throw Error('ظرفیت تاریخچه گردش‌کار تکمیل شده است؛ ابتدا سیاست بایگانی امن تعریف شود.');
    const row={id:workflowId,workflowId,requestKey,requestHash,instance:clone(instance),recordedAt:new Date().toISOString()};
    root.localStorage.setItem(KEY,JSON.stringify([...rows,row]));
