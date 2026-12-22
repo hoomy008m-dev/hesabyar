@@ -125,6 +125,7 @@ function accountingValidateBalanceRecords(rows,label){
 
 function syncAccountingSourcesInternal(){
  if(typeof chartAccounts==='undefined'||typeof journalEntries==='undefined')return;
+ const priorGenerated=new Map(journalEntries.filter(v=>v&&v.sourceKey&&!String(v.sourceKey).startsWith('closing:')&&!String(v.sourceKey).startsWith('business:')&&!String(v.sourceKey).startsWith('financial-posting:')).map(v=>[String(v.sourceKey),JSON.stringify({date:v.date,description:v.description,reference:v.reference||'',lines:v.lines||[]})]));
  const asOf=todayIso();
  const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
  if(!Array.isArray(items)||items.some(t=>!t||!['income','expense'].includes(t.type)||!Number.isSafeInteger(Number(t.amount))||Number(t.amount)<=0||!validDate(t.date)))throw Error('تراکنش نامعتبر در اطلاعات پایه وجود دارد؛ ابتدا تاریخ، نوع و مبلغ تراکنش را اصلاح کن.');
@@ -261,6 +262,9 @@ function syncAccountingSourcesInternal(){
  if(liabilitiesChanged)localStorage.setItem(LIABILITYKEY,JSON.stringify(liabilities));
  if(openingDatesChanged)localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));
  if((debts||[]).some(d=>d.createdAt))localStorage.setItem(DEBTKEY,JSON.stringify(debts));
+ const nextGenerated=new Map(generated.map(v=>[String(v.sourceKey),JSON.stringify({date:v.date,description:v.description,reference:v.reference||'',lines:v.lines||[]})]));
+ const changedKeys=new Set([...priorGenerated.keys(),...nextGenerated.keys()]);
+ for(const key of changedKeys){if(priorGenerated.get(key)===nextGenerated.get(key))continue;const before=journalEntries.find(v=>v&&String(v.sourceKey)===key),after=generated.find(v=>String(v.sourceKey)===key);for(const entry of [before,after]){if(!entry)continue;const closedYear=fsClosedYearForDate(entry.date);if(closedYear!==null)throw Error('دوره مالی '+closedYear+' بسته است؛ تغییر، حذف یا ثبت سوابق این دوره مجاز نیست. ابتدا سال مالی را از بخش اختتامیه به‌صورت مجاز بازگشایی کن.');}}
  const manual=journalEntries.filter(v=>!v.sourceKey||String(v.sourceKey).startsWith('closing:')||String(v.sourceKey).startsWith('business:')||String(v.sourceKey).startsWith('financial-posting:')),next=[...manual,...generated];
  if(JSON.stringify(next)!==JSON.stringify(journalEntries)){localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}
  if(JSON.stringify(chartAccounts)!==localStorage.getItem(CHARTKEY))localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));
@@ -330,6 +334,12 @@ function fsClosingData(year){
  return {range,lines,revenue:Math.round(revenue),expense:Math.round(expense),profit,debit,credit};
 }
 function fsExistingClose(year){return journalEntries.find(v=>v.sourceKey==='closing:'+year)||null}
+function fsClosedYearForDate(date){
+ if(typeof date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return null;
+ const closes=(journalEntries||[]).filter(v=>typeof v.sourceKey==='string'&&v.sourceKey.startsWith('closing:'));
+ for(const close of closes){const year=Number(close.sourceKey.slice(8)),range=Number.isInteger(year)?fsYearRange(year):null;if(range&&date>=range.from&&date<=range.to)return year}
+ return null;
+}
 function fsPriorYearIssues(year){
  const range=fsYearRange(year);if(!range)return [];
  const years={};
@@ -509,6 +519,7 @@ document.querySelectorAll('[data-journal-edit]').forEach(b=>b.onclick=()=>beginJ
 document.querySelectorAll('[data-journal-view]').forEach(b=>b.onclick=()=>{const v=journalEntries.find(x=>x.id===Number(b.dataset.journalView));if(v)alert(v.description+'\n'+isoToJalali(v.date)+'\n'+v.lines.map(l=>{const a=chartAccounts.find(x=>x.code===l.accountCode);return (a?a.name:l.accountCode)+' | بدهکار: '+fmt(l.debit)+' | بستانکار: '+fmt(l.credit)}).join('\n'))});
 document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{
  const id=Number(b.dataset.journalDelete),target=journalEntries.find(x=>x.id===id);if(!target||target.sourceKey)return;
+ const lockedYear=fsClosedYearForDate(target.date);if(lockedYear!==null)return alert('سال مالی '+lockedYear+' بسته است؛ حذف سند در این دوره مجاز نیست. ابتدا سال را از بخش اختتامیه بازگشایی کن.');
  if(!confirm('این سند حسابداری حذف شود؟'))return;
  const previous=journalEntries,next=journalEntries.filter(x=>x.id!==id);
  accountingSaveInProgress=true;
@@ -543,6 +554,8 @@ $('journalForm').addEventListener('submit',e=>{
  if(d<=0||d!==c)return alert('سند متوازن نیست؛ جمع بدهکار و بستانکار باید برابر و بیشتر از صفر باشد.');
  const editing=editingJournalId!==null,target=editing?journalEntries.find(v=>Number(v.id)===editingJournalId):null;
  if(editing&&(!target||target.sourceKey))return alert('سند دستی برای ویرایش در دسترس نیست.');
+ const lockedYear=fsClosedYearForDate(date)||(editing&&target?fsClosedYearForDate(target.date):null);
+ if(lockedYear!==null)return alert('سال مالی '+lockedYear+' بسته است؛ ثبت یا ویرایش سند در این دوره مجاز نیست. ابتدا سال را از بخش اختتامیه بازگشایی کن.');
  const next=editing?journalEntries.map(v=>Number(v.id)===editingJournalId?{...v,date,description,reference,lines}:v):[...journalEntries,{id:nextRecordId(journalEntries),date,description,reference,lines}];
  accountingSaveInProgress=true;
  try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources();accountingSaveInProgress=false}
