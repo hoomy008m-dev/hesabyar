@@ -108,8 +108,10 @@ function validateBackupStorage(storage){
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_journal_entries_v1')){
    const chart=get('hesabyar_chart_accounts_v1');
    // app-core.js uses DEFAULT_CHART when the chart is absent or empty.
-   const fallbackCodes=['1001','1002','1101','1201','2001','2101','3001','3101','4001','4101','5001','5101'];
+   const fallbackCodes=['1001','1002','1101','1102','1103','1201','1301','1302','1401','2001','2002','2003','2101','2102','2202','2301','3001','3101','4001','4010','4101','5001','5101','5102','5103'];
    const codes=new Set((chart.length?chart.map(x=>String(x.code)):fallbackCodes));
+   const seenSourceKeys=new Set();
+   for(const voucher of get('hesabyar_journal_entries_v1')){const key=typeof voucher.sourceKey==='string'?voucher.sourceKey.trim():'';if(!key)continue;if(seenSourceKeys.has(key))throw Error('شناسه منبع تکراری در اسناد حسابداری وجود دارد؛ اطلاعات فعلی تغییری نکردند.');seenSourceKeys.add(key);}
    for(const [index,v] of get('hesabyar_journal_entries_v1').entries()){
     if(!Array.isArray(v.lines)||v.lines.length<2)throw Error('سند حسابداری شماره '+(index+1)+' ناقص است؛ اطلاعات فعلی تغییری نکردند.');
     let debit=0,credit=0;
