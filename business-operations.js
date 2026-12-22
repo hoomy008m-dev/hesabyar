@@ -26,7 +26,7 @@ function findBusinessReplay(records,operation,requestId,payload){
  return existing;
 }
 
-function selectedWorkspaceIdForBusinessDraft(){try{const id=sessionStorage.getItem('hesabyar_active_workspace_v1')||'';return id?'workspace:'+id:'primary'}catch{return 'primary'}}
+function selectedWorkspaceIdForBusinessDraft(){try{const user=sessionStorage.getItem('hesabyar_account_user_v1')||'',id=sessionStorage.getItem('hesabyar_active_workspace_v1')||'';return user&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)?'workspace:'+id:'primary'}catch{return 'primary'}}
 function readBusinessDraftsStrict(){
  const raw=localStorage.getItem(BUSINESS_DRAFTS_KEY);
  if(raw===null)return [];
