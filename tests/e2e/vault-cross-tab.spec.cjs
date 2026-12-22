@@ -122,3 +122,32 @@ test('different shared draft IDs allow two legitimate identical business payload
   const rows = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]'));
   expect(rows.filter(x => x.requestKey.startsWith('invoice:independent-invoice-'))).toHaveLength(2);
 });
+
+
+test('a stale tab fails closed instead of posting against an outdated financial snapshot', async ({ page }) => {
+  await startFinancialApp(page);
+  const second = await page.context().newPage();
+  await startFinancialApp(second);
+  await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_shared_operation_stale_probe_v1', JSON.stringify({ revision: 'newer' }));
+    await window.HesabyarVault.flush();
+  });
+  const result = await second.evaluate(async () => {
+    window.__staleOperationExecuted = false;
+    try {
+      await window.HesabyarVault.withSharedBusinessOperation({
+        draftId: 'draft-stale-20261222',
+        operation: 'invoice',
+        requestKey: 'invoice:stale-tab-20261222',
+        requestHash: JSON.stringify({ amount: 5000 }),
+        collectionKey: 'hesabyar_business_invoices_v1'
+      }, async () => {
+        window.__staleOperationExecuted = true;
+        return {};
+      });
+      return '';
+    } catch (error) { return String(error.message || error); }
+  });
+  expect(result).toContain('عقب‌تر');
+  expect(await second.evaluate(() => window.__staleOperationExecuted)).toBe(false);
+});
