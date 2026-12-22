@@ -148,7 +148,7 @@ test('failed storage write rolls back the entire encrypted restore to the exact 
     };
   });
   const envelope = await makeEnvelope(page, backupPass, {
-    hesabyar_transactions_v1: JSON.stringify([{ id: 9901, type: 'expense', amount: 1, note: 'نباید باقی بماند' }]),
+    hesabyar_transactions_v1: JSON.stringify([{ id: 9901, type: 'expense', amount: 1, date: '2026-12-11', category: 'هزینه آزمایشی', account: 'حساب جایگزین', note: 'نباید باقی بماند' }]),
     hesabyar_categories_v1: JSON.stringify(['دسته جایگزین']),
     hesabyar_accounts_v1: JSON.stringify(['حساب جایگزین'])
   });
@@ -168,8 +168,9 @@ test('failed storage write rolls back the entire encrypted restore to the exact 
 
   await openRestore(page, envelope);
   await enterRestorePassword(page, backupPass);
-  await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
-  await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
+  const confirmDialog = page.locator('#hesabyarConfirmDialog');
+  await expect(confirmDialog).toBeVisible({ timeout: 15000 });
+  await confirmDialog.locator('.app-confirm-accept').click();
   await expect.poll(() => page.locator('#appToastRegion .app-toast-message').last().textContent()).toContain('اطلاعات قبلی با موفقیت بازگردانده شد');
 
   const after = await readState(page);
