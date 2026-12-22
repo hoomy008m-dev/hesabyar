@@ -41,6 +41,7 @@ async function answerInput(page, value) {
   await expect(dialog).toBeVisible();
   await dialog.locator('.app-input-control').fill(String(value));
   await dialog.locator('.app-input-accept').click();
+  // The next queued app prompt may open immediately in the same dialog element.
 }
 
 async function acceptConfirmation(page) {
