@@ -69,6 +69,15 @@ async function openRestore(page, envelope) {
   });
 }
 
+
+async function enterRestorePassword(page, password) {
+  const dialog = page.locator('#hesabyarInputDialog');
+  await expect(dialog).toBeVisible({ timeout: 15000 });
+  await dialog.locator('.app-input-control').fill(password);
+  await dialog.locator('.app-input-accept').click();
+  await expect(dialog).toBeHidden();
+}
+
 async function readState(page) {
   return page.evaluate(() => ({
     transactions: localStorage.getItem('hesabyar_transactions_v1'),
@@ -93,6 +102,7 @@ test('wrong password leaves all existing financial data unchanged', async ({ pag
   });
 
   await openRestore(page, envelope);
+  await enterRestorePassword(page, 'Definitely-Wrong-Password-2026!');
   await expect.poll(() => page.locator('#appToastRegion .app-toast-message').last().textContent()).toContain('گذرواژه اشتباه');
   const after = await readState(page);
   expect(after.transactions).toBe(before.transactions);
@@ -116,6 +126,7 @@ test('malformed JSON inside an authenticated backup is rejected before replaceme
   });
 
   await openRestore(page, envelope);
+  await enterRestorePassword(page, backupPass);
   await expect.poll(() => page.locator('#appToastRegion .app-toast-message').last().textContent()).toContain('اطلاعات فایل پشتیبان خراب');
   const after = await readState(page);
   expect(after.transactions).toBe(before.transactions);
@@ -156,6 +167,7 @@ test('failed storage write rolls back the entire encrypted restore to the exact 
   });
 
   await openRestore(page, envelope);
+  await enterRestorePassword(page, backupPass);
   await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
   await expect.poll(() => page.locator('#appToastRegion .app-toast-message').last().textContent()).toContain('اطلاعات قبلی با موفقیت بازگردانده شد');
