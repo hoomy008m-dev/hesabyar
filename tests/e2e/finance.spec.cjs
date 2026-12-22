@@ -345,6 +345,9 @@ test('encrypted backup rejects authenticated payloads with invalid stored JSON w
     mimeType: 'application/vnd.hesabyar.encrypted+json',
     buffer: Buffer.from(JSON.stringify(envelope))
   });
+  await expect(page.locator('#hesabyarInputDialog')).toBeVisible();
+  await page.locator('#hesabyarInputDialog .app-input-control').fill(backupPass);
+  await page.locator('#hesabyarInputDialog .app-input-accept').click();
   await expect(page.locator('#appToastRegion')).toContainText('خراب است');
   expect(await page.evaluate(() => localStorage.getItem('hesabyar_transactions_v1'))).toBe(before);
   expect(pageErrors, 'invalid encrypted payload must not replace data or throw').toEqual([]);
@@ -370,7 +373,11 @@ test('category management rejects numeric-only names and safely migrates transac
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="categoriesSection"]').click();
+  const categoryNav = page.locator('#appDrawer [data-target="categoriesSection"]');
+  await page.locator('#appDrawer').evaluate(drawer => { drawer.scrollTop = drawer.scrollHeight; });
+  await categoryNav.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await expect(categoryNav).toBeInViewport();
+  await categoryNav.click();
   const initialCount = await page.locator('#categoryList [data-category-row]').count();
 
   await page.locator('#addCategory').click();
@@ -394,8 +401,9 @@ test('category management rejects numeric-only names and safely migrates transac
   await expect(page.locator('#registrationTxList')).toContainText('E2E وابستگی دسته');
 
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="categoriesSection"]').click();
-  await page.locator('#categoryList [data-edit-category]').filter({ hasText: 'ویرایش' }).last().click();
+  await categoryNav.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await categoryNav.click();
+  await page.locator('#categoryList [data-edit-category].filter({ hasText: 'ویرایش' }).last().click();
   await page.locator('#hesabyarInputDialog .app-input-control').fill('دسته آزمایشی جدید');
   await page.locator('#hesabyarInputDialog .app-input-accept').click();
   await expect(page.locator('#categoryList')).toContainText('دسته آزمایشی جدید');
