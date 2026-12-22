@@ -27,6 +27,9 @@ test('business chart migration assigns unique stable source keys and repairs leg
  assert.equal(global.chartAccounts.find(row=>row.code==='1103').sourceKey,'business:db11405:1103');
  assert.equal(global.chartAccounts.find(row=>row.code==='2301').type,'liability');
  assert.equal(global.chartAccounts.find(row=>row.code==='2301').sourceKey,'business:db11405:2301');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').type,'expense');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').name,'هزینه پورسانت فروش');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').sourceKey,'business:db11405:5103');
  assert.equal(owned.some(row=>row.sourceKey==='business:db11405'),false);
 });
 
