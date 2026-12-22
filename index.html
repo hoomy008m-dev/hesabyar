@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
-<meta name="theme-color" content="#0b1018">
+<meta name="theme-color" content="#eef2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="حساب‌یار">
@@ -1436,6 +1436,58 @@ button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav
 .period-up{color:#48d6a0!important}.period-down{color:#ff9aa4!important}.period-neutral{color:#91a2b7!important}
 @media(max-width:520px){.dashboard-period-insight{padding:12px}.period-insight-grid{gap:6px}.period-metric{padding:9px 7px}.period-metric-label{font-size:9px}.period-metric>strong{font-size:12px}.period-month{font-size:9px}}
 @media(max-width:360px){.period-insight-grid{grid-template-columns:1fr}.period-metric{display:grid;grid-template-columns:1fr auto;align-items:center}.period-metric>span:last-child{grid-column:1/-1}}
+
+/* Hesabyar light blue-gray theme — Finosa-inspired visual direction */
+:root{
+ --bg:#eef2f7;--panel:#ffffff;--panel2:#f5f7fb;--text:#17243a;--muted:#718096;
+ --line:#dce4ef;--gold:#1769d2;--green:#159b70;--red:#d94b5b;
+ color-scheme:light;
+}
+html,body{background:#eef2f7!important;color:#17243a!important}
+body{background:linear-gradient(180deg,#f5f7fb 0%,#edf2f8 100%)!important}
+.wrap{color:#17243a}
+.brand-lockup .brand{color:#142b4d}
+.brand-lockup .brand span{color:#1769d2}
+.sub,.hint,.k,.tx-meta,label,.foot{color:#718096!important}
+.top{background:rgba(255,255,255,.92);border:1px solid #dce4ef;border-radius:18px;box-shadow:0 5px 22px rgba(30,57,90,.06);padding:12px 16px}
+.card,.panel,.dashboard-period-insight,.home-trend{
+ background:#fff!important;border:1px solid #dce4ef!important;
+ box-shadow:0 4px 16px rgba(30,57,90,.045)!important;color:#17243a!important;
+}
+.card{border-radius:16px}
+.card.wide,.panel{border-radius:16px}
+.v,.tx-title,.heading h2,.period-insight-head strong{color:#17243a!important}
+.balance{color:#1769d2!important}
+.income,.period-up{color:#159b70!important}
+.expense,.period-down{color:#d94b5b!important}
+button.secondary,.smallbtn{background:#f3f6fb!important;color:#315274!important;border:1px solid #dce4ef!important}
+button.primary{background:#1769d2!important;color:#fff!important;box-shadow:0 4px 12px rgba(23,105,210,.16)}
+input,select,textarea{background:#f7f9fc!important;color:#17243a!important;border-color:#dce4ef!important}
+input:focus,select:focus,textarea:focus{border-color:#4b91e8!important;box-shadow:0 0 0 3px rgba(23,105,210,.09)}
+.drawer{background:#fff!important;color:#17243a!important;border-color:#dce4ef!important;box-shadow:0 12px 36px rgba(25,49,80,.12)!important}
+.drawer-head,.drawer-group-label{color:#718096!important;border-color:#e6ebf2!important}
+.nav-link{color:#40536d!important}
+.nav-link .nav-icon,.mobile-nav-icon,.summary-icon,.brand-intro-mark{color:#1769d2!important}
+.nav-link.active,.mobile-nav-item.active{background:#e8f1ff!important;color:#145fbe!important;border-color:#cfe1fb!important}
+.mobile-nav,.mobile-nav-bar{background:rgba(255,255,255,.96)!important;border-color:#dce4ef!important}
+.tx{border-color:#e8edf4!important}
+.tx:hover{background:#f5f8fd!important}
+.home-trend{background:linear-gradient(145deg,#fff,#f8fbff)!important}
+.home-trend:before{background:linear-gradient(90deg,transparent,rgba(23,105,210,.22),transparent)!important}
+.home-trend-detail,.period-metric{background:#f5f8fd!important;border-color:#e1e9f3!important}
+.period-insight-head span,.period-metric-label,.period-metric>span:last-child{color:#718096!important}
+.period-month{color:#1769d2!important;background:#edf4ff!important;border-color:#d4e5fb!important}
+.home-trend-ranges .smallbtn.active{background:#e8f1ff!important;color:#145fbe!important;box-shadow:inset 0 0 0 1px #cfe1fb!important}
+.home-trend-chart svg{filter:none!important}
+.home-trend-chart .trend-point:focus-visible circle{stroke:#1769d2!important}
+.drawer-backdrop{background:rgba(24,43,68,.28)!important}
+#securityLock{background:rgba(236,241,248,.94)!important}
+.lock-card{background:#fff!important;color:#17243a!important;border:1px solid #dce4ef!important;box-shadow:0 16px 48px rgba(30,57,90,.14)!important}
+button:focus-visible,.smallbtn:focus-visible,.nav-link:focus-visible,.mobile-nav-item:focus-visible{outline-color:rgba(23,105,210,.7)!important}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .panel:hover,.card:hover{border-color:#c5d8f1!important;box-shadow:0 8px 22px rgba(30,75,130,.08)!important}
+}
+
 </style>
 </head>
 <body>
