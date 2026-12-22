@@ -16,6 +16,8 @@ async function backUp(page) {
   await openSection(page, 'backupSection');
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#backup').click();
+  await answerInput(page, 'Hesabyar-Financial-Flow-Backup-2026!');
+  await answerInput(page, 'Hesabyar-Financial-Flow-Backup-2026!');
   const download = await downloadPromise;
   const file = await download.path();
   expect(file).toBeTruthy();
@@ -33,6 +35,7 @@ async function restore(page, backupBytes) {
     mimeType: 'application/vnd.hesabyar.encrypted+json',
     buffer: backupBytes
   });
+  await answerInput(page, 'Hesabyar-Financial-Flow-Backup-2026!');
   await acceptConfirmation(page);
   // A successful restore can reload the app; wait for the encrypted vault and UI to settle
   // before the next navigation so the drawer toggle is not clicked during startup.
