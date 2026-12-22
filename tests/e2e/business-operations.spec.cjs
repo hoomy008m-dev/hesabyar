@@ -233,6 +233,64 @@ test('quick sale applies customer-group quantity price tiers as quantity changes
 });
 
 
+
+test('quick sale retry after reload preserves the original draft date', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار تاریخ فروش سریع');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری تاریخ فروش سریع');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای تاریخ فروش سریع');
+  await page.locator('#bizGoodPrice').fill('1000');
+  await page.locator('#bizGoodOpening').fill('10');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار تاریخ فروش سریع' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+  await page.locator('#bizQuickSaleParty').selectOption({ label: 'مشتری تاریخ فروش سریع' });
+  await page.locator('#bizQuickSaleWarehouse').selectOption({ label: 'انبار تاریخ فروش سریع' });
+  await page.locator('.biz-quick-good').first().selectOption({ label: 'سایر / کالای تاریخ فروش سریع' });
+  await page.locator('.biz-quick-qty').first().fill('1');
+
+  await page.evaluate(() => {
+    window.__quickSaleRetryAlerts = [];
+    window.alert = message => window.__quickSaleRetryAlerts.push(String(message));
+    const flush = window.HesabyarVault.flush.bind(window.HesabyarVault);
+    let fail = true;
+    window.HesabyarVault.flush = async () => {
+      if (fail) { fail = false; throw new Error('injected quick-sale vault flush failure'); }
+      return flush();
+    };
+  });
+  await page.locator('#bizQuickSaleForm button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => window.__quickSaleRetryAlerts.length)).toBe(1);
+  const pending = await page.evaluate(() => ({
+    request: JSON.parse(sessionStorage.getItem('hesabyar_pending_business_request_v1:quick-sale') || 'null'),
+    date: sessionStorage.getItem('hesabyar_pending_business_date_v1:quick-sale')
+  }));
+  expect(pending.request?.id).toBeTruthy();
+  expect(pending.date).toBeTruthy();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await openSection(page, 'businessSection');
+  await page.evaluate(() => { window.todayJalali = () => '1405/10/02'; });
+  await page.locator('#bizQuickSaleParty').selectOption({ label: 'مشتری تاریخ فروش سریع' });
+  await page.locator('#bizQuickSaleWarehouse').selectOption({ label: 'انبار تاریخ فروش سریع' });
+  await page.locator('.biz-quick-good').first().selectOption({ label: 'سایر / کالای تاریخ فروش سریع' });
+  await page.locator('.biz-quick-qty').first().fill('1');
+  await page.locator('#bizQuickSaleForm button[type="submit"]').click();
+  await expect(page.locator('#bizQuickSaleList')).toContainText('مشتری تاریخ فروش سریع');
+  const result = await page.evaluate(() => ({
+    invoice: JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]'),
+    stock: JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1') || '[]'),
+    journal: JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]')
+  }));
+  expect(result.invoice).toHaveLength(1);
+  expect(result.invoice[0].date).toBe(pending.date);
+  expect(result.stock.filter(row => row.invoiceId === result.invoice[0].id)).toHaveLength(1);
+  expect(pageErrors, 'quick-sale retry must not create browser runtime errors').toEqual([]);
+});
+
 test('production UI keeps its pending request ID across reload after a vault flush failure', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await openSection(page, 'businessSection');
