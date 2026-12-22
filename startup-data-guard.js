@@ -63,6 +63,7 @@
    parsed[key]=value;
   }
   const workflowRows=parsed['hesabyar_workflow_instances_v1']||[];
+  if(workflowRows.length>5000)throw Error('تعداد سوابق گردش‌کار از سقف امن بیشتر است.');
   const workflowRequestKeys=new Set();
   for(const row of workflowRows){
    if(!row||typeof row.workflowId!=='string'||row.id!==row.workflowId||typeof row.requestKey!=='string'||typeof row.requestHash!=='string'||!row.instance||typeof row.instance!=='object'||Array.isArray(row.instance)||row.instance.id!==row.workflowId||!Array.isArray(row.instance.events)||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))throw Error('یکی از سوابق گردش‌کار ساختار معتبری ندارد؛ مخزن امن بازنویسی نشد.');
