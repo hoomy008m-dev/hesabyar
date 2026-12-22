@@ -25,6 +25,7 @@ function validateBackupStorage(storage){
    if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
    let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
    if(!Array.isArray(value)||value.some(item=>typeof item!=='string'))throw Error('بخش '+key+' باید فهرست متنی باشد؛ اطلاعات فعلی تغییری نکردند.');
+   data[key]=value;
   }
   for(const key of objectKeys){
    if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
