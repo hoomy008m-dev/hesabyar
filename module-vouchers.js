@@ -3,7 +3,7 @@
  * کدهای ۱۱۰۳ و ۲۳۰۱ در کدینگ کسب‌وکار PR #143 با کنترل تداخل تعریف می‌شوند؛ VAT خروجی از حساب ۲۲۰۲ استفاده می‌کند. */
 (function(root){
 'use strict';
-const DEFAULTS={cash:'1001',receivable:'1101',payable:'2002',refundPayable:'2001',revenue:'4001',salesReturns:'4010',otherIncome:'4101',generalExpense:'5001',commissionExpense:'5101',vatOutput:'2202',retentionReceivable:'1103',advanceReceived:'2301'};
+const DEFAULTS={cash:'1001',receivable:'1101',payable:'2002',refundPayable:'2001',revenue:'4001',salesReturns:'4010',otherIncome:'4101',generalExpense:'5001',commissionExpense:'5103',vatOutput:'2202',retentionReceivable:'1103',advanceReceived:'2301'};
 const money=(v,msg)=>{if(!Number.isSafeInteger(v)||v<0)throw Error(msg||'مبلغ باید عدد صحیح نامنفی باشد.');return v};
 function finish(lines,description){
   const clean=lines.filter(l=>(l.debit||0)||(l.credit||0));
