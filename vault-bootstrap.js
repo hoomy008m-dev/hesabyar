@@ -312,6 +312,7 @@ async function withSharedBusinessOperation(options,work){
 window.HesabyarVault={
  get enabled(){return active},
  async flush(){if(active){clearTimeout(timer);await persistNow()}},
+ async assertCurrent(){if(!active||!lastPersistedEnvelope)throw Error('مخزن امن فعال نیست.');const latest=await vaultGet(activeVaultKey||currentVaultKey());if(JSON.stringify(latest)!==JSON.stringify(lastPersistedEnvelope))throw Error('این تب از نسخه پایدار عقب است؛ ابتدا صفحه را تازه‌سازی کن.');return true},
  withSharedBusinessOperation,
  async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;startupGrant=false;if(document.hidden){const reloadOnReturn=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',reloadOnReturn);location.reload()}};document.addEventListener('visibilitychange',reloadOnReturn);return}location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
  consumeStartupGrant(){if(startupGrant){startupGrant=false;return true}return false},
