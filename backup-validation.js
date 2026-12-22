@@ -99,7 +99,7 @@ function validateBackupStorage(storage){
     if(row.warehouseId!==undefined&&(!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_warehouses_v1')||!has('hesabyar_business_warehouses_v1',row.warehouseId)))throw Error('انبار مرتبط با دستور تولید پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
-  const uniqueIdKeys=arrayKeys.filter(key=>Object.prototype.hasOwnProperty.call(data,key));
+  const uniqueIdKeys=arrayKeys.filter(key=>key!=='hesabyar_workflow_instances_v1'&&Object.prototype.hasOwnProperty.call(data,key));
   for(const key of uniqueIdKeys){
    const seen=new Set();
    for(const row of get(key)){
