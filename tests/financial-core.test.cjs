@@ -1440,3 +1440,25 @@ test('accounting balance records reject malformed identities, values and history
   assert.throws(() => validate(null, 'بدهی‌ها'));
   assert.throws(() => validate([{ id: 1, title: 'بدهی', value: 100, createdAt: '2026-13-01' }], 'بدهی‌ها'));
 });
+
+test('closed fiscal years reject manual journal edits and deletions by source date', () => {
+  const security = read('app-security.js');
+  const yearRange = extractFunction(security, 'fsYearRange');
+  const closedYear = extractFunction(security, 'fsClosedYearForDate');
+  const findClosedYear = new Function('journalEntries', 'jalaliToIso',
+    yearRange + ';' + closedYear + ';return fsClosedYearForDate;')(
+      [{ sourceKey: 'closing:1405', date: '2027-03-20' }],
+      value => value === '1405/01/01' ? '2026-03-21' : value === '1405/12/30' ? '2027-03-20' : null
+    );
+  assert.equal(findClosedYear('2026-03-21'), 1405);
+  assert.equal(findClosedYear('2027-03-20'), 1405);
+  assert.equal(findClosedYear('2027-03-21'), null);
+  assert.equal(findClosedYear('not-a-date'), null);
+  const sync = extractFunction(security, 'syncAccountingSourcesInternal');
+  assert.match(sync, /priorGenerated/);
+  assert.match(sync, /nextGenerated/);
+  assert.match(sync, /دوره مالی .* بسته است/);
+  assert.match(security, /ثبت یا ویرایش سند در این دوره مجاز نیست/);
+  assert.match(security, /حذف سند در این دوره مجاز نیست/);
+});
+
