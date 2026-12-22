@@ -39,7 +39,7 @@ function validateBackupStorage(storage){
    data[key]=value;
   }
   const get=(key)=>data[key]||[];
-  const validIsoDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
+  const validIsoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_transactions_v1')){
    const accounts=Object.prototype.hasOwnProperty.call(data,'hesabyar_accounts_v1')?new Set(get('hesabyar_accounts_v1')):null;
    for(const [index,row] of get('hesabyar_transactions_v1').entries()){
