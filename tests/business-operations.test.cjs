@@ -1418,3 +1418,20 @@ test('payroll and invoice settlement idempotency reject changed payloads and do 
  assert.equal(JSON.parse(storage.get('hesabyar_business_payroll_v1')).filter(x=>x.requestKey==='payroll:idem-payroll-20261222-01').length,1);
  assert.throws(()=>api.postPayroll({...payrollInput,allowances:60}),/اطلاعات متفاوت/);
 });
+
+test('installment payment idempotency returns the original payment and rejects changed payloads',()=>{
+ const api=global.window.HesyarBusiness||global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمون تکرار قسط',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون تکرار قسط'});
+ const good=api.createGood({name:'کالای آزمون تکرار قسط',kind:'goods',unit:'عدد',price:200,cost:50,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:100,discount:0}]});
+ const plan=api.scheduleInstallments(invoice.id,2,'1405/09/25',30);
+ const requestId='idem-installment-20261222-01';
+ const first=api.settleInstallment(plan[0].id,'1001','1405/09/25',requestId);
+ const dueAfter=JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due;
+ const replay=api.settleInstallment(plan[0].id,'1001','1405/09/25',requestId);
+ assert.equal(replay.payment.id,first.payment.id);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,dueAfter);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestKey==='installment-payment:'+requestId).length,1);
+ assert.throws(()=>api.settleInstallment(plan[0].id,'1001','1405/09/26',requestId),/اطلاعات متفاوت/);
+});
