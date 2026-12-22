@@ -649,6 +649,65 @@ section.querySelector('#bizPayrollForm button[type="submit"]').insertAdjacentHTM
 section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12px"><div class="heading"><h2>گزارش عملکرد مراکز هزینه و پروژه‌ها</h2><span class="hint">فروش، برگشت، خرید، تولید و حقوق</span></div><div class="actions"><button class="secondary" id="bizDimensionRefresh" type="button">محاسبه گزارش ابعاد</button></div><div id="bizDimensionReport"></div></div>');
  accounting.insertAdjacentElement('afterend',section);
 
+ let activeInvoiceDraftId=null,activeQuickSaleDraftId=null;
+ const makeDraftControls=(formId,type,selectId)=>{
+  const form=$(formId),submit=form?.querySelector('button[type="submit"]');if(!form||!submit)return null;
+  const host=document.createElement('div');host.className='field full';host.innerHTML='<label>پیش‌نویس مشترک و رمزگذاری‌شده</label><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px"><select id="'+selectId+'" aria-label="انتخاب پیش‌نویس" style="min-width:180px;flex:1"><option value="">انتخاب پیش‌نویس ذخیره‌شده</option></select><button class="secondary" type="button" data-draft-save>ذخیره پیش‌نویس</button><button class="secondary" type="button" data-draft-load>بارگذاری</button><button class="secondary" type="button" data-draft-new>پیش‌نویس جدید</button></div><small>برای ادامه همین پیش‌نویس در تب دیگر، آن را ذخیره کن و در تب دوم از همین فهرست بارگذاری کن.</small>';
+  submit.parentElement.insertAdjacentElement('beforebegin',host);
+  const select=host.querySelector('select'),saveButton=host.querySelector('[data-draft-save]'),loadButton=host.querySelector('[data-draft-load]'),newButton=host.querySelector('[data-draft-new]');
+  const activeId=()=>type==='invoice'?activeInvoiceDraftId:activeQuickSaleDraftId;
+  const setActive=id=>{if(type==='invoice')activeInvoiceDraftId=id;else activeQuickSaleDraftId=id};
+  const refresh=()=>{
+   const selected=select.value;select.replaceChildren(new Option('انتخاب پیش‌نویس ذخیره‌شده',''));
+   for(const row of window.HesabyarBusiness?.listBusinessDrafts(type)||[]){const option=new Option((type==='invoice'?'فاکتور ':'فروش سریع ')+row.id+' · '+new Date(row.updatedAt).toLocaleString('fa-IR'),row.id);select.add(option)}
+   if([...select.options].some(x=>x.value===selected))select.value=selected;
+   else if(activeId()&&[...select.options].some(x=>x.value===activeId()))select.value=activeId();
+  };
+  select.addEventListener('focus',refresh);
+  saveButton.onclick=async()=>{
+   try{
+    const payload=type==='invoice'?{
+     type:$('bizInvoiceType').value,number:$('bizInvoiceNumber').value,date:$('bizInvoiceDate').value,partyId:$('bizInvoiceParty').value,originalInvoiceId:$('bizInvoiceOriginal').value||null,warehouseId:$('bizInvoiceWarehouse').value,paid:$('bizInvoicePaid').value,cashCode:$('bizInvoiceCash').value,description:$('bizInvoiceDescription').value,costCenterId:$('bizDimCostCenter').value,projectId:$('bizDimProject').value,lines:collectLines()
+    }:{
+     partyId:$('bizQuickSaleParty').value,warehouseId:$('bizQuickSaleWarehouse').value,date:pendingBusinessDate('quick-sale'),cashCode:$('bizQuickSaleCash').value,costCenterId:$('bizQuickDimCostCenter').value,projectId:$('bizQuickDimProject').value,lines:collectQuickSaleLines().filter(x=>x.goodsId)
+    };
+    const row=await window.HesabyarBusiness.saveBusinessDraft(type,payload,activeId()||undefined);setActive(row.id);refresh();select.value=row.id;notify('پیش‌نویس مشترک ذخیره شد. شناسه: '+row.id);
+   }catch(error){notify(error.message||'ذخیره پیش‌نویس ناموفق بود.',true)}
+  };
+  loadButton.onclick=()=>{
+   try{
+    const id=select.value;if(!id)throw Error('ابتدا یک پیش‌نویس را انتخاب کن.');
+    const draft=window.HesabyarBusiness.getBusinessDraft(id);if(!draft||draft.type!==type)throw Error('پیش‌نویس انتخاب‌شده پیدا نشد.');
+    const p=draft.payload;setActive(draft.id);
+    if(type==='invoice'){
+     $('bizInvoiceType').value=p.type||'sale';$('bizInvoiceType').dispatchEvent(new Event('change'));
+     $('bizInvoiceNumber').value=p.number||'';$('bizInvoiceDate').value=p.date||dateNow();$('bizInvoiceParty').value=p.partyId||'';$('bizInvoiceParty').dispatchEvent(new Event('change'));
+     $('bizInvoiceOriginal').value=p.originalInvoiceId||'';$('bizInvoiceWarehouse').value=p.warehouseId||'';$('bizInvoicePaid').value=p.paid??'0';$('bizInvoiceCash').value=p.cashCode||'1001';$('bizInvoiceDescription').value=p.description||'';
+     $('bizDimCostCenter').value=p.costCenterId||'';$('bizDimProject').value=p.projectId||'';
+     $('bizInvoiceLines').replaceChildren();
+     for(const line of p.lines||[]){addLine(line.goodsId||'');const row=$('bizInvoiceLines').lastElementChild;row.querySelector('.biz-line-unit').value=line.unit||'';row.querySelector('.biz-line-qty').value=line.quantity??'1';row.querySelector('.biz-line-price').value=line.unitPrice??'0';row.querySelector('.biz-line-discount').value=line.discount??'0';row.querySelector('.biz-line-serials').value=(line.serialNumbers||[]).join(',');}
+     if(!$('bizInvoiceLines').children.length)addLine();updateTotal();
+    }else{
+     $('bizQuickSaleParty').value=p.partyId||'';$('bizQuickSaleParty').dispatchEvent(new Event('change'));$('bizQuickSaleWarehouse').value=p.warehouseId||'';$('bizQuickSaleCash').value=p.cashCode||'1001';$('bizQuickDimCostCenter').value=p.costCenterId||'';$('bizQuickDimProject').value=p.projectId||'';
+     $('bizQuickSaleLines').replaceChildren();
+     for(const line of p.lines||[]){addQuickSaleLine();const row=$('bizQuickSaleLines').lastElementChild;row.querySelector('.biz-quick-good').value=line.goodsId||'';row.querySelector('.biz-quick-good').dispatchEvent(new Event('change'));row.querySelector('.biz-quick-unit').value=line.unit||'';row.querySelector('.biz-quick-qty').value=line.quantity??'1';row.querySelector('.biz-quick-price').value=line.unitPrice??'0';}
+     if(!$('bizQuickSaleLines').children.length)addQuickSaleLine();updateQuickSaleTotal();
+    }
+    notify('پیش‌نویس بارگذاری شد. می‌توانی آن را ویرایش یا ثبت قطعی کنی.');
+   }catch(error){notify(error.message||'بارگذاری پیش‌نویس ناموفق بود.',true)}
+  };
+  newButton.onclick=()=>{
+   setActive(null);form.reset();
+   if(type==='invoice'){$('bizInvoiceDate').value=dateNow();$('bizInvoicePaid').value='0';$('bizInvoiceLines').replaceChildren();addLine();updateTotal()}
+   else{$('bizQuickSaleLines').replaceChildren();addQuickSaleLine();updateQuickSaleTotal()}
+   select.value='';notify('فرم برای پیش‌نویس جدید آماده شد.');
+  };
+  refresh();return {refresh,activeId,setActive};
+ };
+ const invoiceDraftUI=makeDraftControls('bizInvoiceForm','invoice','bizInvoiceDraftSelect');
+ const quickSaleDraftUI=makeDraftControls('bizQuickSaleForm','quick-sale','bizQuickSaleDraftSelect');
+
+
  const restaurantNav=document.createElement('button');restaurantNav.type='button';restaurantNav.className='nav-link';restaurantNav.dataset.target='restaurantSection';restaurantNav.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1.5 12h-13zM7 8c0-2.8 2.2-5 5-5s5 2.2 5 5M9 13h6M12 11v4"/><path d="M3 21h18"/></svg></span>رستوران و کافه';restaurantNav.onclick=()=>showPage('restaurantSection');nav?.insertAdjacentElement('afterend',restaurantNav);
  const restaurant=document.createElement('section');restaurant.className='section menu-page';restaurant.id='restaurantSection';
  restaurant.innerHTML='<div class="heading"><h2>مدیریت سالن، سفارش و آشپزخانه</h2><span class="hint">میزها · سفارش‌ها · KOT · تسویه یکپارچه</span></div><div class="panel"><h3>تعریف میز</h3><form id="restTableForm"><div class="field"><label>نام میز</label><input id="restTableName" required maxlength="40" placeholder="میز ۱"></div><div class="field"><label>بخش سالن</label><input id="restTableArea" value="سالن" maxlength="60"></div><div class="field"><label>ظرفیت</label><input id="restTableSeats" type="number" min="1" max="100" value="4"></div><div class="field full"><button class="primary" type="submit">افزودن میز</button></div></form><div id="restTables" class="metric-grid"></div></div><div class="panel" style="margin-top:12px"><h3>ثبت سفارش جدید</h3><form id="restOrderForm"><div class="field"><label>نوع سرویس</label><select id="restService"><option value="dine_in">داخل سالن</option><option value="takeaway">بیرون‌بر</option><option value="delivery">ارسال</option></select></div><div class="field"><label>میز (برای سالن)</label><select id="restTable"><option value="">انتخاب میز آزاد</option></select></div><div class="field"><label>مشتری</label><select id="restParty"><option value="">مشتری حضوری</option></select></div><div class="field"><label>انبار</label><select id="restWarehouse" required></select></div><div class="field"><label>نام مشتری / گیرنده</label><input id="restCustomer" maxlength="120"></div><div class="field full"><label>اقلام سفارش</label><div id="restLines"></div><button class="secondary" id="restAddLine" type="button">＋ افزودن قلم</button></div><div class="field full"><label>یادداشت سفارش / حساسیت غذایی</label><input id="restNote" maxlength="240"></div><div class="field full"><button class="primary" type="submit">ثبت سفارش</button></div></form></div><div class="panel" style="margin-top:12px"><div class="heading"><h3>سفارش‌های باز و گردش آشپزخانه</h3><button class="secondary" id="restRefresh" type="button">به‌روزرسانی</button></div><div id="restOrders"></div></div><div class="panel" style="margin-top:12px"><h3>تیکت‌های آشپزخانه (KOT)</h3><div id="restKitchen"></div></div>';
