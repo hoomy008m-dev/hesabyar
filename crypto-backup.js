@@ -59,7 +59,7 @@
    if(entries.length>500)throw Error('تعداد بخش‌های فایل پشتیبان غیرعادی است؛ اطلاعات فعلی تغییری نکردند.');
    try{for(const [,value] of entries)JSON.parse(value)}catch{throw Error('یکی از بخش‌های اطلاعات فایل پشتیبان خراب است؛ اطلاعات فعلی تغییری نکردند.');}
    validateBackupStorage(data.storage);
-   const accepted=typeof appConfirm==='function'?await appConfirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
+   const accepted=typeof window.HesabyarDialogs?.confirm==='function'?await window.HesabyarDialogs.confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.'):confirm('تمام داده‌های فعلی با محتوای فایل رمزگذاری‌شده جایگزین شود؟ ابتدا یک نسخه داخلی از اطلاعات فعلی ساخته می‌شود.');
    if(!accepted)return;
    const before={};
    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('hesabyar_')&&k!=='hesabyar_security_pin_v1'){const v=localStorage.getItem(k);if(v!==null)before[k]=v}}
