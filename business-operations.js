@@ -53,7 +53,7 @@ async function saveBusinessDraft(type,payload,draftId){
  if(localPrior&&localPrior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
  if(localPrior&&localPrior.type===type&&JSON.stringify(localPrior.payload)===snapshot)return copy(localPrior);
  if(!navigator.locks||typeof navigator.locks.request!=='function')throw Error('این مرورگر قفل بین‌تبّی امن را پشتیبانی نمی‌کند؛ پیش‌نویس ذخیره نشد.');
- const vaultKey=selectedWorkspaceIdForBusinessDraft(),lockName='hesabyar-business-operation:'+vaultKey+':business-drafts';
+ const vaultKey=selectedWorkspaceIdForBusinessDraft(),lockName='hesabyar-business-operation:'+vaultKey+':shared-operations';
  return navigator.locks.request(lockName,{mode:'exclusive'},async()=>{
   const assertCurrent=window.HesabyarVault?.assertCurrent;if(typeof assertCurrent!=='function')throw Error('بررسی تازگی مخزن امن در دسترس نیست.');
   try{await assertCurrent()}catch(error){
