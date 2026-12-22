@@ -421,7 +421,7 @@ function reconcileGeneratedJournal(data) {
   const syncAccountingSourcesInternal=new Function(
     'chartAccounts','journalEntries','items','transfers','openingBalances','openingDates','debts','accounts','loans','assets','liabilities',
     'todayIso','accountingValidIsoDate','accountingValidateBalanceRecords','accountingGeneratedVoucherId','accountingCashCode','accountingSystemCode','accountingCategoryCode',
-    'journalTotal','journalSignedTotal','loanOutstanding','esc','localStorage','ASSETKEY','LIABILITYKEY','DEBTKEY','OPEN_DATE_KEY','JOURNALKEY','CHARTKEY','console',
+    'journalTotal','journalSignedTotal','loanOutstanding','esc','localStorage','ASSETKEY','LIABILITYKEY','DEBTKEY','OPEN_DATE_KEY','JOURNALKEY','CHARTKEY','accountingAssertGeneratedPeriodsOpen','console',
     sync+';syncAccountingSourcesInternal();return {journalEntries,chartAccounts};'
   )(
     chartAccounts,journalEntries,data.items||[],data.transfers||[],data.openingBalances||{},data.openingDates||{},data.debts||[],
@@ -434,7 +434,7 @@ function reconcileGeneratedJournal(data) {
     (type,category)=>ensure('category:'+type+':'+category,category,type==='income'?'revenue':'expense',type==='income'?4200:5200),
     new Function(extractFunction(security,'journalTotal')+';return journalTotal;')(),
     new Function(extractFunction(security,'journalSignedTotal')+';return journalSignedTotal;')(),
-    ()=>0,value=>String(value),storage,'assets','liabilities','debts','opening-dates','journal','chart',console
+    ()=>0,value=>String(value),storage,'assets','liabilities','debts','opening-dates','journal','chart',()=>true,console
   );
   const journalTotal=new Function(extractFunction(security,'journalTotal')+';return journalTotal;')();
   const journalSignedTotal=new Function(extractFunction(security,'journalSignedTotal')+';return journalSignedTotal;')();
