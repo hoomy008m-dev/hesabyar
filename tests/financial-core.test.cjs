@@ -422,7 +422,7 @@ function reconcileGeneratedJournal(data) {
     'chartAccounts','journalEntries','items','transfers','openingBalances','openingDates','debts','accounts','loans','assets','liabilities',
     'todayIso','accountingValidIsoDate','accountingValidateBalanceRecords','accountingGeneratedVoucherId','accountingCashCode','accountingSystemCode','accountingCategoryCode',
     'journalTotal','journalSignedTotal','loanOutstanding','esc','localStorage','ASSETKEY','LIABILITYKEY','DEBTKEY','OPEN_DATE_KEY','JOURNALKEY','CHARTKEY','console',
-    sync+';syncAccountingSourcesInternal();return {journalEntries,chartAccounts};'
+    'function fsClosedYearForDate(){return null};'+sync+';syncAccountingSourcesInternal();return {journalEntries,chartAccounts};'
   )(
     chartAccounts,journalEntries,data.items||[],data.transfers||[],data.openingBalances||{},data.openingDates||{},data.debts||[],
     data.accounts||['cash'],data.loans||[],[],[],()=>data.todayIso||'2026-12-15',
