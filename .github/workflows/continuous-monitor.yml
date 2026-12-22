@@ -36,10 +36,14 @@ jobs:
         run: npm run test:syntax
       - name: Run financial and application regression suite
         run: npm test
+      - name: Run PWA, offline shell, and startup integrity tests
+        run: npm run test:pwa
       - name: Install Chromium
         run: npx playwright install chromium
       - name: Run desktop and mobile browser scenarios
         run: npm run test:e2e
+      - name: Run real service worker and offline PWA browser tests
+        run: npm run test:pwa:browser
       - name: Check deployed production app and critical assets
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
@@ -62,5 +66,6 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            playwright-pwa-report/
           if-no-files-found: ignore
           retention-days: 30

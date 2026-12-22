@@ -261,7 +261,7 @@ function syncAccountingSourcesInternal(){
  if(liabilitiesChanged)localStorage.setItem(LIABILITYKEY,JSON.stringify(liabilities));
  if(openingDatesChanged)localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));
  if((debts||[]).some(d=>d.createdAt))localStorage.setItem(DEBTKEY,JSON.stringify(debts));
- const manual=journalEntries.filter(v=>!v.sourceKey||String(v.sourceKey).startsWith('closing:')||String(v.sourceKey).startsWith('business:')),next=[...manual,...generated];
+ const manual=journalEntries.filter(v=>!v.sourceKey||String(v.sourceKey).startsWith('closing:')||String(v.sourceKey).startsWith('business:')||String(v.sourceKey).startsWith('financial-posting:')),next=[...manual,...generated];
  if(JSON.stringify(next)!==JSON.stringify(journalEntries)){localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}
  if(JSON.stringify(chartAccounts)!==localStorage.getItem(CHARTKEY))localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));
 }
@@ -278,8 +278,10 @@ function syncAccountingSources(){
   if(state.liabilities!==undefined)liabilities=state.liabilities;
   if(state.debts!==undefined)debts=state.debts;
   if(state.openingDates!==undefined)openingDates=state.openingDates;
-  for(let i=keys.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(keys[i]);else localStorage.setItem(keys[i],before[i])}catch(rollbackError){console.error('Accounting reconciliation rollback failed',rollbackError)}}
-  if(typeof accountingSaveInProgress!=='undefined'&&!accountingSaveInProgress&&typeof rollbackPendingAccountingBatch==='function')rollbackPendingAccountingBatch();
+  const rollbackFailures=[];
+  for(let i=keys.length-1;i>=0;i--){try{if(before[i]===null)localStorage.removeItem(keys[i]);else localStorage.setItem(keys[i],before[i])}catch(rollbackError){rollbackFailures.push(keys[i]);console.error('Accounting reconciliation rollback failed for '+keys[i],rollbackError)}}
+  if(typeof accountingSaveInProgress!=='undefined'&&!accountingSaveInProgress&&typeof rollbackPendingAccountingBatch==='function'){try{rollbackPendingAccountingBatch()}catch(batchError){rollbackFailures.push('pendingAccountingBatch');console.error('Accounting pending batch rollback failed',batchError)}}
+  if(rollbackFailures.length){const marker={version:1,required:true,source:'accounting-sync',createdAt:new Date().toISOString(),message:String(error&&error.message||error).slice(0,300),failedKeys:rollbackFailures};try{localStorage.setItem('hesabyar_business_recovery_required_v1',JSON.stringify(marker))}catch(markerError){console.error('Could not persist accounting recovery marker',markerError)}try{window.__hesabyarRecoveryRequired=true}catch(_){}const recoveryError=new Error('بازیابی همگام‌سازی دفتر کل ناموفق بود؛ عملیات مالی تا بازیابی نسخه پشتیبان و تأیید سلامت حساب‌یار متوقف شد.');recoveryError.code='HESABYAR_RECOVERY_REQUIRED';recoveryError.cause=error;throw recoveryError}
   throw error;
  }
 }

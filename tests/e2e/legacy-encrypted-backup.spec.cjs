@@ -5,16 +5,39 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
   const vaultPass = 'Hesabyar-E2E-Vault-2026!';
   const backupPass = 'Hesabyar-Legacy-Backup-2026!';
   page.on('pageerror', error => pageErrors.push(error.message));
-  await page.addInitScript(({ vaultPass, backupPass }) => {
-    const prompts = [vaultPass, vaultPass, backupPass];
-    window.prompt = () => prompts.shift() || backupPass;
-    window.confirm = () => true;
+  let vaultStartupReady = false;
+  const startupPrompts = [vaultPass, vaultPass, backupPass, backupPass];
+  let startupPromptIndex = 0;
+  // First-run vault creation uses native prompts before app-core replaces prompt().
+  // The startup sequence asks for the vault password twice, then the independent
+  // backup password twice, followed by a native confirmation after backup download.
+  page.on('dialog', async dialog => {
+    if (dialog.type() === 'prompt') {
+      // crypto-backup.js uses the native prompt for the encrypted-file password,
+      // even after app-core has initialized its separate in-app dialogs.
+      await dialog.accept(vaultStartupReady ? backupPass : (startupPrompts[startupPromptIndex++] || backupPass));
+      return;
+    }
+    if (vaultStartupReady) {
+      await dialog.dismiss();
+      return;
+    }
+    if (dialog.type() === 'confirm') {
+      await dialog.accept();
+      return;
+    }
+    await dialog.dismiss();
+  });
+  await page.addInitScript(() => {
+    // app-core replaces native prompt() with an accessible in-app dialog.
+    // The test must interact with that dialog instead of overriding window.prompt.
     window.alert = () => {};
-  }, { vaultPass, backupPass });
+  });
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  vaultStartupReady = true;
 
   const legacyEnvelope = await page.evaluate(async (password) => {
     const accounts = JSON.parse(localStorage.getItem('hesabyar_accounts_v1') || '["نقدی"]');
@@ -75,6 +98,8 @@ test('legacy v1 encrypted backup migrates into the current app data model', asyn
     buffer: Buffer.from(JSON.stringify(legacyEnvelope), 'utf8')
   });
 
+  // crypto-backup.js deliberately retains the native browser prompt for file passwords.
+  // The dialog listener above supplies backupPass; only the restore confirmation is in-app.
   await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
   await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
 

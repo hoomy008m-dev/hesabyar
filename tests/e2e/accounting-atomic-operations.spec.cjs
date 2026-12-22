@@ -242,6 +242,12 @@ test('unknown account codes and invalid voucher dates block fiscal close', async
 
 test('transaction form and transaction storage roll back when journal persistence fails', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
+  // Establish a stable precondition: startup may lazily materialize an empty journal key.
+  // Flush it before taking the rollback snapshot so the test measures only this operation.
+  await page.evaluate(async () => {
+    localStorage.setItem('hesabyar_journal_entries_v1', '[]');
+    await window.HesabyarVault?.flush?.();
+  });
   const before = await rawFinancialStorage(page);
   await page.locator('#quickAdd').click();
   await page.locator('#type').selectOption('income');
@@ -252,7 +258,8 @@ test('transaction form and transaction storage roll back when journal persistenc
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#amount')).not.toHaveValue('');
   await expect(page.locator('#note')).toHaveValue('E2E تراکنش با rollback');
-  expect(await rawFinancialStorage(page)).toEqual(before);
+  const afterFailedCommit = await rawFinancialStorage(page);
+  expect(afterFailedCommit, 'failed transaction must restore the exact storage snapshot; before=' + JSON.stringify(before) + '; after=' + JSON.stringify(afterFailedCommit)).toEqual(before);
 
   await page.locator('#txForm button[type="submit"]').click();
   await expect(page.locator('#registrationTxList')).toContainText('E2E تراکنش با rollback');

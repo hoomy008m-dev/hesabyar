@@ -1,11 +1,13 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
 global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
 const storage=new Map();
 global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
 global.document={readyState:'loading',addEventListener(){}};
-global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2002',name:'پرداختنی',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
+global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2001',name:'پرداختنی عمومی',type:'liability'},{code:'2002',name:'پرداختنی تجاری',type:'liability'},{code:'2101',name:'تسهیلات و وام',type:'liability'},{code:'2201',name:'بدهی‌های بلندمدت',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
 global.journalEntries=[];
 global.syncAccountingSources=()=>true;
 global.todayJalali=()=> '1405/09/24';
@@ -14,6 +16,16 @@ global.todayIso=()=> '2026-12-15';
 global.fmt=n=>String(n);
 global.alert=()=>{};
 const core=require('../business-operations.js');
+
+test('business chart migration assigns unique stable source keys and repairs legacy shared keys',()=>{
+ const owned=global.chartAccounts.filter(row=>typeof row.sourceKey==='string'&&row.sourceKey.startsWith('business:db11405'));
+ const keys=owned.map(row=>row.sourceKey);
+ assert.equal(new Set(keys).size,keys.length);
+ assert.equal(global.chartAccounts.find(row=>row.code==='1301').sourceKey,'business:db11405:1301');
+ assert.equal(global.chartAccounts.find(row=>row.code==='1302').sourceKey,'business:db11405:1302');
+ assert.equal(owned.some(row=>row.sourceKey==='business:db11405'),false);
+});
+
 
 test('invoice totals include quantity, discount and VAT with integer money',()=>{
  const result=core.calculateInvoice([{goodsId:'g1',quantity:2,unitPrice:1000,discount:100,taxRate:10}]);
@@ -67,7 +79,7 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
   {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
   {goodsId:'g1',warehouseId:'w1',quantity:-1,unitCost:150}
  ];
- assert.equal(core.averageUnitCost('g1','w1',ledger),163);
+ assert.equal(core.averageUnitCost('g1','w1',ledger),162.5);
 });
 
 
@@ -76,7 +88,7 @@ test('sales return creates customer refund liability and restores inventory cost
  const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
  assert.equal(debit,1190);
  assert.equal(credit,1190);
- assert.equal(lines.find(x=>x.accountCode==='2002').credit,690);
+ assert.equal(lines.find(x=>x.accountCode==='2001').credit,690);
  assert.equal(lines.find(x=>x.accountCode==='1301').debit,200);
 });
 
@@ -289,11 +301,11 @@ test('issued cheque bounce reverses the original payable recognition',()=>{
  const cheque=api.registerCheque({direction:'issued',number:'IS-200',bankName:'بانک صادرکننده',partyId:party.id,amount:90000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
  const original=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':issued');
  assert.equal(original.lines.find(x=>x.accountCode==='2002').debit,90000);
- assert.equal(original.lines.find(x=>x.accountCode==='2101').credit,90000);
+ assert.equal(original.lines.find(x=>x.accountCode==='2102').credit,90000);
  const bounced=api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
  assert.equal(bounced.status,'bounced');
  const reversal=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced');
- assert.equal(reversal.lines.find(x=>x.accountCode==='2101').debit,90000);
+ assert.equal(reversal.lines.find(x=>x.accountCode==='2102').debit,90000);
  assert.equal(reversal.lines.find(x=>x.accountCode==='2002').credit,90000);
 });
 
@@ -440,7 +452,7 @@ test('bounced cheques can be re-received or reissued with a new balanced voucher
  assert.equal(reIssued.status,'issued');
  const reIssueVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+issued.id+':re-issued:2');
  assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2002').debit,50000);
- assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2101').credit,50000);
+ assert.equal(reIssueVoucher.lines.find(x=>x.accountCode==='2102').credit,50000);
 });
 
 test('cheque direction must match the counterparty role and treasury accounts must be assets',()=>{
@@ -633,7 +645,9 @@ test('serial tracked goods receive unique serials, issue them on sale and restor
  const sale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'sold');
  assert.throws(()=>api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]}),/موجود نیست/);
- const returned=api.postInvoice({type:'sale_return',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
+ const secondSale=api.postInvoice({type:'sale',partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-002']}]});
+ assert.throws(()=>api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-002']}]}),/فاکتور فروش انتخاب‌شده/);
+ const returned=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/26',lines:[{goodsId:good.id,quantity:1,unitPrice:200000,serialNumbers:['SN-001']}]});
  assert.equal(returned.status,'posted');assert.equal(api.serialInventory(good.id,warehouse.id).find(x=>x.serialNumber==='SN-001').status,'in_stock');
  assert.deepEqual(api.serialHistory(good.id,'SN-001').map(x=>x.action),['purchase','sale','sale_return']);
 });
@@ -691,7 +705,7 @@ test('manual journal vouchers retain validated analytical dimensions on every li
  assert.throws(()=>api.normalizeDimensions({projectId:project.id,costCenterId:'missing'}),/مرکز هزینه/);
 });
 
-test('restaurant workflow persists tables and KOT lifecycle and settles once through the sales ledger',()=>{
+test('restaurant workflow persists tables and KOT lifecycle and settles once through the sales ledger',async()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری رستوران',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار رستوران'});
@@ -702,20 +716,20 @@ test('restaurant workflow persists tables and KOT lifecycle and settles once thr
  assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'occupied');
  const tickets=api.sendRestaurantOrderToKitchen(order.id);
  assert.equal(tickets.length,2);assert.ok(tickets.every(ticket=>ticket.status==='queued'));
- assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
+ await assert.rejects(api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
  for(const ticket of tickets){api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready')}
- const settled=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945,cashCode:'1001'});
+ const settled=await api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945,cashCode:'1001'});
  assert.equal(settled.invoice.type,'sale');
  assert.equal(settled.invoice.total,2945);
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
  assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===table.id).status,'available');
  assert.equal(api.stockBalance(good.id,warehouse.id),6);
  assert.equal(api.stockBalance(drink.id,warehouse.id),7);
- assert.throws(()=>api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945}),/قبلاً/);
+ await assert.rejects(api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945}),/قبلاً/);
 });
 
 
-test('restaurant settlement recovers an existing invoice by stable order number without reposting stock',()=>{
+test('restaurant settlement recovers an existing invoice by stable order number without reposting stock',async()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری بازیابی رستوران',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار بازیابی رستوران'});
@@ -726,12 +740,33 @@ test('restaurant settlement recovers an existing invoice by stable order number 
  const expectedNumber='REST-'+order.number;
  const alreadyPosted=api.postInvoice({type:'sale',number:expectedNumber,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
  const stockAfterFirstPost=api.stockBalance(good.id,warehouse.id);
- const recovered=api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:0});
+ const recovered=await api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:0});
  assert.equal(recovered.recovered,true);assert.equal(recovered.invoice.id,alreadyPosted.id);assert.equal(recovered.invoice.number,expectedNumber);
  assert.equal(api.stockBalance(good.id,warehouse.id),stockAfterFirstPost);
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
 });
 
+
+test('restaurant settlement resumes from its durable invoice when order-state flush fails',async()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری بازیابی پایدار رستوران',type:'customer'}),warehouse=api.createWarehouse({name:'انبار بازیابی پایدار رستوران'}),good=api.createGood({name:'غذای بازیابی پایدار رستوران',kind:'goods',price:900,cost:300,initialQty:5,warehouseId:warehouse.id});
+ const table=api.createDiningTable({name:'میز بازیابی پایدار',area:'سالن',seats:2}),order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:1,unitPrice:900}]});
+ const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready');
+ const before=api.stockBalance(good.id,warehouse.id),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===2)throw Error('temporary restaurant state flush failure')};
+ try{
+  await assert.rejects(api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:900,cashCode:'1001'}),/temporary restaurant state flush failure/);
+  assert.equal(calls,3);
+  const invoiceNumber='REST-'+order.number,invoice=JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.number===invoiceNumber);
+  assert.ok(invoice);
+  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'ready');
+  assert.equal(api.stockBalance(good.id,warehouse.id),before-1);
+  global.window.HesabyarVault.flush=async()=>{calls++};
+  const recovered=await api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:900,cashCode:'1001'});
+  assert.equal(recovered.recovered,true);
+  assert.equal(api.stockBalance(good.id,warehouse.id),before-1);
+  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
 
 test('restaurant order validates service type, warehouse and customer before accepting orders',()=>{
  const api=global.window.HesabyarBusiness;
@@ -817,7 +852,7 @@ test('bank reconciliation excludes void vouchers and does not auto-match multipl
 });
 
 
-test('business persistence restores in-memory state when a storage write fails',()=>{
+test('business persistence restores in-memory state when a storage write fails',async()=>{
  const api=window.HesabyarBusiness;
  const originalSet=global.localStorage.setItem;
  const before=[...storage.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
@@ -826,9 +861,13 @@ test('business persistence restores in-memory state when a storage write fails',
   return originalSet.call(this,key,value);
  };
  try{
-  assert.throws(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}),/simulated business storage failure/);
+  assert.throws(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
  }finally{global.localStorage.setItem=originalSet}
- assert.deepEqual([...storage.entries()].sort((a,b)=>a[0].localeCompare(b[0])),before);
+ assert.deepEqual([...storage.entries()].filter(([key])=>key!=='hesabyar_business_recovery_required_v1').sort((a,b)=>a[0].localeCompare(b[0])),before);
+ assert.equal(api.getRecoveryStatus().required,true);
+ assert.throws(()=>api.createBankAccount({name:'حساب مسدود rollback',accountCode:'991712',kind:'bank'}),/ثبت عملیات مالی متوقف است/);
+ assert.equal((await api.verifyRecoveryAfterRestore({backupRestored:true})).verified,true);
+ assert.equal(api.getRecoveryStatus().required,false);
  assert.doesNotThrow(()=>api.createBankAccount({name:'حساب آزمایشی rollback',accountCode:'991711',kind:'bank'}));
 });
 
@@ -849,4 +888,373 @@ test('voucher operations fail closed when ledger synchronization is unavailable 
  assert.deepEqual(global.chartAccounts,beforeChart);
  assert.deepEqual(global.journalEntries,beforeJournal);
  assert.doesNotThrow(()=>api.createGood({name:'کالای تست fail-closed',code:'ATOMIC-SYNC-9917',kind:'goods',price:100,cost:50,initialQty:2,warehouseId:warehouse.id}));
+});
+
+
+test('invoice settlement posts to the correct counterparty account for all four invoice types',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمون تسویه',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون تسویه',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون تسویه'});
+ const good=api.createGood({name:'کالای آزمون تسویه',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:10,initialQty:20,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}];
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const saleReturn=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchaseReturn=api.postInvoice({type:'purchase_return',originalInvoiceId:purchase.id,date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const invoices=[
+  {invoice:sale,account:'1101',side:'credit'},
+  {invoice:purchase,account:'2002',side:'debit'},
+  {invoice:saleReturn,account:'2001',side:'debit'},
+  {invoice:purchaseReturn,account:'1101',side:'credit'}
+ ];
+ for(const item of invoices){
+  const payment=api.settleInvoice(item.invoice.id,item.invoice.due,'1001','1405/09/24');
+  const voucher=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+payment.id);
+  assert.ok(voucher,'settlement voucher exists');
+  const row=voucher.lines.find(x=>x.accountCode===item.account);
+  assert.ok(row,'correct counterparty account exists');
+  assert.equal(row[item.side],payment.amount);
+  assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+ }
+});
+
+test('installment settlement clears customer refund payable and supplier return receivable correctly',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری آزمون قسط برگشت',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون قسط برگشت',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون قسط برگشت'});
+ const good=api.createGood({name:'کالای آزمون قسط برگشت',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:10,initialQty:20,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}];
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const saleReturn=api.postInvoice({type:'sale_return',originalInvoiceId:sale.id,date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line});
+ const purchaseReturn=api.postInvoice({type:'purchase_return',originalInvoiceId:purchase.id,date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line});
+ for(const [invoice,account,side] of [[saleReturn,'2001','debit'],[purchaseReturn,'1101','credit']]){
+  const installments=api.scheduleInstallments(invoice.id,2,'1405/09/25',30);
+  const result=api.settleInstallment(installments[0].id,'1001','1405/09/25');
+  const voucher=global.journalEntries.find(x=>x.sourceKey==='business:installment:'+result.payment.id);
+  assert.ok(voucher);
+  assert.equal(voucher.lines.find(x=>x.accountCode===account)[side],result.payment.amount);
+  assert.equal(voucher.lines.reduce((n,x)=>n+x.debit,0),voucher.lines.reduce((n,x)=>n+x.credit,0));
+ }
+});
+
+
+test('business invoice numbers are normalized and unique within each document type',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری شماره یکتا',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده شماره یکتا',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار شماره یکتا'});
+ const good=api.createGood({name:'کالای شماره یکتا',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const sale={type:'sale',number:'INV-1405-01',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]};
+ api.postInvoice(sale);
+ assert.throws(()=>api.postInvoice({...sale,number:' inv-1405-01 '}),/شماره فاکتور/);
+ assert.throws(()=>api.postInvoice({...sale,number:'INV-۱۴۰۵-۰۱'}),/شماره فاکتور/);
+ assert.equal(api.postInvoice({...sale,type:'purchase',partyId:supplier.id}).number,'INV-1405-01');
+});
+
+test('linked sales returns enforce original party and cumulative quantity and restore historical cost',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت متصل',type:'customer'});
+ const other=api.createParty({name:'مشتری دیگر برگشت',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده برای میانگین',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت متصل'});
+ const good=api.createGood({name:'کالای برگشت متصل',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const sale=api.postInvoice({type:'sale',number:'SALE-RET-01',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:100}]});
+ api.postInvoice({type:'purchase',number:'PUR-RET-02',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:200}]});
+ const returned=api.postInvoice({type:'sale_return',number:'SALE-RET-R1',originalInvoiceId:sale.id,date:'1405/09/25',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ assert.equal(returned.originalInvoiceId,sale.id);
+ const returnMove=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
+ assert.equal(returnMove.unitCost,50);
+ assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R2',originalInvoiceId:sale.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:100}]}),/مقدار برگشت/);
+ assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R2A',originalInvoiceId:sale.id,date:'1405/09/26',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200}]}),/مبلغ خالص/);
+ assert.throws(()=>api.postInvoice({type:'sale_return',number:'SALE-RET-R3',originalInvoiceId:sale.id,date:'1405/09/26',partyId:other.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]}),/طرف حساب/);
+});
+
+test('linked purchase returns use the original purchase unit cost instead of current weighted average',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت متصل',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار خرید برگشت متصل'});
+ const good=api.createGood({name:'کالای خرید برگشت متصل',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',number:'PUR-ORIG-01',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:200}]});
+ api.postInvoice({type:'purchase',number:'PUR-ORIG-02',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:300}]});
+ const returned=api.postInvoice({type:'purchase_return',number:'PUR-RET-01',originalInvoiceId:purchase.id,date:'1405/09/25',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200}]});
+ const returnMove=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).find(x=>x.invoiceId===returned.id);
+ assert.equal(returnMove.unitCost,200);
+});
+
+
+test('return invoices reject missing original invoice links',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری برگشت بدون مرجع',type:'customer'});
+ const supplier=api.createParty({name:'تأمین‌کننده برگشت بدون مرجع',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار برگشت بدون مرجع'});
+ const good=api.createGood({name:'کالای برگشت بدون مرجع',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const line=[{goodsId:good.id,quantity:1,unitPrice:100}];
+ assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:line}),/فاکتور اصلی/);
+ assert.throws(()=>api.postInvoice({type:'purchase_return',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:line}),/فاکتور اصلی/);
+});
+
+
+test('cheque payable migration only changes generated cheque vouchers and preserves loans',()=>{
+ const api=global.window.HesabyarBusiness;
+ if(!global.chartAccounts.some(x=>x.code==='2101'))global.chartAccounts.push({code:'2101',name:'تسهیلات و وام',type:'liability'});
+ global.journalEntries.push(
+  {id:'legacy-cheque-migration',sourceKey:'business:cheque:legacy:issued',lines:[{accountCode:'2002',debit:500,credit:0},{accountCode:'2101',debit:0,credit:500}]},
+  {id:'legacy-loan-migration',sourceKey:'loan:legacy:issued',lines:[{accountCode:'1001',debit:500,credit:0},{accountCode:'2101',debit:0,credit:500}]},
+  {id:'manual-2101',description:'سند دستی',lines:[{accountCode:'1001',debit:500,credit:0},{accountCode:'2101',debit:0,credit:500}]}
+ );
+ const preview=api.migrateChequePayableAccount({dryRun:true});
+ assert.equal(preview.voucherCount,1);
+ assert.equal(preview.lineCount,1);
+ assert.equal(global.journalEntries.find(x=>x.id==='legacy-cheque-migration').lines.find(x=>x.accountCode==='2101').credit,500);
+ const applied=api.migrateChequePayableAccount();
+ assert.equal(applied.voucherCount,1);
+ assert.equal(global.journalEntries.find(x=>x.id==='legacy-cheque-migration').lines.find(x=>x.accountCode==='2102').credit,500);
+ assert.equal(global.journalEntries.find(x=>x.id==='legacy-loan-migration').lines.find(x=>x.accountCode==='2101').credit,500);
+ assert.equal(global.journalEntries.find(x=>x.id==='manual-2101').lines.find(x=>x.accountCode==='2101').credit,500);
+ assert.equal(global.chartAccounts.find(x=>x.code==='2101').name,'تسهیلات و وام');
+ assert.equal(global.chartAccounts.find(x=>x.code==='2102').name,'چک‌های پرداختنی');
+});
+
+
+test('output VAT is isolated from long-term liabilities and legacy invoice vouchers migrate safely',()=>{
+ const api=global.window.HesabyarBusiness;
+ if(!global.chartAccounts.some(x=>x.code==='2201'))global.chartAccounts.push({code:'2201',name:'بدهی‌های بلندمدت',type:'liability'});
+ const saleLines=core.voucherLines('sale',110,0,'1001',100,10,0);
+ const returnLines=core.voucherLines('sale_return',110,0,'1001',100,10,0);
+ assert.equal(saleLines.find(x=>x.accountCode==='2202').credit,10);
+ assert.equal(returnLines.find(x=>x.accountCode==='2202').debit,10);
+ const customer=api.createParty({name:'مشتری مهاجرت مالیات',type:'customer'});
+ const warehouse=api.createWarehouse({name:'انبار مهاجرت مالیات'});
+ const good=api.createGood({name:'کالای مهاجرت مالیات',kind:'goods',unit:'عدد',price:100,cost:50,taxRate:10,initialQty:2,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const voucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);
+ const vatLine=voucher.lines.find(x=>x.accountCode==='2202');
+ assert.equal(vatLine.credit,10);
+ voucher.lines=voucher.lines.map(x=>x.accountCode==='2202'?{...x,accountCode:'2201'}:x);
+ global.journalEntries.push({id:'manual-2201',description:'سند دستی بدهی بلندمدت',lines:[{accountCode:'1001',debit:10,credit:0},{accountCode:'2201',debit:0,credit:10}]});
+ const preview=api.migrateBusinessVatAccount({dryRun:true});
+ assert.equal(preview.voucherCount,1);
+ assert.equal(preview.lineCount,1);
+ assert.equal(global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id).lines.find(x=>x.accountCode==='2201').credit,10);
+ const applied=api.migrateBusinessVatAccount();
+ assert.equal(applied.voucherCount,1);
+ assert.equal(global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id).lines.find(x=>x.accountCode==='2202').credit,10);
+ assert.equal(global.journalEntries.find(x=>x.id==='manual-2201').lines.find(x=>x.accountCode==='2201').credit,10);
+ assert.equal(global.chartAccounts.find(x=>x.code==='2201').name,'بدهی‌های بلندمدت');
+ assert.equal(global.chartAccounts.find(x=>x.code==='2202').name,'مالیات بر ارزش افزوده فروش');
+});
+
+
+test('failed rollback locks financial writes until verified backup recovery',async()=>{
+ const api=global.window.HesabyarBusiness;
+ if(!storage.has('hesabyar_business_goods_v1'))storage.set('hesabyar_business_goods_v1','[]');
+ const originalSet=global.localStorage.setItem;
+ global.localStorage.setItem=function(key,value){if(key==='hesabyar_business_goods_v1')throw Error('simulated persistent storage failure');return originalSet.call(this,key,value)};
+ try{
+  assert.throws(()=>api.createParty({name:'شخص در تراکنش ناموفق',type:'customer'}),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.throws(()=>api.createParty({name:'شخص بعد از خطای بازیابی',type:'customer'}),/ثبت عملیات مالی متوقف است/);
+ }finally{global.localStorage.setItem=originalSet}
+ await assert.rejects(api.verifyRecoveryAfterRestore(),/نسخه پشتیبان معتبر/);
+ const originalFlush=global.window.HesabyarVault.flush;let flushCalls=0;
+ global.window.HesabyarVault.flush=async()=>{flushCalls++;if(flushCalls===1)throw Error('simulated recovery-clear vault failure')};
+ try{
+  await assert.rejects(api.verifyRecoveryAfterRestore({backupRestored:true}),/ذخیره تأیید بازیابی ناموفق بود/);
+  assert.equal(flushCalls,2,'the recovery marker must be re-persisted after a failed unlock flush');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.ok(storage.has('hesabyar_business_recovery_required_v1'));
+  global.window.HesabyarVault.flush=async()=>{};
+  const result=await api.verifyRecoveryAfterRestore({backupRestored:true});
+  assert.equal(result.verified,true);
+  assert.equal(api.getRecoveryStatus().required,false);
+  assert.equal(storage.has('hesabyar_business_recovery_required_v1'),false);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
+
+function centralPostingFingerprint(input,api){
+ const stable=value=>Array.isArray(value)?'['+value.map(stable).join(',')+']':value&&typeof value==='object'?'{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stable(value[k])).join(',')+'}':JSON.stringify(value);
+ const dimensions=api.normalizeDimensions({costCenterId:input.costCenterId||null,projectId:input.projectId||null});
+ const lines=input.lines.map(line=>{const row={accountCode:String(line.accountCode),debit:Number(line.debit||0),credit:Number(line.credit||0)};const d=api.normalizeDimensions({costCenterId:line.costCenterId??dimensions.costCenterId,projectId:line.projectId??dimensions.projectId});if(d.costCenterId)row.costCenterId=d.costCenterId;if(d.projectId)row.projectId=d.projectId;return row});
+ const debit=lines.reduce((sum,line)=>sum+line.debit,0),credit=lines.reduce((sum,line)=>sum+line.credit,0);
+ const canonical={operationId:input.posting.operationId.trim(),source:input.posting.source.trim(),sourceId:input.posting.sourceId.trim(),occurredOn:input.date,description:String(input.description||'').trim(),dimensions,lines,debit,credit};
+ return {key:stable([canonical.source,canonical.sourceId,canonical.operationId]),fingerprint:stable(canonical)};
+}
+test('central financial posting commits through atomic business persistence and validates dimensions',async()=>{
+ const api=global.window.HesabyarBusiness,center=api.createCostCenter({name:'مرکز هزینه ثبت متمرکز'}),project=api.createProject({name:'پروژه ثبت متمرکز',costCenterId:center.id});
+ const key='test-central-op-1',input={id:'central-0001',date:'2026-12-15',ref:'GL-CENTRAL-1',description:'سند متمرکز آزمایشی',sourceKey:'financial-posting:'+key,costCenterId:center.id,projectId:project.id,lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}],posting:{version:1,key:'',fingerprint:'',operationId:'op-1',source:'test.sale',sourceId:'sale-1'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
+ const result=await api.commitExternalVoucher(input);
+ assert.equal(result.status,'posted');
+ const saved=global.journalEntries.find(x=>x.sourceKey===input.sourceKey);
+ assert.ok(saved);
+ assert.equal(saved.costCenterId,center.id);
+ assert.equal(saved.projectId,project.id);
+ assert.equal(saved.lines[0].costCenterId,center.id);
+ assert.equal(saved.lines[0].projectId,project.id);
+ assert.equal(saved.lines.reduce((n,x)=>n+x.debit,0),saved.lines.reduce((n,x)=>n+x.credit,0));
+ const duplicate=await api.commitExternalVoucher(input);
+ assert.equal(duplicate.status,'already_posted');
+ assert.equal(global.journalEntries.filter(x=>x.sourceKey===input.sourceKey).length,1);
+ await assert.rejects(api.commitExternalVoucher({...input,posting:{...input.posting,fingerprint:'different'}}),/اثر انگشت/);
+});
+
+test('central financial posting rejects payload tampering and mismatched idempotency keys',async()=>{
+ const api=global.window.HesabyarBusiness;
+ const input={id:'central-tamper-01',date:'2026-12-15',description:'سند برای آزمون اثرانگشت',sourceKey:'',lines:[{accountCode:'1001',debit:75,credit:0},{accountCode:'4001',debit:0,credit:75}],posting:{version:1,key:'',fingerprint:'',operationId:'op-tamper',source:'test.sale',sourceId:'sale-tamper'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
+ await assert.rejects(api.commitExternalVoucher({...input,description:'شرح دست‌کاری‌شده'}),/اثر انگشت/);
+ await assert.rejects(api.commitExternalVoucher({...input,posting:{...input.posting,key:'wrong-key'}}),/کلید یکتای سند/);
+ assert.equal(global.journalEntries.some(x=>x.sourceKey===input.sourceKey),false);
+});
+test('central financial posting restores the prior journal when durable vault flush fails',async()=>{
+ const api=global.window.HesabyarBusiness,key='test-central-flush-failure',input={id:'central-0002',date:'2026-12-15',description:'سند متمرکز با خطای ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:200,credit:0},{accountCode:'4001',debit:0,credit:200}],posting:{version:1,key:'',fingerprint:'',operationId:'op-2',source:'test.sale',sourceId:'sale-2'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
+ const before=global.journalEntries.slice(),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary central vault failure')};
+ try{
+  await assert.rejects(api.commitExternalVoucher(input),/temporary central vault failure/);
+  assert.equal(calls,2);
+  assert.deepEqual(global.journalEntries,before);
+  assert.equal(global.journalEntries.some(x=>x.sourceKey===input.sourceKey),false);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
+
+test('central financial posting locks writes when both vault flush and rollback flush fail',async()=>{
+ const api=global.window.HesabyarBusiness,key='test-central-persistent-flush-failure',input={id:'central-0003',date:'2026-12-15',description:'سند متمرکز با خطای پایدار ذخیره',sourceKey:'financial-posting:'+key,lines:[{accountCode:'1001',debit:300,credit:0},{accountCode:'4001',debit:0,credit:300}],posting:{version:1,key:'',fingerprint:'',operationId:'op-3',source:'test.sale',sourceId:'sale-3'}};
+ const canonical=centralPostingFingerprint(input,api);input.posting.key=canonical.key;input.sourceKey='financial-posting:'+canonical.key;input.posting.fingerprint=canonical.fingerprint;
+ const before=global.journalEntries.slice(),originalFlush=global.window.HesabyarVault.flush;
+ global.window.HesabyarVault.flush=async()=>{throw Error('persistent central vault failure')};
+ try{
+  await assert.rejects(api.commitExternalVoucher(input),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.deepEqual(global.journalEntries,before);
+  assert.throws(()=>api.createParty({name:'ثبت مسدود پس از خطای خزانه',type:'customer'}),/ثبت عملیات مالی متوقف است/);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
+test('durable invoice transaction restores stock, invoice, voucher and storage after vault flush failure',async()=>{
+ const api=global.window.HesabyarBusiness;if(api.getRecoveryStatus().required)await api.verifyRecoveryAfterRestore({backupRestored:true});const customer=api.createParty({name:'مشتری تراکنش پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار تراکنش پایدار'}),good=api.createGood({name:'کالای تراکنش پایدار',kind:'goods',unit:'عدد',price:200,cost:100,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const keys=['hesabyar_business_parties_v1','hesabyar_business_goods_v1','hesabyar_business_warehouses_v1','hesabyar_business_invoices_v1','hesabyar_business_stock_ledger_v1','hesabyar_business_payments_v1','hesabyar_business_transfers_v1','hesabyar_business_adjustments_v1','hesabyar_business_bank_accounts_v1','hesabyar_business_cheques_v1','hesabyar_business_recipes_v1','hesabyar_business_productions_v1','hesabyar_business_branches_v1','hesabyar_business_employees_v1','hesabyar_business_payroll_v1','hesabyar_business_installments_v1','hesabyar_business_reconciliations_v1','hesabyar_business_audit_events_v1','hesabyar_business_cost_centers_v1','hesabyar_business_projects_v1','hesabyar_business_serials_v1','hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'];
+ const before=new Map(keys.map(key=>[key,storage.get(key)??null])),journalBefore=global.journalEntries.map(x=>JSON.stringify(x)),invoiceCount=JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,stockBefore=api.stockBalance(good.id,warehouse.id),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary invoice vault failure')};
+ try{
+  await assert.rejects(api.postInvoiceDurable({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:200,discount:0}]}),/temporary invoice vault failure/);
+  assert.equal(calls,2);
+  for(const key of keys)assert.equal(storage.get(key)??null,before.get(key),key);
+  assert.equal(api.stockBalance(good.id,warehouse.id),stockBefore);
+  assert.deepEqual(global.journalEntries.map(x=>JSON.stringify(x)),journalBefore);
+  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,invoiceCount);
+  global.window.HesabyarVault.flush=async()=>{};
+  const saved=await api.postInvoiceDurable({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:200,discount:0}]});
+  assert.equal(saved.total,200);
+  assert.equal(api.stockBalance(good.id,warehouse.id),stockBefore-1);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
+test('durable invoice settlement restores receivable, payment and voucher when vault flush fails',async()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری تسویه پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار تسویه پایدار'}),good=api.createGood({name:'کالای تسویه پایدار',kind:'goods',unit:'عدد',price:250,cost:100,taxRate:0,initialQty:4,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:2,unitPrice:250,discount:0}]});
+ const storedInvoices=JSON.parse(storage.get('hesabyar_business_invoices_v1')),storedPayments=storage.get('hesabyar_business_payments_v1')??null,journalBefore=global.journalEntries.map(x=>JSON.stringify(x)),originalFlush=global.window.HesabyarVault.flush;let calls=0;
+ global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('temporary settlement vault failure')};
+ try{
+  await assert.rejects(api.settleInvoiceDurable(invoice.id,200,'1001','1405/09/24'),/temporary settlement vault failure/);
+  assert.equal(calls,2);
+  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,invoice.total);
+  assert.equal(storage.get('hesabyar_business_payments_v1')??null,storedPayments);
+  assert.deepEqual(global.journalEntries.map(x=>JSON.stringify(x)),journalBefore);
+  assert.deepEqual(JSON.parse(storage.get('hesabyar_business_invoices_v1')),storedInvoices);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
+test('durable invoice transaction locks financial writes when vault rollback flush also fails',async()=>{
+ const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری قفل تراکنش پایدار',type:'customer'}),warehouse=api.createWarehouse({name:'انبار قفل تراکنش پایدار'}),good=api.createGood({name:'کالای قفل تراکنش پایدار',kind:'goods',unit:'عدد',price:300,cost:150,taxRate:0,initialQty:3,warehouseId:warehouse.id});
+ const before=api.stockBalance(good.id,warehouse.id),invoiceCount=JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,originalFlush=global.window.HesabyarVault.flush;
+ global.window.HesabyarVault.flush=async()=>{throw Error('persistent invoice vault failure')};
+ try{
+  await assert.rejects(api.postInvoiceDurable({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:300,discount:0}]}),error=>error.code==='HESABYAR_RECOVERY_REQUIRED');
+  assert.equal(api.getRecoveryStatus().required,true);
+  assert.equal(api.stockBalance(good.id,warehouse.id),before);
+  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')||'[]').length,invoiceCount);
+  assert.throws(()=>api.createParty({name:'ثبت پس از قفل تراکنش',type:'customer'}),/ثبت عملیات مالی متوقف است/);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+});
+
+
+test('durable payroll, production and cheque operations roll back all records when vault flush fails',async()=>{
+ const api=global.window.HesabyarBusiness;
+ if(api.getRecoveryStatus().required)await api.verifyRecoveryAfterRestore({backupRestored:true});
+ const employee=api.createEmployee({name:'کارمند آزمون دوام',baseSalary:500000});
+ const warehouse=api.createWarehouse({name:'انبار آزمون دوام'});
+ const material=api.createGood({name:'ماده اولیه آزمون دوام',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:10,warehouseId:warehouse.id});
+ const product=api.createGood({name:'محصول آزمون دوام',kind:'goods',unit:'عدد',price:200,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const recipe=api.createRecipe({name:'فرمول آزمون دوام',outputGoodId:product.id,outputQuantity:1,inputs:[{goodsId:material.id,quantity:2}]});
+ const party=api.createParty({name:'طرف حساب آزمون دوام',type:'customer'});
+ const originalFlush=global.window.HesabyarVault.flush;
+ async function rejectFlushOnce(action,message){
+  let calls=0;global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error(message)};
+  try{await assert.rejects(action(),new RegExp(message));assert.equal(calls,2)}finally{global.window.HesabyarVault.flush=originalFlush}
+ }
+ const journalBefore=()=>global.journalEntries.map(x=>JSON.stringify(x));
+ const payrollBefore=storage.get('hesabyar_business_payroll_v1')??null,journalPayroll=journalBefore();
+ await rejectFlushOnce(()=>api.postPayrollDurable({employeeId:employee.id,period:'2026-12',date:'2026-12-20',base:500000}), 'payroll vault flush failure');
+ assert.equal(storage.get('hesabyar_business_payroll_v1')??null,payrollBefore);
+ assert.deepEqual(journalBefore(),journalPayroll);
+
+ const stockBefore=api.stockBalance(material.id,warehouse.id),productionBefore=storage.get('hesabyar_business_productions_v1')??null,journalProduction=journalBefore();
+ await rejectFlushOnce(()=>api.runProductionDurable({recipeId:recipe.id,batchCount:1,warehouseId:warehouse.id,date:'1405/09/30'}), 'production vault flush failure');
+ assert.equal(api.stockBalance(material.id,warehouse.id),stockBefore);
+ assert.equal(storage.get('hesabyar_business_productions_v1')??null,productionBefore);
+ assert.deepEqual(journalBefore(),journalProduction);
+
+ const chequeBefore=storage.get('hesabyar_business_cheques_v1')??null,journalCheque=journalBefore();
+ await rejectFlushOnce(async function(){ return api.registerChequeDurable({direction:"received",number:"DURABLE-CHEQUE-01",bankName:"بانک آزمون دوام",partyId:party.id,amount:10000,issueDate:"1405/09/30",dueDate:"1405/10/30"}); }, "cheque vault flush failure");
+ assert.equal(storage.get('hesabyar_business_cheques_v1')??null,chequeBefore);
+ assert.deepEqual(journalBefore(),journalCheque);
+});
+
+test('financial forms use durable persistence for cheque registration and installment scheduling',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','business-operations.js'),'utf8');
+ assert.ok(source.includes("$('bizChequeForm').onsubmit=async e=>{e.preventDefault();try{await registerChequeDurable("), 'cheque registration form must await the durable transaction wrapper');
+ assert.ok(source.includes("$('bizInstallmentForm').onsubmit=async e=>{e.preventDefault();try{const rows=await scheduleInstallmentsDurable("), 'installment scheduling form must await the durable transaction wrapper');
+ assert.ok(source.includes("function scheduleInstallmentsDurable(...args){return runDurableBusinessTransaction(()=>scheduleInstallments(...args))}"), 'installment scheduling must use the same rollback and vault-flush protection');
+});
+
+ 
+test('selling all stock preserves exact weighted-average cost in the inventory ledger',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون بهای میانگین',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون بهای میانگین'});
+ const item=api.createGood({name:'کالای بهای کسری',kind:'goods',unit:'عدد',price:1500,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:3,unitPrice:1000,discount:2000}]});
+ assert.equal(purchase.net,1000);
+ assert.equal(api.stockBalance(item.id,warehouse.id),3);
+ const purchaseVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+purchase.id);
+ assert.equal(purchaseVoucher.lines.find(x=>x.accountCode==='1301').debit,1000);
+ const customer=api.createParty({name:'مشتری آزمون بهای میانگین',type:'customer'});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:3,unitPrice:1500,discount:0}]});
+ assert.equal(api.stockBalance(item.id,warehouse.id),0);
+ const saleVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.equal(saleVoucher.lines.find(x=>x.accountCode==='1301').credit,1000);
+ assert.equal(saleVoucher.lines.find(x=>x.accountCode==='5102').debit,1000);
+});
+
+test('partial sales allocate cumulative inventory rounding without leaving a ledger residual',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون گردکردن تجمعی',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون گردکردن تجمعی'});
+ const item=api.createGood({name:'کالای بهای کسری مرحله‌ای',kind:'goods',unit:'عدد',price:1500,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:3,unitPrice:1000,discount:2000}]});
+ assert.equal(purchase.net,1000);
+ const customer=api.createParty({name:'مشتری آزمون گردکردن تجمعی',type:'customer'});
+ const sales=[];
+ for(let i=0;i<3;i++) sales.push(api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:1,unitPrice:1500,discount:0}]}));
+ assert.equal(api.stockBalance(item.id,warehouse.id),0);
+ const vouchers=global.journalEntries.filter(x=>sales.some(sale=>x.sourceKey==='business:invoice:'+sale.id));
+ assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='1301').reduce((m,x)=>m+x.credit,0),0),1000);
+ assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='5102').reduce((m,x)=>m+x.debit,0),0),1000);
 });
