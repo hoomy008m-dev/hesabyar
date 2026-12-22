@@ -59,7 +59,9 @@ test('a shared encrypted draft can commit only once across two independent tabs'
   expect(results.map(x => x.result.id)).toEqual(['shared-invoice-0001', 'shared-invoice-0001']);
   expect(results.filter(x => x.recovered === false)).toHaveLength(1);
   expect(results.filter(x => x.recovered === true)).toHaveLength(1);
-  const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]'));
+  const verification = await page.context().newPage();
+  await startFinancialApp(verification);
+  const persisted = await verification.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]'));
   expect(persisted.filter(x => x.requestKey === options.requestKey)).toHaveLength(1);
 });
 
