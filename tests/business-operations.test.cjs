@@ -1,6 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
 global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
 const storage=new Map();
 global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
@@ -1203,4 +1205,11 @@ test('durable payroll, production and cheque operations roll back all records wh
  await rejectFlushOnce(async function(){ return api.registerChequeDurable({direction:"received",number:"DURABLE-CHEQUE-01",bankName:"بانک آزمون دوام",partyId:party.id,amount:10000,issueDate:"1405/09/30",dueDate:"1405/10/30"}); }, "cheque vault flush failure");
  assert.equal(storage.get('hesabyar_business_cheques_v1')??null,chequeBefore);
  assert.deepEqual(journalBefore(),journalCheque);
+});
+
+test('financial forms use durable persistence for cheque registration and installment scheduling',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','business-operations.js'),'utf8');
+ assert.match(source, /bizChequeForm'\\)\\.onsubmit=async e=>\\{e\\.preventDefault\\(\\);try\\{await registerChequeDurable\\(/, 'cheque registration form must await the durable transaction wrapper');
+ assert.match(source, /bizInstallmentForm'\\)\\.onsubmit=async e=>\\{e\\.preventDefault\\(\\);try\\{const rows=await scheduleInstallmentsDurable\\(/, 'installment scheduling form must await the durable transaction wrapper');
+ assert.match(source, /function scheduleInstallmentsDurable\\(\\.\\.\\.args\\)\\{return runDurableBusinessTransaction\\(\\(\\)=>scheduleInstallments\\(\\.\\.\\.args\\)\\)\\}/, 'installment scheduling must use the same rollback and vault-flush protection');
 });
