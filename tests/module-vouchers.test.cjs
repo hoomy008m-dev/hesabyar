@@ -8,7 +8,7 @@ test('shift variance: shortage is an expense, overage is other income, zero is r
   assert.throws(()=>V.shiftVarianceVoucher(0),/صفر/);assert.throws(()=>V.shiftVarianceVoucher(1.5),/معتبر/);
 });
 test('commission voucher accrues expense against payable',()=>{
-  const v=V.commissionVoucher(65000);assert.equal(net(v,'5101'),65000);assert.equal(net(v,'2002'),-65000);
+  const v=V.commissionVoucher(65000);assert.equal(net(v,'5103'),65000);assert.equal(net(v,'2002'),-65000);
   assert.throws(()=>V.commissionVoucher(-1),/مبلغ/);assert.throws(()=>V.commissionVoucher(0),/بدون مبلغ/);
 });
 test('tuition lifecycle nets the receivable to zero: enroll, partial pay, cancel with refund',()=>{
@@ -33,7 +33,7 @@ test('retention release moves the held amount to receivable; missingAccounts fla
   const chart=[{code:'1101'},{code:'4001'},{code:'2202'}];
   const s=V.progressStatementVoucher({work:100,tax:10,advanceRecovery:20,retention:5,net:85});
   assert.deepEqual(V.missingAccounts(chart,s).sort(),['1103','2301']);
-  assert.deepEqual(V.missingAccounts(chart,V.commissionVoucher(1)).sort(),['2002','5101']);
+  assert.deepEqual(V.missingAccounts(chart,V.commissionVoucher(1)).sort(),['2002','5103']);
 });
 test('account overrides are honoured',()=>{
   const v=V.commissionVoucher(10,{commissionExpense:'5999',payable:'2999'});
