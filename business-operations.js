@@ -56,7 +56,11 @@ async function saveBusinessDraft(type,payload,draftId){
  const vaultKey=selectedWorkspaceIdForBusinessDraft(),lockName='hesabyar-business-operation:'+vaultKey+':'+id;
  return navigator.locks.request(lockName,{mode:'exclusive'},async()=>{
   const assertCurrent=window.HesabyarVault?.assertCurrent;if(typeof assertCurrent!=='function')throw Error('بررسی تازگی مخزن امن در دسترس نیست.');
-  await assertCurrent();
+  try{await assertCurrent()}catch(error){
+   if(!String(error?.message||error).includes('عقب'))throw error;
+   await refreshBusinessStateFromVault();
+   await assertCurrent();
+  }
   return runDurableBusinessTransaction(()=>{
    const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
    if(prior&&prior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
