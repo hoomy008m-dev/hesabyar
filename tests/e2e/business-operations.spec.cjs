@@ -231,3 +231,76 @@ test('quick sale applies customer-group quantity price tiers as quantity changes
   await expect(page.locator('.biz-quick-price').first()).toHaveValue('900');await page.locator('.biz-quick-qty').first().fill('10');await expect(page.locator('.biz-quick-price').first()).toHaveValue('800');await page.locator('.biz-quick-qty').first().fill('20');await expect(page.locator('.biz-quick-price').first()).toHaveValue('700');
   await page.locator('#bizQuickSaleForm button[type="submit"]').click();await expect(page.locator('#bizQuickSaleList')).toContainText('مشتری عمده پلکانی');await page.evaluate(() => window.HesabyarVault.flush());expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('production UI keeps its pending request ID across reload after a vault flush failure', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار آزمون تکرار تولید');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('ماده اولیه آزمون تکرار');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodRole').selectOption('raw');
+  await page.locator('#bizGoodPrice').fill('100');
+  await page.locator('#bizGoodCost').fill('50');
+  await page.locator('#bizGoodOpening').fill('10');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار آزمون تکرار تولید' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizGoodName').fill('محصول نهایی آزمون تکرار');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodRole').selectOption('finished');
+  await page.locator('#bizGoodPrice').fill('200');
+  await page.locator('#bizGoodCost').fill('0');
+  await page.locator('#bizGoodOpening').fill('0');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار آزمون تکرار تولید' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizRecipeName').fill('فرمول آزمون تکرار تولید');
+  await page.locator('#bizRecipeOutput').selectOption({ label: 'محصول نهایی آزمون تکرار' });
+  await page.locator('.biz-recipe-good').first().selectOption({ label: 'ماده اولیه آزمون تکرار' });
+  await page.locator('.biz-recipe-qty').first().fill('2');
+  await page.locator('#bizRecipeForm button[type="submit"]').click();
+
+  await page.locator('#bizProductionRecipe').selectOption({ label: 'فرمول آزمون تکرار تولید · محصول نهایی آزمون تکرار' });
+  await page.locator('#bizProductionBatches').fill('2');
+  await page.locator('#bizProductionWarehouse').selectOption({ label: 'انبار آزمون تکرار تولید' });
+
+  await page.evaluate(() => {
+    window.__retryAlerts = [];
+    window.alert = message => window.__retryAlerts.push(String(message));
+    const realFlush = window.HesabyarVault.flush.bind(window.HesabyarVault);
+    let fail = true;
+    window.HesabyarVault.flush = async () => {
+      if (fail) { fail = false; throw new Error('injected vault flush failure after production'); }
+      return realFlush();
+    };
+  });
+
+  await page.locator('#bizProductionForm button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => window.__retryAlerts.length)).toBe(1);
+  const pendingBeforeReload = await page.evaluate(() => JSON.parse(sessionStorage.getItem('hesabyar_pending_business_request_v1:production') || 'null'));
+  expect(pendingBeforeReload?.id).toBeTruthy();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizProductionRecipe').selectOption({ label: 'فرمول آزمون تکرار تولید · محصول نهایی آزمون تکرار' });
+  await page.locator('#bizProductionBatches').fill('2');
+  await page.locator('#bizProductionWarehouse').selectOption({ label: 'انبار آزمون تکرار تولید' });
+  await page.locator('#bizProductionForm button[type="submit"]').click();
+  await expect(page.locator('#bizProductionList')).toContainText('P-000001');
+
+  const result = await page.evaluate(() => ({
+    productions: JSON.parse(localStorage.getItem('hesabyar_business_productions_v1') || '[]'),
+    stock: JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1') || '[]'),
+    journal: JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]')
+  }));
+  expect(result.productions.filter(row => row.number === 'P-000001')).toHaveLength(1);
+  expect(result.stock.filter(row => row.productionId === result.productions[0].id)).toHaveLength(2);
+  expect(result.journal.filter(row => row.sourceKey === 'business:production:' + result.productions[0].id)).toHaveLength(1);
+  expect(pageErrors, 'production retry must not create browser runtime errors').toEqual([]);
+});
