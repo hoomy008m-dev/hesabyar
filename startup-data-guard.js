@@ -57,6 +57,7 @@
    if(raw===null)continue;
    let value;try{value=JSON.parse(raw)}catch(error){throw Error('ساختار ذخیره‌شده '+label+' خراب یا غیرقابل‌خواندن است؛ برنامه برای حفظ اطلاعات متوقف شد.')}
    if(!Array.isArray(value))throw Error('ساختار '+label+' معتبر نیست؛ انتظار فهرست می‌رفت. اطلاعات قبلی بازنویسی نشدند.');
+   if(TEXT_ARRAY_KEYS.has(key)&&value.some(row=>typeof row!=='string'))throw Error('مقادیر '+label+' باید متن معتبر باشند؛ اطلاعات قبلی بازنویسی نشدند.');
    if(!TEXT_ARRAY_KEYS.has(key)&&value.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('یکی از رکوردهای '+label+' ساختار معتبری ندارد؛ اطلاعات قبلی بازنویسی نشدند.');
    parsed[key]=value;
   }
