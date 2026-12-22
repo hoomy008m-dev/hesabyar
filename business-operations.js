@@ -3,6 +3,7 @@
 (function(){
 'use strict';
 const K={parties:'hesabyar_business_parties_v1',goods:'hesabyar_business_goods_v1',warehouses:'hesabyar_business_warehouses_v1',invoices:'hesabyar_business_invoices_v1',stock:'hesabyar_business_stock_ledger_v1',payments:'hesabyar_business_payments_v1',transfers:'hesabyar_business_transfers_v1',adjustments:'hesabyar_business_adjustments_v1',banks:'hesabyar_business_bank_accounts_v1',cheques:'hesabyar_business_cheques_v1',recipes:'hesabyar_business_recipes_v1',productions:'hesabyar_business_productions_v1',branches:'hesabyar_business_branches_v1',employees:'hesabyar_business_employees_v1',payroll:'hesabyar_business_payroll_v1',installments:'hesabyar_business_installments_v1',reconciliations:'hesabyar_business_reconciliations_v1',auditEvents:'hesabyar_business_audit_events_v1',costCenters:'hesabyar_business_cost_centers_v1',projects:'hesabyar_business_projects_v1',serials:'hesabyar_business_serials_v1'};
+const BUSINESS_DRAFTS_KEY='hesabyar_business_drafts_v1';
 const RECOVERY_KEY='hesabyar_business_recovery_required_v1';let financialRecoveryRequired=false;try{financialRecoveryRequired=!!localStorage.getItem(RECOVERY_KEY)||window.__hesabyarRecoveryRequired===true}catch(error){financialRecoveryRequired=true}
 
 const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x));
@@ -24,6 +25,51 @@ function findBusinessReplay(records,operation,requestId,payload){
  if(existing.requestHash!==requestHash)throw Error('شناسه درخواست قبلاً با اطلاعات متفاوت استفاده شده است؛ درخواست جدید رد شد.');
  return existing;
 }
+
+function readBusinessDraftsStrict(){
+ const raw=localStorage.getItem(BUSINESS_DRAFTS_KEY);
+ if(raw===null)return [];
+ let rows;try{rows=JSON.parse(raw)}catch{throw Error('فهرست پیش‌نویس‌های بازرگانی آسیب‌دیده است؛ ذخیره یا ثبت جدید متوقف شد.')}
+ if(!Array.isArray(rows)||rows.length>500)throw Error('ساختار فهرست پیش‌نویس‌های بازرگانی معتبر نیست.');
+ for(const row of rows)if(!row||typeof row.id!=='string'||!['invoice','quick-sale'].includes(row.type)||!row.payload||typeof row.payload!=='object'||!['draft','committed'].includes(row.status))throw Error('یکی از پیش‌نویس‌های بازرگانی ساختار معتبر ندارد.');
+ return rows;
+}
+function getBusinessDraft(draftId){
+ const id=String(draftId||'');if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))throw Error('شناسه پیش‌نویس معتبر نیست.');
+ const row=readBusinessDraftsStrict().find(x=>x.id===id);
+ return row?copy(row):null;
+}
+function listBusinessDrafts(type){
+ if(type!==undefined&&!['invoice','quick-sale'].includes(type))throw Error('نوع پیش‌نویس معتبر نیست.');
+ return readBusinessDraftsStrict().filter(x=>(!type||x.type===type)&&x.status==='draft').slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).map(x=>({id:x.id,type:x.type,updatedAt:x.updatedAt}));
+}
+async function saveBusinessDraft(type,payload,draftId){
+ if(!['invoice','quick-sale'].includes(type)||!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('اطلاعات پیش‌نویس معتبر نیست.');
+ const id=draftId?String(draftId):(typeof crypto?.randomUUID==='function'?crypto.randomUUID():makeId()+'-'+makeId());
+ if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))throw Error('شناسه پیش‌نویس معتبر نیست.');
+ const snapshot=JSON.stringify(payload);if(snapshot.length>100000)throw Error('حجم پیش‌نویس از سقف مجاز بیشتر است.');
+ return runDurableBusinessTransaction(()=>{
+  const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
+  if(prior&&prior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
+  if(prior&&prior.type!==type)throw Error('نوع پیش‌نویس قابل تغییر نیست.');
+  const row={id,type,payload:JSON.parse(snapshot),status:'draft',createdAt:prior?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+  save(BUSINESS_DRAFTS_KEY,[...rows.filter(x=>x.id!==id),row]);
+  return copy(row);
+ });
+}
+async function markBusinessDraftCommitted(draftId,documentId){
+ const id=String(draftId||''),doc=String(documentId||'');
+ if(!/^[A-Za-z0-9_-]{8,128}$/.test(id)||!doc||doc.length>160)throw Error('شناسه پیش‌نویس یا سند نهایی معتبر نیست.');
+ return runDurableBusinessTransaction(()=>{
+  const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
+  if(!prior)throw Error('پیش‌نویس برای نهایی‌سازی پیدا نشد.');
+  if(prior.status==='committed'&&prior.documentId!==doc)throw Error('این پیش‌نویس قبلاً به سند دیگری متصل شده است.');
+  const row={...prior,status:'committed',documentId:doc,updatedAt:new Date().toISOString()};
+  save(BUSINESS_DRAFTS_KEY,rows.map(x=>x.id===id?row:x));
+  return copy(row);
+ });
+}
+
 function pendingBusinessRequestId(formKey,payload){
  const storageKey='hesabyar_pending_business_request_v1:'+String(formKey),fingerprint=businessPayloadFingerprint(payload);
  try{
@@ -180,7 +226,7 @@ async function runDurableBusinessTransaction(work){
 async function executeDurableBusinessTransaction(work){
  if(typeof work!=='function')throw Error('عملیات تراکنش مالی معتبر نیست.');
  if(financialRecoveryRequired||getRecoveryStatus().required)throw Error('ثبت عملیات مالی متوقف است؛ ابتدا نسخه پشتیبان معتبر را بازیابی و وضعیت بازیابی حساب‌یار را تأیید کن.');
- const keys=[...new Set([...Object.values(K),'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'])];
+ const keys=[...new Set([...Object.values(K),'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1',BUSINESS_DRAFTS_KEY])];
  const storageBefore=keys.map(key=>localStorage.getItem(key));
  const memoryBefore={parties:copy(parties),goods:copy(goods),warehouses:copy(warehouses),invoices:copy(invoices),stock:copy(stock),payments:copy(payments),transfers:copy(transfers),adjustments:copy(adjustments),banks:copy(banks),cheques:copy(cheques),recipes:copy(recipes),productions:copy(productions),branches:copy(branches),employees:copy(employees),payroll:copy(payroll),installments:copy(installments),reconciliations:copy(reconciliations),costCenters:copy(costCenters),projects:copy(projects),auditEvents:copy(auditEvents),serials:copy(serials),chartAccounts:copy(chartAccounts),journalEntries:copy(journalEntries)};
  try{
@@ -639,7 +685,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  $('bizProductionForm').onsubmit=async e=>{e.preventDefault();try{const payload={recipeId:$('bizProductionRecipe').value,batchCount:$('bizProductionBatches').value,warehouseId:$('bizProductionWarehouse').value,date:$('bizProductionDate').value,overhead:$('bizProductionOverhead').value,overheadAccount:$('bizProductionOverheadAccount').value,costCenterId:$('bizProductionDimCostCenter').value,projectId:$('bizProductionDimProject').value};payload.requestId=pendingBusinessRequestId('production',payload);const row=await runProductionDurable(payload);clearPendingBusinessRequestId('production');e.target.reset();$('bizProductionDate').value=dateNow();$('bizProductionBatches').value='1';$('bizProductionOverhead').value='0';render();notify('دستور تولید '+row.number+' ثبت شد؛ مواد مصرفی کسر و محصول نهایی به موجودی اضافه شد.')}catch(err){notify(err.message,true)}};
  render();addLine();addRecipeLine();
 }
-window.HesabyarBusiness={refresh:render,createBranch,migrateChequePayableAccount,migrateBusinessVatAccount,getRecoveryStatus,verifyRecoveryAfterRestore,commitExternalVoucher,postInvoiceDurable,quickSaleDurable,settleInvoiceDurable,settleInstallmentDurable,postPayrollDurable,runProductionDurable,transferStockDurable,adjustStockDurable,registerChequeDurable,transitionChequeDurable,parseBankStatementCsv,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
+window.HesabyarBusiness={refresh:render,saveBusinessDraft,getBusinessDraft,listBusinessDrafts,markBusinessDraftCommitted,createBranch,migrateChequePayableAccount,migrateBusinessVatAccount,getRecoveryStatus,verifyRecoveryAfterRestore,commitExternalVoucher,postInvoiceDurable,quickSaleDurable,settleInvoiceDurable,settleInstallmentDurable,postPayrollDurable,runProductionDurable,transferStockDurable,adjustStockDurable,registerChequeDurable,transitionChequeDurable,parseBankStatementCsv,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
 try{migrateBusinessVatAccount()}catch(error){console.error('Business VAT account migration failed; financial posting is blocked until the chart conflict is resolved.',error)}
 try{migrateChequePayableAccount()}catch(error){console.error('Cheque payable account migration failed; cheque posting is blocked until the chart conflict is resolved.',error)}
 
