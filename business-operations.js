@@ -511,6 +511,7 @@ function receivableAging(rows,asOf){
 }
 
 function notify(msg,error=false){alert((error?'خطا: ':'')+msg)}
+window.addEventListener('hesabyar-business-refresh-required',event=>{const message=String(event?.detail?.message||'وضعیت عملیات کسب‌وکار تازه‌سازی نشد.');notify('اطلاعات این تب هنوز به‌روز نشده است. صفحه را بدون بستن یا بازنویسی تغییرات ذخیره‌نشده بررسی کن. جزئیات: '+message,true)});
 function render(){
  if(!$('businessSection'))return;
  $('bizCostCenterList').innerHTML=costCenters.length?costCenters.map(x=>'<div class="tx"><b>'+esc(x.code||'—')+' · '+esc(x.name)+'</b><span class="tx-meta">'+esc(x.description||'')+'</span></div>').join(''):'<div class="empty">مرکز هزینه‌ای ثبت نشده است.</div>';
