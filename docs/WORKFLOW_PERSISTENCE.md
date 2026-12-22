@@ -19,3 +19,5 @@ The workflow domain engine is loaded after the encrypted vault and business modu
 - The adapter only persists local encrypted-vault state. It does not provide cross-device synchronization or server-authoritative authorization.
 - Actor roles and permissions passed to the domain engine are client-side policy inputs, not a security boundary. Do not use this module alone to authorize cloud or multi-user accounting operations.
 - This phase does not create accounting vouchers. A later integration must validate approval server-side and then use `HesabyarFinancialPosting.post` with an idempotent operation identity.
+
+<!-- CI validation mirror: same source snapshot as the stacked workflow-persistence PR. -->
