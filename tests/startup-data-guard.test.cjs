@@ -23,3 +23,21 @@ test('surfaces storage read failures without changing stored data',()=>{
 test('accepts Persian category strings and account names as arrays',()=>{
  assert.deepEqual(Array.from(Guard.validateStorage(storage({'hesabyar_categories_v1':'["خوراک","سایر"]'}))['hesabyar_categories_v1']),['خوراک','سایر']);
 });
+
+test('validates business collections before business modules can replace corrupt data with empty arrays',()=>{
+ assert.throws(()=>Guard.validateStorage(storage({'hesabyar_business_invoices_v1':'{broken'})),/فاکتورهای کسب‌وکار.*خراب/);
+ assert.throws(()=>Guard.validateStorage(storage({'hesabyar_business_goods_v1':'{}'})),/ساختار کالاهای کسب‌وکار معتبر نیست/);
+ assert.throws(()=>Guard.validateStorage(storage({'hesabyar_business_parties_v1':'[null]'})),/رکوردهای طرف‌حساب‌های کسب‌وکار ساختار معتبری ندارد/);
+});
+test('validates restaurant collections and records during startup',()=>{
+ assert.throws(()=>Guard.validateStorage(storage({'hesabyar_restaurant_orders_v1':'[]','hesabyar_restaurant_tables_v1':'{}'})),/ساختار میزهای رستوران معتبر نیست/);
+ assert.throws(()=>Guard.validateStorage(storage({'hesabyar_restaurant_kitchen_tickets_v1':'[null]'})),/رکوردهای تیکت‌های آشپزخانه ساختار معتبری ندارد/);
+});
+test('validates business and restaurant arrays inside decrypted vault data',()=>{
+ assert.throws(()=>Guard.validateData({'hesabyar_business_stock_ledger_v1':'{"id":1}'}),/ساختار گردش موجودی کسب‌وکار معتبر نیست/);
+ assert.throws(()=>Guard.validateData({'hesabyar_restaurant_audit_v1':'{broken'}),/رویدادهای حسابرسی رستوران.*خراب/);
+});
+test('requires a valid recovery marker object when the financial recovery lock exists',()=>{
+ assert.throws(()=>Guard.validateStorage(storage({'hesabyar_business_recovery_required_v1':'[]'})),/ساختار وضعیت بازیابی عملیات مالی معتبر نیست/);
+ assert.deepEqual(Guard.validateStorage(storage({'hesabyar_business_recovery_required_v1':'{"required":true}'}))['hesabyar_business_recovery_required_v1'],{required:true});
+});
