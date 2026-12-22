@@ -1,6 +1,6 @@
 /* Hesabyar encrypted local vault. All app data is encrypted at rest; plaintext exists only in the unlocked tab's memory. */
 (()=>{'use strict';
-const VAULT_KEY='__hesabyar_vault_v1', PIN_KEY='hesabyar_security_pin_v1', MARK='__hesabyar_vault_ready_once';
+const VAULT_KEY='__hesabyar_vault_v1', PIN_KEY='hesabyar_security_pin_v1', MARK='__hesabyar_vault_ready_once', RECOVERY_KEY='hesabyar_business_recovery_required_v1';
 const ACCOUNT_USER_KEY='hesabyar_account_user_v1', ACTIVE_WORKSPACE_KEY='hesabyar_active_workspace_v1';
 function selectedWorkspaceId(){try{const user=sessionStorage.getItem(ACCOUNT_USER_KEY)||'',id=sessionStorage.getItem(ACTIVE_WORKSPACE_KEY)||'';return user&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)?id:''}catch{return ''}}
 function currentVaultKey(){const id=selectedWorkspaceId();return id?'workspace:'+id:'primary'}
@@ -150,6 +150,12 @@ function blocked(message){
    for(const [k,val] of storageEntries){if(typeof k!=='string'||!k.startsWith('hesabyar_')||k===PIN_KEY||typeof val!=='string')throw Error('یکی از بخش‌های فایل پشتیبان ساختار معتبری ندارد.');try{JSON.parse(val)}catch{throw Error('محتوای یکی از بخش‌های فایل پشتیبان خراب است؛ مخزن فعلی تغییری نکرد.')}}
     if(!window.HesabyarBackupValidation||typeof window.HesabyarBackupValidation.validateStorage!=='function')throw Error('اعتبارسنج مشترک فایل پشتیبان بارگذاری نشده است؛ مخزن فعلی تغییری نکرد.');
     window.HesabyarBackupValidation.validateStorage(storage);
+   const recoveryRaw=storage[RECOVERY_KEY];
+   if(recoveryRaw!==undefined){
+    let recoveryMarker;try{recoveryMarker=JSON.parse(recoveryRaw)}catch{throw Error('نشانگر بازیابی در فایل پشتیبان ساختار معتبری ندارد؛ مخزن فعلی تغییری نکرد.')}
+    if(!recoveryMarker||typeof recoveryMarker!=='object'||Array.isArray(recoveryMarker)||typeof recoveryMarker.required!=='boolean')throw Error('نشانگر بازیابی در فایل پشتیبان معتبر نیست؛ مخزن فعلی تغییری نکرد.');
+    delete storage[RECOVERY_KEY];
+   }
    const salt=rand(16),iv=rand(12),key=await derive(newPass,salt,ITER);
    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-vault-v1')},key,enc.encode(JSON.stringify({app:'hesabyar',version:1,restoredAt:new Date().toISOString(),storage})));
    const vaultEnv={format:'hesabyar-vault',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:ITER,salt:b64(salt),iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
