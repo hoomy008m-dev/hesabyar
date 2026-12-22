@@ -1,6 +1,14 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
 
+async function enterPassword(page, password) {
+  const dialog = page.locator('#hesabyarInputDialog');
+  await expect(dialog).toBeVisible({ timeout: 15000 });
+  await dialog.locator('.app-input-control').fill(password);
+  await dialog.locator('.app-input-accept').click();
+  await expect(dialog).toBeHidden();
+}
+
 test('encrypted backup round-trip restores the exact stored data after local changes', async ({ page }) => {
   const pageErrors = [];
   const backupPass = 'Hesabyar-E2E-Roundtrip-2026!';
@@ -37,6 +45,8 @@ test('encrypted backup round-trip restores the exact stored data after local cha
   await backupNav.click();
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#backup').click();
+  await enterPassword(page, backupPass);
+  await enterPassword(page, backupPass);
   const download = await downloadPromise;
   const backupPath = await download.path();
   expect(backupPath).toBeTruthy();
@@ -63,7 +73,9 @@ test('encrypted backup round-trip restores the exact stored data after local cha
     mimeType: 'application/vnd.hesabyar.encrypted+json',
     buffer: backupBytes
   });
-  await page.locator('.app-confirm-accept').click();
+  await enterPassword(page, backupPass);
+  await expect(page.locator('#hesabyarConfirmDialog')).toBeVisible({ timeout: 15000 });
+  await page.locator('#hesabyarConfirmDialog .app-confirm-accept').click();
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => {
