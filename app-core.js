@@ -84,6 +84,7 @@ let appDialogQueue=Promise.resolve();
 function enqueueAppDialog(task){const pending=appDialogQueue.then(task,task);appDialogQueue=pending.then(()=>undefined,()=>undefined);return pending}
 function appPrompt(...args){return enqueueAppDialog(()=>appPromptNow(...args))}
 function appConfirm(...args){return enqueueAppDialog(()=>appConfirmNow(...args))}
+window.HesabyarDialogs=Object.freeze({confirm:appConfirm,prompt:appPrompt});
 
 /* Replace blocking browser alerts with accessible, dismissible in-app notices. */
 (function(){
