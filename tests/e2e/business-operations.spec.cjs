@@ -353,7 +353,7 @@ test('production retry after a failed save accepts edited form as a new request'
   }));
   expect(second.pending?.id).not.toBe(first.id);
   expect(second.productions).toHaveLength(1);
-  expect(second.productions[0].batchCount).toBe(3);
+  expect(second.productions[0].batches).toBe(3);
   expect(second.stock.filter(row=>row.productionId===second.productions[0].id)).toHaveLength(2);
   expect(pageErrors,'edited retry must not create browser runtime errors').toEqual([]);
 });
@@ -396,7 +396,7 @@ test('production submission aborts when session storage cannot persist its reque
     stock:JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1')||'[]'),
     journal:JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1')||'[]')
   }));
-  expect(ledgers.stock).toHaveLength(2); // only the two opening-balance rows
+  expect(ledgers.stock).toHaveLength(1); // only the raw-material opening-balance row
   expect(ledgers.journal.filter(row=>String(row.sourceKey||'').includes('business:production:'))).toHaveLength(0);
   expect(pageErrors,'storage failure must not create browser runtime errors').toEqual([]);
 });
