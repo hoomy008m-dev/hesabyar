@@ -1403,10 +1403,10 @@ test('payroll and invoice settlement idempotency reject changed payloads and do 
  const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100,discount:0}]});
  const settleInput={requestId:'idem-settlement-20261222-01',invoiceId:invoice.id,amount:40,cashCode:'1001',dateText:'1405/09/24'};
  const payment=api.settleInvoice(settleInput.invoiceId,settleInput.amount,settleInput.cashCode,settleInput.dateText,settleInput.requestId);
- const dueAfter=api.invoices().find(x=>x.id===invoice.id).due;
+ const dueAfter=JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due;
  const replay=api.settleInvoice(settleInput.invoiceId,settleInput.amount,settleInput.cashCode,settleInput.dateText,settleInput.requestId);
  assert.equal(replay.id,payment.id);
- assert.equal(api.invoices().find(x=>x.id===invoice.id).due,dueAfter);
+ assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).find(x=>x.id===invoice.id).due,dueAfter);
  assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestKey==='invoice-settlement:idem-settlement-20261222-01').length,1);
  assert.throws(()=>api.settleInvoice(invoice.id,41,'1001','1405/09/24',settleInput.requestId),/اطلاعات متفاوت/);
 
