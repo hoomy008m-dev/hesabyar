@@ -39,6 +39,14 @@ function validateBackupStorage(storage){
    data[key]=value;
   }
   const get=(key)=>data[key]||[];
+  const validIsoDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_transactions_v1')){
+   const accounts=Object.prototype.hasOwnProperty.call(data,'hesabyar_accounts_v1')?new Set(get('hesabyar_accounts_v1')):null;
+   for(const [index,row] of get('hesabyar_transactions_v1').entries()){
+    if(!row||!['income','expense'].includes(row.type)||!Number.isSafeInteger(Number(row.amount))||Number(row.amount)<=0||!validIsoDate(row.date)||typeof row.category!=='string'||!row.category.trim()||(row.account!==undefined&&typeof row.account!=='string')||(accounts&&!accounts.has(row.account||'نقدی')))
+     throw Error('تراکنش شماره '+(index+1)+' در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
   const ids=(key)=>new Set(get(key).filter(x=>x.id!==undefined&&x.id!==null).map(x=>String(x.id)));
   const has=(key,id)=>id===undefined||id===null||id===''||ids(key).has(String(id));
   const links=[
@@ -110,6 +118,13 @@ function validateBackupStorage(storage){
    // app-core.js uses DEFAULT_CHART when the chart is absent or empty.
    const fallbackCodes=['1001','1002','1101','1201','2001','2101','3001','3101','4001','4101','5001','5101'];
    const codes=new Set((chart.length?chart.map(x=>String(x.code)):fallbackCodes));
+   const seenSourceKeys=new Set();
+   for(const [index,voucher] of get('hesabyar_journal_entries_v1').entries()){
+    const sourceKey=typeof voucher.sourceKey==='string'?voucher.sourceKey.trim():'';
+    if(!sourceKey)continue;
+    if(seenSourceKeys.has(sourceKey))throw Error('شناسه منبع تکراری در اسناد حسابداری وجود دارد؛ اطلاعات فعلی تغییری نکردند.');
+    seenSourceKeys.add(sourceKey);
+   }
    for(const [index,v] of get('hesabyar_journal_entries_v1').entries()){
     if(!Array.isArray(v.lines)||v.lines.length<2)throw Error('سند حسابداری شماره '+(index+1)+' ناقص است؛ اطلاعات فعلی تغییری نکردند.');
     let debit=0,credit=0;
