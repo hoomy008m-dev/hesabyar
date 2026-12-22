@@ -313,6 +313,20 @@ window.HesabyarVault={
  get enabled(){return active},
  async flush(){if(active){clearTimeout(timer);await persistNow()}},
  async assertCurrent(){if(!active||!lastPersistedEnvelope)throw Error('مخزن امن فعال نیست.');const latest=await vaultGet(activeVaultKey||currentVaultKey());if(JSON.stringify(latest)!==JSON.stringify(lastPersistedEnvelope))throw Error('این تب از نسخه پایدار عقب است؛ ابتدا صفحه را تازه‌سازی کن.');return true},
+ async refreshLatest(){
+  if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
+  await chain;
+  if(revision!==savedRevision)throw Error('این تب تغییرات ذخیره‌نشده دارد؛ برای جلوگیری از حذف آن‌ها تازه‌خوانی متوقف شد.');
+  const key=activeVaultKey||currentVaultKey(),latest=await vaultGet(key);
+  if(!latest)throw Error('نسخه پایدار مخزن پیدا نشد.');
+  if(JSON.stringify(latest)===JSON.stringify(lastPersistedEnvelope))return false;
+  const opened=await openEnvelope(latest,cryptoKey);
+  if(!opened||!opened.storage||!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنجی نسخه تازه مخزن در دسترس نیست.');
+  window.HesabyarStartupDataGuard.validateData(opened.storage);
+  data=opened.storage;lastPersistedEnvelope=copy(latest);revision=savedRevision=0;
+  window.dispatchEvent(new Event('hesabyar:data-changed'));
+  return true;
+ },
  withSharedBusinessOperation,
  async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;startupGrant=false;if(document.hidden){const reloadOnReturn=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',reloadOnReturn);location.reload()}};document.addEventListener('visibilitychange',reloadOnReturn);return}location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
  consumeStartupGrant(){if(startupGrant){startupGrant=false;return true}return false},
