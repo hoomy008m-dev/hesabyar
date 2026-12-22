@@ -6,7 +6,6 @@ test('two tabs cannot overwrite a newer encrypted vault revision', async ({ page
   const second = await page.context().newPage();
   await startFinancialApp(second);
   await page.evaluate(() => window.HesabyarVault.refreshLatest());
-  await page.evaluate(() => window.HesabyarVault.refreshLatest());
 
   await page.evaluate(() => {
     localStorage.setItem('hesabyar_cross_tab_probe_v1', JSON.stringify({ writer: 'first-tab' }));
