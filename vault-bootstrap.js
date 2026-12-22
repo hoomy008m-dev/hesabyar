@@ -282,11 +282,18 @@ async function withSharedBusinessOperation(options,work){
  const draftId=String(options.draftId||''),operation=String(options.operation||''),requestKey=String(options.requestKey||''),requestHash=String(options.requestHash||''),collectionKey=String(options.collectionKey||'');
  if(!/^[A-Za-z0-9_-]{8,128}$/.test(draftId)||!/^[a-z][a-z0-9-]{1,40}$/.test(operation)||requestKey.length<3||requestKey.length>180||requestHash.length<2||requestHash.length>200000||!/^hesabyar_[a-z0-9_]+$/.test(collectionKey))throw Error('شناسه یا مشخصات عملیات مشترک معتبر نیست.');
  if(!navigator.locks||typeof navigator.locks.request!=='function')throw Error('این مرورگر قفل بین‌تبّی امن را پشتیبانی نمی‌کند؛ عملیات مشترک برای جلوگیری از ثبت تکراری اجرا نشد.');
- const vaultKey=activeVaultKey||currentVaultKey(),recordKey=await sharedOperationRecordKey(vaultKey,draftId),lockName='hesabyar-business-operation:'+vaultKey+':'+draftId;
+ const vaultKey=activeVaultKey||currentVaultKey(),recordKey=await sharedOperationRecordKey(vaultKey,draftId),lockName='hesabyar-business-operation:'+vaultKey+':shared-operations';
  const digest=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(requestHash))));
  return navigator.locks.request(lockName,{mode:'exclusive'},async()=>{
-  const latestEnvelope=await vaultGet(vaultKey);
+  let latestEnvelope=await vaultGet(vaultKey);
   if(!latestEnvelope)throw Error('مخزن پایدار برای عملیات مشترک پیدا نشد.');
+  if(JSON.stringify(latestEnvelope)!==JSON.stringify(lastPersistedEnvelope)){
+   const refresh=window.HesabyarVault?.refreshLatest;
+   if(typeof refresh!=='function')throw Error('تازه‌خوانی امن مخزن برای ادامه عملیات مشترک در دسترس نیست.');
+   await refresh.call(window.HesabyarVault);
+   latestEnvelope=await vaultGet(vaultKey);
+   if(JSON.stringify(latestEnvelope)!==JSON.stringify(lastPersistedEnvelope))throw Error('نسخه پایدار مخزن پس از تازه‌خوانی همگام نشد؛ عملیات برای حفظ داده‌های محلی متوقف شد.');
+  }
   const latestOpened=await openEnvelope(latestEnvelope,cryptoKey),latestStorage=latestOpened.storage;
   const priorEnvelope=await vaultGet(recordKey),prior=priorEnvelope?await openSharedOperation(priorEnvelope):null;
   if(prior&&(prior.draftId!==draftId||prior.operation!==operation||prior.requestKey!==requestKey||prior.payloadDigest!==digest||prior.collectionKey!==collectionKey))throw Error('این پیش‌نویس قبلاً به عملیات یا محتوای دیگری متصل شده است؛ شناسهٔ پیش‌نویس قابل استفادهٔ مجدد نیست.');
@@ -296,7 +303,6 @@ async function withSharedBusinessOperation(options,work){
    return {status:'committed',result:persisted,recovered:true};
   }
   if(prior&&prior.status==='committed')throw Error('دفتر عملیات ثبت نهایی را نشان می‌دهد اما سند متناظر در مخزن پیدا نشد؛ برای جلوگیری از ثبت دوباره، عملیات متوقف شد.');
-  if(JSON.stringify(latestEnvelope)!==JSON.stringify(lastPersistedEnvelope))throw Error('اطلاعات این تب از نسخهٔ پایدار عقب‌تر است؛ صفحه را تازه‌سازی و سپس عملیات را دوباره بررسی کن.');
   await updateSharedOperationRecord(recordKey,old=>({version:1,draftId,operation,requestKey,payloadDigest:digest,collectionKey,status:'processing',resultId:'',updatedAt:new Date().toISOString()}));
   const value=await work();
   await window.HesabyarVault.flush();
