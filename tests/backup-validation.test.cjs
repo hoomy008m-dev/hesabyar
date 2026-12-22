@@ -64,7 +64,7 @@ test('rejects kitchen tickets whose line index or goods do not match the order',
 
 test('validates core accounting datasets before application startup',()=>{
  const validate=validator();
- assert.equal(validate({hesabyar_transactions_v1:encode([{id:1,amount:100}]),hesabyar_debts_v1:encode([{id:2,amount:50,paid:0}]),hesabyar_categories_v1:encode(['خوراک','اجاره']),hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_opening_balances_v1:encode({cash:100})}),true);
+ assert.equal(validate({hesabyar_transactions_v1:encode([{id:1,type:'income',amount:100,date:'2026-12-10',category:'حقوق',account:'نقدی'}]),hesabyar_debts_v1:encode([{id:2,amount:50,paid:0}]),hesabyar_categories_v1:encode(['خوراک','اجاره']),hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_opening_balances_v1:encode({cash:100})}),true);
 });
 test('rejects malformed core accounting JSON before startup',()=>{
  assert.throws(()=>validator()({hesabyar_transactions_v1:'{broken'}),/ساختار hesabyar_transactions_v1 قابل خواندن نیست/);
@@ -110,4 +110,26 @@ test('fallback chart recognizes every shared business-operations account code',(
   {accountCode:'3001',debit:0,credit:1}
  ]}));
  assert.equal(validator()({hesabyar_journal_entries_v1:encode(journal)}),true);
+});
+
+
+test('rejects malformed transaction records before applying an encrypted backup',()=>{
+ const invalid=[
+  {id:1,type:'transfer',amount:100,date:'2026-12-10',category:'درآمد'},
+  {id:2,type:'income',amount:0,date:'2026-12-10',category:'درآمد'},
+  {id:3,type:'expense',amount:-100,date:'2026-12-10',category:'هزینه'},
+  {id:4,type:'expense',amount:100.5,date:'2026-12-10',category:'هزینه'},
+  {id:5,type:'expense',amount:true,date:'2026-12-10',category:'هزینه'},
+  {id:6,type:'expense',amount:100,date:'2026-02-30',category:'هزینه'},
+  {id:7,type:'expense',amount:100,date:'not-a-date',category:'هزینه'},
+  {id:8,type:'expense',amount:100,date:'2026-12-10',category:''}
+ ];
+ for(const row of invalid)assert.throws(()=>validator()({hesabyar_transactions_v1:encode([row])}),/تراکنش شماره 1/);
+});
+
+test('validates restored transaction account references and legacy cash defaults',()=>{
+ const validate=validator();
+ assert.equal(validate({hesabyar_transactions_v1:encode([{type:'expense',amount:'120',date:'2026-12-10',category:'هزینه'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),true);
+ assert.equal(validate({hesabyar_transactions_v1:encode([{type:'income',amount:120,date:'2026-12-10',category:'حقوق',account:'بانک'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),true);
+ assert.throws(()=>validate({hesabyar_transactions_v1:encode([{type:'income',amount:120,date:'2026-12-10',category:'حقوق',account:'حساب حذف‌شده'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),/تراکنش شماره 1/);
 });
