@@ -2,7 +2,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const storage=new Map();
-let journal=[],accounts=[],flushImpl,recoveryRequired=false,costCenters=[],projects=[];
+let journal=[],accounts=[],flushImpl,recoveryRequired=false,costCenters=[],projects=[],branches=[];
+const V=require('../module-vouchers.js');
 global.window=global;
 global.localStorage={
  getItem(k){return storage.has(k)?storage.get(k):null},
@@ -17,12 +18,16 @@ global.HesabyarLedgerState={
 };
 global.HesabyarVault={enabled:true,async flush(){if(this.enabled===false)return;return flushImpl()}};
 global.HesabyarBusiness={
- normalizeDimensions({costCenterId=null,projectId=null}={}){
+ normalizeDimensions({branchId=null,costCenterId=null,projectId=null}={}){
+  const branch=branchId&&branches.find(x=>x.id===branchId&&x.active!==false);
   const project=projectId&&projects.find(x=>x.id===projectId&&x.active!==false);
+  if(branchId&&!branch)throw Error('شعبه انتخاب‌شده معتبر یا فعال نیست.');
   if(projectId&&!project)throw Error('پروژه انتخاب‌شده معتبر یا فعال نیست.');
   if(costCenterId&&!costCenters.some(x=>x.id===costCenterId&&x.active!==false))throw Error('مرکز هزینه انتخاب‌شده معتبر یا فعال نیست.');
   if(project?.costCenterId&&costCenterId&&project.costCenterId!==costCenterId)throw Error('مرکز هزینه با پروژه همخوانی ندارد.');
-  return {costCenterId:costCenterId||(project?.costCenterId||null),projectId:projectId||null};
+  const result={costCenterId:costCenterId||(project?.costCenterId||null),projectId:projectId||null};
+  if(branchId)result.branchId=branchId;
+  return result;
  },
  getRecoveryStatus(){return {required:recoveryRequired}},
  async commitExternalVoucher(voucher){
@@ -47,9 +52,12 @@ global.HesabyarBusiness={
 };
 let api=require('../financial-posting.js');
 function reset(){
- storage.clear();journal=[];recoveryRequired=false;costCenters=[];projects=[];global.HesabyarVault.enabled=true;accounts=[
+ storage.clear();journal=[];recoveryRequired=false;costCenters=[];projects=[];branches=[];global.HesabyarVault.enabled=true;accounts=[
   {code:'1001',name:'صندوق',type:'asset'},
   {code:'1101',name:'دریافتنی',type:'asset'},
+  {code:'1103',name:'حسن‌انجام‌کار دریافتنی',type:'asset'},
+  {code:'2202',name:'مالیات بر ارزش افزوده فروش',type:'liability'},
+  {code:'2301',name:'پیش‌دریافت از مشتریان',type:'liability'},
   {code:'4001',name:'فروش',type:'revenue'},
   {code:'5001',name:'هزینه',type:'expense'}
  ];
@@ -184,3 +192,25 @@ test('fails closed if both commit and rollback flush fail',async()=>{
  await assert.rejects(api.post(request({operationId:'op-002'})),/متوقف شده/);
 });
 
+
+test('industry voucher adapters post balanced contracting vouchers through the central engine with a branch dimension',async()=>{
+ branches=[{id:'branch-contract-1',name:'شعبه قرارداد',active:true}];
+ const voucher=V.progressStatementVoucher({number:1,work:400000,tax:40000,advanceRecovery:40000,retention:20000,net:380000});
+ const input=V.toPostingRequest(voucher,{operationId:'contract-statement-1',source:'contracting.progress-statement',sourceId:'contract-1/statement-1',occurredOn:'2026-12-22',dimensions:{branchId:'branch-contract-1'}});
+ const result=await api.post(input);
+ assert.equal(result.status,'posted');
+ const saved=journal[0];
+ assert.equal(saved.branchId,'branch-contract-1');
+ assert.ok(saved.lines.every(line=>line.branchId==='branch-contract-1'));
+ assert.equal(saved.lines.find(line=>line.accountCode==='2202').credit,40000);
+ assert.equal(saved.lines.find(line=>line.accountCode==='2301').debit,40000);
+ assert.equal(saved.lines.find(line=>line.accountCode==='1103').debit,20000);
+ assert.equal(saved.lines.reduce((n,line)=>n+line.debit,0),saved.lines.reduce((n,line)=>n+line.credit,0));
+});
+
+test('central posting rejects inactive branch dimensions before writing a voucher',async()=>{
+ branches=[{id:'branch-inactive',active:false}];
+ const input=request({dimensions:{branchId:'branch-inactive'}});
+ await assert.rejects(api.post(input),/شعبه/);
+ assert.equal(journal.length,0);
+});
