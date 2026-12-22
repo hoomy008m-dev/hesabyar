@@ -261,6 +261,8 @@ function syncAccountingSourcesInternal(){
  if(liabilitiesChanged)localStorage.setItem(LIABILITYKEY,JSON.stringify(liabilities));
  if(openingDatesChanged)localStorage.setItem(OPEN_DATE_KEY,JSON.stringify(openingDates));
  if((debts||[]).some(d=>d.createdAt))localStorage.setItem(DEBTKEY,JSON.stringify(debts));
+ const previousGenerated=journalEntries.filter(v=>v&&typeof v.sourceKey==='string'&&!v.sourceKey.startsWith('closing:')&&!v.sourceKey.startsWith('business:')&&!v.sourceKey.startsWith('financial-posting:'));
+ accountingAssertGeneratedPeriodsOpen(previousGenerated,generated);
  const manual=journalEntries.filter(v=>!v.sourceKey||String(v.sourceKey).startsWith('closing:')||String(v.sourceKey).startsWith('business:')||String(v.sourceKey).startsWith('financial-posting:')),next=[...manual,...generated];
  if(JSON.stringify(next)!==JSON.stringify(journalEntries)){localStorage.setItem(JOURNALKEY,JSON.stringify(next));journalEntries=next}
  if(JSON.stringify(chartAccounts)!==localStorage.getItem(CHARTKEY))localStorage.setItem(CHARTKEY,JSON.stringify(chartAccounts));
@@ -366,6 +368,27 @@ function fsValidIsoDate(date){
  const [year,month,day]=date.split('-').map(Number),parsed=new Date(Date.UTC(year,month-1,day));
  return parsed.getUTCFullYear()===year&&parsed.getUTCMonth()===month-1&&parsed.getUTCDate()===day;
 }
+function accountingAssertPeriodOpen(date,operation='ثبت عملیات مالی'){
+ if(!fsValidIsoDate(date))throw Error('تاریخ عملیات مالی معتبر نیست؛ '+operation+' انجام نشد.');
+ const jalali=isoToJalali(date),year=Number(faDigits(String(jalali||'')).split(/[\\/. -]/)[0]);
+ if(!Number.isInteger(year)||year<1)throw Error('سال مالی تاریخ عملیات قابل تشخیص نیست؛ '+operation+' انجام نشد.');
+ if(journalEntries.some(v=>v&&v.sourceKey==='closing:'+year))throw Error('دوره مالی '+year+' بسته است؛ '+operation+' در این تاریخ مجاز نیست. ابتدا سال مالی را از بخش اختتامیه بازگشایی کن.');
+ return true;
+}
+function accountingAssertGeneratedPeriodsOpen(previousEntries,nextEntries){
+ const oldMap=new Map((previousEntries||[]).filter(v=>v&&typeof v.sourceKey==='string').map(v=>[v.sourceKey,v]));
+ const nextMap=new Map((nextEntries||[]).filter(v=>v&&typeof v.sourceKey==='string').map(v=>[v.sourceKey,v]));
+ const keys=new Set([...oldMap.keys(),...nextMap.keys()]);
+ for(const key of keys){
+  const before=oldMap.get(key)||null,after=nextMap.get(key)||null;
+  if(JSON.stringify(before)===JSON.stringify(after))continue;
+  if(before)accountingAssertPeriodOpen(before.date,'تغییر یا حذف سابقه مالی');
+  if(after)accountingAssertPeriodOpen(after.date,'ثبت یا اصلاح سابقه مالی');
+ }
+ return true;
+}
+window.HesabyarAccountingPeriods=Object.freeze({assertOpen:accountingAssertPeriodOpen});
+
 function fsReconciliation(asOf){
  const voucherIssues=[],trialDebits=[],trialCredits=[],cash=[],knownCodes=new Set(chartAccounts.map(a=>String(a.code)));
  journalEntries.forEach(v=>{
@@ -509,6 +532,7 @@ document.querySelectorAll('[data-journal-edit]').forEach(b=>b.onclick=()=>beginJ
 document.querySelectorAll('[data-journal-view]').forEach(b=>b.onclick=()=>{const v=journalEntries.find(x=>x.id===Number(b.dataset.journalView));if(v)alert(v.description+'\n'+isoToJalali(v.date)+'\n'+v.lines.map(l=>{const a=chartAccounts.find(x=>x.code===l.accountCode);return (a?a.name:l.accountCode)+' | بدهکار: '+fmt(l.debit)+' | بستانکار: '+fmt(l.credit)}).join('\n'))});
 document.querySelectorAll('[data-journal-delete]').forEach(b=>b.onclick=()=>{
  const id=Number(b.dataset.journalDelete),target=journalEntries.find(x=>x.id===id);if(!target||target.sourceKey)return;
+ try{accountingAssertPeriodOpen(target.date,'حذف سند دستی')}catch(error){return alert(error.message)}
  if(!confirm('این سند حسابداری حذف شود؟'))return;
  const previous=journalEntries,next=journalEntries.filter(x=>x.id!==id);
  accountingSaveInProgress=true;
@@ -543,6 +567,7 @@ $('journalForm').addEventListener('submit',e=>{
  if(d<=0||d!==c)return alert('سند متوازن نیست؛ جمع بدهکار و بستانکار باید برابر و بیشتر از صفر باشد.');
  const editing=editingJournalId!==null,target=editing?journalEntries.find(v=>Number(v.id)===editingJournalId):null;
  if(editing&&(!target||target.sourceKey))return alert('سند دستی برای ویرایش در دسترس نیست.');
+ try{accountingAssertPeriodOpen(date,editing?'ویرایش سند دستی':'ثبت سند دستی');if(editing)accountingAssertPeriodOpen(target.date,'ویرایش سند دستی')}catch(error){return alert(error.message)}
  const next=editing?journalEntries.map(v=>Number(v.id)===editingJournalId?{...v,date,description,reference,lines}:v):[...journalEntries,{id:nextRecordId(journalEntries),date,description,reference,lines}];
  accountingSaveInProgress=true;
  try{persistJsonBatch([[JOURNALKEY,next]]);journalEntries=next;syncAccountingSources();accountingSaveInProgress=false}
