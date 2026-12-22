@@ -137,3 +137,13 @@ test('accepts issued-cheque vouchers using the dedicated payable account in a le
  ]}];
  assert.equal(validator()({hesabyar_journal_entries_v1:encode(journal)}),true);
 });
+
+
+test('fallback chart recognizes every shared business-operations account code',()=>{
+ const codes=['1102','1103','1301','1302','1401','2002','2003','2102','2202','2301','4010','5102','5103'];
+ const journal=codes.map((code,index)=>({id:'biz-'+index,sourceKey:'business:test:'+index,lines:[
+  {accountCode:code,debit:1,credit:0},
+  {accountCode:'3001',debit:0,credit:1}
+ ]}));
+ assert.equal(validator()({hesabyar_journal_entries_v1:encode(journal)}),true);
+});
