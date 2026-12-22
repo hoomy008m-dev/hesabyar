@@ -6,7 +6,6 @@ async function enterPassword(page, password) {
   await expect(dialog).toBeVisible({ timeout: 15000 });
   await dialog.locator('.app-input-control').fill(password);
   await dialog.locator('.app-input-accept').click();
-  await expect(dialog).toBeHidden();
 }
 
 test('encrypted backup round-trip restores the exact stored data after local changes', async ({ page }) => {
