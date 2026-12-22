@@ -1313,6 +1313,8 @@ test('branch dimension follows invoice, settlement, installment and payroll vouc
 test('branch dimension follows opening inventory, stock adjustment, production and cheque lifecycle vouchers',()=>{
  const api=global.window.HesabyarBusiness;
  const branch=api.createBranch({name:'شعبه موجودی و چک',code:'BR-STOCK-01'});
+ const center=api.createCostCenter({name:'مرکز هزینه آزمون چک',code:'CC-CHEQUE-01'});
+ const project=api.createProject({name:'پروژه آزمون چک',code:'PR-CHEQUE-01',costCenterId:center.id});
  const warehouse=api.createWarehouse({name:'انبار شعبه موجودی',branchId:branch.id});
  const raw=api.createGood({name:'ماده اولیه شعبه',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:10,warehouseId:warehouse.id});
  const opening=global.journalEntries.find(x=>x.sourceKey==='business:opening:'+raw.id);
@@ -1330,14 +1332,20 @@ test('branch dimension follows opening inventory, stock adjustment, production a
  assert.equal(productionVoucher.branchId,branch.id);
  assert.ok(productionVoucher.lines.every(line=>line.branchId===branch.id));
  const customer=api.createParty({name:'مشتری چک شعبه',type:'customer'});
- const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:raw.id,quantity:1,unitPrice:100}]});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,costCenterId:center.id,projectId:project.id,paid:0,lines:[{goodsId:raw.id,quantity:1,unitPrice:100}]});
  const cheque=api.registerCheque({direction:'received',number:'CHK-BR-01',bankName:'بانک آزمون',partyId:customer.id,amount:100,issueDate:'1405/09/24',dueDate:'1405/10/24',invoiceId:invoice.id});
  const chequeVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':received');
  assert.equal(cheque.branchId,branch.id);
+ assert.equal(cheque.costCenterId,center.id);
+ assert.equal(cheque.projectId,project.id);
  assert.equal(chequeVoucher.branchId,branch.id);
- assert.ok(chequeVoucher.lines.every(line=>line.branchId===branch.id));
+ assert.equal(chequeVoucher.costCenterId,center.id);
+ assert.equal(chequeVoucher.projectId,project.id);
+ assert.ok(chequeVoucher.lines.every(line=>line.branchId===branch.id&&line.costCenterId===center.id&&line.projectId===project.id));
  api.transitionCheque(cheque.id,'bounced',{date:'1405/10/24'});
  const bouncedVoucher=global.journalEntries.find(x=>x.sourceKey==='business:cheque:'+cheque.id+':bounced');
  assert.equal(bouncedVoucher.branchId,branch.id);
- assert.ok(bouncedVoucher.lines.every(line=>line.branchId===branch.id));
+ assert.equal(bouncedVoucher.costCenterId,center.id);
+ assert.equal(bouncedVoucher.projectId,project.id);
+ assert.ok(bouncedVoucher.lines.every(line=>line.branchId===branch.id&&line.costCenterId===center.id&&line.projectId===project.id));
 });
