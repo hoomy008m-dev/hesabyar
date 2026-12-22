@@ -23,6 +23,13 @@ test('business chart migration assigns unique stable source keys and repairs leg
  assert.equal(new Set(keys).size,keys.length);
  assert.equal(global.chartAccounts.find(row=>row.code==='1301').sourceKey,'business:db11405:1301');
  assert.equal(global.chartAccounts.find(row=>row.code==='1302').sourceKey,'business:db11405:1302');
+ assert.equal(global.chartAccounts.find(row=>row.code==='1103').type,'asset');
+ assert.equal(global.chartAccounts.find(row=>row.code==='1103').sourceKey,'business:db11405:1103');
+ assert.equal(global.chartAccounts.find(row=>row.code==='2301').type,'liability');
+ assert.equal(global.chartAccounts.find(row=>row.code==='2301').sourceKey,'business:db11405:2301');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').type,'expense');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').name,'هزینه پورسانت فروش');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').sourceKey,'business:db11405:5103');
  assert.equal(owned.some(row=>row.sourceKey==='business:db11405'),false);
 });
 
@@ -1257,4 +1264,20 @@ test('partial sales allocate cumulative inventory rounding without leaving a led
  const vouchers=global.journalEntries.filter(x=>sales.some(sale=>x.sourceKey==='business:invoice:'+sale.id));
  assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='1301').reduce((m,x)=>m+x.credit,0),0),1000);
  assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='5102').reduce((m,x)=>m+x.debit,0),0),1000);
+});
+
+test('branch dimensions are validated and inherited by central voucher headers and lines',()=>{
+ const business=global.window.HesabyarBusiness;
+ const branch=business.createBranch({name:'شعبه آزمون ابعاد',code:'BR-DIM-01'});
+ assert.equal(business.normalizeDimensions({branchId:branch.id}).branchId,branch.id);
+ const voucher=core.makeVoucher({voucherId:'branch-voucher-1',date:'2026-12-22',description:'سند شعبه',branchId:branch.id,sourceKey:'test:branch',lines:[
+  {accountCode:'1001',debit:100,credit:0},
+  {accountCode:'4001',debit:0,credit:100}
+ ]});
+ assert.equal(voucher.branchId,branch.id);
+ assert.ok(voucher.lines.every(line=>line.branchId===branch.id));
+ assert.throws(()=>core.makeVoucher({voucherId:'branch-voucher-2',date:'2026-12-22',description:'شعبه نامعتبر',branchId:'missing-branch',sourceKey:'test:branch-invalid',lines:[
+  {accountCode:'1001',debit:100,credit:0},
+  {accountCode:'4001',debit:0,credit:100}
+ ]}),/شعبه/);
 });
