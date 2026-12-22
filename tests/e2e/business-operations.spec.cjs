@@ -265,10 +265,9 @@ test('quick sale retry after reload preserves the original draft date', async ({
   await page.locator('#bizQuickSaleForm button[type="submit"]').click();
   await expect.poll(() => page.evaluate(() => window.__quickSaleRetryAlerts.length)).toBe(1);
   const pending = await page.evaluate(() => ({
-    request: JSON.parse(sessionStorage.getItem('hesabyar_pending_business_request_v1:quick-sale') || 'null'),
     date: sessionStorage.getItem('hesabyar_pending_business_date_v1:quick-sale')
   }));
-  expect(pending.request?.id).toBeTruthy();
+  // Shared-draft posting uses the durable draft ID, not the legacy per-tab request ID.
   expect(pending.date).toBeTruthy();
 
   await page.reload({ waitUntil: 'domcontentloaded' });
