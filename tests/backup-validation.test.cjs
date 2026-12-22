@@ -130,6 +130,6 @@ test('rejects malformed transaction records before applying an encrypted backup'
 test('validates restored transaction account references and legacy cash defaults',()=>{
  const validate=validator();
  assert.equal(validate({hesabyar_transactions_v1:encode([{type:'expense',amount:'120',date:'2026-12-10',category:'هزینه'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),true);
- assert.equal(validate({hesabyar_transactions_v1:encode([{type:'income',amount:120,date:'2026-12-10',category:'حقوق',account:'بانک']}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),true);
+ assert.equal(validate({hesabyar_transactions_v1:encode([{type:'income',amount:120,date:'2026-12-10',category:'حقوق',account:'بانک'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),true);
  assert.throws(()=>validate({hesabyar_transactions_v1:encode([{type:'income',amount:120,date:'2026-12-10',category:'حقوق',account:'حساب حذف‌شده'}]),hesabyar_accounts_v1:encode(['نقدی','بانک'])}),/تراکنش شماره 1/);
 });
