@@ -23,6 +23,10 @@ test('business chart migration assigns unique stable source keys and repairs leg
  assert.equal(new Set(keys).size,keys.length);
  assert.equal(global.chartAccounts.find(row=>row.code==='1301').sourceKey,'business:db11405:1301');
  assert.equal(global.chartAccounts.find(row=>row.code==='1302').sourceKey,'business:db11405:1302');
+ assert.equal(global.chartAccounts.find(row=>row.code==='1103').type,'asset');
+ assert.equal(global.chartAccounts.find(row=>row.code==='1103').sourceKey,'business:db11405:1103');
+ assert.equal(global.chartAccounts.find(row=>row.code==='2301').type,'liability');
+ assert.equal(global.chartAccounts.find(row=>row.code==='2301').sourceKey,'business:db11405:2301');
  assert.equal(owned.some(row=>row.sourceKey==='business:db11405'),false);
 });
 
@@ -1222,4 +1226,19 @@ test('financial forms use durable persistence for cheque registration and instal
  assert.ok(source.includes("$('bizChequeForm').onsubmit=async e=>{e.preventDefault();try{await registerChequeDurable("), 'cheque registration form must await the durable transaction wrapper');
  assert.ok(source.includes("$('bizInstallmentForm').onsubmit=async e=>{e.preventDefault();try{const rows=await scheduleInstallmentsDurable("), 'installment scheduling form must await the durable transaction wrapper');
  assert.ok(source.includes("function scheduleInstallmentsDurable(...args){return runDurableBusinessTransaction(()=>scheduleInstallments(...args))}"), 'installment scheduling must use the same rollback and vault-flush protection');
+});
+
+test('branch dimensions are validated and inherited by central voucher headers and lines',()=>{
+ const branch=core.createBranch({name:'شعبه آزمون ابعاد',code:'BR-DIM-01'});
+ assert.equal(core.normalizeDimensions({branchId:branch.id}).branchId,branch.id);
+ const voucher=core.makeVoucher({voucherId:'branch-voucher-1',date:'2026-12-22',description:'سند شعبه',branchId:branch.id,sourceKey:'test:branch',lines:[
+  {accountCode:'1001',debit:100,credit:0},
+  {accountCode:'4001',debit:0,credit:100}
+ ]});
+ assert.equal(voucher.branchId,branch.id);
+ assert.ok(voucher.lines.every(line=>line.branchId===branch.id));
+ assert.throws(()=>core.makeVoucher({voucherId:'branch-voucher-2',date:'2026-12-22',description:'شعبه نامعتبر',branchId:'missing-branch',sourceKey:'test:branch-invalid',lines:[
+  {accountCode:'1001',debit:100,credit:0},
+  {accountCode:'4001',debit:0,credit:100}
+ ]}),/شعبه/);
 });
