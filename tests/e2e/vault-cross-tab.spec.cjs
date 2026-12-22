@@ -6,6 +6,7 @@ test('two tabs cannot overwrite a newer encrypted vault revision', async ({ page
   const second = await page.context().newPage();
   await startFinancialApp(second);
   await page.evaluate(() => window.HesabyarVault.refreshLatest());
+  await page.evaluate(() => window.HesabyarVault.refreshLatest());
 
   await page.evaluate(() => {
     localStorage.setItem('hesabyar_cross_tab_probe_v1', JSON.stringify({ writer: 'first-tab' }));
@@ -36,6 +37,7 @@ test('a shared encrypted draft can commit only once across two independent tabs'
   await startFinancialApp(page);
   const second = await page.context().newPage();
   await startFinancialApp(second);
+  await page.evaluate(() => window.HesabyarVault.refreshLatest());
   const options = {
     draftId: 'draft-shared-20261222-01',
     operation: 'invoice',
@@ -129,6 +131,7 @@ test('a stale tab fails closed instead of posting against an outdated financial 
   await startFinancialApp(page);
   const second = await page.context().newPage();
   await startFinancialApp(second);
+  await page.evaluate(() => window.HesabyarVault.refreshLatest());
   await page.evaluate(async () => {
     localStorage.setItem('hesabyar_shared_operation_stale_probe_v1', JSON.stringify({ revision: 'newer' }));
     await window.HesabyarVault.flush();
