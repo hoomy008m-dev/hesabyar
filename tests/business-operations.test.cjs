@@ -23,6 +23,13 @@ test('business chart migration assigns unique stable source keys and repairs leg
  assert.equal(new Set(keys).size,keys.length);
  assert.equal(global.chartAccounts.find(row=>row.code==='1301').sourceKey,'business:db11405:1301');
  assert.equal(global.chartAccounts.find(row=>row.code==='1302').sourceKey,'business:db11405:1302');
+ assert.equal(global.chartAccounts.find(row=>row.code==='1103').type,'asset');
+ assert.equal(global.chartAccounts.find(row=>row.code==='1103').sourceKey,'business:db11405:1103');
+ assert.equal(global.chartAccounts.find(row=>row.code==='2301').type,'liability');
+ assert.equal(global.chartAccounts.find(row=>row.code==='2301').sourceKey,'business:db11405:2301');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').type,'expense');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').name,'هزینه پورسانت فروش');
+ assert.equal(global.chartAccounts.find(row=>row.code==='5103').sourceKey,'business:db11405:5103');
  assert.equal(owned.some(row=>row.sourceKey==='business:db11405'),false);
 });
 
@@ -1257,4 +1264,47 @@ test('partial sales allocate cumulative inventory rounding without leaving a led
  const vouchers=global.journalEntries.filter(x=>sales.some(sale=>x.sourceKey==='business:invoice:'+sale.id));
  assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='1301').reduce((m,x)=>m+x.credit,0),0),1000);
  assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='5102').reduce((m,x)=>m+x.debit,0),0),1000);
+});
+
+test('branch dimensions are validated and inherited by central voucher headers and lines',()=>{
+ const business=global.window.HesabyarBusiness;
+ const branch=business.createBranch({name:'شعبه آزمون ابعاد',code:'BR-DIM-01'});
+ assert.equal(business.normalizeDimensions({branchId:branch.id}).branchId,branch.id);
+ const voucher=core.makeVoucher({voucherId:'branch-voucher-1',date:'2026-12-22',description:'سند شعبه',branchId:branch.id,sourceKey:'test:branch',lines:[
+  {accountCode:'1001',debit:100,credit:0},
+  {accountCode:'4001',debit:0,credit:100}
+ ]});
+ assert.equal(voucher.branchId,branch.id);
+ assert.ok(voucher.lines.every(line=>line.branchId===branch.id));
+ assert.throws(()=>core.makeVoucher({voucherId:'branch-voucher-2',date:'2026-12-22',description:'شعبه نامعتبر',branchId:'missing-branch',sourceKey:'test:branch-invalid',lines:[
+  {accountCode:'1001',debit:100,credit:0},
+  {accountCode:'4001',debit:0,credit:100}
+ ]}),/شعبه/);
+});
+
+test('branch dimension follows invoice, settlement, installment and payroll vouchers',()=>{
+ const api=global.window.HesabyarBusiness;
+ const branch=api.createBranch({name:'شعبه گردش عملیاتی',code:'BR-OPS-01'});
+ const warehouse=api.createWarehouse({name:'انبار شعبه',branchId:branch.id});
+ const customer=api.createParty({name:'مشتری شعبه',type:'customer'});
+ const good=api.createGood({name:'کالای شعبه',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:5,warehouseId:warehouse.id});
+ const invoice=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:100}]});
+ const invoiceVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+invoice.id);
+ assert.equal(invoice.branchId,branch.id);
+ assert.equal(invoiceVoucher.branchId,branch.id);
+ assert.ok(invoiceVoucher.lines.every(line=>line.branchId===branch.id));
+ const schedule=api.scheduleInstallments(invoice.id,2,'1405/10/01',30);
+ const installmentSettlement=api.settleInstallment(schedule[0].id,'1001','1405/10/01');
+ const installmentVoucher=global.journalEntries.find(x=>x.sourceKey==='business:installment:'+installmentSettlement.payment.id);
+ assert.equal(installmentVoucher.branchId,branch.id);
+ assert.ok(installmentVoucher.lines.every(line=>line.branchId===branch.id));
+ const invoiceSettlement=api.settleInvoice(invoice.id,50,'1001','1405/10/02');
+ const settlement=global.journalEntries.find(x=>x.sourceKey==='business:settlement:'+invoiceSettlement.id);
+ assert.equal(settlement.branchId,branch.id);
+ assert.ok(settlement.lines.every(line=>line.branchId===branch.id));
+ const employee=api.createEmployee({name:'کارمند شعبه',code:'EMP-BR-01',baseSalary:500,branchId:branch.id});
+ const payroll=api.postPayroll({employeeId:employee.id,period:'2026-12',date:'2026-12-22'});
+ const payrollVoucher=global.journalEntries.find(x=>x.sourceKey==='business:payroll:'+payroll.id);
+ assert.equal(payrollVoucher.branchId,branch.id);
+ assert.ok(payrollVoucher.lines.every(line=>line.branchId===branch.id));
 });

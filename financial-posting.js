@@ -26,18 +26,19 @@
   const description=text(request.description,MAX_TEXT,'شرح سند');
   if(!Array.isArray(request.lines)||request.lines.length<2||request.lines.length>MAX_LINES)throw Error('سند باید بین ۲ تا ۵۰۰ ردیف معتبر داشته باشد.');
   const business=root.HesabyarBusiness;
-  if(!business||typeof business.normalizeDimensions!=='function')throw Error('اعتبارسنجی مرکز هزینه و پروژه در دسترس نیست.');
+  if(!business||typeof business.normalizeDimensions!=='function')throw Error('اعتبارسنجی شعبه، مرکز هزینه و پروژه در دسترس نیست.');
   const dimensions=request.dimensions===undefined?{}:request.dimensions;
-  if(!plain(dimensions)||Object.keys(dimensions).some(k=>!['costCenterId','projectId'].includes(k)))throw Error('ابعاد مالی ساختار معتبری ندارند.');
-  const cleanDimensions=business.normalizeDimensions({costCenterId:dimensions.costCenterId??null,projectId:dimensions.projectId??null});
+  if(!plain(dimensions)||Object.keys(dimensions).some(k=>!['branchId','costCenterId','projectId'].includes(k)))throw Error('ابعاد مالی ساختار معتبری ندارند.');
+  const cleanDimensions=business.normalizeDimensions({branchId:dimensions.branchId??null,costCenterId:dimensions.costCenterId??null,projectId:dimensions.projectId??null});
   const lines=request.lines.map((line,index)=>{
-   if(!plain(line)||Object.keys(line).some(k=>!['accountCode','debit','credit','costCenterId','projectId'].includes(k)))throw Error('ساختار ردیف '+(index+1)+' معتبر نیست.');
+   if(!plain(line)||Object.keys(line).some(k=>!['accountCode','debit','credit','branchId','costCenterId','projectId'].includes(k)))throw Error('ساختار ردیف '+(index+1)+' معتبر نیست.');
    const accountCode=text(line.accountCode,20,'کد حساب');
    if(!/^\d{3,12}$/.test(accountCode))throw Error('کد حساب ردیف '+(index+1)+' معتبر نیست.');
    const debit=line.debit===undefined?0:line.debit,credit=line.credit===undefined?0:line.credit;
    if(!Number.isSafeInteger(debit)||debit<0||!Number.isSafeInteger(credit)||credit<0||((debit>0)===(credit>0)))throw Error('هر ردیف باید فقط یک مبلغ بدهکار یا بستانکار صحیح و امن داشته باشد.');
    const row={accountCode,debit,credit};
-   const lineDimensions=business.normalizeDimensions({costCenterId:line.costCenterId??cleanDimensions.costCenterId,projectId:line.projectId??cleanDimensions.projectId});
+   const lineDimensions=business.normalizeDimensions({branchId:line.branchId??cleanDimensions.branchId,costCenterId:line.costCenterId??cleanDimensions.costCenterId,projectId:line.projectId??cleanDimensions.projectId});
+   if(lineDimensions.branchId)row.branchId=lineDimensions.branchId;
    if(lineDimensions.costCenterId)row.costCenterId=lineDimensions.costCenterId;
    if(lineDimensions.projectId)row.projectId=lineDimensions.projectId;
    return row;
@@ -76,7 +77,7 @@
   }
   const id=nextId(current),voucher={
    id,date:normalized.occurredOn,ref:'GL-'+String(id),description:normalized.description,
-   lines:normalized.lines.map(x=>({...x})),costCenterId:normalized.dimensions.costCenterId||null,projectId:normalized.dimensions.projectId||null,sourceKey,status:'posted',
+   lines:normalized.lines.map(x=>({...x})),branchId:normalized.dimensions.branchId||null,costCenterId:normalized.dimensions.costCenterId||null,projectId:normalized.dimensions.projectId||null,sourceKey,status:'posted',
    posting:{version:1,key,fingerprint,operationId:normalized.operationId,source:normalized.source,sourceId:normalized.sourceId},
    createdAt:new Date().toISOString()
   };
