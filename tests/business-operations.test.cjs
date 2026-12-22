@@ -1293,7 +1293,12 @@ test('branch dimension follows invoice, settlement, installment and payroll vouc
  assert.equal(invoice.branchId,branch.id);
  assert.equal(invoiceVoucher.branchId,branch.id);
  assert.ok(invoiceVoucher.lines.every(line=>line.branchId===branch.id));
- api.settleInvoice(invoice.id,100,'1001','1405/09/24');
+ const schedule=api.scheduleInstallments(invoice.id,2,'1405/10/01',30);
+ api.settleInstallment(schedule[0].id,'1001','1405/10/01');
+ const installmentVoucher=global.journalEntries.find(x=>x.sourceKey&&x.sourceKey.startsWith('business:installment:'));
+ assert.equal(installmentVoucher.branchId,branch.id);
+ assert.ok(installmentVoucher.lines.every(line=>line.branchId===branch.id));
+ api.settleInvoice(invoice.id,50,'1001','1405/10/02');
  const settlement=global.journalEntries.find(x=>x.sourceKey&&x.sourceKey.startsWith('business:settlement:'));
  assert.equal(settlement.branchId,branch.id);
  assert.ok(settlement.lines.every(line=>line.branchId===branch.id));
