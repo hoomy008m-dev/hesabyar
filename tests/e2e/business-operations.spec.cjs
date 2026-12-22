@@ -286,7 +286,8 @@ test('quick sale retry after reload preserves the original draft date', async ({
     journal: JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]')
   }));
   expect(result.invoice).toHaveLength(1);
-  expect(result.invoice[0].date).toBe(pending.date);
+  const expectedDate = await page.evaluate(date => window.jalaliToIso(date), pending.date);
+  expect(result.invoice[0].date).toBe(expectedDate);
   expect(result.stock.filter(row => row.invoiceId === result.invoice[0].id)).toHaveLength(1);
   expect(pageErrors, 'quick-sale retry must not create browser runtime errors').toEqual([]);
 });
