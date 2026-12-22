@@ -16,6 +16,7 @@
   'hesabyar_goals_v1':'هدف‌های مالی',
   'hesabyar_recurring_v1':'تراکنش‌های دوره‌ای',
   'hesabyar_journal_entries_v1':'دفتر روزنامه',
+  'hesabyar_workflow_instances_v1':'سوابق گردش‌کار',
   'hesabyar_business_parties_v1':'طرف‌حساب‌های کسب‌وکار',
   'hesabyar_business_goods_v1':'کالاهای کسب‌وکار',
   'hesabyar_business_warehouses_v1':'انبارهای کسب‌وکار',
