@@ -1349,3 +1349,12 @@ test('branch dimension follows opening inventory, stock adjustment, production a
  assert.equal(bouncedVoucher.projectId,project.id);
  assert.ok(bouncedVoucher.lines.every(line=>line.branchId===branch.id&&line.costCenterId===center.id&&line.projectId===project.id));
 });
+
+
+test('industry navigation items render matching icon tiles like the core drawer links',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','business-operations.js'),'utf8');
+ assert.match(source,/b\.dataset\.target='businessSection';b\.innerHTML='<span class="nav-icon"><svg[^']+aria-hidden="true"[^']*><\/svg><\/span>فروش، خرید و انبار'/);
+ assert.match(source,/restaurantNav\.dataset\.target='restaurantSection';restaurantNav\.innerHTML='<span class="nav-icon"><svg[^']+aria-hidden="true"[^']*><\/svg><\/span>رستوران و کافه'/);
+ assert.match(source,/restaurantNav\.onclick=\(\)=>showPage\('restaurantSection'\)/);
+ assert.match(source,/b\.onclick=\(\)=>showPage\('businessSection'\)/);
+});
