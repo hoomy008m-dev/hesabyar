@@ -265,10 +265,9 @@ test('quick sale retry after reload preserves the original draft date', async ({
   await page.locator('#bizQuickSaleForm button[type="submit"]').click();
   await expect.poll(() => page.evaluate(() => window.__quickSaleRetryAlerts.length)).toBe(1);
   const pending = await page.evaluate(() => ({
-    request: JSON.parse(sessionStorage.getItem('hesabyar_pending_business_request_v1:quick-sale') || 'null'),
     date: sessionStorage.getItem('hesabyar_pending_business_date_v1:quick-sale')
   }));
-  expect(pending.request?.id).toBeTruthy();
+  // Shared-draft posting uses the durable draft ID, not the legacy per-tab request ID.
   expect(pending.date).toBeTruthy();
 
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -458,4 +457,146 @@ test('production submission aborts when session storage cannot persist its reque
   expect(ledgers.stock).toHaveLength(1); // only the raw-material opening-balance row
   expect(ledgers.journal.filter(row=>String(row.sourceKey||'').includes('business:production:'))).toHaveLength(0);
   expect(pageErrors,'storage failure must not create browser runtime errors').toEqual([]);
+});
+
+
+test('shared business drafts persist in the encrypted vault and cannot be changed after posting', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  const draft = await page.evaluate(async () => window.HesabyarBusiness.saveBusinessDraft('invoice', {
+    type: 'sale',
+    number: 'DRAFT-E2E-001',
+    date: '1405/09/24',
+    partyId: 'draft-customer',
+    warehouseId: 'draft-warehouse',
+    lines: [{ goodsId: 'draft-good', quantity: '2', unitPrice: '45000' }]
+  }, 'draft-shared-e2e-001'));
+  expect(draft.id).toBe('draft-shared-e2e-001');
+  expect(draft.status).toBe('draft');
+  expect(await page.evaluate(() => window.HesabyarVault.flush())).toBeUndefined();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const restored = await page.evaluate(() => ({
+    draft: window.HesabyarBusiness.getBusinessDraft('draft-shared-e2e-001'),
+    list: window.HesabyarBusiness.listBusinessDrafts('invoice')
+  }));
+  expect(restored.draft.payload.number).toBe('DRAFT-E2E-001');
+  expect(restored.list.some(x => x.id === 'draft-shared-e2e-001')).toBe(true);
+
+  await page.evaluate(() => window.HesabyarBusiness.markBusinessDraftCommitted('draft-shared-e2e-001', 'invoice-e2e-001'));
+  const rejected = await page.evaluate(async () => {
+    try {
+      await window.HesabyarBusiness.saveBusinessDraft('invoice', { number: 'CHANGED' }, 'draft-shared-e2e-001');
+      return '';
+    } catch (error) { return String(error.message || error); }
+  });
+  expect(rejected).toContain('قبلاً به سند قطعی');
+  expect(pageErrors).toEqual([]);
+});
+
+
+test('two tabs posting the same saved invoice draft receive one shared document', async ({ page }) => {
+  await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+
+  await page.locator('#bizWarehouseName').fill('انبار پیش‌نویس مشترک');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری پیش‌نویس مشترک');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای پیش‌نویس مشترک');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('125000');
+  await page.locator('#bizGoodCost').fill('50000');
+  await page.locator('#bizGoodOpening').fill('10');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار پیش‌نویس مشترک' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  const draftId = 'shared-invoice-draft-e2e-01';
+  await page.evaluate(id => {
+    const partyId = document.querySelector('#bizInvoiceParty option:not([value=""])')?.value;
+    const warehouseId = document.querySelector('#bizInvoiceWarehouse option:not([value=""])')?.value;
+    const goodId = document.querySelector('#bizInvoiceLines .biz-line-good option:not([value=""])')?.value;
+    return window.HesabyarBusiness.saveBusinessDraft('invoice', {
+      type: 'sale',
+      number: 'SHARED-E2E-001',
+      date: document.querySelector('#bizInvoiceDate').value,
+      partyId,
+      warehouseId,
+      paid: '0',
+      cashCode: '1001',
+      description: 'فاکتور پیش‌نویس مشترک',
+      costCenterId: '',
+      projectId: '',
+      lines: [{ goodsId: goodId, unit: 'عدد', quantity: '1', unitPrice: '125000', discount: '0', serialNumbers: [] }]
+    }, id).then(() => window.HesabyarVault.flush());
+  }, draftId);
+
+  const second = await page.context().newPage();
+  await startFinancialApp(second);
+  const post = current => current.evaluate(id => window.HesabyarBusiness.postInvoiceFromSharedDraft(id), draftId);
+  const results = await Promise.all([post(page), post(second)]);
+  expect(results[0].id).toBe(results[1].id);
+  expect(results[0].number).toBe('SHARED-E2E-001');
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const state = await page.evaluate(() => ({
+    invoices: JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]'),
+    draft: window.HesabyarBusiness.getBusinessDraft('shared-invoice-draft-e2e-01')
+  }));
+  expect(state.invoices.filter(x => x.number === 'SHARED-E2E-001')).toHaveLength(1);
+  expect(state.draft.status).toBe('committed');
+  expect(state.draft.documentId).toBe(results[0].id);
+});
+
+
+test('invoice form can save and load one shared draft in two tabs before posting', async ({ page }) => {
+  await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار فرم پیش‌نویس');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری فرم پیش‌نویس');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای فرم پیش‌نویس');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('88000');
+  await page.locator('#bizGoodCost').fill('30000');
+  await page.locator('#bizGoodOpening').fill('8');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار فرم پیش‌نویس' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizInvoiceType').selectOption('sale');
+  await page.locator('#bizInvoiceParty').selectOption({ label: 'مشتری فرم پیش‌نویس' });
+  await page.locator('#bizInvoiceWarehouse').selectOption({ label: 'انبار فرم پیش‌نویس' });
+  await page.locator('.biz-line-good').first().selectOption({ label: 'کالای فرم پیش‌نویس' });
+  await page.locator('.biz-line-qty').first().fill('1');
+  await page.locator('#bizInvoiceNumber').fill('FORM-DRAFT-SHARED-01');
+  await page.locator('#bizInvoiceForm [data-draft-save]').click();
+  await expect(page.locator('#bizInvoiceDraftSelect')).not.toHaveValue('');
+  const draftId = await page.locator('#bizInvoiceDraftSelect').inputValue();
+  expect(draftId).toBeTruthy();
+
+  const second = await page.context().newPage();
+  await startFinancialApp(second);
+  await openSection(second, 'businessSection');
+  await second.locator('#bizInvoiceDraftSelect').focus();
+  await second.locator('#bizInvoiceDraftSelect').selectOption(draftId);
+  await second.locator('#bizInvoiceForm [data-draft-load]').click();
+  await expect(second.locator('#bizInvoiceNumber')).toHaveValue('FORM-DRAFT-SHARED-01');
+
+  await Promise.all([
+    page.locator('#bizInvoiceForm button[type="submit"]').click(),
+    second.locator('#bizInvoiceForm button[type="submit"]').click()
+  ]);
+  await expect(page.locator('#bizInvoiceList')).toContainText('FORM-DRAFT-SHARED-01');
+  await expect(second.locator('#bizInvoiceList')).toContainText('FORM-DRAFT-SHARED-01');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const count = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').filter(x => x.number === 'FORM-DRAFT-SHARED-01').length);
+  expect(count).toBe(1);
 });
