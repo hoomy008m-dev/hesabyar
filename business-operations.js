@@ -53,7 +53,7 @@ async function saveBusinessDraft(type,payload,draftId){
  if(localPrior&&localPrior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
  if(localPrior&&localPrior.type===type&&JSON.stringify(localPrior.payload)===snapshot)return copy(localPrior);
  if(!navigator.locks||typeof navigator.locks.request!=='function')throw Error('این مرورگر قفل بین‌تبّی امن را پشتیبانی نمی‌کند؛ پیش‌نویس ذخیره نشد.');
- const vaultKey=selectedWorkspaceIdForBusinessDraft(),lockName='hesabyar-business-operation:'+vaultKey+':'+id;
+ const vaultKey=selectedWorkspaceIdForBusinessDraft(),lockName='hesabyar-business-operation:'+vaultKey+':business-drafts';
  return navigator.locks.request(lockName,{mode:'exclusive'},async()=>{
   const assertCurrent=window.HesabyarVault?.assertCurrent;if(typeof assertCurrent!=='function')throw Error('بررسی تازگی مخزن امن در دسترس نیست.');
   try{await assertCurrent()}catch(error){
@@ -61,7 +61,7 @@ async function saveBusinessDraft(type,payload,draftId){
    await refreshBusinessStateFromVault();
    await assertCurrent();
   }
-  return runDurableBusinessTransaction(()=>{
+  const saved=await runDurableBusinessTransaction(()=>{
    const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
    if(prior&&prior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
    if(prior&&prior.type!==type)throw Error('نوع پیش‌نویس قابل تغییر نیست.');
@@ -69,6 +69,10 @@ async function saveBusinessDraft(type,payload,draftId){
    save(BUSINESS_DRAFTS_KEY,[...rows.filter(x=>x.id!==id),row]);
    return copy(row);
   });
+  const flush=window.HesabyarVault?.flush;
+  if(typeof flush!=='function')throw Error('ذخیره پایدار پیش‌نویس در مخزن امن در دسترس نیست.');
+  await flush.call(window.HesabyarVault);
+  return saved;
  });
 }
 async function markBusinessDraftCommitted(draftId,documentId){
