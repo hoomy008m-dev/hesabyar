@@ -1187,7 +1187,7 @@ test('durable invoice transaction locks financial writes when vault rollback flu
 
 test('durable payroll, production and cheque operations roll back all records when vault flush fails',async()=>{
  const api=global.window.HesabyarBusiness;
- if(api.getRecoveryStatus().required)api.verifyRecoveryAfterRestore({backupRestored:true});
+ if(api.getRecoveryStatus().required)await api.verifyRecoveryAfterRestore({backupRestored:true});
  const employee=api.createEmployee({name:'کارمند آزمون دوام',baseSalary:500000});
  const warehouse=api.createWarehouse({name:'انبار آزمون دوام'});
  const material=api.createGood({name:'ماده اولیه آزمون دوام',kind:'goods',unit:'عدد',price:100,cost:40,taxRate:0,initialQty:10,warehouseId:warehouse.id});
