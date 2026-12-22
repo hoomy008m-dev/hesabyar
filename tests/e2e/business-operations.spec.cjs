@@ -593,7 +593,7 @@ test('invoice form can save and load one shared draft in two tabs before posting
     second.locator('#bizInvoiceForm button[type="submit"]').click()
   ]);
   await expect(page.locator('#bizInvoiceList')).toContainText('FORM-DRAFT-SHARED-01');
-  await second.waitForTimeout(500);
+  await expect(second.locator('#bizInvoiceList')).toContainText('FORM-DRAFT-SHARED-01');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
