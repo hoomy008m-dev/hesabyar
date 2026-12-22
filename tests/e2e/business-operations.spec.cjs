@@ -357,3 +357,46 @@ test('production retry after a failed save accepts edited form as a new request'
   expect(second.stock.filter(row=>row.productionId===second.productions[0].id)).toHaveLength(2);
   expect(pageErrors,'edited retry must not create browser runtime errors').toEqual([]);
 });
+
+test('production submission aborts when session storage cannot persist its request ID', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار خطای ذخیره شناسه');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  for (const item of [
+    {name:'ماده اولیه خطای ذخیره شناسه',role:'raw',opening:'10',cost:'50'},
+    {name:'محصول نهایی خطای ذخیره شناسه',role:'finished',opening:'0',cost:'0'}
+  ]) {
+    await page.locator('#bizGoodName').fill(item.name);
+    await page.locator('#bizGoodKind').selectOption('goods');
+    await page.locator('#bizGoodRole').selectOption(item.role);
+    await page.locator('#bizGoodPrice').fill('100');
+    await page.locator('#bizGoodCost').fill(item.cost);
+    await page.locator('#bizGoodOpening').fill(item.opening);
+    await page.locator('#bizGoodWarehouse').selectOption({label:'انبار خطای ذخیره شناسه'});
+    await page.locator('#bizGoodForm button[type="submit"]').click();
+  }
+  await page.locator('#bizRecipeName').fill('فرمول خطای ذخیره شناسه');
+  await page.locator('#bizRecipeOutput').selectOption({label:'محصول نهایی خطای ذخیره شناسه'});
+  await page.locator('.biz-recipe-good').first().selectOption({label:'ماده اولیه خطای ذخیره شناسه'});
+  await page.locator('.biz-recipe-qty').first().fill('1');
+  await page.locator('#bizRecipeForm button[type="submit"]').click();
+  await page.locator('#bizProductionRecipe').selectOption({label:'فرمول خطای ذخیره شناسه · محصول نهایی خطای ذخیره شناسه'});
+  await page.locator('#bizProductionBatches').fill('1');
+  await page.locator('#bizProductionWarehouse').selectOption({label:'انبار خطای ذخیره شناسه'});
+  await page.evaluate(() => {
+    window.__storageFailureAlerts=[];
+    window.alert=message=>window.__storageFailureAlerts.push(String(message));
+    Object.defineProperty(Storage.prototype,'setItem',{configurable:true,value(){throw new DOMException('storage blocked','QuotaExceededError')}});
+  });
+  await page.locator('#bizProductionForm button[type="submit"]').click();
+  await expect.poll(()=>page.evaluate(()=>window.__storageFailureAlerts.length)).toBe(1);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hesabyar_business_productions_v1')||'[]').length)).toBe(0);
+  const ledgers=await page.evaluate(()=>({
+    stock:JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1')||'[]'),
+    journal:JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1')||'[]')
+  }));
+  expect(ledgers.stock).toHaveLength(2); // only the two opening-balance rows
+  expect(ledgers.journal.filter(row=>String(row.sourceKey||'').includes('business:production:'))).toHaveLength(0);
+  expect(pageErrors,'storage failure must not create browser runtime errors').toEqual([]);
+});
