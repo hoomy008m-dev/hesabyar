@@ -403,7 +403,7 @@ test('category management rejects numeric-only names and safely migrates transac
   await page.locator('#menuToggle').click();
   await categoryNav.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   await categoryNav.click();
-  await page.locator('#categoryList [data-edit-category].filter({ hasText: 'ویرایش' }).last().click();
+  await page.locator('#categoryList [data-edit-category]').filter({ hasText: 'ویرایش' }).last().click();
   await page.locator('#hesabyarInputDialog .app-input-control').fill('دسته آزمایشی جدید');
   await page.locator('#hesabyarInputDialog .app-input-accept').click();
   await expect(page.locator('#categoryList')).toContainText('دسته آزمایشی جدید');
