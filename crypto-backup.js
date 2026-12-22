@@ -70,6 +70,11 @@
     for(const [k,v] of entries)localStorage.setItem(k,v);
     if(preRestore!==null)localStorage.setItem('hesabyar_internal_backups_v1',preRestore);
     await window.HesabyarVault?.flush?.();
+    const business=window.HesabyarBusiness;
+    if(business?.getRecoveryStatus?.().required){
+     const verified=await business.verifyRecoveryAfterRestore({backupRestored:true});
+     if(!verified?.verified)throw Error('تأیید سلامت دفتر کل پس از بازیابی کامل نشد؛ قفل مالی حفظ شد.');
+    }
     alert('بازیابی اطلاعات رمزگذاری‌شده انجام شد. برنامه دوباره بارگذاری می‌شود.');location.reload();
    }catch(e){
     try{
