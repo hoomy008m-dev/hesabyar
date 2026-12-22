@@ -79,7 +79,7 @@ test('moving weighted-average inventory cost uses current ledger balance',()=>{
   {goodsId:'g1',warehouseId:'w1',quantity:3,unitCost:200},
   {goodsId:'g1',warehouseId:'w1',quantity:-1,unitCost:150}
  ];
- assert.equal(core.averageUnitCost('g1','w1',ledger),163);
+ assert.equal(core.averageUnitCost('g1','w1',ledger),162.5);
 });
 
 
@@ -1222,4 +1222,39 @@ test('financial forms use durable persistence for cheque registration and instal
  assert.ok(source.includes("$('bizChequeForm').onsubmit=async e=>{e.preventDefault();try{await registerChequeDurable("), 'cheque registration form must await the durable transaction wrapper');
  assert.ok(source.includes("$('bizInstallmentForm').onsubmit=async e=>{e.preventDefault();try{const rows=await scheduleInstallmentsDurable("), 'installment scheduling form must await the durable transaction wrapper');
  assert.ok(source.includes("function scheduleInstallmentsDurable(...args){return runDurableBusinessTransaction(()=>scheduleInstallments(...args))}"), 'installment scheduling must use the same rollback and vault-flush protection');
+});
+
+ 
+test('selling all stock preserves exact weighted-average cost in the inventory ledger',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون بهای میانگین',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون بهای میانگین'});
+ const item=api.createGood({name:'کالای بهای کسری',kind:'goods',unit:'عدد',price:1500,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:3,unitPrice:1000,discount:2000}]});
+ assert.equal(purchase.net,1000);
+ assert.equal(api.stockBalance(item.id,warehouse.id),3);
+ const purchaseVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+purchase.id);
+ assert.equal(purchaseVoucher.lines.find(x=>x.accountCode==='1301').debit,1000);
+ const customer=api.createParty({name:'مشتری آزمون بهای میانگین',type:'customer'});
+ const sale=api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:3,unitPrice:1500,discount:0}]});
+ assert.equal(api.stockBalance(item.id,warehouse.id),0);
+ const saleVoucher=global.journalEntries.find(x=>x.sourceKey==='business:invoice:'+sale.id);
+ assert.equal(saleVoucher.lines.find(x=>x.accountCode==='1301').credit,1000);
+ assert.equal(saleVoucher.lines.find(x=>x.accountCode==='5102').debit,1000);
+});
+
+test('partial sales allocate cumulative inventory rounding without leaving a ledger residual',()=>{
+ const api=global.window.HesabyarBusiness;
+ const supplier=api.createParty({name:'تأمین‌کننده آزمون گردکردن تجمعی',type:'supplier'});
+ const warehouse=api.createWarehouse({name:'انبار آزمون گردکردن تجمعی'});
+ const item=api.createGood({name:'کالای بهای کسری مرحله‌ای',kind:'goods',unit:'عدد',price:1500,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const purchase=api.postInvoice({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:3,unitPrice:1000,discount:2000}]});
+ assert.equal(purchase.net,1000);
+ const customer=api.createParty({name:'مشتری آزمون گردکردن تجمعی',type:'customer'});
+ const sales=[];
+ for(let i=0;i<3;i++) sales.push(api.postInvoice({type:'sale',date:'1405/09/24',partyId:customer.id,warehouseId:warehouse.id,paid:0,lines:[{goodsId:item.id,quantity:1,unitPrice:1500,discount:0}]}));
+ assert.equal(api.stockBalance(item.id,warehouse.id),0);
+ const vouchers=global.journalEntries.filter(x=>sales.some(sale=>x.sourceKey==='business:invoice:'+sale.id));
+ assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='1301').reduce((m,x)=>m+x.credit,0),0),1000);
+ assert.equal(vouchers.reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='5102').reduce((m,x)=>m+x.debit,0),0),1000);
 });
