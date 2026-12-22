@@ -25,6 +25,7 @@ function validateBackupStorage(storage){
    if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
    let value;try{value=JSON.parse(storage[key])}catch{throw Error('ساختار '+key+' قابل خواندن نیست؛ اطلاعات فعلی تغییری نکردند.')}
    if(!Array.isArray(value)||value.some(item=>typeof item!=='string'))throw Error('بخش '+key+' باید فهرست متنی باشد؛ اطلاعات فعلی تغییری نکردند.');
+   data[key]=value;
   }
   for(const key of objectKeys){
    if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
@@ -39,6 +40,18 @@ function validateBackupStorage(storage){
    data[key]=value;
   }
   const get=(key)=>data[key]||[];
+  const validIsoDate=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
+  const validPositiveAmount=value=>(typeof value==='number'||(typeof value==='string'&&/^\\d+$/.test(value)))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_transactions_v1')){
+   const accounts=Object.prototype.hasOwnProperty.call(data,'hesabyar_accounts_v1')?new Set(get('hesabyar_accounts_v1')):null;
+   for(const [index,row] of get('hesabyar_transactions_v1').entries()){
+    const account=row&&row.account;
+    const accountName=typeof account==='string'&&account.trim()?account:'نقدی';
+    if(!row||!['income','expense'].includes(row.type)||!validPositiveAmount(row.amount)||!validIsoDate(row.date)||typeof row.category!=='string'||!row.category.trim()||(account!==undefined&&account!==null&&typeof account!=='string')||(accounts&&!accounts.has(accountName)))
+     throw Error('تراکنش شماره '+(index+1)+' در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+
   const ids=(key)=>new Set(get(key).filter(x=>x.id!==undefined&&x.id!==null).map(x=>String(x.id)));
   const has=(key,id)=>id===undefined||id===null||id===''||ids(key).has(String(id));
   const links=[
