@@ -1420,7 +1420,7 @@ test('payroll and invoice settlement idempotency reject changed payloads and do 
 });
 
 test('installment payment idempotency returns the original payment and rejects changed payloads',()=>{
- const api=global.window.HesyarBusiness||global.window.HesabyarBusiness;
+ const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری آزمون تکرار قسط',type:'customer'});
  const warehouse=api.createWarehouse({name:'انبار آزمون تکرار قسط'});
  const good=api.createGood({name:'کالای آزمون تکرار قسط',kind:'goods',unit:'عدد',price:200,cost:50,taxRate:0,initialQty:5,warehouseId:warehouse.id});
