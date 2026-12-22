@@ -9,7 +9,7 @@ function validateBackupStorage(storage){
    'hesabyar_business_branches_v1','hesabyar_business_employees_v1','hesabyar_business_payroll_v1',
    'hesabyar_business_installments_v1','hesabyar_business_reconciliations_v1',
    'hesabyar_business_audit_events_v1','hesabyar_business_cost_centers_v1',
-   'hesabyar_business_projects_v1','hesabyar_business_serials_v1',
+   'hesabyar_business_projects_v1','hesabyar_business_serials_v1','hesabyar_business_shifts_v1','hesabyar_business_crm_leads_v1','hesabyar_business_attendance_v1','hesabyar_business_leaves_v1','hesabyar_business_edu_courses_v1','hesabyar_business_edu_enrollments_v1','hesabyar_business_work_orders_v1','hesabyar_business_contracts_v1','hesabyar_business_contract_statements_v1','hesabyar_business_routes_v1','hesabyar_business_visits_v1','hesabyar_business_work_centers_v1','hesabyar_business_prod_orders_v1','hesabyar_business_inspections_v1',
    'hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1',
    'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1',
    'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1',
