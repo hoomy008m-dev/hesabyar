@@ -1349,3 +1349,11 @@ test('branch dimension follows opening inventory, stock adjustment, production a
  assert.equal(bouncedVoucher.projectId,project.id);
  assert.ok(bouncedVoucher.lines.every(line=>line.branchId===branch.id&&line.costCenterId===center.id&&line.projectId===project.id));
 });
+
+
+test('cheque duplicate detection normalizes Persian digits, whitespace and bank casing',()=>{
+ const api=global.window.HesabyarBusiness;
+ const customer=api.createParty({name:'مشتری شماره چک نرمال',type:'customer'});
+ api.registerCheque({direction:'received',number:'۱۲۳۴۵۶',bankName:'Bank Test',partyId:customer.id,amount:12000,issueDate:'1405/09/24',dueDate:'1405/10/24'});
+ assert.throws(()=>api.registerCheque({direction:'received',number:' 123456 ',bankName:' bank   test ',partyId:customer.id,amount:12000,issueDate:'1405/09/24',dueDate:'1405/10/24'}),/قبلاً ثبت شده/);
+});
