@@ -64,7 +64,7 @@ test('rejects kitchen tickets whose line index or goods do not match the order',
 
 test('validates core accounting datasets before application startup',()=>{
  const validate=validator();
- assert.equal(validate({hesabyar_transactions_v1:encode([{id:1,amount:100}]),hesabyar_debts_v1:encode([{id:2,amount:50,paid:0}]),hesabyar_categories_v1:encode(['خوراک','اجاره']),hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_opening_balances_v1:encode({cash:100})}),true);
+ assert.equal(validate({hesabyar_transactions_v1:encode([{id:1,type:'income',amount:100,date:'2026-12-10',category:'حقوق',account:'نقدی'}]),hesabyar_debts_v1:encode([{id:2,amount:50,paid:0}]),hesabyar_categories_v1:encode(['خوراک','اجاره']),hesabyar_accounts_v1:encode(['نقدی','بانک']),hesabyar_opening_balances_v1:encode({cash:100})}),true);
 });
 test('rejects malformed core accounting JSON before startup',()=>{
  assert.throws(()=>validator()({hesabyar_transactions_v1:'{broken'}),/ساختار hesabyar_transactions_v1 قابل خواندن نیست/);
