@@ -1264,8 +1264,9 @@ test('partial sales allocate cumulative inventory rounding without leaving a led
 });
 
 test('branch dimensions are validated and inherited by central voucher headers and lines',()=>{
- const branch=core.createBranch({name:'شعبه آزمون ابعاد',code:'BR-DIM-01'});
- assert.equal(core.normalizeDimensions({branchId:branch.id}).branchId,branch.id);
+ const business=global.window.HesabyarBusiness;
+ const branch=business.createBranch({name:'شعبه آزمون ابعاد',code:'BR-DIM-01'});
+ assert.equal(business.normalizeDimensions({branchId:branch.id}).branchId,branch.id);
  const voucher=core.makeVoucher({voucherId:'branch-voucher-1',date:'2026-12-22',description:'سند شعبه',branchId:branch.id,sourceKey:'test:branch',lines:[
   {accountCode:'1001',debit:100,credit:0},
   {accountCode:'4001',debit:0,credit:100}
