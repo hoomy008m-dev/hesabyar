@@ -20,8 +20,7 @@ test('non-cash assets, long-term liabilities and dynamic finance pages survive e
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="assetsSection"]').click();
+  await openSection(page, 'assetsSection');
   await page.locator('#assetTitle').fill('E2E دارایی غیرنقدی');
   await page.locator('#assetValue').fill('750000');
   await page.locator('#assetNote').fill('ثبت آزمون کیفیت');
@@ -38,18 +37,15 @@ test('non-cash assets, long-term liabilities and dynamic finance pages survive e
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
 
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="assetsSection"]').click();
+  await openSection(page, 'assetsSection');
   await expect(page.locator('#assetList')).toContainText('E2E دارایی غیرنقدی');
   await expect(page.locator('#liabilityList')).toContainText('E2E بدهی بلندمدت');
 
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="financialCalendarSection"]').click();
+  await openSection(page, 'financialCalendarSection');
   await expect(page.locator('#calMonthTitle')).not.toBeEmpty();
   await expect(page.locator('#calDays [data-cal-date]').first()).toBeVisible();
 
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="financialIntelligenceSection"]').click();
+  await openSection(page, 'financialIntelligenceSection');
   await expect(page.locator('#fiTitle')).toBeVisible();
   await expect(page.locator('#fiQuestion')).toBeVisible();
   expect(pageErrors, 'finance pages must not cause runtime errors').toEqual([]);
@@ -104,8 +100,7 @@ test('assets and long-term liabilities can reach zero without deleting their his
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
-  await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="assetsSection"]').click();
+  await openSection(page, 'assetsSection');
   await expect(page.locator('#assetList')).toContainText('E2E دارایی صفرشونده');
   await expect(page.locator('#liabilityList')).toContainText('E2E بدهی صفرشونده');
   expect(pageErrors, 'zero-balance lifecycle must not create runtime errors').toEqual([]);

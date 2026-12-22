@@ -3,6 +3,7 @@
 (function(){
 'use strict';
 const K={parties:'hesabyar_business_parties_v1',goods:'hesabyar_business_goods_v1',warehouses:'hesabyar_business_warehouses_v1',invoices:'hesabyar_business_invoices_v1',stock:'hesabyar_business_stock_ledger_v1',payments:'hesabyar_business_payments_v1',transfers:'hesabyar_business_transfers_v1',adjustments:'hesabyar_business_adjustments_v1',banks:'hesabyar_business_bank_accounts_v1',cheques:'hesabyar_business_cheques_v1',recipes:'hesabyar_business_recipes_v1',productions:'hesabyar_business_productions_v1',branches:'hesabyar_business_branches_v1',employees:'hesabyar_business_employees_v1',payroll:'hesabyar_business_payroll_v1',installments:'hesabyar_business_installments_v1',reconciliations:'hesabyar_business_reconciliations_v1',auditEvents:'hesabyar_business_audit_events_v1',costCenters:'hesabyar_business_cost_centers_v1',projects:'hesabyar_business_projects_v1',serials:'hesabyar_business_serials_v1'};
+const BUSINESS_DRAFTS_KEY='hesabyar_business_drafts_v1';
 const RECOVERY_KEY='hesabyar_business_recovery_required_v1';let financialRecoveryRequired=false;try{financialRecoveryRequired=!!localStorage.getItem(RECOVERY_KEY)||window.__hesabyarRecoveryRequired===true}catch(error){financialRecoveryRequired=true}
 
 const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x));
@@ -24,6 +25,69 @@ function findBusinessReplay(records,operation,requestId,payload){
  if(existing.requestHash!==requestHash)throw Error('شناسه درخواست قبلاً با اطلاعات متفاوت استفاده شده است؛ درخواست جدید رد شد.');
  return existing;
 }
+
+function selectedWorkspaceIdForBusinessDraft(){try{const user=sessionStorage.getItem('hesabyar_account_user_v1')||'',id=sessionStorage.getItem('hesabyar_active_workspace_v1')||'';return user&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)?'workspace:'+id:'primary'}catch{return 'primary'}}
+function readBusinessDraftsStrict(){
+ const raw=localStorage.getItem(BUSINESS_DRAFTS_KEY);
+ if(raw===null)return [];
+ let rows;try{rows=JSON.parse(raw)}catch{throw Error('فهرست پیش‌نویس‌های بازرگانی آسیب‌دیده است؛ ذخیره یا ثبت جدید متوقف شد.')}
+ if(!Array.isArray(rows)||rows.length>500)throw Error('ساختار فهرست پیش‌نویس‌های بازرگانی معتبر نیست.');
+ for(const row of rows)if(!row||typeof row.id!=='string'||!['invoice','quick-sale'].includes(row.type)||!row.payload||typeof row.payload!=='object'||!['draft','committed'].includes(row.status))throw Error('یکی از پیش‌نویس‌های بازرگانی ساختار معتبر ندارد.');
+ return rows;
+}
+function getBusinessDraft(draftId){
+ const id=String(draftId||'');if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))throw Error('شناسه پیش‌نویس معتبر نیست.');
+ const row=readBusinessDraftsStrict().find(x=>x.id===id);
+ return row?copy(row):null;
+}
+function listBusinessDrafts(type){
+ if(type!==undefined&&!['invoice','quick-sale'].includes(type))throw Error('نوع پیش‌نویس معتبر نیست.');
+ return readBusinessDraftsStrict().filter(x=>(!type||x.type===type)&&x.status==='draft').slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).map(x=>({id:x.id,type:x.type,updatedAt:x.updatedAt}));
+}
+async function saveBusinessDraft(type,payload,draftId){
+ if(!['invoice','quick-sale'].includes(type)||!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('اطلاعات پیش‌نویس معتبر نیست.');
+ const id=draftId?String(draftId):(typeof crypto?.randomUUID==='function'?crypto.randomUUID():makeId()+'-'+makeId());
+ if(!/^[A-Za-z0-9_-]{8,128}$/.test(id))throw Error('شناسه پیش‌نویس معتبر نیست.');
+ const snapshot=JSON.stringify(payload);if(snapshot.length>100000)throw Error('حجم پیش‌نویس از سقف مجاز بیشتر است.');
+ const localPrior=readBusinessDraftsStrict().find(x=>x.id===id);
+ if(localPrior&&localPrior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
+ if(localPrior&&localPrior.type===type&&JSON.stringify(localPrior.payload)===snapshot)return copy(localPrior);
+ if(!navigator.locks||typeof navigator.locks.request!=='function')throw Error('این مرورگر قفل بین‌تبّی امن را پشتیبانی نمی‌کند؛ پیش‌نویس ذخیره نشد.');
+ const vaultKey=selectedWorkspaceIdForBusinessDraft(),lockName='hesabyar-business-operation:'+vaultKey+':shared-operations';
+ return navigator.locks.request(lockName,{mode:'exclusive'},async()=>{
+  const assertCurrent=window.HesabyarVault?.assertCurrent;if(typeof assertCurrent!=='function')throw Error('بررسی تازگی مخزن امن در دسترس نیست.');
+  try{await assertCurrent()}catch(error){
+   if(!String(error?.message||error).includes('عقب'))throw error;
+   await refreshBusinessStateFromVault();
+   await assertCurrent();
+  }
+  const saved=await runDurableBusinessTransaction(()=>{
+   const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
+   if(prior&&prior.status==='committed')throw Error('این پیش‌نویس قبلاً به سند قطعی تبدیل شده است و قابل ویرایش نیست.');
+   if(prior&&prior.type!==type)throw Error('نوع پیش‌نویس قابل تغییر نیست.');
+   const row={id,type,payload:JSON.parse(snapshot),status:'draft',createdAt:prior?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+   save(BUSINESS_DRAFTS_KEY,[...rows.filter(x=>x.id!==id),row]);
+   return copy(row);
+  });
+  const flush=window.HesabyarVault?.flush;
+  if(typeof flush!=='function')throw Error('ذخیره پایدار پیش‌نویس در مخزن امن در دسترس نیست.');
+  await flush.call(window.HesabyarVault);
+  return saved;
+ });
+}
+async function markBusinessDraftCommitted(draftId,documentId){
+ const id=String(draftId||''),doc=String(documentId||'');
+ if(!/^[A-Za-z0-9_-]{8,128}$/.test(id)||!doc||doc.length>160)throw Error('شناسه پیش‌نویس یا سند نهایی معتبر نیست.');
+ return runDurableBusinessTransaction(()=>{
+  const rows=readBusinessDraftsStrict(),prior=rows.find(x=>x.id===id);
+  if(!prior)throw Error('پیش‌نویس برای نهایی‌سازی پیدا نشد.');
+  if(prior.status==='committed'&&prior.documentId!==doc)throw Error('این پیش‌نویس قبلاً به سند دیگری متصل شده است.');
+  const row={...prior,status:'committed',documentId:doc,updatedAt:new Date().toISOString()};
+  save(BUSINESS_DRAFTS_KEY,rows.map(x=>x.id===id?row:x));
+  return copy(row);
+ });
+}
+
 function pendingBusinessRequestId(formKey,payload){
  const storageKey='hesabyar_pending_business_request_v1:'+String(formKey),fingerprint=businessPayloadFingerprint(payload);
  try{
@@ -180,7 +244,7 @@ async function runDurableBusinessTransaction(work){
 async function executeDurableBusinessTransaction(work){
  if(typeof work!=='function')throw Error('عملیات تراکنش مالی معتبر نیست.');
  if(financialRecoveryRequired||getRecoveryStatus().required)throw Error('ثبت عملیات مالی متوقف است؛ ابتدا نسخه پشتیبان معتبر را بازیابی و وضعیت بازیابی حساب‌یار را تأیید کن.');
- const keys=[...new Set([...Object.values(K),'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1'])];
+ const keys=[...new Set([...Object.values(K),'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1',BUSINESS_DRAFTS_KEY])];
  const storageBefore=keys.map(key=>localStorage.getItem(key));
  const memoryBefore={parties:copy(parties),goods:copy(goods),warehouses:copy(warehouses),invoices:copy(invoices),stock:copy(stock),payments:copy(payments),transfers:copy(transfers),adjustments:copy(adjustments),banks:copy(banks),cheques:copy(cheques),recipes:copy(recipes),productions:copy(productions),branches:copy(branches),employees:copy(employees),payroll:copy(payroll),installments:copy(installments),reconciliations:copy(reconciliations),costCenters:copy(costCenters),projects:copy(projects),auditEvents:copy(auditEvents),serials:copy(serials),chartAccounts:copy(chartAccounts),journalEntries:copy(journalEntries)};
  try{
@@ -204,6 +268,39 @@ async function executeDurableBusinessTransaction(work){
   throw error;
  }
 }
+
+async function refreshBusinessStateFromVault(){
+ const refreshLatest=window.HesabyarVault?.refreshLatest;
+ if(typeof refreshLatest!=='function')throw Error('تازه‌خوانی امن مخزن در این نسخه فعال نیست.');
+ const changed=await refreshLatest.call(window.HesabyarVault);
+ parties=read(K.parties);goods=read(K.goods);warehouses=read(K.warehouses);invoices=read(K.invoices);stock=read(K.stock);payments=read(K.payments);transfers=read(K.transfers);adjustments=read(K.adjustments);banks=read(K.banks);cheques=read(K.cheques);recipes=read(K.recipes);productions=read(K.productions);branches=read(K.branches);employees=read(K.employees);payroll=read(K.payroll);installments=read(K.installments);reconciliations=read(K.reconciliations);costCenters=read(K.costCenters);projects=read(K.projects);auditEvents=read(K.auditEvents);serials=read(K.serials);
+ render();return changed;
+}
+async function postInvoiceFromSharedDraft(draftId){
+ const draft=getBusinessDraft(draftId);if(!draft||draft.type!=='invoice')throw Error('پیش‌نویس فاکتور پیدا نشد.');
+ const payload={...copy(draft.payload),requestId:'draft-'+draft.id},requestHash=businessPayloadFingerprint(payload);
+ const shared=window.HesabyarVault?.withSharedBusinessOperation;
+ if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فاکتور ثبت نشد.');
+ const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},async()=>{const row=await postInvoiceDurable(payload);await markBusinessDraftCommitted(draft.id,row.id);return row});
+ if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
+ if(result.recovered){try{await refreshBusinessStateFromVault()}catch(error){window.dispatchEvent(new CustomEvent('hesabyar-business-refresh-required',{detail:{message:String(error.message||error)}}))}}
+ return result.result||result.value;
+}
+async function postQuickSaleFromSharedDraft(draftId){
+ const draft=getBusinessDraft(draftId);if(!draft||draft.type!=='quick-sale')throw Error('پیش‌نویس فروش سریع پیدا نشد.');
+ const source=copy(draft.payload),party=parties.find(x=>x.id===source.partyId);
+ if(!party)throw Error('مشتری پیش‌نویس فروش سریع پیدا نشد.');
+ const lines=(source.lines||[]).map(x=>{const good=goods.find(g=>g.id===x.goodsId&&g.active!==false);if(!good)throw Error('یکی از کالاهای پیش‌نویس فروش سریع دیگر فعال یا موجود نیست.');const unitName=String(x.unit||good.unit||'عدد'),unit=goodUnits(good).find(u=>u.name===unitName);if(!unit)throw Error('واحد یکی از اقلام پیش‌نویس معتبر نیست.');const baseQuantity=quantity(x.quantity)*unit.factor;return {...x,unit:unitName,unitPrice:x.unitPrice===undefined?unitPriceFor(good,party,unitName,baseQuantity):x.unitPrice}});
+ const totals=calculateInvoice(lines.map(x=>{const good=goods.find(g=>g.id===x.goodsId);return {...x,taxRate:good.taxRate}}));
+ const payload={...source,requestId:'draft-'+draft.id,description:source.description||'فروش سریع',type:'sale',lines,paid:source.paid===undefined?totals.total:money(source.paid),cashCode:source.cashCode||'1001'};
+ const requestHash=businessPayloadFingerprint(payload),shared=window.HesabyarVault?.withSharedBusinessOperation;
+ if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فروش ثبت نشد.');
+ const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},async()=>{const row=await quickSaleDurable(payload);await markBusinessDraftCommitted(draft.id,row.id);return row});
+ if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
+ if(result.recovered){try{await refreshBusinessStateFromVault()}catch(error){window.dispatchEvent(new CustomEvent('hesabyar-business-refresh-required',{detail:{message:String(error.message||error)}}))}}
+ return result.result||result.value;
+}
+
 async function postInvoiceDurable(d){return runDurableBusinessTransaction(()=>postInvoice(d))}
 async function quickSaleDurable(d){return runDurableBusinessTransaction(()=>quickSale(d))}
 async function settleInvoiceDurable(...args){return runDurableBusinessTransaction(()=>settleInvoice(...args))}
@@ -417,6 +514,7 @@ function receivableAging(rows,asOf){
 }
 
 function notify(msg,error=false){alert((error?'خطا: ':'')+msg)}
+if(typeof window.addEventListener==='function')window.addEventListener('hesabyar-business-refresh-required',event=>{const message=String(event?.detail?.message||'وضعیت عملیات کسب‌وکار تازه‌سازی نشد.');notify('اطلاعات این تب هنوز به‌روز نشده است. صفحه را بدون بستن یا بازنویسی تغییرات ذخیره‌نشده بررسی کن. جزئیات: '+message,true)});
 function render(){
  if(!$('businessSection'))return;
  $('bizCostCenterList').innerHTML=costCenters.length?costCenters.map(x=>'<div class="tx"><b>'+esc(x.code||'—')+' · '+esc(x.name)+'</b><span class="tx-meta">'+esc(x.description||'')+'</span></div>').join(''):'<div class="empty">مرکز هزینه‌ای ثبت نشده است.</div>';
@@ -434,12 +532,12 @@ function render(){
  invoiceParty.innerHTML='<option value="">انتخاب طرف حساب</option>'+parties.filter(p=>allowed.includes(p.type)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');if(parties.some(p=>p.id===selectedParty&&allowed.includes(p.type)))invoiceParty.value=selectedParty;
  const invoiceType=$('bizInvoiceType').value,isReturn=invoiceType==='sale_return'||invoiceType==='purchase_return',originalField=$('bizInvoiceOriginalField'),originalSelect=$('bizInvoiceOriginal'),selectedOriginal=originalSelect.value,originalType=invoiceType==='sale_return'?'sale':'purchase',originalRows=isReturn?invoices.filter(x=>x.status==='posted'&&x.type===originalType&&(!invoiceParty.value||x.partyId===invoiceParty.value)):[];originalField.hidden=!isReturn;originalSelect.required=isReturn;originalSelect.innerHTML='<option value="">انتخاب فاکتور اصلی</option>'+originalRows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.number)+' · '+esc(x.partyName)+' · '+esc(x.date)+' · مانده '+fmt(x.due)+'</option>').join('');if(originalRows.some(x=>x.id===selectedOriginal))originalSelect.value=selectedOriginal;
  $('bizQuickSaleParty').innerHTML='<option value="">انتخاب مشتری</option>'+parties.filter(p=>['customer','both'].includes(p.type)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
- $('bizQuickSaleWarehouse').innerHTML='<option value="">انتخاب انبار</option>'+warehouses.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join('');
+ const selectedQuickSaleWarehouse=$('bizQuickSaleWarehouse').value;$('bizQuickSaleWarehouse').innerHTML='<option value="">انتخاب انبار</option>'+warehouses.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join('');$('bizQuickSaleWarehouse').value=warehouses.some(w=>w.id===selectedQuickSaleWarehouse)?selectedQuickSaleWarehouse:'';
  $('bizQuickSaleCash').innerHTML='<option value="1001">صندوق</option><option value="1002">بانک</option>'+banks.filter(x=>x.active!==false).map(x=>'<option value="'+esc(x.accountCode)+'">'+esc(x.name)+'</option>').join('');
  const invoiceCash=$('bizInvoiceCash'),selectedInvoiceCash=invoiceCash.value;invoiceCash.innerHTML='<option value="1001">صندوق</option><option value="1002">بانک اصلی</option>'+banks.filter(x=>x.active!==false).map(x=>'<option value="'+esc(x.accountCode)+'">'+esc(x.name)+'</option>').join('');invoiceCash.value=[...invoiceCash.options].some(x=>x.value===selectedInvoiceCash)?selectedInvoiceCash:'1001';
  document.querySelectorAll('.biz-quick-good').forEach(select=>{const selected=select.value;select.innerHTML='<option value="">انتخاب کالا</option>'+goods.filter(g=>g.active!==false).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.category||'سایر')+' / '+esc(g.name)+'</option>').join('');select.value=selected});
  $('bizQuickSaleList').innerHTML=invoices.filter(x=>x.type==='sale'&&x.description==='فروش سریع').slice().reverse().slice(0,5).map(x=>'<div class="tx"><div><b>'+esc(x.number)+'</b><div class="tx-meta">'+esc(x.partyName)+' · '+esc(x.date)+'</div></div><b>'+fmt(x.total)+' تومان</b></div>').join('');
- $('bizInvoiceWarehouse').innerHTML='<option value="">انتخاب انبار</option>'+warehouses.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join('');$('bizGoodWarehouse').innerHTML='<option value="">انبار پیش‌فرض</option>'+warehouses.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join('');document.querySelectorAll('.biz-line-good').forEach(select=>{const selected=select.value;select.innerHTML='<option value="">کالا / خدمت</option>'+goods.filter(g=>g.active!==false).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');select.value=selected});
+ const selectedInvoiceWarehouse=$('bizInvoiceWarehouse').value;$('bizInvoiceWarehouse').innerHTML='<option value="">انتخاب انبار</option>'+warehouses.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join('');$('bizInvoiceWarehouse').value=warehouses.some(w=>w.id===selectedInvoiceWarehouse)?selectedInvoiceWarehouse:'';$('bizGoodWarehouse').innerHTML='<option value="">انبار پیش‌فرض</option>'+warehouses.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>').join('');document.querySelectorAll('.biz-line-good').forEach(select=>{const selected=select.value;select.innerHTML='<option value="">کالا / خدمت</option>'+goods.filter(g=>g.active!==false).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');select.value=selected});
  const balances=partyBalances();$('bizBalances').innerHTML=balances.length?balances.map(x=>'<div class="tx"><div class="tx-title">'+esc(x.party.name)+'</div><div class="tx-meta">دریافتنی: '+fmt(x.receivable)+' · پرداختنی: '+fmt(x.payable)+'</div></div>').join(''):'<div class="empty">مانده‌ای وجود ندارد.</div>';
  $('bizInvoiceList').innerHTML=invoices.length?invoices.slice().reverse().map(x=>'<div class="tx"><div><div class="tx-title">'+esc(x.number)+' · '+esc(TYPES[x.type])+'</div><div class="tx-meta">'+esc(x.date)+' · '+esc(x.partyName)+' · '+esc(x.warehouseName)+'</div><div class="tx-meta">جمع: '+fmt(x.total)+' · تسویه: '+fmt(x.paid)+' · مانده: '+fmt(x.due)+'</div></div><div class="tx-right">'+(x.due>0?'<button class="smallbtn" data-biz-settle="'+esc(x.id)+'">تسویه</button>':'<span class="income">تسویه کامل</span>')+'</div></div>').join(''):'<div class="empty">هنوز فاکتوری ثبت نشده است.</div>';
  document.querySelectorAll('[data-biz-settle]').forEach(b=>b.onclick=()=>settle(b.dataset.bizSettle));
@@ -579,6 +677,65 @@ section.querySelector('#bizPayrollForm button[type="submit"]').insertAdjacentHTM
 section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12px"><div class="heading"><h2>گزارش عملکرد مراکز هزینه و پروژه‌ها</h2><span class="hint">فروش، برگشت، خرید، تولید و حقوق</span></div><div class="actions"><button class="secondary" id="bizDimensionRefresh" type="button">محاسبه گزارش ابعاد</button></div><div id="bizDimensionReport"></div></div>');
  accounting.insertAdjacentElement('afterend',section);
 
+ let activeInvoiceDraftId=null,activeQuickSaleDraftId=null;
+ const makeDraftControls=(formId,type,selectId)=>{
+  const form=$(formId),submit=form?.querySelector('button[type="submit"]');if(!form||!submit)return null;
+  const host=document.createElement('div');host.className='field full';host.innerHTML='<label>پیش‌نویس مشترک و رمزگذاری‌شده</label><div class="actions" style="display:flex;flex-wrap:wrap;gap:8px"><select id="'+selectId+'" aria-label="انتخاب پیش‌نویس" style="min-width:180px;flex:1"><option value="">انتخاب پیش‌نویس ذخیره‌شده</option></select><button class="secondary" type="button" data-draft-save>ذخیره پیش‌نویس</button><button class="secondary" type="button" data-draft-load>بارگذاری</button><button class="secondary" type="button" data-draft-new>پیش‌نویس جدید</button></div><small>برای ادامه همین پیش‌نویس در تب دیگر، آن را ذخیره کن و در تب دوم از همین فهرست بارگذاری کن.</small>';
+  submit.parentElement.insertAdjacentElement('beforebegin',host);
+  const select=host.querySelector('select'),saveButton=host.querySelector('[data-draft-save]'),loadButton=host.querySelector('[data-draft-load]'),newButton=host.querySelector('[data-draft-new]');
+  const activeId=()=>type==='invoice'?activeInvoiceDraftId:activeQuickSaleDraftId;
+  const setActive=id=>{if(type==='invoice')activeInvoiceDraftId=id;else activeQuickSaleDraftId=id};
+  const refresh=()=>{
+   const selected=select.value;select.replaceChildren(new Option('انتخاب پیش‌نویس ذخیره‌شده',''));
+   for(const row of window.HesabyarBusiness?.listBusinessDrafts(type)||[]){const option=new Option((type==='invoice'?'فاکتور ':'فروش سریع ')+row.id+' · '+new Date(row.updatedAt).toLocaleString('fa-IR'),row.id);select.add(option)}
+   if([...select.options].some(x=>x.value===selected))select.value=selected;
+   else if(activeId()&&[...select.options].some(x=>x.value===activeId()))select.value=activeId();
+  };
+  select.addEventListener('focus',refresh);
+  saveButton.onclick=async()=>{
+   try{
+    const payload=type==='invoice'?{
+     type:$('bizInvoiceType').value,number:$('bizInvoiceNumber').value,date:$('bizInvoiceDate').value,partyId:$('bizInvoiceParty').value,originalInvoiceId:$('bizInvoiceOriginal').value||null,warehouseId:$('bizInvoiceWarehouse').value,paid:$('bizInvoicePaid').value,cashCode:$('bizInvoiceCash').value,description:$('bizInvoiceDescription').value,costCenterId:$('bizDimCostCenter').value,projectId:$('bizDimProject').value,lines:collectLines()
+    }:{
+     partyId:$('bizQuickSaleParty').value,warehouseId:$('bizQuickSaleWarehouse').value,date:pendingBusinessDate('quick-sale'),cashCode:$('bizQuickSaleCash').value,costCenterId:$('bizQuickDimCostCenter').value,projectId:$('bizQuickDimProject').value,lines:collectQuickSaleLines().filter(x=>x.goodsId)
+    };
+    const row=await window.HesabyarBusiness.saveBusinessDraft(type,payload,activeId()||undefined);setActive(row.id);refresh();select.value=row.id;notify('پیش‌نویس مشترک ذخیره شد. شناسه: '+row.id);
+   }catch(error){notify(error.message||'ذخیره پیش‌نویس ناموفق بود.',true)}
+  };
+  loadButton.onclick=()=>{
+   try{
+    const id=select.value;if(!id)throw Error('ابتدا یک پیش‌نویس را انتخاب کن.');
+    const draft=window.HesabyarBusiness.getBusinessDraft(id);if(!draft||draft.type!==type)throw Error('پیش‌نویس انتخاب‌شده پیدا نشد.');
+    const p=draft.payload;setActive(draft.id);
+    if(type==='invoice'){
+     $('bizInvoiceType').value=p.type||'sale';$('bizInvoiceType').dispatchEvent(new Event('change'));
+     $('bizInvoiceNumber').value=p.number||'';$('bizInvoiceDate').value=p.date||dateNow();$('bizInvoiceParty').value=p.partyId||'';$('bizInvoiceParty').dispatchEvent(new Event('change'));
+     $('bizInvoiceOriginal').value=p.originalInvoiceId||'';$('bizInvoiceWarehouse').value=p.warehouseId||'';$('bizInvoicePaid').value=p.paid??'0';$('bizInvoiceCash').value=p.cashCode||'1001';$('bizInvoiceDescription').value=p.description||'';
+     $('bizDimCostCenter').value=p.costCenterId||'';$('bizDimProject').value=p.projectId||'';
+     $('bizInvoiceLines').replaceChildren();
+     for(const line of p.lines||[]){addLine(line.goodsId||'');const row=$('bizInvoiceLines').lastElementChild;row.querySelector('.biz-line-unit').value=line.unit||'';row.querySelector('.biz-line-qty').value=line.quantity??'1';row.querySelector('.biz-line-price').value=line.unitPrice??'0';row.querySelector('.biz-line-discount').value=line.discount??'0';row.querySelector('.biz-line-serials').value=(line.serialNumbers||[]).join(',');}
+     if(!$('bizInvoiceLines').children.length)addLine();updateTotal();
+    }else{
+     $('bizQuickSaleParty').value=p.partyId||'';$('bizQuickSaleParty').dispatchEvent(new Event('change'));$('bizQuickSaleWarehouse').value=p.warehouseId||'';$('bizQuickSaleCash').value=p.cashCode||'1001';$('bizQuickDimCostCenter').value=p.costCenterId||'';$('bizQuickDimProject').value=p.projectId||'';
+     $('bizQuickSaleLines').replaceChildren();
+     for(const line of p.lines||[]){addQuickSaleLine();const row=$('bizQuickSaleLines').lastElementChild;row.querySelector('.biz-quick-good').value=line.goodsId||'';row.querySelector('.biz-quick-good').dispatchEvent(new Event('change'));row.querySelector('.biz-quick-unit').value=line.unit||'';row.querySelector('.biz-quick-qty').value=line.quantity??'1';row.querySelector('.biz-quick-price').value=line.unitPrice??'0';}
+     if(!$('bizQuickSaleLines').children.length)addQuickSaleLine();updateQuickSaleTotal();
+    }
+    notify('پیش‌نویس بارگذاری شد. می‌توانی آن را ویرایش یا ثبت قطعی کنی.');
+   }catch(error){notify(error.message||'بارگذاری پیش‌نویس ناموفق بود.',true)}
+  };
+  newButton.onclick=()=>{
+   setActive(null);form.reset();
+   if(type==='invoice'){$('bizInvoiceDate').value=dateNow();$('bizInvoicePaid').value='0';$('bizInvoiceLines').replaceChildren();addLine();updateTotal()}
+   else{$('bizQuickSaleLines').replaceChildren();addQuickSaleLine();updateQuickSaleTotal()}
+   select.value='';notify('فرم برای پیش‌نویس جدید آماده شد.');
+  };
+  refresh();return {refresh,activeId,setActive};
+ };
+ const invoiceDraftUI=makeDraftControls('bizInvoiceForm','invoice','bizInvoiceDraftSelect');
+ const quickSaleDraftUI=makeDraftControls('bizQuickSaleForm','quick-sale','bizQuickSaleDraftSelect');
+
+
  const restaurantNav=document.createElement('button');restaurantNav.type='button';restaurantNav.className='nav-link';restaurantNav.dataset.target='restaurantSection';restaurantNav.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-1.5 12h-13zM7 8c0-2.8 2.2-5 5-5s5 2.2 5 5M9 13h6M12 11v4"/><path d="M3 21h18"/></svg></span>رستوران و کافه';restaurantNav.onclick=()=>showPage('restaurantSection');nav?.insertAdjacentElement('afterend',restaurantNav);
  const restaurant=document.createElement('section');restaurant.className='section menu-page';restaurant.id='restaurantSection';
  restaurant.innerHTML='<div class="heading"><h2>مدیریت سالن، سفارش و آشپزخانه</h2><span class="hint">میزها · سفارش‌ها · KOT · تسویه یکپارچه</span></div><div class="panel"><h3>تعریف میز</h3><form id="restTableForm"><div class="field"><label>نام میز</label><input id="restTableName" required maxlength="40" placeholder="میز ۱"></div><div class="field"><label>بخش سالن</label><input id="restTableArea" value="سالن" maxlength="60"></div><div class="field"><label>ظرفیت</label><input id="restTableSeats" type="number" min="1" max="100" value="4"></div><div class="field full"><button class="primary" type="submit">افزودن میز</button></div></form><div id="restTables" class="metric-grid"></div></div><div class="panel" style="margin-top:12px"><h3>ثبت سفارش جدید</h3><form id="restOrderForm"><div class="field"><label>نوع سرویس</label><select id="restService"><option value="dine_in">داخل سالن</option><option value="takeaway">بیرون‌بر</option><option value="delivery">ارسال</option></select></div><div class="field"><label>میز (برای سالن)</label><select id="restTable"><option value="">انتخاب میز آزاد</option></select></div><div class="field"><label>مشتری</label><select id="restParty"><option value="">مشتری حضوری</option></select></div><div class="field"><label>انبار</label><select id="restWarehouse" required></select></div><div class="field"><label>نام مشتری / گیرنده</label><input id="restCustomer" maxlength="120"></div><div class="field full"><label>اقلام سفارش</label><div id="restLines"></div><button class="secondary" id="restAddLine" type="button">＋ افزودن قلم</button></div><div class="field full"><label>یادداشت سفارش / حساسیت غذایی</label><input id="restNote" maxlength="240"></div><div class="field full"><button class="primary" type="submit">ثبت سفارش</button></div></form></div><div class="panel" style="margin-top:12px"><div class="heading"><h3>سفارش‌های باز و گردش آشپزخانه</h3><button class="secondary" id="restRefresh" type="button">به‌روزرسانی</button></div><div id="restOrders"></div></div><div class="panel" style="margin-top:12px"><h3>تیکت‌های آشپزخانه (KOT)</h3><div id="restKitchen"></div></div>';
@@ -602,7 +759,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  restEl('restRefresh').onclick=renderRestaurant;
  restAddLine();renderRestaurant();
 
- $('bizInvoiceDate').value=dateNow();$('bizAddLine').onclick=addLine;$('bizInvoiceBarcode').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const item=findGoodByCode(e.target.value);if(!item){notify('کالایی با این بارکد پیدا نشد.',true);return}const empty=[...document.querySelectorAll('.biz-invoice-line')].find(row=>!row.querySelector('.biz-line-good').value);if(empty){const select=empty.querySelector('.biz-line-good');select.value=item.id;select.dispatchEvent(new Event('change',{bubbles:true}))}else addLine(item.id);e.target.value=''};$('bizInvoiceType').onchange=render;$('bizInvoiceParty').onchange=()=>{updateLinePrices();render()};$('bizInvoiceForm').onsubmit=async e=>{e.preventDefault();try{const payload={type:$('bizInvoiceType').value,number:$('bizInvoiceNumber').value,date:$('bizInvoiceDate').value,partyId:$('bizInvoiceParty').value,originalInvoiceId:$('bizInvoiceOriginal').value||null,warehouseId:$('bizInvoiceWarehouse').value,paid:$('bizInvoicePaid').value,cashCode:$('bizInvoiceCash').value,description:$('bizInvoiceDescription').value,costCenterId:$('bizDimCostCenter').value,projectId:$('bizDimProject').value,lines:collectLines()};payload.requestId=pendingBusinessRequestId('invoice',payload);const row=await postInvoiceDurable(payload);clearPendingBusinessRequestId('invoice');e.target.reset();$('bizInvoiceDate').value=dateNow();$('bizInvoicePaid').value='0';$('bizInvoiceLines').innerHTML='';addLine();render();notify('فاکتور '+row.number+' ثبت شد؛ گردش انبار و سند حسابداری نیز ذخیره شدند.')}catch(err){notify(err.message||'ثبت فاکتور ناموفق بود.',true)}};
+ $('bizInvoiceDate').value=dateNow();$('bizAddLine').onclick=addLine;$('bizInvoiceBarcode').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const item=findGoodByCode(e.target.value);if(!item){notify('کالایی با این بارکد پیدا نشد.',true);return}const empty=[...document.querySelectorAll('.biz-invoice-line')].find(row=>!row.querySelector('.biz-line-good').value);if(empty){const select=empty.querySelector('.biz-line-good');select.value=item.id;select.dispatchEvent(new Event('change',{bubbles:true}))}else addLine(item.id);e.target.value=''};$('bizInvoiceType').onchange=render;$('bizInvoiceParty').onchange=()=>{updateLinePrices();render()};$('bizInvoiceForm').onsubmit=async e=>{e.preventDefault();try{const payload={type:$('bizInvoiceType').value,number:$('bizInvoiceNumber').value,date:$('bizInvoiceDate').value,partyId:$('bizInvoiceParty').value,originalInvoiceId:$('bizInvoiceOriginal').value||null,warehouseId:$('bizInvoiceWarehouse').value,paid:$('bizInvoicePaid').value,cashCode:$('bizInvoiceCash').value,description:$('bizInvoiceDescription').value,costCenterId:$('bizDimCostCenter').value,projectId:$('bizDimProject').value,lines:collectLines()};const savedDraft=await window.HesabyarBusiness.saveBusinessDraft('invoice',payload,activeInvoiceDraftId||undefined);activeInvoiceDraftId=savedDraft.id;const row=await window.HesabyarBusiness.postInvoiceFromSharedDraft(savedDraft.id);activeInvoiceDraftId=null;invoiceDraftUI?.refresh();e.target.reset();$('bizInvoiceDate').value=dateNow();$('bizInvoicePaid').value='0';$('bizInvoiceLines').innerHTML='';addLine();render();notify('فاکتور '+row.number+' ثبت شد؛ گردش انبار و سند حسابداری نیز ذخیره شدند.')}catch(err){notify(err.message||'ثبت فاکتور ناموفق بود.',true)}};
  $('bizCostCenterForm').onsubmit=e=>{e.preventDefault();try{createCostCenter({name:$('bizCostCenterName').value,code:$('bizCostCenterCode').value,description:$('bizCostCenterDescription').value});e.target.reset();render();notify('مرکز هزینه ثبت شد.')}catch(err){notify(err.message,true)}};
   $('bizProjectForm').onsubmit=e=>{e.preventDefault();try{createProject({name:$('bizProjectName').value,code:$('bizProjectCode').value,costCenterId:$('bizProjectCostCenter').value,budget:$('bizProjectBudget').value,startDate:$('bizProjectStart').value,endDate:$('bizProjectEnd').value,description:$('bizProjectDescription').value});e.target.reset();$('bizProjectBudget').value='0';render();notify('پروژه ثبت شد.')}catch(err){notify(err.message,true)}};
   $('bizPartyForm').onsubmit=e=>{e.preventDefault();try{createParty({name:$('bizPartyName').value,type:$('bizPartyType').value,priceGroup:$('bizPartyPriceGroup').value,phone:$('bizPartyPhone').value,nationalId:$('bizPartyNational').value,address:$('bizPartyAddress').value});e.target.reset();render();renderRestaurant();notify('طرف حساب ثبت شد.')}catch(err){notify(err.message,true)}};
@@ -629,7 +786,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  $('bizChequeForm').onsubmit=async e=>{e.preventDefault();try{await registerChequeDurable({direction:$('bizChequeDirection').value,number:$('bizChequeNumber').value,bankName:$('bizChequeBank').value,partyId:$('bizChequeParty').value,invoiceId:$('bizChequeInvoice').value||undefined,amount:$('bizChequeAmount').value,issueDate:$('bizChequeIssueDate').value,dueDate:$('bizChequeDueDate').value});e.target.reset();$('bizChequeIssueDate').value=dateNow();$('bizChequeDueDate').value=dateNow();render();notify('چک ثبت شد.')}catch(err){notify(err.message,true)}};
  $('bizQuickSaleAddLine').onclick=addQuickSaleLine;
  $('bizQuickSaleParty').onchange=()=>{document.querySelectorAll('.biz-quick-line').forEach(row=>{const good=goods.find(g=>g.id===row.querySelector('.biz-quick-good').value),party=parties.find(p=>p.id===$('bizQuickSaleParty').value);if(good){const unitName=row.querySelector('.biz-quick-unit').value,unitDef=goodUnits(good).find(u=>u.name===unitName),q=Number(digits(row.querySelector('.biz-quick-qty').value));row.querySelector('.biz-quick-price').value=String(unitPriceFor(good,party,unitName,Number.isFinite(q)&&q>0?q*(unitDef?.factor||1):1))}});updateQuickSaleTotal()};
- $('bizQuickSaleForm').onsubmit=async e=>{e.preventDefault();try{const payload={partyId:$('bizQuickSaleParty').value,warehouseId:$('bizQuickSaleWarehouse').value,date:pendingBusinessDate('quick-sale'),cashCode:$('bizQuickSaleCash').value,costCenterId:$('bizQuickDimCostCenter').value,projectId:$('bizQuickDimProject').value,lines:collectQuickSaleLines().filter(x=>x.goodsId)};payload.requestId=pendingBusinessRequestId('quick-sale',payload);const sale=await quickSaleDurable(payload);clearPendingBusinessRequestId('quick-sale');clearPendingBusinessDate('quick-sale');e.target.reset();$('bizQuickSaleLines').innerHTML='';addQuickSaleLine();render();notify('فروش سریع '+sale.number+' ثبت و تسویه شد.')}catch(err){notify(err.message,true)}};
+ $('bizQuickSaleForm').onsubmit=async e=>{e.preventDefault();try{const payload={partyId:$('bizQuickSaleParty').value,warehouseId:$('bizQuickSaleWarehouse').value,date:pendingBusinessDate('quick-sale'),cashCode:$('bizQuickSaleCash').value,costCenterId:$('bizQuickDimCostCenter').value,projectId:$('bizQuickDimProject').value,lines:collectQuickSaleLines().filter(x=>x.goodsId)};const savedDraft=await window.HesabyarBusiness.saveBusinessDraft('quick-sale',payload,activeQuickSaleDraftId||undefined);activeQuickSaleDraftId=savedDraft.id;const sale=await window.HesabyarBusiness.postQuickSaleFromSharedDraft(savedDraft.id);activeQuickSaleDraftId=null;quickSaleDraftUI?.refresh();clearPendingBusinessDate('quick-sale');e.target.reset();$('bizQuickSaleLines').innerHTML='';addQuickSaleLine();render();notify('فروش سریع '+sale.number+' ثبت و تسویه شد.')}catch(err){notify(err.message,true)}};
  $('bizQuickSaleAddLine').disabled=false;addQuickSaleLine();
  const scanQuickSale=()=>{const field=$('bizQuickScan'),item=findGoodByCode(field.value);if(!item){notify('کالایی با این بارکد فعال پیدا نشد.',true);field.focus();return}let row=[...document.querySelectorAll('.biz-quick-line')].find(x=>!x.querySelector('.biz-quick-good').value);if(!row){addQuickSaleLine();row=$('bizQuickSaleLines').lastElementChild}const select=row.querySelector('.biz-quick-good');select.value=item.id;select.dispatchEvent(new Event('change',{bubbles:true}));row.querySelector('.biz-quick-qty').focus();updateQuickSaleTotal();field.value='';field.focus()};
  $('bizQuickScanAdd').onclick=scanQuickSale;$('bizQuickScan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();scanQuickSale()}});
@@ -639,7 +796,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  $('bizProductionForm').onsubmit=async e=>{e.preventDefault();try{const payload={recipeId:$('bizProductionRecipe').value,batchCount:$('bizProductionBatches').value,warehouseId:$('bizProductionWarehouse').value,date:$('bizProductionDate').value,overhead:$('bizProductionOverhead').value,overheadAccount:$('bizProductionOverheadAccount').value,costCenterId:$('bizProductionDimCostCenter').value,projectId:$('bizProductionDimProject').value};payload.requestId=pendingBusinessRequestId('production',payload);const row=await runProductionDurable(payload);clearPendingBusinessRequestId('production');e.target.reset();$('bizProductionDate').value=dateNow();$('bizProductionBatches').value='1';$('bizProductionOverhead').value='0';render();notify('دستور تولید '+row.number+' ثبت شد؛ مواد مصرفی کسر و محصول نهایی به موجودی اضافه شد.')}catch(err){notify(err.message,true)}};
  render();addLine();addRecipeLine();
 }
-window.HesabyarBusiness={refresh:render,createBranch,migrateChequePayableAccount,migrateBusinessVatAccount,getRecoveryStatus,verifyRecoveryAfterRestore,commitExternalVoucher,postInvoiceDurable,quickSaleDurable,settleInvoiceDurable,settleInstallmentDurable,postPayrollDurable,runProductionDurable,transferStockDurable,adjustStockDurable,registerChequeDurable,transitionChequeDurable,parseBankStatementCsv,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
+window.HesabyarBusiness={refreshFromVault:refreshBusinessStateFromVault,refresh:render,saveBusinessDraft,getBusinessDraft,listBusinessDrafts,markBusinessDraftCommitted,postInvoiceFromSharedDraft,postQuickSaleFromSharedDraft,createBranch,migrateChequePayableAccount,migrateBusinessVatAccount,getRecoveryStatus,verifyRecoveryAfterRestore,commitExternalVoucher,postInvoiceDurable,quickSaleDurable,settleInvoiceDurable,settleInstallmentDurable,postPayrollDurable,runProductionDurable,transferStockDurable,adjustStockDurable,registerChequeDurable,transitionChequeDurable,parseBankStatementCsv,priceFor,quickSale,serialInventory,serialHistory,findGoodByCode,createCostCenter,createProject,normalizeDimensions,dimensionSummary,createParty,createGood,createWarehouse,createBranch,createEmployee,postPayroll,postInvoice,scheduleInstallments,settleInstallment,settleInvoice,createRecipe,runProduction,transferStock,adjustStock,createBankAccount,importBankStatement,reconcileBankStatement,bankReconciliationSummary,bankReconciliationCandidates,matchBankStatementRow,bankReconciliationAuditLog,exportBankReconciliationAuditCsv,cashFlowSummary,registerCheque,transitionCheque,stockBalance,partyBalances,exportCsv};
 try{migrateBusinessVatAccount()}catch(error){console.error('Business VAT account migration failed; financial posting is blocked until the chart conflict is resolved.',error)}
 try{migrateChequePayableAccount()}catch(error){console.error('Cheque payable account migration failed; cheque posting is blocked until the chart conflict is resolved.',error)}
 
