@@ -16,12 +16,39 @@
   'hesabyar_goals_v1':'هدف‌های مالی',
   'hesabyar_recurring_v1':'تراکنش‌های دوره‌ای',
   'hesabyar_journal_entries_v1':'دفتر روزنامه',
+  'hesabyar_business_parties_v1':'طرف‌حساب‌های کسب‌وکار',
+  'hesabyar_business_goods_v1':'کالاهای کسب‌وکار',
+  'hesabyar_business_warehouses_v1':'انبارهای کسب‌وکار',
+  'hesabyar_business_invoices_v1':'فاکتورهای کسب‌وکار',
+  'hesabyar_business_stock_ledger_v1':'گردش موجودی کسب‌وکار',
+  'hesabyar_business_payments_v1':'پرداخت‌های کسب‌وکار',
+  'hesabyar_business_transfers_v1':'انتقال‌های انبار',
+  'hesabyar_business_adjustments_v1':'اصلاحات موجودی',
+  'hesabyar_business_bank_accounts_v1':'حساب‌های بانکی کسب‌وکار',
+  'hesabyar_business_cheques_v1':'چک‌های کسب‌وکار',
+  'hesabyar_business_recipes_v1':'فرمول‌های تولید',
+  'hesabyar_business_productions_v1':'دستورهای تولید',
+  'hesabyar_business_branches_v1':'شعب کسب‌وکار',
+  'hesabyar_business_employees_v1':'کارکنان کسب‌وکار',
+  'hesabyar_business_payroll_v1':'حقوق و دستمزد',
+  'hesabyar_business_installments_v1':'اقساط کسب‌وکار',
+  'hesabyar_business_reconciliations_v1':'مغایرت‌گیری بانکی',
+  'hesabyar_business_audit_events_v1':'رویدادهای حسابرسی کسب‌وکار',
+  'hesabyar_business_cost_centers_v1':'مراکز هزینه',
+  'hesabyar_business_projects_v1':'پروژه‌های کسب‌وکار',
+  'hesabyar_business_serials_v1':'سریال کالاها',
+  'hesabyar_restaurant_tables_v1':'میزهای رستوران',
+  'hesabyar_restaurant_orders_v1':'سفارش‌های رستوران',
+  'hesabyar_restaurant_kitchen_tickets_v1':'تیکت‌های آشپزخانه',
+  'hesabyar_restaurant_audit_v1':'رویدادهای حسابرسی رستوران',
   'hesabyar_chart_accounts_v1':'کدینگ حساب‌ها'
  };
  const OBJECT_KEYS={
   'hesabyar_opening_balances_v1':'مانده‌های افتتاحیه',
-  'hesabyar_opening_dates_v1':'تاریخ‌های افتتاحیه'
+  'hesabyar_opening_dates_v1':'تاریخ‌های افتتاحیه',
+  'hesabyar_business_recovery_required_v1':'وضعیت بازیابی عملیات مالی'
  };
+ const TEXT_ARRAY_KEYS=new Set(['hesabyar_categories_v1','hesabyar_accounts_v1']);
  function validateStorage(storage){
   if(!storage||typeof storage.getItem!=='function')throw Error('فضای ذخیره‌سازی حساب‌یار در دسترس نیست؛ اطلاعات مالی دست‌نخورده باقی ماندند.');
   const parsed=Object.create(null);
@@ -30,6 +57,7 @@
    if(raw===null)continue;
    let value;try{value=JSON.parse(raw)}catch(error){throw Error('ساختار ذخیره‌شده '+label+' خراب یا غیرقابل‌خواندن است؛ برنامه برای حفظ اطلاعات متوقف شد.')}
    if(!Array.isArray(value))throw Error('ساختار '+label+' معتبر نیست؛ انتظار فهرست می‌رفت. اطلاعات قبلی بازنویسی نشدند.');
+   if(!TEXT_ARRAY_KEYS.has(key)&&value.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('یکی از رکوردهای '+label+' ساختار معتبری ندارد؛ اطلاعات قبلی بازنویسی نشدند.');
    parsed[key]=value;
   }
   for(const [key,label] of Object.entries(OBJECT_KEYS)){
