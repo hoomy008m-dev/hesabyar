@@ -304,3 +304,56 @@ test('production UI keeps its pending request ID across reload after a vault flu
   expect(result.journal.filter(row => row.sourceKey === 'business:production:' + result.productions[0].id)).toHaveLength(1);
   expect(pageErrors, 'production retry must not create browser runtime errors').toEqual([]);
 });
+
+
+test('production retry after a failed save accepts edited form as a new request', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار تغییر فرم پس از خطا');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  for (const item of [
+    {name:'ماده اولیه تغییر فرم',role:'raw',price:'100',cost:'50',opening:'10'},
+    {name:'محصول نهایی تغییر فرم',role:'finished',price:'200',cost:'0',opening:'0'}
+  ]) {
+    await page.locator('#bizGoodName').fill(item.name);
+    await page.locator('#bizGoodKind').selectOption('goods');
+    await page.locator('#bizGoodRole').selectOption(item.role);
+    await page.locator('#bizGoodPrice').fill(item.price);
+    await page.locator('#bizGoodCost').fill(item.cost);
+    await page.locator('#bizGoodOpening').fill(item.opening);
+    await page.locator('#bizGoodWarehouse').selectOption({label:'انبار تغییر فرم پس از خطا'});
+    await page.locator('#bizGoodForm button[type="submit"]').click();
+  }
+  await page.locator('#bizRecipeName').fill('فرمول تغییر فرم پس از خطا');
+  await page.locator('#bizRecipeOutput').selectOption({label:'محصول نهایی تغییر فرم'});
+  await page.locator('.biz-recipe-good').first().selectOption({label:'ماده اولیه تغییر فرم'});
+  await page.locator('.biz-recipe-qty').first().fill('2');
+  await page.locator('#bizRecipeForm button[type="submit"]').click();
+  await page.locator('#bizProductionRecipe').selectOption({label:'فرمول تغییر فرم پس از خطا · محصول نهایی تغییر فرم'});
+  await page.locator('#bizProductionBatches').fill('2');
+  await page.locator('#bizProductionWarehouse').selectOption({label:'انبار تغییر فرم پس از خطا'});
+  await page.evaluate(() => {
+    window.__changedRetryAlerts=[];
+    window.alert=message=>window.__changedRetryAlerts.push(String(message));
+    const flush=window.HesabyarVault.flush.bind(window.HesabyarVault);
+    let fail=true;
+    window.HesabyarVault.flush=async()=>{if(fail){fail=false;throw new Error('injected flush failure before edited retry')}return flush()};
+  });
+  await page.locator('#bizProductionForm button[type="submit"]').click();
+  await expect.poll(()=>page.evaluate(()=>window.__changedRetryAlerts.length)).toBe(1);
+  const first=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('hesabyar_pending_business_request_v1:production')||'null'));
+  expect(first?.id).toBeTruthy();
+  await page.locator('#bizProductionBatches').fill('3');
+  await page.locator('#bizProductionForm button[type="submit"]').click();
+  await expect(page.locator('#bizProductionList')).toContainText('P-000001');
+  const second=await page.evaluate(()=>({
+    pending:JSON.parse(sessionStorage.getItem('hesabyar_pending_business_request_v1:production')||'null'),
+    productions:JSON.parse(localStorage.getItem('hesabyar_business_productions_v1')||'[]'),
+    stock:JSON.parse(localStorage.getItem('hesabyar_business_stock_ledger_v1')||'[]')
+  }));
+  expect(second.pending?.id).not.toBe(first.id);
+  expect(second.productions).toHaveLength(1);
+  expect(second.productions[0].batchCount).toBe(3);
+  expect(second.stock.filter(row=>row.productionId===second.productions[0].id)).toHaveLength(2);
+  expect(pageErrors,'edited retry must not create browser runtime errors').toEqual([]);
+});
