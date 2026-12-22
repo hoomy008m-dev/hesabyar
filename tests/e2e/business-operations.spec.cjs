@@ -459,3 +459,39 @@ test('production submission aborts when session storage cannot persist its reque
   expect(ledgers.journal.filter(row=>String(row.sourceKey||'').includes('business:production:'))).toHaveLength(0);
   expect(pageErrors,'storage failure must not create browser runtime errors').toEqual([]);
 });
+
+
+test('shared business drafts persist in the encrypted vault and cannot be changed after posting', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  const draft = await page.evaluate(async () => window.HesabyarBusiness.saveBusinessDraft('invoice', {
+    type: 'sale',
+    number: 'DRAFT-E2E-001',
+    date: '1405/09/24',
+    partyId: 'draft-customer',
+    warehouseId: 'draft-warehouse',
+    lines: [{ goodsId: 'draft-good', quantity: '2', unitPrice: '45000' }]
+  }, 'draft-shared-e2e-001'));
+  expect(draft.id).toBe('draft-shared-e2e-001');
+  expect(draft.status).toBe('draft');
+  expect(await page.evaluate(() => window.HesabyarVault.flush())).toBeUndefined();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  const restored = await page.evaluate(() => ({
+    draft: window.HesabyarBusiness.getBusinessDraft('draft-shared-e2e-001'),
+    list: window.HesabyarBusiness.listBusinessDrafts('invoice')
+  }));
+  expect(restored.draft.payload.number).toBe('DRAFT-E2E-001');
+  expect(restored.list.some(x => x.id === 'draft-shared-e2e-001')).toBe(true);
+
+  await page.evaluate(() => window.HesabyarBusiness.markBusinessDraftCommitted('draft-shared-e2e-001', 'invoice-e2e-001'));
+  const rejected = await page.evaluate(async () => {
+    try {
+      await window.HesabyarBusiness.saveBusinessDraft('invoice', { number: 'CHANGED' }, 'draft-shared-e2e-001');
+      return '';
+    } catch (error) { return String(error.message || error); }
+  });
+  expect(rejected).toContain('قبلاً به سند قطعی');
+  expect(pageErrors).toEqual([]);
+});
