@@ -62,6 +62,13 @@
    if(!TEXT_ARRAY_KEYS.has(key)&&value.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('یکی از رکوردهای '+label+' ساختار معتبری ندارد؛ اطلاعات قبلی بازنویسی نشدند.');
    parsed[key]=value;
   }
+  const workflowRows=parsed['hesabyar_workflow_instances_v1']||[];
+  const workflowRequestKeys=new Set();
+  for(const row of workflowRows){
+   if(!row||typeof row.workflowId!=='string'||row.id!==row.workflowId||typeof row.requestKey!=='string'||typeof row.requestHash!=='string'||!row.instance||typeof row.instance!=='object'||Array.isArray(row.instance)||row.instance.id!==row.workflowId||!Array.isArray(row.instance.events)||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))throw Error('یکی از سوابق گردش‌کار ساختار معتبری ندارد؛ مخزن امن بازنویسی نشد.');
+   if(workflowRequestKeys.has(row.requestKey))throw Error('شناسه عملیات تکراری در سوابق گردش‌کار وجود دارد؛ مخزن امن بازنویسی نشد.');
+   workflowRequestKeys.add(row.requestKey);
+  }
   for(const [key,label] of Object.entries(OBJECT_KEYS)){
    let raw;try{raw=storage.getItem(key)}catch(error){throw Error('خواندن '+label+' ناموفق بود؛ برنامه برای حفظ اطلاعات متوقف شد.')}
    if(raw===null)continue;
