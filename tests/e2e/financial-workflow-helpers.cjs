@@ -16,14 +16,20 @@ async function startFinancialApp(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await page.waitForLoadState('load');
+  await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
   return pageErrors;
 }
 
 async function openSection(page, section) {
   const drawer = page.locator('#appDrawer');
-  if (await drawer.getAttribute('aria-hidden') !== 'false') await page.locator('#menuToggle').click();
-  await expect(drawer).toHaveAttribute('aria-hidden', 'false');
-  await expect(drawer).toHaveClass(/open/);
+  const menuToggle = page.locator('#menuToggle');
+  if (!(await drawer.getAttribute('aria-hidden') === 'false' && await drawer.evaluate(el => el.classList.contains('open')))) {
+    await expect(menuToggle).toBeEnabled();
+    await menuToggle.click();
+  }
+  await expect.poll(() => drawer.evaluate(el => ({ open: el.classList.contains('open'), hidden: el.getAttribute('aria-hidden') })), { timeout: 15000 })
+    .toEqual({ open: true, hidden: 'false' });
   const target = drawer.locator(`[data-target="${section}"]`);
   await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   await expect(target).toBeInViewport();
@@ -51,9 +57,13 @@ async function cancelConfirmation(page) {
 
 async function createIncome(page, amount, note = 'E2E درآمد شروع') {
   const homeBack = page.locator('#homeBack');
-  if (await homeBack.isVisible()) await homeBack.click();
+  if (await homeBack.isVisible()) {
+    await homeBack.click();
+    await expect(homeBack).toBeHidden();
+  }
+  await expect(page.locator('#quickAdd')).toBeEnabled();
   await page.locator('#quickAdd').click();
-  await expect(page.locator('#txForm')).toBeVisible();
+  await expect(page.locator('#txForm')).toBeVisible({ timeout: 15000 });
   await page.locator('#type').selectOption('income');
   await page.locator('#amount').fill(String(amount));
   await page.locator('#note').fill(note);
