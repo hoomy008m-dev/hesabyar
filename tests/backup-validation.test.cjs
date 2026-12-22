@@ -84,3 +84,30 @@ test('validates journal entries against the application default chart when no ch
 test('rejects malformed text-backed categories without treating them as records',()=>{
  assert.throws(()=>validator()({hesabyar_categories_v1:encode([{name:'خوراک'}])}),/بخش hesabyar_categories_v1 باید فهرست متنی باشد/);
 });
+
+
+test('rejects duplicate journal source keys in a backup',()=>{
+ const journal=[
+  {id:'j1',sourceKey:'business:invoice:i1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]},
+  {id:'j2',sourceKey:'business:invoice:i1',lines:[{accountCode:'1001',debit:50,credit:0},{accountCode:'4001',debit:0,credit:50}]}
+ ];
+ assert.throws(()=>validator()({hesabyar_journal_entries_v1:encode(journal)}),/شناسه منبع تکراری/);
+});
+
+test('allows manual journal entries without source keys and distinct generated sources',()=>{
+ const journal=[
+  {id:'j1',lines:[{accountCode:'1001',debit:100,credit:0},{accountCode:'4001',debit:0,credit:100}]},
+  {id:'j2',sourceKey:'business:invoice:i1',lines:[{accountCode:'1001',debit:50,credit:0},{accountCode:'4001',debit:0,credit:50}]},
+  {id:'j3',sourceKey:'business:invoice:i2',lines:[{accountCode:'1001',debit:25,credit:0},{accountCode:'4001',debit:0,credit:25}]}
+ ];
+ assert.equal(validator()({hesabyar_journal_entries_v1:encode(journal)}),true);
+});
+
+test('fallback chart recognizes every shared business-operations account code',()=>{
+ const codes=['1102','1103','1301','1302','1401','2002','2003','2102','2202','2301','4010','5102','5103'];
+ const journal=codes.map((code,index)=>({id:'biz-'+index,sourceKey:'business:test:'+index,lines:[
+  {accountCode:code,debit:1,credit:0},
+  {accountCode:'3001',debit:0,credit:1}
+ ]}));
+ assert.equal(validator()({hesabyar_journal_entries_v1:encode(journal)}),true);
+});
