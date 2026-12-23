@@ -304,8 +304,8 @@ async function postQuickSaleFromSharedDraft(draftId){
 
 async function postInvoiceDurable(d){return runDurableBusinessTransaction(()=>postInvoice(d))}
 async function quickSaleDurable(d){return runDurableBusinessTransaction(()=>quickSale(d))}
-async function settleInvoiceDurable(...args){return runDurableBusinessTransaction(()=>settleInvoice(...args))}
-async function settleInstallmentDurable(...args){return runDurableBusinessTransaction(()=>settleInstallment(...args))}
+async function settleInvoiceDurable(...args){const result=await runDurableBusinessTransaction(()=>settleInvoice(...args));const invoice=invoices.find(x=>x.id===args[0]);await window.HesabyarBusiness?.awardRestaurantLoyaltyDurable?.(invoice);return result}
+async function settleInstallmentDurable(...args){const result=await runDurableBusinessTransaction(()=>settleInstallment(...args));const installment=installments.find(x=>x.id===args[0]),invoice=installment&&invoices.find(x=>x.id===installment.invoiceId);await window.HesabyarBusiness?.awardRestaurantLoyaltyDurable?.(invoice);return result}
 function postPayrollDurable(d){return runDurableBusinessTransaction(()=>postPayroll(d))}
 function runProductionDurable(d){return runDurableBusinessTransaction(()=>runProduction(d))}
 function transferStockDurable(d){return runDurableBusinessTransaction(()=>transferStock(d))}
