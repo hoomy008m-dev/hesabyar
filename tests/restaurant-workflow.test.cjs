@@ -57,6 +57,29 @@ test('restaurant loyalty awards once per fully settled invoice and reverses poin
  assert.equal(after.pointsReversed,earned.pointsIssued);
 });
 
+test('partial restaurant invoice earns no points until later durable settlement completes it',async()=>{
+ const c=cafe(),item=await latte(c,6000),t=table('تسویه مرحله‌ای');
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:3}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const bill=api.restaurantBill(order.id);
+ const result=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:1000}]});
+ assert.ok(result.invoice.due>0);
+ assert.equal(api.restaurantLoyaltyOverview().ledger.filter(x=>x.invoiceId===result.invoice.id).length,0);
+ await api.settleInvoiceDurable(result.invoice.id,result.invoice.due,'1001',DATE,'loyalty-later-'+result.invoice.id);
+ assert.equal(api.restaurantLoyaltyOverview().ledger.filter(x=>x.invoiceId===result.invoice.id&&x.kind==='earn').length,1);
+});
+test('split guest invoices each earn their own idempotent loyalty award',async()=>{
+ const c=cafe(),item=await latte(c,6000),t=table('فاکتور مهمانان');
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:6}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const split=api.createRestaurantSplit(order.id,{mode:'equal',guests:2});
+ for(const guest of split.guests)await api.settleRestaurantGuest(order.id,guest.guest,{date:DATE,payments:[{cashCode:'1001',amount:guest.total}]});
+ const ledger=api.restaurantLoyaltyOverview().ledger.filter(x=>x.kind==='earn'&&split.guests.some(g=>g.invoiceId===x.invoiceId));
+ assert.equal(ledger.length,2);
+ assert.equal(new Set(ledger.map(x=>x.invoiceId)).size,2);
+ assert.ok(ledger.every(x=>x.partyId===c.customer.id));
+});
+
 test('menu item with recipe is created on the shared goods/recipe core and persisted under the vaulted menu key',async()=>{
  const c=cafe();const item=await latte(c);
  assert.equal(item.good.kind,'goods');assert.equal(item.good.stockAccount,'1302');
