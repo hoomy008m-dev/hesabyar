@@ -12,7 +12,7 @@ function validateBackupStorage(storage){
    'hesabyar_business_projects_v1','hesabyar_business_serials_v1','hesabyar_business_shifts_v1','hesabyar_business_crm_leads_v1','hesabyar_business_attendance_v1','hesabyar_business_leaves_v1','hesabyar_business_edu_courses_v1','hesabyar_business_edu_enrollments_v1','hesabyar_business_work_orders_v1','hesabyar_business_contracts_v1','hesabyar_business_contract_statements_v1','hesabyar_business_routes_v1','hesabyar_business_visits_v1','hesabyar_business_work_centers_v1','hesabyar_business_prod_orders_v1','hesabyar_business_inspections_v1','hesabyar_business_clinic_providers_v1','hesabyar_business_clinic_appointments_v1',
    'hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1',
    'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1',
-   'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1',
+   'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1','hesabyar_workflow_instances_v1',
    'hesabyar_reminders_v1','hesabyar_budgets_v1',
    'hesabyar_transfers_v1','hesabyar_debts_v1','hesabyar_loans_v1',
    'hesabyar_assets_v1','hesabyar_liabilities_v1','hesabyar_checks_v1',
@@ -40,6 +40,15 @@ function validateBackupStorage(storage){
    data[key]=value;
   }
   const get=(key)=>data[key]||[];
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_workflow_instances_v1')){
+   if(get('hesabyar_workflow_instances_v1').length>5000)throw Error('تعداد سوابق گردش‌کار در فایل پشتیبان از سقف امن بیشتر است؛ اطلاعات فعلی تغییری نکردند.');
+   const requestKeys=new Set();
+   for(const row of get('hesabyar_workflow_instances_v1')){
+    if(!row||typeof row.workflowId!=='string'||row.id!==row.workflowId||typeof row.requestKey!=='string'||typeof row.requestHash!=='string'||!row.instance||typeof row.instance!=='object'||Array.isArray(row.instance)||row.instance.id!==row.workflowId||!Array.isArray(row.instance.events)||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))throw Error('یکی از سوابق گردش‌کار در فایل پشتیبان معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+    if(requestKeys.has(row.requestKey))throw Error('شناسه عملیات تکراری در سوابق گردش‌کار فایل پشتیبان وجود دارد؛ اطلاعات فعلی تغییری نکردند.');
+    requestKeys.add(row.requestKey);
+   }
+  }
   const validIsoDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&(()=>{const d=new Date(value+'T12:00:00');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value})();
   const validPositiveAmount=value=>(typeof value==='number'||(typeof value==='string'&&/^\d+$/.test(value)))&&Number.isSafeInteger(Number(value))&&Number(value)>0;
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_transactions_v1')){
@@ -91,7 +100,7 @@ function validateBackupStorage(storage){
     if(row.warehouseId!==undefined&&(!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_warehouses_v1')||!has('hesabyar_business_warehouses_v1',row.warehouseId)))throw Error('انبار مرتبط با دستور تولید پیدا نشد؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
-  const uniqueIdKeys=arrayKeys.filter(key=>Object.prototype.hasOwnProperty.call(data,key));
+  const uniqueIdKeys=arrayKeys.filter(key=>key!=='hesabyar_workflow_instances_v1'&&Object.prototype.hasOwnProperty.call(data,key));
   for(const key of uniqueIdKeys){
    const seen=new Set();
    for(const row of get(key)){

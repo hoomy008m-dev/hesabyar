@@ -104,8 +104,8 @@ function patchStorage(){
  if(proto.__hesabyarVaultPatched)return;
  Object.defineProperty(proto,'__hesabyarVaultPatched',{value:true});
  proto.getItem=function(k){if(this!==raw)return native.get.call(this,k);k=String(k);if(k===VAULT_KEY)return null;if(k.startsWith('hesabyar_')&&k!==PIN_KEY)return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null;return native.get.call(this,k)};
- proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){data[k]=v;rawRemove(k);schedule();return}return native.set.call(this,k,v)};
- proto.removeItem=function(k){if(this!==raw)return native.remove.call(this,k);k=String(k);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){delete data[k];rawRemove(k);schedule();return}return native.remove.call(this,k)};
+ proto.setItem=function(k,v){if(this!==raw)return native.set.call(this,k,v);k=String(k);v=String(v);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){const rawHad=native.get.call(raw,k)!==null;if(!rawHad&&Object.prototype.hasOwnProperty.call(data,k)&&data[k]===v)return;data[k]=v;rawRemove(k);schedule();return}return native.set.call(this,k,v)};
+ proto.removeItem=function(k){if(this!==raw)return native.remove.call(this,k);k=String(k);if(k.startsWith('hesabyar_')&&k!==PIN_KEY&&k!==VAULT_KEY){const rawHad=native.get.call(raw,k)!==null;if(!rawHad&&!Object.prototype.hasOwnProperty.call(data,k))return;delete data[k];rawRemove(k);schedule();return}return native.remove.call(this,k)};
  proto.key=function(i){if(this!==raw)return native.key.call(this,i);const ks=keysForStorage();return Number.isInteger(i)&&i>=0?ks[i]??null:null};
  const vaultLengthGetter=function(){if(this!==raw)return native.length&&native.length.get?native.length.get.call(this):0;return keysForStorage().length};try{Object.defineProperty(proto,'length',{configurable:true,get:vaultLengthGetter})}catch(e){try{Object.defineProperty(raw,'length',{configurable:true,get:vaultLengthGetter})}catch(e2){console.warn('Storage length wrapper unavailable',e2)}}
  proto.clear=function(){if(this!==raw)return native.clear.call(this);data=Object.create(null);for(const k of rawKeys().reverse()){if(k&&k!==VAULT_KEY&&k!==PIN_KEY)rawRemove(k)}schedule()};
@@ -240,15 +240,125 @@ async function initialize(){
  rawRemove(VAULT_KEY);
  data=verify.storage;cryptoKey=verify.key;active=true;revision=savedRevision=0;patchStorage();startupGrant=true;
 }
+
+async function sealSharedOperation(record){
+ const iv=rand(12),plain=enc.encode(JSON.stringify(record));
+ if(plain.length>256*1024)throw Error('اطلاعات دفتر عملیات از سقف مجاز بیشتر است.');
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-operation-v1')},cryptoKey,plain);
+ return {format:'hesabyar-operation',version:1,algorithm:'AES-256-GCM',iv:b64(iv),ciphertext:b64(new Uint8Array(cipher))};
+}
+async function openSharedOperation(env){
+ if(!env||env.format!=='hesabyar-operation'||env.version!==1||env.algorithm!=='AES-256-GCM'||typeof env.iv!=='string'||typeof env.ciphertext!=='string')throw Error('ساختار دفتر عملیات مشترک معتبر نیست.');
+ const iv=unb64(env.iv),cipher=unb64(env.ciphertext);
+ if(iv.length!==12||cipher.length<16||cipher.length>256*1024+16)throw Error('اندازه داده دفتر عملیات مشترک معتبر نیست.');
+ let plain;try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128,additionalData:enc.encode('hesabyar-operation-v1')},cryptoKey,cipher)}catch{throw Error('اعتبار رمزنگاری دفتر عملیات مشترک تأیید نشد.')}
+ const record=JSON.parse(dec.decode(plain));
+ if(!record||record.version!==1||typeof record.draftId!=='string'||typeof record.requestKey!=='string'||typeof record.payloadDigest!=='string'||!['processing','committed'].includes(record.status))throw Error('محتوای دفتر عملیات مشترک معتبر نیست.');
+ return record;
+}
+async function sharedOperationRecordKey(key,draftId){
+ const storageKey='operation:'+key+':'+draftId;
+ return storageKey;
+}
+async function updateSharedOperationRecord(storageKey,update){
+ for(let attempt=0;attempt<8;attempt++){
+  const priorEnvelope=await vaultGet(storageKey),prior=priorEnvelope?await openSharedOperation(priorEnvelope):null;
+  const next=update(prior),nextEnvelope=await sealSharedOperation(next);
+  if(await vaultCompareAndSet(nextEnvelope,storageKey,priorEnvelope))return next;
+ }
+ throw Error('دفتر عملیات هم‌زمان تغییر کرد؛ ثبت متوقف شد تا از تکرار جلوگیری شود.');
+}
+function findStoredSharedOperation(storage,collectionKey,requestKey,requestHash){
+ let rows;try{rows=JSON.parse(storage[collectionKey]||'[]')}catch{throw Error('مخزن اسناد برای بررسی نتیجه عملیات قابل خواندن نیست.')}
+ if(!Array.isArray(rows))throw Error('ساختار مجموعه اسناد برای بررسی عملیات معتبر نیست.');
+ const row=rows.find(item=>item&&item.requestKey===requestKey);
+ if(!row)return null;
+ if(row.requestHash!==requestHash)throw Error('شناسه عملیات قبلاً با اطلاعات متفاوت ثبت شده است؛ درخواست جدید رد شد.');
+ return row;
+}
+async function withSharedBusinessOperation(options,work){
+ if(!active||!cryptoKey)throw Error('مخزن امن حساب‌یار فعال نیست.');
+ if(!options||typeof options!=='object'||typeof work!=='function')throw Error('پارامترهای عملیات مشترک معتبر نیستند.');
+ const draftId=String(options.draftId||''),operation=String(options.operation||''),requestKey=String(options.requestKey||''),requestHash=String(options.requestHash||''),collectionKey=String(options.collectionKey||'');
+ if(!/^[A-Za-z0-9_-]{8,128}$/.test(draftId)||!/^[a-z][a-z0-9-]{1,40}$/.test(operation)||requestKey.length<3||requestKey.length>180||requestHash.length<2||requestHash.length>200000||!/^hesabyar_[a-z0-9_]+$/.test(collectionKey))throw Error('شناسه یا مشخصات عملیات مشترک معتبر نیست.');
+ if(!navigator.locks||typeof navigator.locks.request!=='function')throw Error('این مرورگر قفل بین‌تبّی امن را پشتیبانی نمی‌کند؛ عملیات مشترک برای جلوگیری از ثبت تکراری اجرا نشد.');
+ const vaultKey=activeVaultKey||currentVaultKey(),recordKey=await sharedOperationRecordKey(vaultKey,draftId),lockName='hesabyar-business-operation:'+vaultKey+':shared-operations';
+ const digest=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(requestHash))));
+ return navigator.locks.request(lockName,{mode:'exclusive'},async()=>{
+  window.HesabyarAutoBackup?.flushPending?.();
+  const priorEnvelope=await vaultGet(recordKey),prior=priorEnvelope?await openSharedOperation(priorEnvelope):null;
+  if(prior&&(prior.draftId!==draftId||prior.operation!==operation||prior.requestKey!==requestKey||prior.payloadDigest!==digest||prior.collectionKey!==collectionKey))throw Error('این پیش‌نویس قبلاً به عملیات یا محتوای دیگری متصل شده است؛ شناسهٔ پیش‌نویس قابل استفادهٔ مجدد نیست.');
+  let latestEnvelope=await vaultGet(vaultKey);
+  if(!latestEnvelope)throw Error('مخزن پایدار برای عملیات مشترک پیدا نشد.');
+  const stale=()=>Error('این تب از نسخه پایدار عقب‌تر است؛ ابتدا اطلاعات را تازه‌سازی کن و دوباره تلاش کن.');
+  if(JSON.stringify(latestEnvelope)!==JSON.stringify(lastPersistedEnvelope)){
+   const latestOpened=await openEnvelope(latestEnvelope,cryptoKey),persisted=findStoredSharedOperation(latestOpened.storage,collectionKey,requestKey,requestHash);
+   if(persisted){
+    await updateSharedOperationRecord(recordKey,old=>({version:1,draftId,operation,requestKey,payloadDigest:digest,collectionKey,status:'committed',resultId:String(persisted.id||''),updatedAt:new Date().toISOString()}));
+    return {status:'committed',result:persisted,recovered:true};
+   }
+   if(prior&&prior.status==='committed')throw Error('دفتر عملیات ثبت نهایی را نشان می‌دهد اما سند متناظر در مخزن پیدا نشد؛ برای جلوگیری از ثبت دوباره، عملیات متوقف شد.');
+   throw stale();
+  }
+  if(revision!==savedRevision)await persistNow();
+  latestEnvelope=await vaultGet(vaultKey);
+  if(!latestEnvelope||JSON.stringify(latestEnvelope)!==JSON.stringify(lastPersistedEnvelope)){
+   if(latestEnvelope){
+    const latestOpened=await openEnvelope(latestEnvelope,cryptoKey),persisted=findStoredSharedOperation(latestOpened.storage,collectionKey,requestKey,requestHash);
+    if(persisted){
+     await updateSharedOperationRecord(recordKey,old=>({version:1,draftId,operation,requestKey,payloadDigest:digest,collectionKey,status:'committed',resultId:String(persisted.id||''),updatedAt:new Date().toISOString()}));
+     return {status:'committed',result:persisted,recovered:true};
+    }
+   }
+   throw stale();
+  }
+  const latestOpened=await openEnvelope(latestEnvelope,cryptoKey),latestStorage=latestOpened.storage;
+  const persisted=findStoredSharedOperation(latestStorage,collectionKey,requestKey,requestHash);
+  if(persisted){
+   await updateSharedOperationRecord(recordKey,old=>({version:1,draftId,operation,requestKey,payloadDigest:digest,collectionKey,status:'committed',resultId:String(persisted.id||''),updatedAt:new Date().toISOString()}));
+   return {status:'committed',result:persisted,recovered:true};
+  }
+  if(prior&&prior.status==='committed')throw Error('دفتر عملیات ثبت نهایی را نشان می‌دهد اما سند متناظر در مخزن پیدا نشد؛ برای جلوگیری از ثبت دوباره، عملیات متوقف شد.');
+  await updateSharedOperationRecord(recordKey,old=>({version:1,draftId,operation,requestKey,payloadDigest:digest,collectionKey,status:'processing',resultId:'',updatedAt:new Date().toISOString()}));
+  const value=await work();
+  await window.HesabyarVault.flush();
+  const savedEnvelope=await vaultGet(vaultKey);
+  if(!savedEnvelope)throw Error('پس از ثبت، مخزن پایدار پیدا نشد.');
+  const savedOpened=await openEnvelope(savedEnvelope,cryptoKey),savedRow=findStoredSharedOperation(savedOpened.storage,collectionKey,requestKey,requestHash);
+  if(!savedRow)throw Error('عملیات اجرا شد اما سند نهایی با شناسه و اثرانگشت مورد انتظار در مخزن پایدار تأیید نشد.');
+  await updateSharedOperationRecord(recordKey,old=>({version:1,draftId,operation,requestKey,payloadDigest:digest,collectionKey,status:'committed',resultId:String(savedRow.id||''),updatedAt:new Date().toISOString()}));
+  return {status:'committed',result:savedRow,value,recovered:false};
+ });
+}
+
 window.HesabyarVault={
  get enabled(){return active},
- async flush(){if(active){clearTimeout(timer);await persistNow()}},
+ async flush(){if(active){window.HesabyarAutoBackup?.flushPending?.();clearTimeout(timer);await chain.catch(()=>{});if(revision!==savedRevision||!lastPersistedEnvelope)await persistNow()}},
+ async assertCurrent(){if(!active||!lastPersistedEnvelope)throw Error('مخزن امن فعال نیست.');const latest=await vaultGet(activeVaultKey||currentVaultKey());if(JSON.stringify(latest)!==JSON.stringify(lastPersistedEnvelope))throw Error('این تب از نسخه پایدار عقب‌تر است؛ ابتدا صفحه را تازه‌سازی کن.');return true},
+ async refreshLatest(){
+  if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
+  await chain;
+  // Persist pending local writes (including a debounced automatic backup) through compare-and-set first; a real conflict still throws and keeps local data.
+  window.HesabyarAutoBackup?.flushPending?.();
+  if(revision!==savedRevision){clearTimeout(timer);await persistNow();await chain}
+  if(revision!==savedRevision)throw Error('این تب تغییرات ذخیره‌نشده دارد؛ برای جلوگیری از حذف آن‌ها تازه‌خوانی متوقف شد.');
+  const key=activeVaultKey||currentVaultKey(),latest=await vaultGet(key);
+  if(!latest)throw Error('نسخه پایدار مخزن پیدا نشد.');
+  if(JSON.stringify(latest)===JSON.stringify(lastPersistedEnvelope))return false;
+  const opened=await openEnvelope(latest,cryptoKey);
+  if(!opened||!opened.storage||!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنجی نسخه تازه مخزن در دسترس نیست.');
+  window.HesabyarStartupDataGuard.validateData(opened.storage);
+  data=opened.storage;lastPersistedEnvelope=copy(latest);revision=savedRevision=0;
+  window.dispatchEvent(new Event('hesabyar:data-changed'));
+  return true;
+ },
+ withSharedBusinessOperation,
  async lockAndReload(){if(!active)return; if(busy)return;busy=true;try{clearTimeout(timer);await persistNow();data=Object.create(null);cryptoKey=null;active=false;startupGrant=false;if(document.hidden){const reloadOnReturn=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',reloadOnReturn);location.reload()}};document.addEventListener('visibilitychange',reloadOnReturn);return}location.reload()}catch(e){busy=false;alert('قفل امن انجام نشد؛ اطلاعات در حافظه فعال باقی ماند تا ذخیره موفق شود. '+(e.message||''))}},
  consumeStartupGrant(){if(startupGrant){startupGrant=false;return true}return false},
  clearStartupGrant(){startupGrant=false},
  async unlock(){if(active)return true;return false}
 };
 window.addEventListener('pageshow',event=>{if(event.persisted){const vault=window.HesabyarVault;Promise.resolve(vault?.flush?.()).catch(error=>{alert('ذخیره اطلاعات پیش از تغییر فضای مالی ناموفق بود. نسخه قبلی دست‌نخورده باقی مانده است. '+(error.message||''))}).finally(()=>location.reload())}});
-(async()=>{try{await initialize();await loadScript('./error-boundary.js');window.HesabyarErrorBoundary?.install();await loadScript('./domain/money.js');await loadScript('./csv-crypto.js');await loadScript('./csv-export-ui.js');await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./financial-reports.js');await loadScript('./financial-intelligence.js');await loadScript('./enhancements.js');await loadScript('./financial-reports-ui.js');window.HesabyarReportsUI?.install();await loadScript('./financial-calendar.js');await loadScript('./retail-shifts.js');await loadScript('./sales-commission.js');await loadScript('./hr-attendance.js');await loadScript('./crm-pipeline.js');await loadScript('./education-tuition.js');await loadScript('./contracting-progress.js');await loadScript('./service-workorders.js');await loadScript('./report-builder.js');await loadScript('./distribution-routes.js');await loadScript('./production-planning.js');await loadScript('./clinic-appointments.js');await loadScript('./business-operations.js');await loadScript('./financial-posting.js');await loadScript('./module-vouchers.js');if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Hesabyar offline service worker registration failed; online app remains available.',error))}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
+(async()=>{try{await initialize();await loadScript('./error-boundary.js');window.HesabyarErrorBoundary?.install();await loadScript('./domain/money.js');await loadScript('./csv-crypto.js');await loadScript('./csv-export-ui.js');await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./financial-reports.js');await loadScript('./financial-intelligence.js');await loadScript('./enhancements.js');await loadScript('./financial-reports-ui.js');window.HesabyarReportsUI?.install();await loadScript('./financial-calendar.js');await loadScript('./retail-shifts.js');await loadScript('./sales-commission.js');await loadScript('./hr-attendance.js');await loadScript('./crm-pipeline.js');await loadScript('./education-tuition.js');await loadScript('./contracting-progress.js');await loadScript('./service-workorders.js');await loadScript('./report-builder.js');await loadScript('./distribution-routes.js');await loadScript('./production-planning.js');await loadScript('./clinic-appointments.js');await loadScript('./business-operations.js');await loadScript('./financial-posting.js');await loadScript('./module-vouchers.js');await loadScript('./workflow-engine.js');await loadScript('./workflow-persistence.js');window.HesabyarAutoBackup?.flushPending();await window.HesabyarVault.flush();window.__hesabyarAppReady=true;if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Hesabyar offline service worker registration failed; online app remains available.',error))}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
 function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('بارگذاری فایل برنامه ناموفق بود: '+src));document.body.appendChild(s)})}
 })();
