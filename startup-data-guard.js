@@ -43,12 +43,16 @@
   'hesabyar_restaurant_kitchen_tickets_v1':'تیکت‌های آشپزخانه',
   'hesabyar_restaurant_audit_v1':'رویدادهای حسابرسی رستوران',
   'hesabyar_restaurant_menu_v1':'منوی رستوران',
+  'hesabyar_restaurant_reservations_v1':'رزروهای رستوران',
+  'hesabyar_restaurant_waste_v1':'ضایعات رستوران',
+  'hesabyar_restaurant_tips_v1':'انعام‌های رستوران',
   'hesabyar_chart_accounts_v1':'کدینگ حساب‌ها'
  };
  const OBJECT_KEYS={
   'hesabyar_opening_balances_v1':'مانده‌های افتتاحیه',
   'hesabyar_opening_dates_v1':'تاریخ‌های افتتاحیه',
-  'hesabyar_business_recovery_required_v1':'وضعیت بازیابی عملیات مالی'
+  'hesabyar_business_recovery_required_v1':'وضعیت بازیابی عملیات مالی',
+  'hesabyar_restaurant_printer_v1':'تنظیم چاپگر حرارتی رستوران'
  };
  const TEXT_ARRAY_KEYS=new Set(['hesabyar_categories_v1','hesabyar_accounts_v1']);
  function validateStorage(storage){
