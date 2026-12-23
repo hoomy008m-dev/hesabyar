@@ -1516,7 +1516,7 @@ function restaurantReport(range={}){
  // فروش دسته‌ها از روی ردیف‌های تسویه‌شده و دسته ثبت‌شده منو؛ بدون تخمین بهای تمام‌شده.
  const menuCategory=new Map(state.menu.map(m=>[m.goodsId,clean(m.category,60)||'منو']));
  const categories=new Map();
- for(const item of rep.byItem){const category=menuCategory.get(item.goodsId)||'بدون دسته‌بندی';const row=categories.get(category)||{category,quantity:0,net:0,itemCount:0};row.quantity=roundQty(row.quantity+Number(item.quantity||0));row.net=Money().add(row.net,Number(item.net||0));row.itemCount++;categories.set(category,row)}
+ for(const item of rep.byItem){const category=menuCategory.get(item.goodsId)||'بدون دسته‌بندی';const row=categories.get(category)||{category,quantity:0,net:0,itemCount:0};row.quantity=Math.round((row.quantity+Number(item.quantity||0))*1000)/1000;row.net=Money().add(row.net,Number(item.net||0));row.itemCount++;categories.set(category,row)}
  rep.byCategory=[...categories.values()].sort((a,b)=>b.net-a.net||a.category.localeCompare(b.category)).map(x=>({...x,sharePercent:rep.netSales>0?Math.round(x.net*10000/rep.netSales)/100:0}));
  const tips=state.tips.filter(t=>t.kind!=='payout'&&inRange(t.date));
  rep.tips=M.sum(tips.map(t=>t.amount));rep.tipsCash=M.sum(tips.filter(t=>t.method==='cash').map(t=>t.amount));rep.tipsCard=M.sum(tips.filter(t=>t.method!=='cash').map(t=>t.amount));
