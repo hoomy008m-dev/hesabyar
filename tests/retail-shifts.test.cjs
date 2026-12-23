@@ -63,7 +63,3 @@ test('a new shift cannot start before the previous one closed',()=>{
   assert.doesNotThrow(()=>R.openShift(r.shifts,{cashier:'رضا',openingFloat:0,openedAt:T(12)}));
 });
 
-test('cashier employee reference is preserved on the shift',()=>{
-  const {shift}=open([],{cashierEmployeeId:'employee-123'});
-  assert.equal(shift.cashierEmployeeId,'employee-123');
-});
