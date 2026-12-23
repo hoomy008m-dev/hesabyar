@@ -196,6 +196,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   await addGood(page, { name: 'شیر آزمون', price: 0, cost: 300, opening: 10, unit: 'لیتر', warehouse: 'انبار کافه آزمون' });
   await addGood(page, { name: 'قهوه آزمون', price: 0, cost: 50000, opening: 2, unit: 'کیلوگرم', warehouse: 'انبار کافه آزمون' });
   await addGood(page, { name: 'کیک آزمون', price: 4000, cost: 1500, opening: 5, warehouse: 'انبار کافه آزمون' });
+  await page.evaluate(async () => { await window.HesabyarBusiness.refreshFromVault(); });
 
   await openSection(page, 'restaurantSection');
   // Menu item linked to a recipe of raw ingredients.
