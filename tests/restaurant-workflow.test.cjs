@@ -38,6 +38,25 @@ async function latte(c,price=5000){return api.createRestaurantMenuItem({name:'ل
 function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&x.status==='queued')){api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
 function table(name){return api.createDiningTable({name:name+' '+(++n),area:'سالن',seats:4})}
 
+test('restaurant loyalty awards once per fully settled invoice and reverses points on a full refund',async()=>{
+ const c=cafe(),item=await latte(c,6000),t=table('باشگاه مشتریان');
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:3}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const bill=api.restaurantBill(order.id);
+ const result=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:bill.total}]});
+ assert.equal(result.invoice.due,0);
+ const earned=api.restaurantLoyaltyOverview();
+ assert.equal(earned.pointsIssued,Math.floor(bill.total/10000));
+ assert.equal(earned.ledger.filter(x=>x.kind==='earn'&&x.invoiceId===result.invoice.id).length,1);
+ await api.awardRestaurantLoyaltyDurable(result.invoice);
+ assert.equal(api.restaurantLoyaltyOverview().ledger.filter(x=>x.kind==='earn'&&x.invoiceId===result.invoice.id).length,1);
+ const refund=await api.refundRestaurantOrder(order.id,{full:true,reason:'استرداد کامل سفارش',requestId:'loyalty-full-refund-'+order.id});
+ assert.equal(refund.refund.total,result.invoice.total);
+ const after=api.restaurantLoyaltyOverview();
+ assert.equal(after.balances.find(x=>x.partyId===c.customer.id).points,0);
+ assert.equal(after.pointsReversed,earned.pointsIssued);
+});
+
 test('menu item with recipe is created on the shared goods/recipe core and persisted under the vaulted menu key',async()=>{
  const c=cafe();const item=await latte(c);
  assert.equal(item.good.kind,'goods');assert.equal(item.good.stockAccount,'1302');
