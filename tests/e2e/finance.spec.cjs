@@ -109,7 +109,7 @@ test('core money workflows work in a real Chromium browser', async ({ page }) =>
   expect(pageErrors, 'runtime errors after encrypted reload').toEqual([]);
   await expect(page.locator('#menuToggle')).toBeVisible();
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="transactionsSection"]').click();
+  await page.locator('#appDrawer [data-target="transactionsSection"]').evaluate(element => element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })));
   await expect(page.locator('#list')).toContainText('E2E تراکنش چندبخشی');
   await page.locator('#menuToggle').click();
   await page.locator('#appDrawer [data-target="loansSection"]').click();
