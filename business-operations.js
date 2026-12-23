@@ -813,7 +813,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  render();addLine();addRecipeLine();
 }
 function retailShiftsApi(){const api=window.HesabyarRetailShifts;if(!api)throw Error('ماژول شیفت صندوق بارگذاری نشده است.');return api}
-function openCashShift(d){const result=retailShiftsApi().openShift(shifts,{cashier:d.cashier,openingFloat:money0(d.openingFloat),cashCode:d.cashCode||'1001',openedAt:d.openedAt||new Date().toISOString(),branchId:d.branchId||null});atomicPersist({shifts:result.shifts});return result.shift}
+function openCashShift(d){const result=retailShiftsApi().openShift(shifts,{cashier:d.cashier,cashierEmployeeId:d.cashierEmployeeId||null,openingFloat:money0(d.openingFloat),cashCode:d.cashCode||'1001',openedAt:d.openedAt||new Date().toISOString(),branchId:d.branchId||null});atomicPersist({shifts:result.shifts});return result.shift}
 function shiftCashMovements(){try{const hook=window.HesabyarBusiness&&window.HesabyarBusiness._shiftCashMovements;return typeof hook==='function'?hook():undefined}catch(error){console.error('Shift cash movements hook failed.',error);return undefined}}
 function closeCashShift(id,d){const result=retailShiftsApi().closeShift(shifts,id,{countedCash:money0(d.countedCash),closedAt:d.closedAt||new Date().toISOString(),invoices,payments,cheques,movements:shiftCashMovements()});atomicPersist({shifts:result.shifts});return result.shift}
 function currentShiftReport(id){const shift=shifts.find(x=>x.id===id&&x.status==='open');if(!shift)throw Error('شیفت باز پیدا نشد.');return retailShiftsApi().shiftReport(shift,invoices,payments,new Date().toISOString(),cheques,shiftCashMovements())}
