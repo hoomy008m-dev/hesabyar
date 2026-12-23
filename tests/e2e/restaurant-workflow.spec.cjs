@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
 
 test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the browser', async ({ page }) => {
+  await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printInvoked = 'yes'; }; });
   const pageErrors = await startFinancialApp(page);
   await openSection(page, 'restaurantSection');
 
@@ -69,6 +70,12 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
 
   await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   await expect(page.locator('#restKitchen')).toContainText('queued');
+  const kotPopupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).first().click();
+  const kotPopup = await kotPopupPromise;
+  await expect(kotPopup.locator('body')).toContainText('غذای آزمون');
+  await expect(kotPopup.locator('html')).toHaveAttribute('data-print-invoked', 'yes');
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.type === 'print.kot'))).toBe(true);
   const duplicateKitchenSendRejected = await page.evaluate(() => {
     try {
       window.HesabyarBusiness.sendRestaurantOrderToKitchen(
@@ -112,6 +119,14 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   });
   expect(duplicateSettlementRejected).toBe(true);
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
+  await expect(page.locator('#restInvoiceArchive')).toContainText('R-000001');
+  const invoicePopupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'چاپ مجدد فاکتور' }).click();
+  const invoicePopup = await invoicePopupPromise;
+  await expect(invoicePopup.locator('body')).toContainText('غذای آزمون');
+  await expect(invoicePopup.locator('body')).toContainText('فاکتور فروش');
+  await expect(invoicePopup.locator('html')).toHaveAttribute('data-print-invoked', 'yes');
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.type === 'print.invoice'))).toBe(true);
   await expect(page.locator('#restTables')).toContainText('آزاد');
   await expect(page.locator('#restOverview')).toContainText('۲٬۹۴۵');
 
