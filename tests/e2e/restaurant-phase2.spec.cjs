@@ -84,6 +84,14 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
   await card.getByRole('button', { name: 'تسویه مهمان 2' }).click();
   await expect.poll(() => invoiceByNumber(page, 'REST-R-000001-G2')).toMatchObject({ total: 10500, paid: 10500, cashCode: '1002' });
   await expect(page.locator('#restSettled')).toContainText('تقسیم 2');
+  const guestPrint = page.waitForEvent('popup');
+  await page.locator('#restSettled').getByRole('button', { name: 'چاپ فاکتور مهمان 1' }).click();
+  const guestInvoice = await guestPrint;
+  await expect(guestInvoice.locator('body')).toContainText('فاکتور فروش · مهمان 1');
+  await expect(guestInvoice.locator('body')).toContainText('REST-R-000001-G1');
+  await expect(guestInvoice.locator('body')).toContainText('لاته فاز دو');
+  await guestInvoice.close();
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.action === 'print.invoice'))).toBe(true);
   const g1 = await invoiceByNumber(page, 'REST-R-000001-G1');
   expect(g1.lines[0].modifiers).toEqual(['شات اضافه']);
   const order = (await snap(page)).orders.find(x => x.number === 'R-000001');
