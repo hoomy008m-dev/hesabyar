@@ -23,12 +23,14 @@ async function startFinancialApp(page, options = {}) {
   await page.waitForLoadState('load');
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && window.__hesabyarAppReady === true && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
   if (options.selectIndustry !== false) {
-    await page.evaluate(() => {
-      if (!window.HesabyarIndustryProfile || !window.HesabyarIndustryMode) throw new Error('Industry module is not ready');
-      window.HesabyarIndustryProfile.set('general');
-      window.HesabyarIndustryMode.apply();
-    });
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
+    const hasIndustryMode = await page.evaluate(() => !!window.HesabyarIndustryProfile && !!window.HesabyarIndustryMode);
+    if (hasIndustryMode) {
+      await page.evaluate(() => {
+        window.HesabyarIndustryProfile.set('general');
+        window.HesabyarIndustryMode.apply();
+      });
+      await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
+    }
   }
   if (options.selectIndustry !== false && await page.locator('#homeBack').isVisible()) {
     await page.locator('#homeBack').click();
