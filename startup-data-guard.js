@@ -40,6 +40,7 @@
   'hesabyar_restaurant_tables_v1':'میزهای رستوران',
   'hesabyar_restaurant_orders_v1':'سفارش‌های رستوران',
   'hesabyar_restaurant_kitchen_tickets_v1':'تیکت‌های آشپزخانه',
+  'hesabyar_restaurant_menu_v1':'منوی رستوران',
   'hesabyar_restaurant_audit_v1':'رویدادهای حسابرسی رستوران',
   'hesabyar_chart_accounts_v1':'کدینگ حساب‌ها'
  };

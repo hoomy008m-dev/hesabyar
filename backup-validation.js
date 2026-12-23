@@ -11,7 +11,7 @@ function validateBackupStorage(storage){
    'hesabyar_business_audit_events_v1','hesabyar_business_cost_centers_v1',
    'hesabyar_business_projects_v1','hesabyar_business_serials_v1','hesabyar_business_shifts_v1','hesabyar_business_crm_leads_v1','hesabyar_business_attendance_v1','hesabyar_business_leaves_v1','hesabyar_business_edu_courses_v1','hesabyar_business_edu_enrollments_v1','hesabyar_business_work_orders_v1','hesabyar_business_contracts_v1','hesabyar_business_contract_statements_v1','hesabyar_business_routes_v1','hesabyar_business_visits_v1','hesabyar_business_work_centers_v1','hesabyar_business_prod_orders_v1','hesabyar_business_inspections_v1','hesabyar_business_clinic_providers_v1','hesabyar_business_clinic_appointments_v1',
    'hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1',
-   'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1',
+   'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1','hesabyar_restaurant_menu_v1',
    'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1',
    'hesabyar_reminders_v1','hesabyar_budgets_v1',
    'hesabyar_transfers_v1','hesabyar_debts_v1','hesabyar_loans_v1',
@@ -70,7 +70,9 @@ function validateBackupStorage(storage){
    ['hesabyar_restaurant_orders_v1','warehouseId','hesabyar_business_warehouses_v1','انبار سفارش'],
    ['hesabyar_restaurant_orders_v1','invoiceId','hesabyar_business_invoices_v1','فاکتور سفارش'],
    ['hesabyar_restaurant_kitchen_tickets_v1','orderId','hesabyar_restaurant_orders_v1','سفارش تیکت آشپزخانه'],
-   ['hesabyar_restaurant_kitchen_tickets_v1','goodsId','hesabyar_business_goods_v1','کالای تیکت آشپزخانه']
+   ['hesabyar_restaurant_kitchen_tickets_v1','goodsId','hesabyar_business_goods_v1','کالای تیکت آشپزخانه'],
+   ['hesabyar_restaurant_menu_v1','goodsId','hesabyar_business_goods_v1','کالای منوی رستوران'],
+   ['hesabyar_restaurant_menu_v1','recipeId','hesabyar_business_recipes_v1','دستور تهیه منوی رستوران']
   ];
   for(const [from,field,to,label] of links){
    if(!Object.prototype.hasOwnProperty.call(data,from))continue;
