@@ -12,6 +12,7 @@ function validateBackupStorage(storage){
    'hesabyar_business_projects_v1','hesabyar_business_serials_v1','hesabyar_business_shifts_v1','hesabyar_business_crm_leads_v1','hesabyar_business_attendance_v1','hesabyar_business_leaves_v1','hesabyar_business_edu_courses_v1','hesabyar_business_edu_enrollments_v1','hesabyar_business_work_orders_v1','hesabyar_business_contracts_v1','hesabyar_business_contract_statements_v1','hesabyar_business_routes_v1','hesabyar_business_visits_v1','hesabyar_business_work_centers_v1','hesabyar_business_prod_orders_v1','hesabyar_business_inspections_v1','hesabyar_business_clinic_providers_v1','hesabyar_business_clinic_appointments_v1',
    'hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1',
    'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1','hesabyar_restaurant_menu_v1',
+   'hesabyar_restaurant_reservations_v1','hesabyar_restaurant_waste_v1','hesabyar_restaurant_tips_v1',
    'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1','hesabyar_workflow_instances_v1',
    'hesabyar_reminders_v1','hesabyar_budgets_v1',
    'hesabyar_transfers_v1','hesabyar_debts_v1','hesabyar_loans_v1',
@@ -19,7 +20,7 @@ function validateBackupStorage(storage){
    'hesabyar_goals_v1','hesabyar_recurring_v1'
   ];
   const stringArrayKeys=['hesabyar_categories_v1','hesabyar_accounts_v1'];
-  const objectKeys=['hesabyar_opening_balances_v1','hesabyar_opening_dates_v1'];
+  const objectKeys=['hesabyar_opening_balances_v1','hesabyar_opening_dates_v1','hesabyar_restaurant_printer_v1'];
   const data={};
   for(const key of stringArrayKeys){
    if(!Object.prototype.hasOwnProperty.call(storage,key))continue;
@@ -81,7 +82,15 @@ function validateBackupStorage(storage){
    ['hesabyar_restaurant_kitchen_tickets_v1','orderId','hesabyar_restaurant_orders_v1','سفارش تیکت آشپزخانه'],
    ['hesabyar_restaurant_kitchen_tickets_v1','goodsId','hesabyar_business_goods_v1','کالای تیکت آشپزخانه'],
    ['hesabyar_restaurant_menu_v1','goodsId','hesabyar_business_goods_v1','کالای منوی رستوران'],
-   ['hesabyar_restaurant_menu_v1','recipeId','hesabyar_business_recipes_v1','دستور تهیه منوی رستوران']
+   ['hesabyar_restaurant_menu_v1','recipeId','hesabyar_business_recipes_v1','دستور تهیه منوی رستوران'],
+   ['hesabyar_restaurant_orders_v1','waiterId','hesabyar_business_employees_v1','پیشخدمت سفارش'],
+   ['hesabyar_restaurant_orders_v1','reservationId','hesabyar_restaurant_reservations_v1','رزرو سفارش'],
+   ['hesabyar_restaurant_reservations_v1','tableId','hesabyar_restaurant_tables_v1','میز رزرو'],
+   ['hesabyar_restaurant_reservations_v1','orderId','hesabyar_restaurant_orders_v1','سفارش رزرو'],
+   ['hesabyar_restaurant_tips_v1','orderId','hesabyar_restaurant_orders_v1','سفارش انعام'],
+   ['hesabyar_restaurant_tips_v1','waiterId','hesabyar_business_employees_v1','پیشخدمت انعام'],
+   ['hesabyar_restaurant_waste_v1','orderId','hesabyar_restaurant_orders_v1','سفارش ضایعات'],
+   ['hesabyar_restaurant_waste_v1','warehouseId','hesabyar_business_warehouses_v1','انبار ضایعات']
   ];
   for(const [from,field,to,label] of links){
    if(!Object.prototype.hasOwnProperty.call(data,from))continue;
@@ -116,11 +125,25 @@ function validateBackupStorage(storage){
    const goods=ids('hesabyar_business_goods_v1');
    for(const [index,order] of get('hesabyar_restaurant_orders_v1').entries()){
     if(!order.partyId||!order.warehouseId||(order.serviceType==='dine_in'&&!order.tableId))throw Error('مشتری، انبار یا میز سفارش رستورانی شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
-    if(!Array.isArray(order.lines)||order.lines.length<1)throw Error('سفارش رستورانی شماره '+(index+1)+' فاقد اقلام معتبر است؛ اطلاعات فعلی تغییری نکردند.');
+    // سفارش باز یا لغوشده بدون فاکتور می‌تواند بدون قلم باشد (نشاندن رزرو پیش از ثبت اقلام).
+    if(!Array.isArray(order.lines)||(order.lines.length<1&&!(!order.invoiceId&&['open','cancelled'].includes(order.status))))throw Error('سفارش رستورانی شماره '+(index+1)+' فاقد اقلام معتبر است؛ اطلاعات فعلی تغییری نکردند.');
     for(const line of order.lines){
      if(!line||typeof line!=='object'||Array.isArray(line)||!line.goodsId||!has('hesabyar_business_goods_v1',line.goodsId)||!Object.prototype.hasOwnProperty.call(data,'hesabyar_business_goods_v1'))throw Error('کالای یکی از اقلام سفارش رستورانی معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
      if(!Number.isFinite(Number(line.quantity))||Number(line.quantity)<=0||!Number.isSafeInteger(Number(line.unitPrice))||Number(line.unitPrice)<0)throw Error('تعداد یا قیمت یکی از اقلام سفارش رستورانی معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
     }
+   }
+  }
+  for(const key of ['hesabyar_restaurant_tips_v1','hesabyar_restaurant_waste_v1']){
+   if(!Object.prototype.hasOwnProperty.call(data,key))continue;
+   for(const [index,row] of get(key).entries()){
+    const amount=key==='hesabyar_restaurant_tips_v1'?row.amount:row.total;
+    if(!Number.isSafeInteger(Number(amount))||Number(amount)<0)throw Error('مبلغ ردیف '+(index+1)+' در بخش '+key+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+    if(key==='hesabyar_restaurant_tips_v1'&&!['tip','payout'].includes(row.kind))throw Error('نوع ردیف انعام شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_reservations_v1')){
+   for(const [index,r] of get('hesabyar_restaurant_reservations_v1').entries()){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||''))||!/^\d{2}:\d{2}$/.test(String(r.time||''))||!['booked','confirmed','seated','cancelled','no_show'].includes(r.status)||!Number.isInteger(Number(r.partySize))||Number(r.partySize)<1)throw Error('ساختار رزرو رستوران شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_kitchen_tickets_v1')){

@@ -23,7 +23,8 @@ function openShift(shifts,d){
 }
 
 // فروش/برگشت نقدی از فاکتورهای همین صندوق و پرداخت‌های بعدی، در بازه‌ی شیفت.
-function shiftReport(shift,invoices,payments,until,cheques){
+// movements (اختیاری): گردش نقدی خارج از فاکتور مانند انعام رستوران [{cashCode,amount(علامت‌دار),createdAt}].
+function shiftReport(shift,invoices,payments,until,cheques,movements){
   if(!shift||typeof shift!=='object')throw Error('شیفت معتبر نیست.');
   const from=toTime(shift.openedAt),to=toTime(until||shift.closedAt);
   if(!Number.isFinite(from)||!Number.isFinite(to)||to<from)throw Error('بازه‌ی شیفت معتبر نیست.');
@@ -43,8 +44,12 @@ function shiftReport(shift,invoices,payments,until,cheques){
   const saleIds=new Set(posted.filter(x=>x.type==='sale').map(x=>x.id));
   let settlementsCash=0;
   for(const p of pays){if(p&&p.cashCode===shift.cashCode&&saleIds.has(p.invoiceId)&&inWin(p.createdAt))settlementsCash+=p.amount}
-  const expectedCash=shift.openingFloat+salesCash+settlementsCash-returnsCash;
-  return {salesCount,returnsCount,salesTotal,salesCash,settlementsCash,returnsCash,creditSales,expectedCash};
+  let otherCash=0;
+  for(const m of Array.isArray(movements)?movements:[]){if(m&&m.cashCode===shift.cashCode&&Number.isSafeInteger(m.amount)&&inWin(m.createdAt))otherCash+=m.amount}
+  const expectedCash=shift.openingFloat+salesCash+settlementsCash-returnsCash+otherCash;
+  const out={salesCount,returnsCount,salesTotal,salesCash,settlementsCash,returnsCash,creditSales,expectedCash};
+  if(Array.isArray(movements))out.otherCash=otherCash;
+  return out;
 }
 
 function closeShift(shifts,id,d){
@@ -54,7 +59,7 @@ function closeShift(shifts,id,d){
   if(!isMoney(d?.countedCash))throw Error('موجودی شمارش‌شده باید عدد صحیح نامنفی باشد.');
   const closedAt=new Date(toTime(d.closedAt)).toISOString();
   if(!Number.isFinite(toTime(d.closedAt)))throw Error('زمان پایان شیفت معتبر نیست.');
-  const report=shiftReport(shift,d.invoices,d.payments,closedAt,d.cheques);
+  const report=shiftReport(shift,d.invoices,d.payments,closedAt,d.cheques,d.movements);
   const closed={...copy(shift),status:'closed',closedAt,countedCash:d.countedCash,expectedCash:report.expectedCash,variance:d.countedCash-report.expectedCash,report};
   return {shifts:shifts.map(s=>s.id===id?closed:s),shift:closed,report};
 }

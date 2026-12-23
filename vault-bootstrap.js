@@ -80,6 +80,9 @@ async function openEnvelope(env,pass){
  return {key,storage:obj.storage};
 }
 function snapshot(){return Object.fromEntries(Object.entries(data))}
+/* اعلان بین‌تب: پس از هر ذخیره موفق، تب‌های دیگر با رویداد hesabyar:vault-external-change باخبر می‌شوند تا در صورت نداشتن تغییر ذخیره‌نشده، با refreshLatest تازه‌خوانی کنند (هیچ داده‌ای بازنویسی نمی‌شود). */
+const TAB_ID=Math.random().toString(36).slice(2)+Date.now().toString(36);let channelInstance;
+function vaultChannel(){if(channelInstance!==undefined)return channelInstance;try{channelInstance=typeof BroadcastChannel==='function'?new BroadcastChannel('hesabyar-vault'):null;if(channelInstance)channelInstance.onmessage=event=>{const m=event&&event.data;if(!m||m.type!=='vault-saved'||m.tab===TAB_ID)return;if(m.key&&m.key!==(activeVaultKey||currentVaultKey()))return;window.dispatchEvent(new CustomEvent('hesabyar:vault-external-change',{detail:{key:m.key,at:m.at}}))}}catch(_){channelInstance=null}return channelInstance}
 async function persistNow(){
  if(!active)return;
  const target=revision, snap=snapshot();
@@ -90,6 +93,7 @@ async function persistNow(){
   const stored=await vaultCompareAndSet(env,key,expected);
   if(!stored){window.dispatchEvent(new CustomEvent('hesabyar-vault-conflict',{detail:{key,message:'مخزن در تب یا دستگاه دیگری تغییر کرده است.'}}));throw Error('تعارض نوشتن هم‌زمان شناسایی شد؛ نسخه جدیدتر دست‌نخورده ماند. این تب را تازه‌سازی نکن تا تغییرات محلی را بررسی و پشتیبان‌گیری کنی.');}
   lastPersistedEnvelope=copy(env);savedRevision=target;window.dispatchEvent(new Event('hesabyar:data-changed'));
+  try{vaultChannel()?.postMessage({type:'vault-saved',key,tab:TAB_ID,at:Date.now()})}catch(_){}
  });
  await chain;
  if(revision!==savedRevision)await persistNow();
@@ -333,6 +337,7 @@ async function withSharedBusinessOperation(options,work){
 
 window.HesabyarVault={
  get enabled(){return active},
+ get dirty(){return active&&revision!==savedRevision},
  async flush(){if(active){window.HesabyarAutoBackup?.flushPending?.();clearTimeout(timer);await chain.catch(()=>{});if(revision!==savedRevision||!lastPersistedEnvelope)await persistNow()}},
  async assertCurrent(){if(!active||!lastPersistedEnvelope)throw Error('مخزن امن فعال نیست.');const latest=await vaultGet(activeVaultKey||currentVaultKey());if(JSON.stringify(latest)!==JSON.stringify(lastPersistedEnvelope))throw Error('این تب از نسخه پایدار عقب‌تر است؛ ابتدا صفحه را تازه‌سازی کن.');return true},
  async refreshLatest(){
@@ -359,6 +364,6 @@ window.HesabyarVault={
  async unlock(){if(active)return true;return false}
 };
 window.addEventListener('pageshow',event=>{if(event.persisted){const vault=window.HesabyarVault;Promise.resolve(vault?.flush?.()).catch(error=>{alert('ذخیره اطلاعات پیش از تغییر فضای مالی ناموفق بود. نسخه قبلی دست‌نخورده باقی مانده است. '+(error.message||''))}).finally(()=>location.reload())}});
-(async()=>{try{await initialize();await loadScript('./error-boundary.js');window.HesabyarErrorBoundary?.install();await loadScript('./domain/money.js');await loadScript('./csv-crypto.js');await loadScript('./csv-export-ui.js');await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./financial-reports.js');await loadScript('./financial-intelligence.js');await loadScript('./enhancements.js');await loadScript('./financial-reports-ui.js');window.HesabyarReportsUI?.install();await loadScript('./financial-calendar.js');await loadScript('./retail-shifts.js');await loadScript('./sales-commission.js');await loadScript('./hr-attendance.js');await loadScript('./crm-pipeline.js');await loadScript('./education-tuition.js');await loadScript('./contracting-progress.js');await loadScript('./service-workorders.js');await loadScript('./report-builder.js');await loadScript('./distribution-routes.js');await loadScript('./production-planning.js');await loadScript('./clinic-appointments.js');await loadScript('./restaurant-core.js');await loadScript('./business-operations.js');await loadScript('./financial-posting.js');await loadScript('./module-vouchers.js');await loadScript('./workflow-engine.js');await loadScript('./workflow-persistence.js');window.HesabyarAutoBackup?.flushPending();await window.HesabyarVault.flush();window.__hesabyarAppReady=true;if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Hesabyar offline service worker registration failed; online app remains available.',error))}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
+(async()=>{try{await initialize();vaultChannel();await loadScript('./error-boundary.js');window.HesabyarErrorBoundary?.install();await loadScript('./domain/money.js');await loadScript('./csv-crypto.js');await loadScript('./csv-export-ui.js');await loadScript('./crypto-backup.js');await loadScript('./app-core.js');await loadScript('./app-security.js');await loadScript('./financial-reports.js');await loadScript('./financial-intelligence.js');await loadScript('./enhancements.js');await loadScript('./financial-reports-ui.js');window.HesabyarReportsUI?.install();await loadScript('./financial-calendar.js');await loadScript('./retail-shifts.js');await loadScript('./sales-commission.js');await loadScript('./hr-attendance.js');await loadScript('./crm-pipeline.js');await loadScript('./education-tuition.js');await loadScript('./contracting-progress.js');await loadScript('./service-workorders.js');await loadScript('./report-builder.js');await loadScript('./distribution-routes.js');await loadScript('./production-planning.js');await loadScript('./clinic-appointments.js');await loadScript('./restaurant-core.js');await loadScript('./restaurant-ops.js');await loadScript('./restaurant-escpos.js');await loadScript('./business-operations.js');await loadScript('./financial-posting.js');await loadScript('./module-vouchers.js');await loadScript('./workflow-engine.js');await loadScript('./workflow-persistence.js');window.HesabyarAutoBackup?.flushPending();await window.HesabyarVault.flush();window.__hesabyarAppReady=true;if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(error=>console.warn('Hesabyar offline service worker registration failed; online app remains available.',error))}catch(e){blocked(e.message||'راه‌اندازی مخزن امن انجام نشد. اطلاعات قبلی حذف نشده‌اند.')}})();
 function loadScript(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('بارگذاری فایل برنامه ناموفق بود: '+src));document.body.appendChild(s)})}
 })();
