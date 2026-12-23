@@ -74,7 +74,9 @@ test('split guest invoices each earn their own idempotent loyalty award',async()
  api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
  const split=api.createRestaurantSplit(order.id,{mode:'equal',guests:2});
  for(const guest of split.guests)await api.settleRestaurantGuest(order.id,guest.guest,{date:DATE,payments:[{cashCode:'1001',amount:guest.total}]});
- const ledger=api.restaurantLoyaltyOverview().ledger.filter(x=>x.kind==='earn'&&split.guests.some(g=>g.invoiceId===x.invoiceId));
+ const settledGuests=api.restaurantSnapshot().orders.find(x=>x.id===order.id).split.guests;
+ assert.ok(settledGuests.every(g=>g.status==='settled'&&g.invoiceId));
+ const ledger=api.restaurantLoyaltyOverview().ledger.filter(x=>x.kind==='earn'&&settledGuests.some(g=>g.invoiceId===x.invoiceId));
  assert.equal(ledger.length,2);
  assert.equal(new Set(ledger.map(x=>x.invoiceId)).size,2);
  assert.ok(ledger.every(x=>x.partyId===c.customer.id));
