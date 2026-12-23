@@ -1,0 +1,10 @@
+node_modules/
+
+# Local environment and generated artifacts
+.env
+.env.*
+!.env.example
+.DS_Store
+playwright-report/
+test-results/
+coverage/
