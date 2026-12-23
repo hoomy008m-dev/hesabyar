@@ -20,11 +20,18 @@ async function startFinancialApp(page, options = {}) {
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && window.__hesabyarAppReady === true && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
   const industryDialog = page.locator('#hesabyar-industry-profile-dialog');
   if (options.selectIndustry !== false) {
-    await expect.poll(() => page.evaluate(() => !!window.HesabyarIndustryProfile?.get() || !!document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
-    if (await industryDialog.isVisible().catch(() => false)) {
+    await expect.poll(() => page.evaluate(() => {
+      const modeReady = !!window.HesabyarIndustryMode;
+      const dialogOpen = !!document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])');
+      const profileApplied = ['general', 'restaurant'].includes(document.documentElement.dataset.hesabyarIndustry || '');
+      return modeReady && (dialogOpen || profileApplied);
+    }), { timeout: 30000 }).toBe(true);
+    const selectedProfile = await page.evaluate(() => window.HesabyarIndustryProfile?.get()?.profile || null);
+    if (!selectedProfile) {
+      await expect(industryDialog).toBeVisible({ timeout: 15000 });
       await industryDialog.locator('[data-profile="general"]').click({ timeout: 15000 });
-      await expect(industryDialog).toBeHidden({ timeout: 15000 });
     }
+    await expect(industryDialog).toBeHidden({ timeout: 15000 });
   }
   return pageErrors;
 }
