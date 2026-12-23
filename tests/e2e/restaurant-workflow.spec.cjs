@@ -3,38 +3,38 @@ const { startFinancialApp, openSection } = require('./financial-workflow-helpers
 
 test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the browser', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
-  await openSection(page, 'businessSection');
-
-  await page.locator('#bizWarehouseName').fill('انبار آزمون رستوران');
-  await page.locator('#bizWarehouseForm button[type="submit"]').click();
-  await page.locator('#bizPartyName').fill('مشتری آزمون رستوران');
-  await page.locator('#bizPartyType').selectOption('customer');
-  await page.locator('#bizPartyForm button[type="submit"]').click();
-
-  await page.locator('#bizGoodName').fill('غذای آزمون');
-  await page.locator('#bizGoodKind').selectOption('goods');
-  await page.locator('#bizGoodPrice').fill('1200');
-  await page.locator('#bizGoodCost').fill('400');
-  await page.locator('#bizGoodTax').fill('0');
-  await page.locator('#bizGoodOpening').fill('8');
-  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
-  await page.locator('#bizGoodForm button[type="submit"]').click();
-
-  await page.locator('#bizGoodName').fill('نوشیدنی آزمون');
-  await page.locator('#bizGoodPrice').fill('500');
-  await page.locator('#bizGoodCost').fill('100');
-  await page.locator('#bizGoodTax').fill('9');
-  await page.locator('#bizGoodOpening').fill('8');
-  await page.locator('#bizGoodForm button[type="submit"]').click();
-
-  await page.locator('#bizGoodName').fill('مواد اولیه آزمون');
-  await page.locator('#bizGoodPrice').fill('0');
-  await page.locator('#bizGoodCost').fill('100');
-  await page.locator('#bizGoodTax').fill('0');
-  await page.locator('#bizGoodOpening').fill('30');
-  await page.locator('#bizGoodForm button[type="submit"]').click();
-
   await openSection(page, 'restaurantSection');
+
+  await page.locator('#restSetupWarehouseName').fill('انبار آزمون رستوران');
+  await page.locator('#restSetupWarehouseForm button[type="submit"]').click();
+  await page.locator('#restSetupPartyName').fill('مشتری آزمون رستوران');
+  await page.locator('#restSetupPartyForm button[type="submit"]').click();
+
+  await page.locator('#restSetupGoodName').fill('غذای آزمون');
+  await page.locator('#restSetupGoodRole').selectOption('finished');
+  await page.locator('#restSetupGoodPrice').fill('1200');
+  await page.locator('#restSetupGoodCost').fill('400');
+  await page.locator('#restSetupGoodTax').fill('0');
+  await page.locator('#restSetupGoodQty').fill('8');
+  await page.locator('#restSetupGoodWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
+  await page.locator('#restSetupGoodForm button[type="submit"]').click();
+
+  await page.locator('#restSetupGoodName').fill('نوشیدنی آزمون');
+  await page.locator('#restSetupGoodRole').selectOption('finished');
+  await page.locator('#restSetupGoodPrice').fill('500');
+  await page.locator('#restSetupGoodCost').fill('100');
+  await page.locator('#restSetupGoodTax').fill('9');
+  await page.locator('#restSetupGoodQty').fill('8');
+  await page.locator('#restSetupGoodForm button[type="submit"]').click();
+
+  await page.locator('#restSetupGoodName').fill('مواد اولیه آزمون');
+  await page.locator('#restSetupGoodRole').selectOption('raw');
+  await page.locator('#restSetupGoodPrice').fill('0');
+  await page.locator('#restSetupGoodCost').fill('100');
+  await page.locator('#restSetupGoodTax').fill('0');
+  await page.locator('#restSetupGoodQty').fill('30');
+  await page.locator('#restSetupGoodForm button[type="submit"]').click();
+
   await page.locator('#restRecipeName').fill('رسپی غذای آزمون');
   await page.locator('#restRecipeOutput').selectOption({ label: 'غذای آزمون' });
   await page.locator('#restRecipeOutputQty').fill('1');
