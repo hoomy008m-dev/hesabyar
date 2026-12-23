@@ -25,6 +25,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#restSetupGoodCost').fill('100');
   await page.locator('#restSetupGoodTax').fill('9');
   await page.locator('#restSetupGoodQty').fill('8');
+  await page.locator('#restSetupGoodWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
   await page.locator('#restSetupGoodForm button[type="submit"]').click();
 
   await page.locator('#restSetupGoodName').fill('مواد اولیه آزمون');
@@ -33,6 +34,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#restSetupGoodCost').fill('100');
   await page.locator('#restSetupGoodTax').fill('0');
   await page.locator('#restSetupGoodQty').fill('30');
+  await page.locator('#restSetupGoodWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
   await page.locator('#restSetupGoodForm button[type="submit"]').click();
 
   await page.locator('#restRecipeName').fill('رسپی غذای آزمون');
