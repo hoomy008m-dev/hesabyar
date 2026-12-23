@@ -1583,7 +1583,14 @@ function mountRestaurantUI(section){
  const billText=(bill)=>'جمع اقلام: '+fmt(bill.subtotal)+(bill.discount?' · تخفیف: '+fmt(bill.discount):'')+(bill.serviceCharge?' · حق سرویس: '+fmt(bill.serviceCharge):'')+(bill.deliveryFee?' · ارسال: '+fmt(bill.deliveryFee):'')+(bill.tax?' · مالیات: '+fmt(bill.tax):'')+' · قابل پرداخت: '+fmt(bill.total)+' تومان';
  /* ---------- فاز دوم: رابط کاربری ---------- */
  const O=OPS(),P=window.HesabyarEscPos||null;
- const employeesActive=()=>employees.filter(e=>e.active!==false);
+ const employeesActive=()=>{
+  // Employee writes are committed through the shared business store. Read the
+  // persisted collection for panel refreshes so role selectors cannot retain a
+  // stale module snapshot after a successful write or vault flush.
+  let rows=employees;
+  try{const stored=JSON.parse(localStorage.getItem('hesabyar_business_employees_v1')||'null');if(Array.isArray(stored))rows=stored}catch{}
+  return rows.filter(e=>e&&e.active!==false);
+ };
  const menuRows=()=>restaurantMenu();
  const reqId=prefix=>prefix+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
  let uiDirty=false,busy=0,kdsOpen=false,kdsTimer=0,kdsTick=0,kdsSig='',pendingExternal=false;
