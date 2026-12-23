@@ -5,6 +5,8 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printInvoked = 'yes'; }; });
   const pageErrors = await startFinancialApp(page);
   await openSection(page, 'restaurantSection');
+  await expect(page.locator('#restPrintWidth')).toHaveValue('80');
+  await page.locator('#restPrintWidth').selectOption('58');
 
   await page.locator('#restSetupWarehouseName').fill('انبار آزمون رستوران');
   await page.locator('#restSetupWarehouseForm button[type="submit"]').click();
@@ -74,6 +76,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).first().click();
   const kotPopup = await kotPopupPromise;
   await expect(kotPopup.locator('body')).toContainText('غذای آزمون');
+  await expect(kotPopup.locator('style')).toContainText('@page{size:58mm');
   await expect(kotPopup.locator('html')).toHaveAttribute('data-print-ready', 'yes');
   expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.action === 'print.kot'))).toBe(true);
   const duplicateKitchenSendRejected = await page.evaluate(() => {
@@ -120,6 +123,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   expect(duplicateSettlementRejected).toBe(true);
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restInvoiceArchive')).toContainText('R-000001');
+  await page.locator('#restPrintWidth').selectOption('80');
   const invoicePopupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'چاپ مجدد فاکتور' }).click();
   const invoicePopup = await invoicePopupPromise;
