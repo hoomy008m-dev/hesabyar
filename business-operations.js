@@ -1602,6 +1602,27 @@ function mountRestaurantUI(section){
   const preserved=[...section.children].filter(node=>!node.classList?.contains('panel'));
   preserved.forEach(node=>overview.append(node));
   pages.get('home').append(overview);
+  const dash=document.createElement('section');dash.className='rest-live-dashboard';
+  dash.innerHTML='<div class="rest-live-head"><div><small>مدیریت کافه و رستوران</small><h2>نمای کلی عملیات</h2><p>وضعیت لحظه‌ای سالن، سفارش‌ها و آشپزخانه</p></div><span class="rest-live-mark">☕</span></div><div class="rest-live-kpis" aria-live="polite"></div><div class="rest-live-shortcuts"><button type="button" data-go="orders">＋ سفارش جدید</button><button type="button" data-go="floor">▦ سالن و میزها</button><button type="button" data-go="kitchen">♨ آشپزخانه</button><button type="button" data-go="menu">☷ مدیریت منو</button></div>';
+  const dashStyle=document.createElement('style');dashStyle.textContent=`
+   #restaurantSection .rest-live-dashboard{background:linear-gradient(135deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 14px}
+   #restaurantSection .rest-live-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+   #restaurantSection .rest-live-head small{color:var(--gold);font-weight:800}
+   #restaurantSection .rest-live-head h2{margin:5px 0;font-size:23px}
+   #restaurantSection .rest-live-head p{margin:0;color:var(--muted)}
+   #restaurantSection .rest-live-mark{font-size:30px;width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+   #restaurantSection .rest-live-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+   #restaurantSection .rest-live-kpi{padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--panel);min-width:0}
+   #restaurantSection .rest-live-kpi b{display:block;font-size:24px;margin-top:5px;font-variant-numeric:tabular-nums}
+   #restaurantSection .rest-live-kpi span{font-size:12px;color:var(--muted)}
+   #restaurantSection .rest-live-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+   #restaurantSection .rest-live-shortcuts button{min-height:44px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+   @media(max-width:760px){#restaurantSection .rest-live-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#restaurantSection .rest-live-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}#restaurantSection .rest-live-head h2{font-size:19px}}
+  `;dash.prepend(dashStyle);overview.prepend(dash);
+  dash.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showWorkspace(b.dataset.go)));
+  const refreshDash=()=>{try{const snap=window.HesabyarBusiness?.restaurantSnapshot?.()||{};const tables=snap.tables||[],orders=snap.orders||[],tickets=snap.tickets||[],menu=snap.menu||[];const occupied=tables.filter(t=>t.status==='occupied'||t.currentOrderId).length;const active=orders.filter(o=>!['settled','cancelled','closed'].includes(String(o.status||'').toLowerCase())).length;const kitchen=tickets.filter(t=>['queued','preparing','sent_to_kitchen'].includes(String(t.status||'').toLowerCase())).length;const activeMenu=menu.filter(m=>m.active!==false).length;const values=[['میزهای فعال',occupied+'/'+tables.length],['سفارش‌های باز',active],['در جریان آشپزخانه',kitchen],['اقلام منو',activeMenu]];dash.querySelector('.rest-live-kpis').replaceChildren(...values.map(([label,value])=>{const card=document.createElement('div');card.className='rest-live-kpi';const span=document.createElement('span');span.textContent=label;const b=document.createElement('b');b.textContent=String(value);card.append(span,b);return card}))}catch{}};
+  refreshDash();
+
   for(const panel of panels){const heading=panel.querySelector('h3');const title=(heading?.textContent||'').trim();const group=groups.find(g=>g.id!=='home'&&g.match(title))||groups.find(g=>g.id==='stock');pages.get(group.id).append(panel)}
   workspace.append(nav,main);section.append(workspace);
  };
