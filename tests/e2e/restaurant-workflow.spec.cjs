@@ -76,7 +76,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).nth(1).click();
   const kotPopup = await kotPopupPromise;
   await expect(kotPopup.locator('body')).toContainText('غذای آزمون');
-  await expect(kotPopup.locator('style')).toContainText('@page{size:58mm');
+  expect(await kotPopup.locator('style').evaluate(element => element.textContent)).toContain('@page{size:58mm');
   await expect(kotPopup.locator('body')).toHaveAttribute('data-print-ready', 'yes');
   expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.action === 'print.kot'))).toBe(true);
   const duplicateKitchenSendRejected = await page.evaluate(() => {
