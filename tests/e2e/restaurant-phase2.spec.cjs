@@ -97,6 +97,10 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
   const order = (await snap(page)).orders.find(x => x.number === 'R-000001');
   expect(order.status).toBe('settled');
   expect(order.settlement.total).toBe(17000);
+  await page.locator('#restReportForm').evaluate(form => form.requestSubmit());
+  await expect(page.locator('#restReport')).toContainText('فروش به تفکیک دسته منو');
+  await expect(page.locator('#restReport')).toContainText('نوشیدنی گرم');
+  await expect(page.locator('#restReport')).toContainText('شیرینی');
   expect(await ledgerIsBalanced(page)).toBe(true);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
