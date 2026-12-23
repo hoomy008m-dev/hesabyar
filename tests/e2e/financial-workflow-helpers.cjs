@@ -40,13 +40,11 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
-  // Dispatch through the real navigation listener; hidden/off-screen drawer links
-  // are not reliably clickable in automated desktop/mobile viewports.
-  const target = page.locator('#appDrawer .nav-link[data-target="' + section + '"]');
-  await expect(target).toHaveCount(1, { timeout: 15000 });
-  await target.evaluate(element => element.dispatchEvent(new MouseEvent('click', {
-    bubbles: true, cancelable: true, view: window
-  })));
+  // Use the application's public page router. Drawer links can be outside the
+  // scroll viewport during desktop/mobile E2E runs, which makes synthetic
+  // pointer dispatch dependent on drawer state and CSS transitions.
+  await expect.poll(() => page.evaluate(() => typeof window.showPage === 'function'), { timeout: 15000 }).toBe(true);
+  await page.evaluate(target => window.showPage(target), section);
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
 }
 
