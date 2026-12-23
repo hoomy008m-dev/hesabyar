@@ -49,8 +49,10 @@ test('restaurant cashier opens and closes a shift with a counted-cash variance r
   const pageErrors = await startFinancialApp(page);
   await openSection(page, 'restaurantSection');
   await page.locator('#restEmployeeName').fill('صندوقدار شیفت آزمون');
+  await page.locator('#restEmployeeRole').selectOption('cashier');
   await page.locator('#restEmployeeSalary').fill('0');
   await page.locator('#restEmployeeForm button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_employees_v1') || '[]').some(x => x.name === 'صندوقدار شیفت آزمون'))).toBe(true);
   await page.locator('#restShiftCashier').selectOption({ label: 'صندوقدار شیفت آزمون' });
   await page.locator('#restShiftOpening').fill('1000');
   await page.locator('#restShiftCashCode').selectOption('1001');
@@ -72,8 +74,10 @@ test('restaurant workspace registers staff and exposes them for waiter assignmen
   await openSection(page, 'restaurantSection');
   await page.locator('#restEmployeeName').fill('پیشخدمت پنل رستوران');
   await page.locator('#restEmployeePhone').fill('09120000000');
+  await page.locator('#restEmployeeRole').selectOption('waiter');
   await page.locator('#restEmployeeSalary').fill('18000000');
   await page.locator('#restEmployeeForm button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_employees_v1') || '[]').some(x => x.name === 'پیشخدمت پنل رستوران'))).toBe(true);
   await expect(page.locator('#restEmployeeList')).toContainText('پیشخدمت پنل رستوران');
   await expect(page.locator('#restWaiter option', { hasText: 'پیشخدمت پنل رستوران' })).toHaveCount(1);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
