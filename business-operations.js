@@ -608,7 +608,7 @@ section.insertAdjacentHTML('beforeend','<div class="panel" style="margin-top:12p
  const overview=restEl('restOverview');overview.replaceChildren();
  const activeOrders=snap.orders.filter(x=>!['settled','cancelled'].includes(x.status));
  const activeTickets=snap.tickets.filter(x=>!['served','cancelled'].includes(x.status));
- const todaySales=invoices.filter(x=>x.type==='sale'&&x.status==='posted'&&x.date===dateNow()).reduce((sum,x)=>sum+(Number.isSafeInteger(x.total)&&x.total>0?x.total:0),0);
+ const todayKey=toIso(dateNow())||dateNow();const todaySales=invoices.filter(x=>x.type==='sale'&&x.status==='posted'&&x.date===todayKey).reduce((sum,x)=>sum+(Number.isSafeInteger(x.total)&&x.total>0?x.total:0),0);
  const metrics=[['میزهای فعال',snap.tables.filter(x=>x.active!==false).length],['میزهای اشغال',snap.tables.filter(x=>x.active!==false&&x.status==='occupied').length],['سفارش‌های باز',activeOrders.length],['تیکت‌های در جریان',activeTickets.length],['فروش امروز',fmt(todaySales)+' تومان']];
  for(const [label,value] of metrics){const card=document.createElement('div');card.className='metric-card';const strong=document.createElement('strong');strong.textContent=String(value);const small=document.createElement('span');small.textContent=label;card.append(strong,small);overview.append(card)}
  const menuCost=restEl('restMenuCost');menuCost.replaceChildren();
