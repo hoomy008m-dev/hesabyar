@@ -50,6 +50,13 @@ test('restaurant procurement posts supplier purchase durably into shared stock a
  assert.equal(snapshot.stockLevels.find(x=>x.goodsId===ingredient.id&&x.warehouseId===warehouse.id).quantity,5);
 });
 
+test('restaurant staff records retain a role for waiter and cashier assignment',()=>{
+ const cashier=api.createEmployee({name:'صندوقدار آزمون',phone:'09120000000',baseSalary:12000000,restaurantRole:'cashier'});
+ const waiter=api.createEmployee({name:'پیشخدمت آزمون',restaurantRole:'waiter'});
+ assert.equal(cashier.restaurantRole,'cashier');
+ assert.equal(waiter.restaurantRole,'waiter');
+});
+
 test('restaurant purchase endpoint rejects non-purchase invoices',()=>{
  assert.throws(()=>api.postRestaurantPurchaseDurable({type:'sale'}),/فقط فاکتور خرید/);
 });
