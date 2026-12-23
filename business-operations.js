@@ -1584,13 +1584,13 @@ function mountRestaurantUI(section){
   document.head.append(style);
   const groups=[
    {id:'home',label:'نمای کلی',icon:'⌂',match:()=>false},
-   {id:'orders',label:'صندوق و سفارش',icon:'▣',match:t=>/ثبت سفارش جدید|سفارش‌های باز|سفارش‌های تسویه‌شده/.test(t)},
+   {id:'orders',label:'صندوق و سفارش',icon:'▣',match:t=>/ثبت سفارش جدید|سفارش‌های باز|سفارش‌های تسویه‌شده اخیر/.test(t)},
    {id:'floor',label:'سالن و رزرو',icon:'▦',match:t=>/تعریف میز|رزرو میز/.test(t)},
-   {id:'menu',label:'منو و رسپی',icon:'☷',match:t=>/منو و دستور تهیه|کنترل بهای تمام‌شده/.test(t)},
+   {id:'menu',label:'منو و رسپی',icon:'☷',match:t=>/منو و دستور تهیه|کنترل بهای تمام‌شده منو/.test(t)},
    {id:'kitchen',label:'آشپزخانه',icon:'♨',match:t=>/تیکت‌های آشپزخانه/.test(t)},
-   {id:'stock',label:'انبار و تولید',icon:'▤',match:t=>/راه‌اندازی مستقل رستوران|رسپی تولید|ضایعات مواد اولیه/.test(t)},
+   {id:'stock',label:'انبار و تولید',icon:'▤',match:t=>/راه‌اندازی مستقل رستوران|رسپی تولید و ثبت تولید واقعی|ضایعات مواد اولیه/.test(t)},
    {id:'people',label:'کارکنان و انعام',icon:'♙',match:t=>/انعام پیشخدمت‌ها/.test(t)},
-   {id:'reports',label:'گزارش و چاپ',icon:'▧',match:t=>/چاپگر حرارتی|گزارش روزانه/.test(t)}
+   {id:'reports',label:'گزارش و چاپ',icon:'▧',match:t=>/چاپگر حرارتی|گزارش روزانه رستوران/.test(t)}
   ];
   const workspace=document.createElement('div');workspace.className='rest-workspace';
   const nav=document.createElement('nav');nav.className='rest-workspace-nav';nav.id='restWorkspaceNav';nav.setAttribute('aria-label','بخش‌های پنل کافه و رستوران');
