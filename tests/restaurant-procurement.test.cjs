@@ -27,7 +27,7 @@ const api=global.window.HesabyarBusiness;
 test('restaurant procurement posts supplier purchase durably into shared stock and ledger',async()=>{
  const supplier=api.createParty({name:'تأمین‌کننده رستوران',type:'supplier'});
  const warehouse=api.createWarehouse({name:'انبار مواد اولیه رستوران'});
- const ingredient=api.createGood({name:'دانه قهوه',kind:'goods',role:'raw',unit:'کیلوگرم',price:0,cost:0,taxRate:0,initialQty:0,warehouseId:warehouse.id});
+ const ingredient=api.createGood({name:'دانه قهوه',kind:'goods',role:'raw',unit:'کیلوگرم',price:0,cost:0,taxRate:0,initialQty:0,minStock:6,warehouseId:warehouse.id});
  const invoice=await api.postRestaurantPurchaseDurable({type:'purchase',date:'1405/09/24',partyId:supplier.id,warehouseId:warehouse.id,paid:2000,cashCode:'1001',lines:[{goodsId:ingredient.id,quantity:5,unitPrice:1000,discount:0}],requestId:'restaurant-purchase-test-1'});
  assert.equal(invoice.status,'posted');
  assert.equal(invoice.type,'purchase');
@@ -43,6 +43,10 @@ test('restaurant procurement posts supplier purchase durably into shared stock a
  assert.equal(snapshot.supplierBalances.find(x=>x.id===supplier.id).payable,3000);
  assert.ok(snapshot.purchaseInvoices.some(x=>x.id===invoice.id));
  assert.ok(snapshot.goods.some(x=>x.id===ingredient.id));
+ const stockLevel=snapshot.stockLevels.find(x=>x.goodsId===ingredient.id&&x.warehouseId===warehouse.id);
+ assert.equal(stockLevel.quantity,5);
+ assert.equal(stockLevel.minStock,6);
+ assert.equal(stockLevel.reorderNeeded,true);
  assert.equal(snapshot.stockLevels.find(x=>x.goodsId===ingredient.id&&x.warehouseId===warehouse.id).quantity,5);
 });
 
