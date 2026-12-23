@@ -7,7 +7,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'business-operations.js'), 'utf8');
 
 test('restaurant printer exposes persistent 58mm and 80mm roll selection', () => {
-  assert.match(source, /id="restPrintWidth"/);
+  assert.equal((source.match(/id="restPrintWidth"/g) || []).length, 1, 'printer width selector must have one unique id');
   assert.match(source, /value="58">۵۸ میلی‌متر/);
   assert.match(source, /value="80">۸۰ میلی‌متر/);
   assert.match(source, /localStorage\.getItem\(PRINT_WIDTH_KEY\)/);
