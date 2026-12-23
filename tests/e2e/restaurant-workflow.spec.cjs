@@ -67,6 +67,18 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
 
   await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   await expect(page.locator('#restKitchen')).toContainText('queued');
+  const duplicateKitchenSendRejected = await page.evaluate(() => {
+    try {
+      window.HesabyarBusiness.sendRestaurantOrderToKitchen(
+        window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001').id
+      );
+      return false;
+    } catch (error) {
+      return error.message.includes('فقط سفارش باز');
+    }
+  });
+  expect(duplicateKitchenSendRejected).toBe(true);
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().tickets.length)).toBe(2);
   await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
   await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
@@ -77,6 +89,16 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
   const settlement = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === 'REST-R-000001'));
   expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1002' });
+  const duplicateSettlementRejected = await page.evaluate(async () => {
+    const order = window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001');
+    try {
+      await window.HesabyarBusiness.settleRestaurantOrder(order.id, { date: '1405/10/02', paid: 1000, cashCode: '1002' });
+      return false;
+    } catch (error) {
+      return error.message.includes('قبلاً');
+    }
+  });
+  expect(duplicateSettlementRejected).toBe(true);
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restTables')).toContainText('آزاد');
   await expect(page.locator('#restOverview')).toContainText('۲٬۹۴۵');
