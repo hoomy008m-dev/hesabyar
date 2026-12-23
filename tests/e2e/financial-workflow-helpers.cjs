@@ -29,11 +29,13 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
-  // Use the production page router: responsive drawers can keep inactive links off-screen.
-  await page.evaluate(id => {
-    if (typeof window.showPage !== 'function') throw new Error('Page router is not ready');
-    window.showPage(id);
-  }, section);
+  // Dispatch through the real navigation listener; hidden/off-screen drawer links
+  // are not reliably clickable in automated desktop/mobile viewports.
+  const target = page.locator('#appDrawer .nav-link[data-target="' + section + '"]');
+  await expect(target).toHaveCount(1, { timeout: 15000 });
+  await target.evaluate(element => element.dispatchEvent(new MouseEvent('click', {
+    bubbles: true, cancelable: true, view: window
+  })));
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
 }
 
