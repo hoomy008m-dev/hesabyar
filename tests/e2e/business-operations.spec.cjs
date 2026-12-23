@@ -536,9 +536,13 @@ test('two tabs posting the same saved invoice draft receive one shared document'
   const second = await page.context().newPage();
   await startFinancialApp(second);
   const post = current => current.evaluate(id => window.HesabyarBusiness.postInvoiceFromSharedDraft(id), draftId);
-  // The vault intentionally rejects a stale tab's financial write. Verify the
-  // same draft is idempotent across tabs after the first tab has committed it.
-  const results = [await post(page), await post(second)];
+  // The first tab commits the shared draft. The second tab must refresh its
+  // vault snapshot before retrying; stale financial writes are intentionally
+  // rejected rather than silently overwriting newer data.
+  const firstResult = await post(page);
+  await second.evaluate(() => window.HesabyarBusiness.refreshFromVault());
+  const secondResult = await post(second);
+  const results = [firstResult, secondResult];
   expect(results[0].id).toBe(results[1].id);
   expect(results[0].number).toBe('SHARED-E2E-001');
 
