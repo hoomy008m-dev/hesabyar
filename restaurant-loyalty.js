@@ -27,7 +27,7 @@ function award(ledger,invoice,rules={}){
 function reverse(ledger,invoice,points,reason='refund'){
  if(!Array.isArray(ledger)||!invoice||!invoice.id)throw Error('اطلاعات برگشت امتیاز معتبر نیست.');
  const earned=ledger.filter(x=>x.kind==='earn'&&x.invoiceId===String(invoice.id));
- const already=ledger.filter(x=>x.kind==='reverse'&&x.invoiceId===String(invoice.id)).reduce((n,x)=>n+x.points,0);
+ const already=ledger.filter(x=>x.kind==='reverse'&&x.invoiceId===String(invoice.id)).reduce((n,x)=>n+Math.abs(x.points),0);
  const total=earned.reduce((n,x)=>n+x.points,0),remaining=total-already;
  const amount=Number(points);
  if(!Number.isSafeInteger(amount)||amount<=0||amount>remaining)throw Error('تعداد امتیاز قابل برگشت از مانده امتیاز فاکتور بیشتر است یا معتبر نیست.');
