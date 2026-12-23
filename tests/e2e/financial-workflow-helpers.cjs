@@ -25,6 +25,10 @@ async function startFinancialApp(page, options = {}) {
   if (options.selectIndustry !== false) {
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 30000 }).toBe(true);
   }
+  if (options.selectIndustry !== false && await page.locator('#homeBack').isVisible()) {
+    await page.locator('#homeBack').click();
+    await expect(page.locator('#homeBack')).toBeHidden();
+  }
   return pageErrors;
 }
 
