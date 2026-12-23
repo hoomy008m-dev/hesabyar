@@ -553,6 +553,72 @@ test('two tabs posting the same saved invoice draft receive one shared document'
 });
 
 
+
+test('invoice recovery finalizes the draft after invoice persistence but draft-commit flush fails', async ({ page }) => {
+  await startFinancialApp(page);
+  await openSection(page, 'businessSection');
+  await page.locator('#bizWarehouseName').fill('انبار بازیابی پیش‌نویس');
+  await page.locator('#bizWarehouseForm button[type="submit"]').click();
+  await page.locator('#bizPartyName').fill('مشتری بازیابی پیش‌نویس');
+  await page.locator('#bizPartyType').selectOption('customer');
+  await page.locator('#bizPartyForm button[type="submit"]').click();
+  await page.locator('#bizGoodName').fill('کالای بازیابی پیش‌نویس');
+  await page.locator('#bizGoodKind').selectOption('goods');
+  await page.locator('#bizGoodPrice').fill('125000');
+  await page.locator('#bizGoodCost').fill('50000');
+  await page.locator('#bizGoodOpening').fill('10');
+  await page.locator('#bizGoodWarehouse').selectOption({ label: 'انبار بازیابی پیش‌نویس' });
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  const draftId = 'recovery-invoice-draft-e2e-01';
+  await page.evaluate(async id => {
+    const partyId = document.querySelector('#bizInvoiceParty option:not([value=""])')?.value;
+    const warehouseId = document.querySelector('#bizInvoiceWarehouse option:not([value=""])')?.value;
+    const goodId = document.querySelector('#bizInvoiceLines .biz-line-good option:not([value=""])')?.value;
+    await window.HesabyarBusiness.saveBusinessDraft('invoice', {
+      type: 'sale', number: 'RECOVERY-E2E-001',
+      date: document.querySelector('#bizInvoiceDate').value,
+      partyId, warehouseId, paid: '0', cashCode: '1001',
+      description: 'آزمون بازیابی پس از ذخیره فاکتور',
+      costCenterId: '', projectId: '',
+      lines: [{ goodsId: goodId, unit: 'عدد', quantity: '1', unitPrice: '125000', discount: '0', serialNumbers: [] }]
+    }, id);
+    await window.HesabyarVault.flush();
+  }, draftId);
+
+  const firstAttempt = await page.evaluate(async id => {
+    const vault = window.HesabyarVault;
+    const originalFlush = vault.flush.bind(vault);
+    let calls = 0;
+    vault.flush = async () => {
+      calls++;
+      if (calls === 2) throw new Error('simulated interruption after invoice persistence');
+      return originalFlush();
+    };
+    try {
+      await window.HesabyarBusiness.postInvoiceFromSharedDraft(id);
+      return { error: '', calls };
+    } catch (error) {
+      return { error: String(error.message || error), calls };
+    } finally {
+      vault.flush = originalFlush;
+    }
+  }, draftId);
+  expect(firstAttempt.error).toContain('simulated interruption');
+  expect(firstAttempt.calls).toBeGreaterThanOrEqual(2);
+
+  const recovered = await page.evaluate(id => window.HesabyarBusiness.postInvoiceFromSharedDraft(id), draftId);
+  const state = await page.evaluate(id => ({
+    invoices: JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]')
+      .filter(row => row.number === 'RECOVERY-E2E-001'),
+    draft: window.HesabyarBusiness.getBusinessDraft(id)
+  }), draftId);
+  expect(recovered.number).toBe('RECOVERY-E2E-001');
+  expect(state.invoices).toHaveLength(1);
+  expect(state.draft.status).toBe('committed');
+  expect(state.draft.documentId).toBe(state.invoices[0].id);
+});
+
 test('invoice form can save and load one shared draft in two tabs before posting', async ({ page }) => {
   await startFinancialApp(page);
   await openSection(page, 'businessSection');
