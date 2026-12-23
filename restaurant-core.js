@@ -38,6 +38,21 @@ function normalizeModifiers(values){
  if(out.length>10)throw Error('حداکثر ۱۰ افزودنی/تغییر برای هر قلم مجاز است.');
  return [...new Set(out)];
 }
+/** افزودنی قیمت‌دار منو: نام، مبلغ اضافه (تومان، صحیح) و مصرف اختیاری مواد اولیه برای هر واحد قلم. */
+function normalizeModifierItems(items){
+ if(items===undefined||items===null||items==='')return [];
+ if(!Array.isArray(items))throw Error('فهرست افزودنی‌های قلم معتبر نیست.');
+ if(items.length>10)throw Error('حداکثر ۱۰ افزودنی برای هر قلم مجاز است.');
+ const seen=new Set();
+ return items.map(item=>{
+  const name=clean(item&&item.name,60);if(!name)throw Error('نام افزودنی الزامی است.');
+  if(seen.has(name))throw Error('افزودنی «'+name+'» تکراری است.');seen.add(name);
+  const price=toMoney(item.price||0,'مبلغ افزودنی «'+name+'»');
+  const ingredients=(Array.isArray(item.ingredients)?item.ingredients:[]).map(x=>{const goodsId=clean(x&&x.goodsId,80);if(!goodsId)throw Error('ماده اولیه افزودنی «'+name+'» معتبر نیست.');return {goodsId,name:clean(x.name,120),quantity:validQuantity(x.quantity)}});
+  if(ingredients.length>10)throw Error('حداکثر ۱۰ ماده اولیه برای هر افزودنی مجاز است.');
+  return {id:clean(item.id,80)||name,name,price,ingredients};
+ });
+}
 function normalizeDiscount(d){
  const type=d&&d.type?String(d.type):'none';
  if(type==='none')return {type:'none',value:0};
@@ -124,9 +139,10 @@ function normalizePayments(payments,total,isValidAccount){
 
 /** برنامه مصرف مواد اولیه: فقط اقلامی که در منو به دستور تهیه وصل‌اند؛ اقلام ابطال‌شده مصرف ندارند. */
 function planRecipeConsumption(lines,menu,recipes){
- const byGood=new Map();
+ const byGood=new Map(),modifierInputs=[];
  for(const line of lines||[]){
   if(lineState(line)==='void')continue;
+  for(const mod of normalizeModifierItems(line.modifierItems))for(const ing of mod.ingredients)modifierInputs.push({lineGoodsId:line.goodsId,lineName:line.name||'',goodsId:ing.goodsId,name:ing.name||'',quantity:round3(ing.quantity*validQuantity(line.quantity))});
   const item=(menu||[]).find(m=>m.goodsId===line.goodsId&&m.active!==false&&m.recipeId);
   if(!item)continue;
   const recipe=(recipes||[]).find(r=>r.id===item.recipeId);
@@ -135,18 +151,36 @@ function planRecipeConsumption(lines,menu,recipes){
   const entry=byGood.get(line.goodsId)||{goodsId:line.goodsId,name:line.name||'',recipeId:recipe.id,quantity:0,recipe};
   entry.quantity=round3(entry.quantity+validQuantity(line.quantity));byGood.set(line.goodsId,entry);
  }
- return [...byGood.values()].map(entry=>{
+ const plan=[...byGood.values()].map(entry=>{
   const out=Number(entry.recipe.outputQuantity||1);if(!(out>0))throw Error('مقدار خروجی دستور تهیه معتبر نیست.');
   const inputs=(entry.recipe.inputs||[]).map(input=>{const quantity=round3(Number(input.quantity)*entry.quantity/out);if(!(quantity>0))throw Error('مقدار مصرف «'+(input.name||input.goodsId)+'» پس از گرد کردن صفر شد.');return {goodsId:input.goodsId,name:input.name||'',quantity}});
   if(!inputs.length)throw Error('دستور تهیه «'+entry.name+'» ماده اولیه ندارد.');
   return {goodsId:entry.goodsId,name:entry.name,recipeId:entry.recipeId,quantity:entry.quantity,inputs};
  });
+ // مواد اولیه افزودنی‌ها: روی قلم دستوردار به ورودی همان دستور اضافه می‌شود (وارد بهای کالای آماده و بهای تمام‌شده فروش)؛
+ // روی قلم بدون دستور، به‌صورت «مصرف مستقیم» مستقیماً به بهای تمام‌شده می‌رود.
+ for(const m of modifierInputs){
+  let req=plan.find(r=>!r.direct&&r.goodsId===m.lineGoodsId);
+  if(!req){req=plan.find(r=>r.direct&&r.goodsId===m.lineGoodsId);if(!req){req={goodsId:m.lineGoodsId,name:m.lineName,recipeId:null,quantity:0,inputs:[],direct:true};plan.push(req)}}
+  const input=req.inputs.find(x=>x.goodsId===m.goodsId);
+  if(input)input.quantity=round3(input.quantity+m.quantity);else req.inputs.push({goodsId:m.goodsId,name:m.name,quantity:m.quantity});
+ }
+ return plan;
+}
+/** ترکیب مصرف هر واحد قلم (برای برگشت از فروش و ضایعات): دستور تهیه به نسبت خروجی + مواد افزودنی‌ها. */
+function lineComposition(line,menu,recipes){
+ const perUnit=new Map();const add=(goodsId,name,q)=>{const row=perUnit.get(goodsId)||{goodsId,name:name||'',quantity:0};row.quantity=round3(row.quantity+q);perUnit.set(goodsId,row)};
+ const item=(menu||[]).find(m=>m.goodsId===line.goodsId&&m.active!==false&&m.recipeId);
+ let recipe=null;
+ if(item){recipe=(recipes||[]).find(r=>r.id===item.recipeId);if(!recipe)throw Error('دستور تهیه قلم منو «'+(line.name||line.goodsId)+'» پیدا نشد.');const out=Number(recipe.outputQuantity||1);for(const input of recipe.inputs||[])add(input.goodsId,input.name,Number(input.quantity)/out)}
+ for(const mod of normalizeModifierItems(line.modifierItems))for(const ing of mod.ingredients)add(ing.goodsId,ing.name,ing.quantity);
+ return {goodsId:line.goodsId,recipeId:recipe?recipe.id:null,hasRecipe:!!recipe,perUnit:[...perUnit.values()]};
 }
 /** کسری موجودی: مواد اولیه اقلام دستوردار + خود کالای اقلام بدون دستور تهیه. balance(goodsId) موجودی انبار سفارش است. */
 function stockShortages(lines,plan,balance,names={}){
  const need=new Map();
  const add=(goodsId,name,q)=>{const row=need.get(goodsId)||{goodsId,name:name||names[goodsId]||goodsId,required:0};row.required=round3(row.required+q);need.set(goodsId,row)};
- const recipeGoods=new Set(plan.map(x=>x.goodsId));
+ const recipeGoods=new Set(plan.filter(x=>!x.direct).map(x=>x.goodsId));
  for(const req of plan)for(const input of req.inputs)add(input.goodsId,input.name,input.quantity);
  for(const line of lines||[]){if(lineState(line)==='void'||recipeGoods.has(line.goodsId)||line.kind==='service')continue;add(line.goodsId,line.name,validQuantity(line.quantity))}
  const out=[];
@@ -158,10 +192,14 @@ function shortageMessage(shortages,fmtQty=String){return 'موجودی کافی 
 /* ---------- چرخه سفارش و آشپزخانه ---------- */
 function makeLine(input,good,round,idFn){
  if(!good)throw Error('کالای منو معتبر نیست.');
- const quantity=validQuantity(input.quantity),unitPrice=Number(input.unitPrice===undefined||input.unitPrice===null||input.unitPrice===''?good.price:input.unitPrice);
- if(!isMoney(unitPrice))throw Error('تعداد یا قیمت قلم سفارش معتبر نیست.');
+ const quantity=validQuantity(input.quantity),basePrice=Number(input.unitPrice===undefined||input.unitPrice===null||input.unitPrice===''?good.price:input.unitPrice);
+ if(!isMoney(basePrice))throw Error('تعداد یا قیمت قلم سفارش معتبر نیست.');
+ const modifierItems=normalizeModifierItems(input.modifierItems),extra=Money.sum(modifierItems.map(x=>x.price)),unitPrice=Money.add(basePrice,extra);
  const discount=toMoney(input.discount||0,'تخفیف ردیف');if(discount>Math.round(quantity*unitPrice))throw Error('تخفیف ردیف از مبلغ ردیف بیشتر است.');
- return {lineId:idFn(),goodsId:good.id,name:good.name,quantity,unitPrice,discount,taxRate:Number(good.taxRate||0),note:clean(input.note,240),modifiers:normalizeModifiers(input.modifiers),state:'active',round,status:'queued'};
+ const names=normalizeModifiers([...normalizeModifiers(input.modifiers),...modifierItems.map(x=>x.name)]);
+ const row={lineId:idFn(),goodsId:good.id,name:good.name,quantity,unitPrice,discount,taxRate:Number(good.taxRate||0),note:clean(input.note,240),modifiers:names,state:'active',round,status:'queued'};
+ if(modifierItems.length){row.basePrice=basePrice;row.modifierItems=modifierItems}
+ return row;
 }
 const lineHasTicket=(tickets,orderId,index)=>tickets.some(t=>t.orderId===orderId&&t.lineIndex===index);
 function unsentLineIndexes(order,tickets){return order.lines.map((line,i)=>i).filter(i=>lineState(order.lines[i])!=='void'&&!lineHasTicket(tickets,order.id,i))}
@@ -184,7 +222,7 @@ function ticketsForUnsent(order,tickets,idFn,now){
  const round=Math.max(1,...indexes.map(i=>Number(order.lines[i].round||1)));
  return indexes.map(i=>{const line=order.lines[i];return {id:idFn(),orderId:order.id,orderNumber:order.number,lineIndex:i,lineId:line.lineId||null,goodsId:line.goodsId,itemName:line.name,quantity:line.quantity,note:line.note||'',modifiers:normalizeModifiers(line.modifiers),round:Number(line.round||round),tableName:order.tableName||null,serviceType:order.serviceType,status:'queued',createdAt:now,updatedAt:now}});
 }
-function assertModifiable(order){if(!order)throw Error('سفارش پیدا نشد.');if(!ACTIVE_ORDER.has(order.status)||order.invoiceId)throw Error('این سفارش بسته، تسویه، ادغام یا لغو شده و قابل تغییر نیست.')}
+function assertModifiable(order){if(!order)throw Error('سفارش پیدا نشد.');if(!ACTIVE_ORDER.has(order.status)||order.invoiceId)throw Error('این سفارش بسته، تسویه، ادغام یا لغو شده و قابل تغییر نیست.');if(order.split&&Array.isArray(order.split.guests)&&order.split.guests.length)throw Error('صورت‌حساب این سفارش بین مهمانان تقسیم شده است؛ برای تغییر، ابتدا تقسیم را لغو کن.')}
 function addRound(order,lines,goodsLookup,idFn){
  assertModifiable(order);
  if(!Array.isArray(lines)||!lines.length)throw Error('دور جدید باید حداقل یک قلم داشته باشد.');
@@ -265,7 +303,7 @@ const PRINT_CSS='@page{size:80mm auto;margin:4mm}*{box-sizing:border-box}body{fo
 function htmlDoc(title,body){return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+PRINT_CSS+'</style></head><body>'+body+'</body></html>'}
 function billHtml(order,bill,meta={}){
  const f=typeof meta.fmt==='function'?meta.fmt:String;
- const rows=bill.lines.map(x=>{const extra=[x.modifiers.length?x.modifiers.join('، '):'',x.note].filter(Boolean).join(' · ');const label=x.state==='void'?' (ابطال)':x.state==='comp'?' (مهمانی)':'';return '<tr class="'+(x.state==='void'?'void':'')+'"><td>'+esc(x.name)+esc(label)+(extra?'<div class="note">'+esc(extra)+'</div>':'')+'</td><td class="n">'+esc(f(x.quantity))+'</td><td class="n">'+esc(f(x.unitPrice))+'</td><td class="n">'+esc(f(x.state==='active'?x.base-x.lineDiscount:0))+'</td></tr>'}).join('');
+ const rows=bill.lines.map(x=>{const priced=(order.lines[x.index]&&order.lines[x.index].modifierItems)||[];const modText=x.modifiers.map(m=>{const p=priced.find(i=>i.name===m);return p&&p.price?m+' (+'+f(p.price)+')':m}).join('، ');const extra=[modText,x.note].filter(Boolean).join(' · ');const label=x.state==='void'?' (ابطال)':x.state==='comp'?' (مهمانی)':'';return '<tr class="'+(x.state==='void'?'void':'')+'"><td>'+esc(x.name)+esc(label)+(extra?'<div class="note">'+esc(extra)+'</div>':'')+'</td><td class="n">'+esc(f(x.quantity))+'</td><td class="n">'+esc(f(x.unitPrice))+'</td><td class="n">'+esc(f(x.state==='active'?x.base-x.lineDiscount:0))+'</td></tr>'}).join('');
  const sum=(label,value,cls='')=>'<tr class="'+cls+'"><td>'+esc(label)+'</td><td class="n">'+esc(f(value))+'</td></tr>';
  const where=order.serviceType==='dine_in'?('میز: '+(order.tableName||'')):SERVICE_TYPES[order.serviceType];
  const delivery=order.serviceType==='delivery'&&order.delivery?'<p class="muted">گیرنده: '+esc(order.customerName||'')+' · '+esc(order.delivery.phone||'')+'<br>'+esc(order.delivery.address||'')+(order.delivery.courier?'<br>پیک: '+esc(order.delivery.courier):'')+'</p>':'';
@@ -295,7 +333,7 @@ function normalizeDelivery(d){
  return {phone,address,courier:clean(d&&d.courier,80)};
 }
 
-const api=Object.freeze({SERVICE_TYPES,LINE_STATES,toMoney,percentToBasisPoints,normalizeModifiers,normalizeDiscount,lineState,computeBill,invoiceLinesFromBill,normalizePayments,planRecipeConsumption,stockShortages,shortageMessage,makeLine,unsentLineIndexes,deriveOrderStatus,ticketsForUnsent,addRound,voidLine,transferCheck,mergeOrders,buildReport,settlementSummary,billHtml,kotHtml,normalizeDelivery,escapeHtml:esc});
+const api=Object.freeze({SERVICE_TYPES,LINE_STATES,ACTIVE_ORDER_STATUSES:[...ACTIVE_ORDER],toMoney,percentToBasisPoints,normalizeModifiers,normalizeModifierItems,lineComposition,validQuantity,normalizeDiscount,lineState,computeBill,invoiceLinesFromBill,normalizePayments,planRecipeConsumption,stockShortages,shortageMessage,makeLine,unsentLineIndexes,deriveOrderStatus,ticketsForUnsent,addRound,voidLine,transferCheck,mergeOrders,buildReport,settlementSummary,billHtml,kotHtml,normalizeDelivery,escapeHtml:esc});
 root.HesabyarRestaurantCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

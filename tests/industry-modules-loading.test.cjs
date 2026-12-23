@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const modules = ['retail-shifts', 'sales-commission', 'hr-attendance', 'crm-pipeline', 'education-tuition', 'contracting-progress', 'service-workorders', 'report-builder', 'distribution-routes', 'production-planning', 'clinic-appointments', 'restaurant-core'];
+const modules = ['retail-shifts', 'sales-commission', 'hr-attendance', 'crm-pipeline', 'education-tuition', 'contracting-progress', 'service-workorders', 'report-builder', 'distribution-routes', 'production-planning', 'clinic-appointments', 'restaurant-core', 'restaurant-ops', 'restaurant-escpos'];
 
 test('every industry module exists, is loaded before business-operations, precached offline and syntax-checked', () => {
   const boot = read('vault-bootstrap.js'), sw = read('sw.js'), pkg = JSON.parse(read('package.json'));
