@@ -274,3 +274,25 @@ test('cross-tab: a change saved in another tab refreshes the open restaurant scr
   expect(names).toEqual(expect.arrayContaining(['میز تب اول', 'میز تب دوم', 'میز تب سوم', 'میز پس از همگام‌سازی']));
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+test('cross-tab: restaurant memory stays current in a tab whose restaurant screen is closed, and it can save without a conflict', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await seedCafe(page, { table: 'میز بسته اول' });
+  await openSection(page, 'businessSection');
+  await expect(page.locator('#restaurantSection')).not.toHaveClass(/menu-page-open/);
+  const second = await page.context().newPage();
+  await startFinancialApp(second);
+  await second.evaluate(async () => { window.HesabyarBusiness.createDiningTable({ name: 'میز بسته دوم', area: 'تراس', seats: 2 }); await window.HesabyarVault.flush(); });
+  // without opening the restaurant screen, this tab's restaurant state already sees the other tab's table
+  await expect.poll(() => page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().tables.map(t => t.name).join('|')), { timeout: 15000 }).toContain('میز بسته دوم');
+  // and an API write from this tab builds on the refreshed state (no stale overwrite, no conflict)
+  await page.evaluate(async () => { window.HesabyarBusiness.createDiningTable({ name: 'میز بسته سوم', area: 'سالن', seats: 4 }); await window.HesabyarVault.flush(); });
+  await expect.poll(() => page.evaluate(() => window.HesabyarVault.dirty)).toBe(false);
+  const third = await page.context().newPage();
+  await startFinancialApp(third);
+  const names = await third.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_restaurant_tables_v1') || '[]').map(t => t.name));
+  expect(names).toEqual(expect.arrayContaining(['میز بسته اول', 'میز بسته دوم', 'میز بسته سوم']));
+  await openSection(page, 'restaurantSection');
+  await expect(page.locator('#restTables')).toContainText('میز بسته دوم');
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});

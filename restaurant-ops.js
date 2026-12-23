@@ -27,13 +27,31 @@ function invoiceLineForNet(goodsId,qm,unitPrice,target){
  return {goodsId,quantity:q,unitPrice:u,discount:base-target};
 }
 const taxOf=(net,rate)=>Math.round(net*Number(rate||0)/100);
+/**
+ * مالیات کل یک ردیف (یا حق سرویس/ارسال) بین سهم‌ها با «بزرگ‌ترین باقیمانده» قطعی پخش می‌شود: هر سهم کف مالیات دقیق خود
+ * را می‌گیرد و واحدهای باقیمانده به بزرگ‌ترین کسرها (در تساوی، سهم با اندیس کمتر) داده می‌شود. جمع دقیقاً total است و
+ * اختلاف هر سهم با فرمول گرد کردن فاکتور هسته (taxOf) حداکثر یک تومان است که در taxRoundingAdjustment ردیف فاکتور می‌نشیند.
+ */
+function allocateTax(total,nets,rate){
+ const r=Number(rate||0);
+ if(!isMoney(total))throw Error('مالیات قابل تقسیم معتبر نیست.');
+ if(!nets.length){if(total)throw Error('مالیات بدون سهم قابل تقسیم نیست.');return []}
+ if(!r){if(total)throw Error('مالیات برای نرخ صفر معتبر نیست.');return nets.map(()=>({tax:0,adjustment:0}))}
+ const bp=Math.round(r*100);if(Math.abs(bp-r*100)>1e-6)throw Error('نرخ مالیات حداکثر با دو رقم اعشار پشتیبانی می‌شود.');
+ const parts=nets.map((net,i)=>{if(!isMoney(net))throw Error('مبلغ خالص سهم معتبر نیست.');const num=BigInt(net)*BigInt(bp);return {i,floor:Number(num/10000n),rem:Number(num%10000n)}});
+ let need=total-parts.reduce((n,p)=>n+p.floor,0);
+ if(need<0||need>parts.length)throw Error('تقسیم مالیات بین مهمانان ممکن نیست؛ تقسیم متوقف شد.');
+ const order=parts.slice().sort((a,b)=>b.rem-a.rem||a.i-b.i);const tax=parts.map(p=>p.floor);
+ for(const p of order){if(!need)break;tax[p.i]++;need--}
+ return tax.map((t,i)=>{const adjustment=t-taxOf(nets[i],r);if(adjustment<-1||adjustment>1)throw Error('اختلاف گرد کردن مالیات سهم بیش از یک واحد است؛ تقسیم متوقف شد.');return {tax:t,adjustment}});
+}
 
 /* ---------- تقسیم صورت‌حساب بین مهمانان ---------- */
 /**
  * spec: {mode:'equal',guests:N} یا {mode:'items',guests:N,assignments:[{lineIndex,guest,quantity}]}.
  * خالص هر ردیف (پس از تخفیف ردیف و سفارش) با Money.allocate به نسبت سهم مقدار (هزارم واحد) بین مهمانان پخش می‌شود؛
- * حق سرویس و هزینه ارسال به نسبت خالص هر مهمان. مالیات هر صورت‌حساب مهمان مانند فاکتور هسته روی خالص همان مهمان
- * حساب می‌شود؛ اختلاف گرد کردن مالیات نسبت به صورت‌حساب یکجا در taxRoundingDelta گزارش می‌شود.
+ * حق سرویس و هزینه ارسال به نسبت خالص هر مهمان. مالیات هر ردیف صورت‌حساب (و مالیات حق سرویس/ارسال) با allocateTax
+ * بین سهم‌ها پخش می‌شود، پس جمع مالیات فاکتورهای مهمانان دقیقاً برابر مالیات صورت‌حساب واحد و taxRoundingDelta همیشه صفر است.
  */
 function splitBill(order,bill,spec,rates={}){
  if(!order||!bill||!Array.isArray(bill.lines))throw Error('سفارش یا صورت‌حساب برای تقسیم معتبر نیست.');
@@ -61,11 +79,14 @@ function splitBill(order,bill,spec,rates={}){
  for(const r of rows){
   const qms=shares.get(r.index);
   const nets=r.state==='active'?Money.allocate(r.net,qms):qms.map(()=>0);
+  const holders=qms.map((qm,g)=>qm?g:-1).filter(g=>g>=0);
+  const taxes=r.state==='active'?allocateTax(r.tax,holders.map(g=>nets[g]),r.taxRate):holders.map(()=>({tax:0,adjustment:0}));
   qms.forEach((qm,g)=>{
    if(!qm)return;
-   const net=nets[g];
+   const net=nets[g],share=taxes[holders.indexOf(g)];
    const inv=r.state==='comp'?{goodsId:r.goodsId,quantity:qm/1000,unitPrice:0,discount:0}:invoiceLineForNet(r.goodsId,qm,r.unitPrice,net);
-   const tax=r.state==='active'?taxOf(net,r.taxRate):0;
+   if(share.adjustment)inv.taxRoundingAdjustment=share.adjustment;
+   const tax=share.tax;
    guests[g].lines.push({lineIndex:r.index,goodsId:r.goodsId,name:r.name,state:r.state,quantity:qm/1000,net,tax,invoiceLine:inv});
    guests[g].net=Money.add(guests[g].net,net);guests[g].tax=Money.add(guests[g].tax,tax);
   });
@@ -75,22 +96,25 @@ function splitBill(order,bill,spec,rates={}){
  const weights=guests.map(g=>g.net),anyNet=weights.some(w=>w>0);
  const spread=(amount)=>amount?(anyNet?Money.allocate(amount,weights):Money.allocate(amount,Array(N).fill(1))):Array(N).fill(0);
  const service=spread(bill.serviceCharge||0),delivery=spread(bill.deliveryFee||0);
+ const sTax=allocateTax(bill.serviceTax||0,service,rates.serviceTaxRate),dTax=allocateTax(bill.deliveryTax||0,delivery,rates.deliveryTaxRate);
  guests.forEach((g,i)=>{
-  g.serviceCharge=service[i];g.serviceTax=taxOf(service[i],rates.serviceTaxRate);
-  g.deliveryFee=delivery[i];g.deliveryTax=taxOf(delivery[i],rates.deliveryTaxRate);
+  g.serviceCharge=service[i];g.serviceTax=sTax[i].tax;g.serviceTaxAdjustment=sTax[i].adjustment;
+  g.deliveryFee=delivery[i];g.deliveryTax=dTax[i].tax;g.deliveryTaxAdjustment=dTax[i].adjustment;
   g.tax=Money.sum([g.tax,g.serviceTax,g.deliveryTax]);
   g.total=Money.sum([g.net,g.serviceCharge,g.deliveryFee,g.tax]);
  });
  const total=Money.sum(guests.map(g=>g.total));
  const net=Money.sum(guests.map(g=>g.net));
  if(net!==Money.sub(bill.afterDiscount,0))throw Error('جمع خالص سهم مهمانان با صورت‌حساب برابر نیست؛ تقسیم متوقف شد.');
+ const tax=Money.sum(guests.map(g=>g.tax));
+ if(tax!==bill.tax||total!==bill.total)throw Error('جمع مالیات یا مبلغ سهم مهمانان با صورت‌حساب برابر نیست؛ تقسیم متوقف شد.');
  return {mode,guestCount:N,guests,total,billTotal:bill.total,taxRoundingDelta:total-bill.total};
 }
 /** ردیف‌های فاکتور هسته برای یک مهمان (به‌اضافه ردیف خدمت حق سرویس/ارسال). */
 function guestInvoiceLines(guest,refs={}){
  const lines=guest.lines.map(l=>copy(l.invoiceLine));
- if(guest.serviceCharge>0){if(!refs.serviceGoodsId)throw Error('کالای خدمت «حق سرویس» تعریف نشده است.');lines.push({goodsId:refs.serviceGoodsId,quantity:1,unitPrice:guest.serviceCharge,discount:0})}
- if(guest.deliveryFee>0){if(!refs.deliveryGoodsId)throw Error('کالای خدمت «هزینه ارسال» تعریف نشده است.');lines.push({goodsId:refs.deliveryGoodsId,quantity:1,unitPrice:guest.deliveryFee,discount:0})}
+ if(guest.serviceCharge>0){if(!refs.serviceGoodsId)throw Error('کالای خدمت «حق سرویس» تعریف نشده است.');lines.push({goodsId:refs.serviceGoodsId,quantity:1,unitPrice:guest.serviceCharge,discount:0,...(guest.serviceTaxAdjustment?{taxRoundingAdjustment:guest.serviceTaxAdjustment}:{})})}
+ if(guest.deliveryFee>0){if(!refs.deliveryGoodsId)throw Error('کالای خدمت «هزینه ارسال» تعریف نشده است.');lines.push({goodsId:refs.deliveryGoodsId,quantity:1,unitPrice:guest.deliveryFee,discount:0,...(guest.deliveryTaxAdjustment?{taxRoundingAdjustment:guest.deliveryTaxAdjustment}:{})})}
  return lines;
 }
 
@@ -114,8 +138,11 @@ function refundPlan(invoice,request,priorQty={}){
   const lineNet=target(cum)-target(done);
   const unitPrice=Number(src.unitPrice||0)*(src.unitFactor&&src.unitFactor!==1?1/src.unitFactor:1);
   const inv=invoiceLineForNet(src.goodsId,qm,Math.round(unitPrice),lineNet);
+  /* برگشت کامل ردیفی که در تقسیم صورت‌حساب تعدیل گرد کردن مالیات گرفته، همان تعدیل را می‌برد تا مالیات برگشتی دقیقاً برابر مالیات اصلی شود. */
+  const adj=cum===Qm&&!done&&[-1,1].includes(Number(src.taxRoundingAdjustment))?Number(src.taxRoundingAdjustment):0;
+  if(adj)inv.taxRoundingAdjustment=adj;
   lines.push(inv);
-  details.push({invoiceLineIndex:index,goodsId:src.goodsId,name:src.name||'',kind:src.kind||'goods',quantity:qm/1000,quantityMilli:qm,net:lineNet,tax:taxOf(lineNet,src.taxRate),full:cum===Qm});
+  details.push({invoiceLineIndex:index,goodsId:src.goodsId,name:src.name||'',kind:src.kind||'goods',quantity:qm/1000,quantityMilli:qm,net:lineNet,tax:taxOf(lineNet,src.taxRate)+adj,full:cum===Qm});
  }
  const net=Money.sum(details.map(d=>d.net)),tax=Money.sum(details.map(d=>d.tax));
  return {lines,details,net,tax,total:Money.add(net,tax)};
@@ -238,7 +265,7 @@ function kdsBoard(tickets,orders,now,opts={}){
  return [...groups.values()].map(g=>{const elapsed=Math.max(0,Math.floor((t-g.oldest)/1000));g.tickets.sort((a,b)=>a.round-b.round||b.elapsedSeconds-a.elapsedSeconds);return {...g,oldest:new Date(g.oldest).toISOString(),elapsedSeconds:elapsed,elapsed:elapsedLabel(elapsed),level:elapsed>=late?'late':elapsed>=warn?'warn':'ok',allReady:g.tickets.every(x=>x.status==='ready')}}).sort((a,b)=>b.elapsedSeconds-a.elapsedSeconds);
 }
 
-const api=Object.freeze({invoiceLineForNet,splitBill,guestInvoiceLines,refundPlan,refundedMilli,WASTE_REASONS,wasteItemsForLine,normalizeManualWaste,normalizeMenuModifiers,resolveModifierSelection,assertOrderable,groupMenuByCategory,normalizeTip,waiterReport,tipBalance,tipCashMovements,RESERVATION_STATUS,normalizeReservation,reservationConflicts,transitionReservation,toMinutes,elapsedLabel,kdsBoard,milli});
+const api=Object.freeze({invoiceLineForNet,allocateTax,splitBill,guestInvoiceLines,refundPlan,refundedMilli,WASTE_REASONS,wasteItemsForLine,normalizeManualWaste,normalizeMenuModifiers,resolveModifierSelection,assertOrderable,groupMenuByCategory,normalizeTip,waiterReport,tipBalance,tipCashMovements,RESERVATION_STATUS,normalizeReservation,reservationConflicts,transitionReservation,toMinutes,elapsedLabel,kdsBoard,milli});
 root.HesabyarRestaurantOps=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -131,3 +131,44 @@ test('KDS board groups by order, skips closed orders and served tickets, sorts o
  assert.equal(board[1].tickets.length,2);
  assert.equal(O.elapsedLabel(3725),'1:02:05');
 });
+
+test('allocateTax: deterministic largest remainder, exact total, each share within one unit of the invoice-core rounding',()=>{
+ const taxOf=(n,r)=>Math.round(n*r/100);
+ const a=O.allocateTax(91,[335,335,335],9);
+ assert.equal(a.reduce((n,x)=>n+x.tax,0),91);
+ assert.deepEqual(a.map(x=>x.tax),[31,30,30],'ties go to the lower guest index');
+ for(const [i,x] of a.entries())assert.equal(x.tax-taxOf(335,9),x.adjustment);
+ assert.deepEqual(O.allocateTax(0,[0,0],9).map(x=>x.tax),[0,0]);
+ assert.deepEqual(O.allocateTax(0,[100,200],0),[{tax:0,adjustment:0},{tax:0,adjustment:0}]);
+ assert.throws(()=>O.allocateTax(5,[100],0),/نرخ صفر/);
+ assert.throws(()=>O.allocateTax(50,[100,100],9),/ممکن نیست/);
+ // random property check against the single-bill tax
+ let seed=7;const rnd=m=>{seed=(seed*1103515245+12345)%2147483648;return seed%m};
+ for(let k=0;k<300;k++){
+  const rate=[9,10,7.5,12.25,1][rnd(5)],n=2+rnd(6),nets=Array.from({length:n},()=>rnd(50000));
+  const total=taxOf(nets.reduce((s,x)=>s+x,0),rate),r=O.allocateTax(total,nets,rate);
+  assert.equal(r.reduce((s,x)=>s+x.tax,0),total);
+  for(const [i,x] of r.entries()){assert.ok(Math.abs(x.adjustment)<=1);assert.equal(x.tax,taxOf(nets[i],rate)+x.adjustment);assert.ok(x.tax>=0)}
+ }
+});
+
+test('split bill tax: guest invoices carry rounding adjustments so their tax sums exactly to the single-bill tax (delta 0)',()=>{
+ // 3 × 1005 at 9% split three ways → per-guest rounding would give 3×90=270 vs single-bill 271
+ const o=order([line('tea',3,1005,9),line('cake',1,999,9)],{serviceChargePercent:10});
+ const rates={serviceTaxRate:9};
+ const bill=R.computeBill(o,rates);
+ for(const spec of [{mode:'equal',guests:3},{mode:'equal',guests:7},{mode:'items',guests:2,assignments:[{lineIndex:0,guest:1,quantity:2},{lineIndex:0,guest:2,quantity:1},{lineIndex:1,guest:2,quantity:1}]}]){
+  const s=O.splitBill(o,bill,spec,rates);
+  assert.equal(s.taxRoundingDelta,0);assert.equal(s.total,bill.total);
+  assert.equal(s.guests.reduce((n,g)=>n+g.tax,0),bill.tax);
+  // re-run the invoice core formula (calcLine) over each guest's invoice lines: taxes must equal the allocated guest tax
+  let invoiceTax=0;
+  for(const g of s.guests){
+   const lines=O.guestInvoiceLines(g,{serviceGoodsId:'svc'});
+   const t=lines.reduce((n,l)=>{const rate=l.goodsId==='svc'?9:9;const net=Math.round(l.quantity*l.unitPrice)-(l.discount||0);const adj=l.taxRoundingAdjustment||0;assert.ok([-1,0,1].includes(adj));return n+Math.round(net*rate/100)+adj},0);
+   assert.equal(t,g.tax,'guest '+g.guest+' invoice tax');invoiceTax+=t;
+  }
+  assert.equal(invoiceTax,bill.tax);
+  assert.deepEqual(O.splitBill(o,bill,spec,rates),s,'deterministic');
+ }
+});

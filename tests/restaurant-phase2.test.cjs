@@ -371,3 +371,103 @@ test('backup validation: new restaurant keys are linked and validated',()=>{
  assert.throws(()=>Guard.validateData({hesabyar_restaurant_reservations_v1:'{}'}),/رزروهای رستوران/);
  assert.throws(()=>Guard.validateData({hesabyar_restaurant_printer_v1:'[]'}),/چاپگر/);
 });
+
+test('split tax equals single-bill tax: three equal guests of 3 × 1005 at 9% post 271 VAT in total (not 270), delta 0',async()=>{
+ const c=cafe();const t=table('میز مالیات');
+ const tea=api.createGood({name:'چای مالیات'+c.suffix,kind:'goods',price:1005,cost:100,taxRate:9,initialQty:10,warehouseId:c.warehouse.id});
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:tea.id,quantity:3}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const bill=api.restaurantBill(order.id);assert.equal(bill.tax,271);
+ const split=api.createRestaurantSplit(order.id,{mode:'equal',guests:3});
+ assert.equal(split.taxRoundingDelta,0);assert.equal(split.total,bill.total);
+ assert.deepEqual(split.guests.map(g=>g.tax),[91,90,90]);
+ const vatBefore=bal('2202');
+ const invoices=[];
+ for(const g of split.guests){const r=await api.settleRestaurantGuest(order.id,g.guest,{date:DATE,payments:[{cashCode:'1001',amount:g.total}]});assert.equal(r.invoice.tax,g.tax);assert.equal(r.invoice.total,g.total);invoices.push(r.invoice)}
+ assert.equal(invoices.reduce((n,x)=>n+x.tax,0),bill.tax,'sum of guest invoice VAT equals single-bill VAT');
+ assert.equal(invoices.reduce((n,x)=>n+x.total,0),bill.total);
+ assert.equal(vatBefore-bal('2202'),bill.tax,'VAT payable credited exactly once with the single-bill amount');
+ const adjusted=invoices.flatMap(x=>x.lines).filter(l=>l.taxRoundingAdjustment);
+ assert.equal(adjusted.length,1);assert.equal(adjusted[0].taxRoundingAdjustment,1);
+ assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'settled');
+ // a full refund of the guest whose line carried the +1 adjustment returns exactly the VAT that was charged
+ const refund=await api.refundRestaurantOrder(order.id,{guest:1,full:true,reason:'برگشت کامل مهمان اول',payments:[{cashCode:'1001',amount:invoices[0].total}],date:DATE});
+ assert.equal(refund.invoice.tax,invoices[0].tax);assert.equal(refund.invoice.total,invoices[0].total);
+ assertLedgerBalanced();
+ assert.ok(global.window.HesabyarBackupValidation.validateStorage(Object.fromEntries(storage)));
+ // the invoice core keeps the adjustment bounded to one unit on taxable lines only
+ assert.throws(()=>api.postInvoice({type:'sale',partyId:c.customer.id,warehouseId:c.warehouse.id,date:DATE,paid:0,lines:[{goodsId:tea.id,quantity:1,unitPrice:1005,discount:0,taxRoundingAdjustment:2}]}),/تعدیل گرد کردن/);
+ assert.throws(()=>api.postInvoice({type:'sale',partyId:c.customer.id,warehouseId:c.warehouse.id,date:DATE,paid:0,lines:[{goodsId:c.cake.id,quantity:1,unitPrice:4000,discount:0,taxRoundingAdjustment:1}]}),/تعدیل گرد کردن/);
+});
+
+test('refund of add-ons on an item without a recipe: extra ingredients go back to stock at their original cost, or to waste when restock is off',async()=>{
+ const c=cafe();
+ api.linkRestaurantMenuItem({goodsId:c.cake.id,category:'شیرینی',modifiers:[{id:'cream',name:'خامه',price:2000,ingredients:[{goodsId:c.milk.id,quantity:0.05}]}]});
+ const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:3,modifierIds:['cream']}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const milkStart=api.stockBalance(c.milk.id,c.warehouse.id),cakeStart=api.stockBalance(c.cake.id,c.warehouse.id);
+ const sale=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:18000}]});
+ assert.equal(sale.invoice.total,18000);
+ assert.equal(round3(milkStart-api.stockBalance(c.milk.id,c.warehouse.id)),0.15,'3 × 0.05 L cream consumed directly');
+ const cogsDirect=bal('5102',v=>v.sourceKey==='business:restaurant-recipe:'+order.id);assert.equal(cogsDirect,45);
+ // restock: one cake back to stock (core sale return) and its 0.05 L cream back to the milk stock at 300/L
+ const milk0=api.stockBalance(c.milk.id,c.warehouse.id);
+ const r1=await api.refundRestaurantOrder(order.id,{lines:[{invoiceLineIndex:0,quantity:1}],reason:'سفارش اشتباه',restock:true,cashCode:'1001',date:DATE});
+ assert.equal(r1.refund.total,6000);
+ assert.equal(round3(api.stockBalance(c.milk.id,c.warehouse.id)-milk0),0.05);
+ assert.equal(api.stockBalance(c.cake.id,c.warehouse.id),cakeStart-2);
+ const v1=v=>v.sourceKey==='business:restaurant-refund:'+r1.refund.id;
+ assert.equal(bal('5102',v1),-15,'direct add-on cost reversed');assert.equal(bal('1301',v1),15);
+ // no restock: the two cakes and their cream are written off to 5104; cream is not put back in stock
+ const milk1=api.stockBalance(c.milk.id,c.warehouse.id);
+ const r2=await api.refundRestaurantOrder(order.id,{full:true,reason:'افتاد زمین',restock:false,cashCode:'1001',date:DATE});
+ assert.equal(r2.refund.total,12000);
+ assert.equal(api.stockBalance(c.milk.id,c.warehouse.id),milk1);
+ const v2=v=>v.sourceKey==='business:restaurant-refund:'+r2.refund.id;
+ assert.equal(bal('5104',v2),2*1500+30);assert.equal(bal('5102',v2),-30);
+ const waste=api.restaurantSnapshot().waste.find(w=>w.id==='wr-'+r2.refund.id);
+ assert.ok(waste.items.some(i=>i.goodsId===c.milk.id&&i.modifier&&round3(i.quantity)===0.1&&i.value===30));
+ assert.equal(waste.total,3030);
+ assert.equal(cogsDirect+bal('5102',v1)+bal('5102',v2),0,'all direct add-on cost is reversed once the whole sale is refunded');
+ assertLedgerBalanced();
+ assert.ok(global.window.HesabyarBackupValidation.validateStorage(Object.fromEntries(storage)));
+});
+
+test('background cross-tab refresh keeps restaurant memory current while the screen is closed, and never runs over unsaved or in-flight work',async()=>{
+ const vault=global.window.HesabyarVault,origDoc=global.document.getElementById;
+ global.document.getElementById=()=>null;
+ const t=table('میز تب اول');
+ const ORD='hesabyar_restaurant_tables_v1';
+ // another tab saved a newer snapshot that adds a table; refreshLatest (compare-and-set) loads it into storage
+ const otherTab=()=>{const rows=JSON.parse(storage.get(ORD));rows.push({id:'other-tab-table',name:'میز تب دوم',area:'سالن',seats:2,status:'available',active:true,createdAt:new Date().toISOString()});storage.set(ORD,JSON.stringify(rows))};
+ let calls=0;vault.refreshLatest=async()=>{calls++;otherTab();return true};
+ try{
+  // unsaved local changes: nothing is refreshed and nothing is overwritten
+  Object.defineProperty(vault,'dirty',{value:true,configurable:true});
+  assert.deepEqual(await api.refreshRestaurantInBackground(),{refreshed:false,reason:'busy'});
+  assert.equal(calls,0);
+  Object.defineProperty(vault,'dirty',{value:false,configurable:true});
+  // an in-flight durable restaurant write blocks the refresh as well
+  let release,gated=false;const gate=new Promise(r=>{release=r});const flush=vault.flush,MENU='hesabyar_restaurant_menu_v1';
+  const c=cafe();const menuBefore=JSON.parse(storage.get(MENU)||'[]').length;
+  // hold only the restaurant durable commit (the menu row is written, its vault flush has not finished)
+  vault.flush=()=>{if(JSON.parse(storage.get(MENU)||'[]').length>menuBefore){gated=true;return gate}return Promise.resolve()};
+  const durable=api.createRestaurantMenuItem({name:'منوی در جریان'+c.suffix,price:1000,taxRate:0});
+  for(let i=0;i<50&&!gated;i++)await new Promise(r=>setImmediate(r));
+  assert.equal(gated,true);
+  const blocked=await api.refreshRestaurantInBackground();
+  vault.flush=flush;release();await durable;
+  assert.equal(blocked.refreshed,false);assert.equal(calls,0);
+  // clean tab: newer data from the other tab reaches restaurant memory without opening the screen
+  const r=await api.refreshRestaurantInBackground();
+  assert.deepEqual(r,{refreshed:true,changed:true});assert.equal(calls,1);
+  const snap=api.restaurantSnapshot();
+  assert.ok(snap.tables.some(x=>x.id==='other-tab-table'),'table saved in the other tab is visible');
+  assert.ok(snap.tables.some(x=>x.id===t.id),'this tab\'s own saved table is kept');
+  assert.ok(snap.menu.some(m=>m.goodsId&&api.restaurantMenu().find(x=>x.name==='منوی در جریان'+c.suffix)),'the committed durable write is kept');
+  // the refreshed state is what later operations build on
+  const order=api.openRestaurantOrder({tableId:'other-tab-table',serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1}]});
+  assert.equal(order.tableName,'میز تب دوم');
+  assert.ok(JSON.parse(storage.get(ORD)).some(x=>x.id==='other-tab-table'&&x.status==='occupied'));
+ }finally{delete vault.refreshLatest;delete vault.dirty;global.document.getElementById=origDoc}
+});
