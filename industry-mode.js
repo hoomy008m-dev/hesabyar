@@ -87,6 +87,9 @@
 
  function installRestaurantNavigation(){
   const section=doc.getElementById('restaurantSection');if(!section)return;
+  // The dedicated workspace builder owns navigation once its real page shell exists.
+  // Do not create a second, empty anchor menu after panels have moved into workspace pages.
+  if(section.querySelector('#restWorkspaceNav')){doc.getElementById('restaurantWorkspaceNav')?.remove();return;}
   let nav=doc.getElementById('restaurantWorkspaceNav');
   if(!nav){nav=doc.createElement('nav');nav.id='restaurantWorkspaceNav';nav.className='restaurant-workspace-nav';nav.setAttribute('aria-label','دسترسی سریع بخش‌های کافه و رستوران');const h=section.querySelector(':scope > .heading');if(h)h.insertAdjacentElement('afterend',nav);else section.prepend(nav);}
   const panels=[...section.querySelectorAll(':scope > .panel')];
