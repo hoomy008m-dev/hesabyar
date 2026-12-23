@@ -36,6 +36,18 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
+  // Restaurant operations are intentionally isolated from the general panel.
+  // Activate the restaurant profile before exercising its hidden workspace.
+  if (section === 'restaurantSection') {
+    await page.evaluate(() => {
+      const mode = window.HesabyarIndustryMode;
+      if (mode?.profile?.get?.()?.profile !== 'restaurant') {
+        mode?.profile?.set?.('restaurant');
+        mode?.apply?.();
+      }
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-hesabyar-industry', 'restaurant', { timeout: 15000 });
+  }
   // Prefer the same nav event used by real users, without depending on the
   // drawer's animated visibility or scroll position. Verify the router changed
   // the actual page state; use its public API only as a deterministic fallback.
