@@ -34,17 +34,20 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#bizGoodOpening').fill('30');
   await page.locator('#bizGoodForm button[type="submit"]').click();
 
-  await page.locator('#bizRecipeName').fill('رسپی غذای آزمون');
-  await page.locator('#bizRecipeOutput').selectOption({ label: 'غذای آزمون' });
-  await page.locator('#bizRecipeOutputQty').fill('1');
-  await page.locator('.biz-recipe-line select').first().selectOption({ label: 'مواد اولیه آزمون' });
-  await page.locator('.biz-recipe-line input').first().fill('2');
-  await page.locator('#bizRecipeForm button[type="submit"]').click();
-
   await openSection(page, 'restaurantSection');
+  await page.locator('#restRecipeName').fill('رسپی غذای آزمون');
+  await page.locator('#restRecipeOutput').selectOption({ label: 'غذای آزمون' });
+  await page.locator('#restRecipeOutputQty').fill('1');
+  await page.locator('.rest-recipe-line select').first().selectOption({ label: 'مواد اولیه آزمون' });
+  await page.locator('.rest-recipe-line input').first().fill('2');
+  await page.locator('#restRecipeForm button[type="submit"]').click();
+  await expect(page.locator('#restMenuCost')).toContainText('رسپی غذای آزمون');
+  await page.locator('#restProductionRecipe').selectOption({ label: 'رسپی غذای آزمون · غذای آزمون' });
+  await page.locator('#restProductionWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
+  await page.locator('#restProductionForm button[type="submit"]').click();
+  await expect(page.locator('#restProductionList')).toContainText('P-000001');
   await expect(page.locator('#restaurantSection')).toContainText('مدیریت سالن، سفارش و آشپزخانه');
   await expect(page.locator('#restOverview')).toContainText('فروش امروز');
-  await expect(page.locator('#restMenuCost')).toContainText('رسپی غذای آزمون');
   await expect(page.locator('#restMenuCost')).toContainText('Food Cost');
   await page.locator('#restTableName').fill('میز آزمون');
   await page.locator('#restTableForm button[type="submit"]').click();
@@ -81,8 +84,8 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await openSection(page, 'businessSection');
   await expect(page.locator('#bizInvoiceList')).toContainText('REST-R-000001');
   await expect(page.locator('#bizInvoiceList')).toContainText('۲٬۹۴۵');
-  await expect(page.locator('#bizStockList')).toContainText('۶');
   await expect(page.locator('#bizStockList')).toContainText('۷');
+  await expect(page.locator('#bizStockList')).toContainText('۲۸');
 
   await page.evaluate(() => window.HesabyarVault.flush());
   await page.reload({ waitUntil: 'domcontentloaded' });
