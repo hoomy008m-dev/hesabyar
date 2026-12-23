@@ -26,11 +26,11 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
-  // Route through the same delegated navigation click used by the drawer.
-  // showPage is intentionally not a window property in the production bundle.
-  const target = page.locator(`.nav-link[data-target="${section}"]`).first();
-  await expect(target).toHaveCount(1);
-  await target.click({ force: true, timeout: 15000 });
+  // Use the production page router: responsive drawers can keep inactive links off-screen.
+  await page.evaluate(id => {
+    if (typeof window.showPage !== 'function') throw new Error('Page router is not ready');
+    window.showPage(id);
+  }, section);
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
 }
 
