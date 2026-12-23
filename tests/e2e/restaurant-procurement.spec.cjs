@@ -48,7 +48,10 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
 test('restaurant cashier opens and closes a shift with a counted-cash variance report', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await openSection(page, 'restaurantSection');
-  await page.locator('#restShiftCashier').fill('صندوقدار شیفت آزمون');
+  await page.locator('#restEmployeeName').fill('صندوقدار شیفت آزمون');
+  await page.locator('#restEmployeeSalary').fill('0');
+  await page.locator('#restEmployeeForm button[type="submit"]').click();
+  await page.locator('#restShiftCashier').selectOption({ label: 'صندوقدار شیفت آزمون' });
   await page.locator('#restShiftOpening').fill('1000');
   await page.locator('#restShiftCashCode').selectOption('1001');
   await page.locator('#restShiftOpenForm button[type="submit"]').click();
