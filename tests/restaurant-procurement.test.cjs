@@ -40,6 +40,7 @@ test('restaurant procurement posts supplier purchase durably into shared stock a
  assert.equal(voucher.lines.find(x=>x.accountCode==='2002').credit,3000);
  const snapshot=api.restaurantProcurementSnapshot();
  assert.ok(snapshot.suppliers.some(x=>x.id===supplier.id));
+ assert.equal(snapshot.supplierBalances.find(x=>x.id===supplier.id).payable,3000);
  assert.ok(snapshot.purchaseInvoices.some(x=>x.id===invoice.id));
  assert.ok(snapshot.goods.some(x=>x.id===ingredient.id));
 });
