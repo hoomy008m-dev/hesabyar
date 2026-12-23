@@ -4,7 +4,7 @@ const { expect } = require('@playwright/test');
 const vaultPassword = 'Hesabyar-Financial-Flow-Vault-2026!';
 const backupPassword = 'Hesabyar-Financial-Flow-Backup-2026!';
 
-async function startFinancialApp(page) {
+async function startFinancialApp(page, options = {}) {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   await page.addInitScript(({ vaultPassword, backupPassword }) => {
@@ -19,7 +19,7 @@ async function startFinancialApp(page) {
   await page.waitForLoadState('load');
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && window.__hesabyarAppReady === true && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
   const industryDialog = page.locator('#hesabyar-industry-profile-dialog');
-  if (await industryDialog.isVisible().catch(() => false)) await industryDialog.locator('[data-profile="general"]').click();
+  if (options.selectIndustry !== false && await industryDialog.isVisible().catch(() => false)) await industryDialog.locator('[data-profile="general"]').click();
   return pageErrors;
 }
 
