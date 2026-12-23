@@ -1,0 +1,88 @@
+/* Hesabyar industry-mode selector and focused restaurant workspace. */
+(function(root){
+ 'use strict';
+ const profile=root.HesabyarIndustryProfile;
+ if(!profile||!root.document)return;
+ const doc=root.document;
+ const STYLE_ID='hesabyar-industry-mode-style';
+ const DIALOG_ID='hesabyar-industry-profile-dialog';
+ const SWITCH_ID='hesabyar-industry-profile-switch';
+ let dialog=null;
+ function apply(){
+  const current=profile.get();
+  const restaurant=current?.profile==='restaurant';
+  doc.documentElement.dataset.hesabyarIndustry=restaurant?'restaurant':'general';
+  doc.body.classList.toggle('hesabyar-restaurant-workspace',restaurant);
+  if(restaurant){
+   const nav=doc.querySelector('.nav-link[data-target="restaurantSection"]');
+   if(nav)nav.setAttribute('aria-label','پنل اختصاصی کافه و رستوران');
+   if(typeof root.showPage==='function'&&doc.getElementById('restaurantSection'))root.showPage('restaurantSection');
+  }else if(typeof root.showPage==='function')root.showPage('dashboard');
+  updateSwitchLabel();
+ }
+ function updateSwitchLabel(){
+  const button=doc.getElementById(SWITCH_ID);
+  if(button)button.textContent=profile.isRestaurant()?'تغییر نوع پنل':'انتخاب نوع پنل';
+ }
+ function ensureStyle(){
+  if(doc.getElementById(STYLE_ID))return;
+  const style=doc.createElement('style');style.id=STYLE_ID;
+  style.textContent=`
+   html[data-hesabyar-industry="restaurant"] .nav-link:not([data-target="restaurantSection"]):not(#${SWITCH_ID}){display:none!important}
+   html[data-hesabyar-industry="restaurant"] .section:not(#restaurantSection){display:none!important}
+   html[data-hesabyar-industry="restaurant"] #dashboard,
+   html[data-hesabyar-industry="restaurant"] #homePanel,
+   html[data-hesabyar-industry="restaurant"] #mobileNav{display:none!important}
+   html[data-hesabyar-industry="restaurant"] #restaurantSection{display:block!important}
+   #${DIALOG_ID}[hidden]{display:none!important}
+   #${DIALOG_ID}{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:18px;background:rgba(13,25,42,.62);backdrop-filter:blur(7px)}
+   #${DIALOG_ID} .industry-card{width:min(100%,560px);max-height:min(90vh,760px);overflow:auto;background:var(--panel,#fff);color:var(--text,#17243a);border:1px solid var(--line,#dce4ef);border-radius:22px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.28)}
+   #${DIALOG_ID} h2{margin:0 0 8px;font-size:22px}
+   #${DIALOG_ID} p{line-height:1.9;color:var(--muted,#718096);margin:0 0 18px}
+   #${DIALOG_ID} .industry-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+   #${DIALOG_ID} .industry-option{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:right;min-height:145px;padding:17px;border:1px solid var(--line,#dce4ef);border-radius:16px;background:var(--panel2,#f5f7fb);color:inherit;cursor:pointer}
+   #${DIALOG_ID} .industry-option strong{font-size:16px}
+   #${DIALOG_ID} .industry-option span{font-size:12px;line-height:1.8;color:var(--muted,#718096)}
+   #${DIALOG_ID} .industry-option:focus-visible{outline:3px solid var(--gold,#1769d2);outline-offset:3px}
+   #${DIALOG_ID} .industry-option[data-profile="restaurant"]{border-color:rgba(23,105,210,.42);background:linear-gradient(145deg,rgba(23,105,210,.09),var(--panel2,#f5f7fb))}
+   #${DIALOG_ID} .industry-note{font-size:12px;margin-top:15px;color:var(--muted,#718096)}
+   @media(max-width:520px){#${DIALOG_ID} .industry-options{grid-template-columns:1fr}#${DIALOG_ID} .industry-option{min-height:112px}}
+  `;
+  doc.head.appendChild(style);
+ }
+ function buildDialog(){
+  if(doc.getElementById(DIALOG_ID))return doc.getElementById(DIALOG_ID);
+  const wrap=doc.createElement('div');wrap.id=DIALOG_ID;wrap.hidden=true;wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-labelledby','hesabyar-industry-title');
+  wrap.innerHTML='<div class="industry-card" dir="rtl"><h2 id="hesabyar-industry-title">نوع پنل حساب‌یار را انتخاب کن</h2><p>محیط کاری متناسب با کسب‌وکارت فعال می‌شود. اطلاعات مالی و دفتر حسابداری مشترک باقی می‌مانند و با تغییر پنل حذف نمی‌شوند.</p><div class="industry-options"><button type="button" class="industry-option" data-profile="restaurant"><strong>☕ کافه و رستوران</strong><span>پنل تخصصی سفارش، میز و سالن، آشپزخانه، منو، رسپی، موجودی، صندوق و چاپ فیش.</span></button><button type="button" class="industry-option" data-profile="general"><strong>▦ حسابداری عمومی</strong><span>محیط عمومی حساب‌یار برای مدیریت مالی و عملیات کسب‌وکار.</span></button></div><div class="industry-note">هر زمان خواستی از منوی برنامه می‌توانی نوع پنل را تغییر بدهی؛ داده‌های قبلی حفظ می‌شوند.</div></div>';
+  wrap.addEventListener('click',event=>{
+   const button=event.target.closest('[data-profile]');
+   if(!button)return;
+   try{profile.set(button.dataset.profile);wrap.hidden=true;apply()}
+   catch(error){root.alert?.(error.message||'ذخیره نوع پنل ناموفق بود.')}
+  });
+  doc.body.appendChild(wrap);return wrap;
+ }
+ function openDialog(){
+  dialog=dialog||buildDialog();
+  dialog.hidden=false;
+  const first=dialog.querySelector('[data-profile="restaurant"]');
+  first?.focus({preventScroll:true});
+ }
+ function installSwitch(){
+  if(doc.getElementById(SWITCH_ID))return;
+  const drawer=doc.getElementById('appDrawer');
+  if(!drawer)return;
+  const button=doc.createElement('button');button.type='button';button.id=SWITCH_ID;button.className='nav-link';button.innerHTML='<span class="nav-icon" aria-hidden="true">▦</span><span>انتخاب نوع پنل</span>';
+  button.addEventListener('click',openDialog);
+  drawer.appendChild(button);
+  updateSwitchLabel();
+ }
+ function init(){
+  ensureStyle();dialog=buildDialog();installSwitch();
+  const current=profile.get();
+  if(!current){openDialog();return}
+  apply();
+ }
+ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
+ root.HesabyarIndustryMode=Object.freeze({apply,openDialog,profile});
+})(typeof window!=='undefined'?window:globalThis);
