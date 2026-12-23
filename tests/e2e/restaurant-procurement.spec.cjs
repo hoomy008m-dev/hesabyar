@@ -14,15 +14,18 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
     return { warehouseId: warehouse.id, supplierId: supplier.id, milkId: milk.id };
   });
   await openSection(page, 'restaurantSection');
-  await expect(page.locator('#restProcurementPanel')).toContainText('خرید و دریافت مواد اولیه');
+  await expect(page.locator('#restPurchaseForm')).toHaveCount(1);
+  await expect(page.locator('#restPurchaseForm')).toContainText('اقلام خرید');
+  if (await page.locator('.rest-purchase-line').count() === 0) await page.locator('#restPurchaseAddLine').click();
   await page.locator('#restPurchaseSupplier').selectOption(ids.supplierId);
   await page.locator('#restPurchaseWarehouse').selectOption(ids.warehouseId);
   await page.locator('#restPurchaseDate').fill('1405/10/02');
   await page.locator('#restPurchasePaid').fill('500');
   const line = page.locator('.rest-purchase-line').first();
-  await line.locator('.rest-purchase-good').selectOption(ids.milkId);
-  await line.locator('.rest-purchase-qty').fill('4');
-  await line.locator('.rest-purchase-price').fill('250');
+  await line.locator('select').selectOption(ids.milkId);
+  await line.locator('input').nth(0).fill('4');
+  await line.locator('input').nth(1).fill('250');
+  await line.locator('input').nth(2).fill('0');
   await page.locator('#restPurchaseForm button[type="submit"]').click();
 
   await expect.poll(() => invoice(page, 'B-000001')).toMatchObject({ type: 'purchase', total: 1000, paid: 500, due: 500, status: 'posted' });
@@ -38,6 +41,6 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
   expect(result.quantity).toBe(4);
   expect(result.ledgerBalanced).toBe(true);
   expect(result.invoiceCount).toBe(1);
-  await expect(page.locator('#restPurchaseHistory')).toContainText('تأمین‌کننده آزمون رستوران');
+  await expect(page.locator('#restPurchaseHistory')).toContainText('B-000001');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
