@@ -43,6 +43,7 @@ test('restaurant procurement posts supplier purchase durably into shared stock a
  assert.equal(snapshot.supplierBalances.find(x=>x.id===supplier.id).payable,3000);
  assert.ok(snapshot.purchaseInvoices.some(x=>x.id===invoice.id));
  assert.ok(snapshot.goods.some(x=>x.id===ingredient.id));
+ assert.equal(snapshot.stockLevels.find(x=>x.goodsId===ingredient.id&&x.warehouseId===warehouse.id).quantity,5);
 });
 
 test('restaurant purchase endpoint rejects non-purchase invoices',()=>{
