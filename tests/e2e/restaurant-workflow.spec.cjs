@@ -27,8 +27,25 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#bizGoodOpening').fill('8');
   await page.locator('#bizGoodForm button[type="submit"]').click();
 
+  await page.locator('#bizGoodName').fill('مواد اولیه آزمون');
+  await page.locator('#bizGoodPrice').fill('0');
+  await page.locator('#bizGoodCost').fill('100');
+  await page.locator('#bizGoodTax').fill('0');
+  await page.locator('#bizGoodOpening').fill('30');
+  await page.locator('#bizGoodForm button[type="submit"]').click();
+
+  await page.locator('#bizRecipeName').fill('رسپی غذای آزمون');
+  await page.locator('#bizRecipeOutput').selectOption({ label: 'غذای آزمون' });
+  await page.locator('#bizRecipeOutputQty').fill('1');
+  await page.locator('.biz-recipe-line select').first().selectOption({ label: 'مواد اولیه آزمون' });
+  await page.locator('.biz-recipe-line input').first().fill('2');
+  await page.locator('#bizRecipeForm button[type="submit"]').click();
+
   await openSection(page, 'restaurantSection');
   await expect(page.locator('#restaurantSection')).toContainText('مدیریت سالن، سفارش و آشپزخانه');
+  await expect(page.locator('#restOverview')).toContainText('فروش امروز');
+  await expect(page.locator('#restMenuCost')).toContainText('رسپی غذای آزمون');
+  await expect(page.locator('#restMenuCost')).toContainText('Food Cost');
   await page.locator('#restTableName').fill('میز آزمون');
   await page.locator('#restTableForm button[type="submit"]').click();
   await expect(page.locator('#restTables')).toContainText('میز آزمون');
@@ -59,6 +76,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1002' });
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restTables')).toContainText('آزاد');
+  await expect(page.locator('#restOverview')).toContainText('۲٬۹۴۵');
 
   await openSection(page, 'businessSection');
   await expect(page.locator('#bizInvoiceList')).toContainText('REST-R-000001');
