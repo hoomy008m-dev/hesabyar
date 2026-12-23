@@ -26,10 +26,11 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
-  await page.evaluate(id => {
-    if (typeof window.showPage !== 'function') throw new Error('صفحه‌گردان حساب‌یار آماده نیست.');
-    window.showPage(id);
-  }, section);
+  // Route through the same delegated navigation click used by the drawer.
+  // showPage is intentionally not a window property in the production bundle.
+  const target = page.locator(`.nav-link[data-target="${section}"]`).first();
+  await expect(target).toHaveCount(1);
+  await target.click({ force: true, timeout: 15000 });
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
 }
 
