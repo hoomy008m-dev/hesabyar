@@ -21,6 +21,9 @@ async function startFinancialApp(page, options = {}) {
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await page.waitForLoadState('load');
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && window.__hesabyarAppReady === true && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
+  if (options.selectIndustry !== false) {
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 30000 }).toBe(true);
+  }
   return pageErrors;
 }
 
