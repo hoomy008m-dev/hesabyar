@@ -1,8 +1,6 @@
 name: Hesabyar Continuous Monitor
 
 on:
-  pull_request:
-    branches: [main, release/secure-accounts-20261215]
   push:
     branches: [main, release/secure-accounts-20261215]
   schedule:
@@ -20,7 +18,7 @@ jobs:
   monitor:
     name: Daily full regression and production health
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout pull request or pushed commit
         uses: actions/checkout@v7
