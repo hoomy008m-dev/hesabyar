@@ -1,0 +1,46 @@
+name: Fix restaurant print popup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - name: Patch print script to not rely on window.onload
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('fs');
+          const file = 'business-operations.js';
+          let source = fs.readFileSync(file, 'utf8');
+          const oldSnippet = '<script>window.onload=()=>{document.body.setAttribute("data-print-ready","yes");window.focus();window.print()}</script>';
+          const newSnippet = '<script>document.body.setAttribute("data-print-ready","yes");window.focus();setTimeout(function(){window.print()},50)</script>';
+          if (!source.includes(oldSnippet)) {
+            console.log('Snippet not found; nothing to patch.');
+            process.exit(0);
+          }
+          fs.writeFileSync(file, source.replace(oldSnippet, newSnippet));
+          NODE
+      - name: Commit and push patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- business-operations.js; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "happy-agent"
+          git config user.email "happy-agent@users.noreply.github.com"
+          git add business-operations.js
+          git commit -m "Fix restaurant print popup to trigger print without relying on window.onload"
+          git push
