@@ -8,6 +8,12 @@ test('opening a second shift on the same drawer is rejected',()=>{
   assert.throws(()=>open(shifts),/شیفت باز/);
   assert.doesNotThrow(()=>open(shifts,{cashCode:'1002'}));
 });
+test('cashier employee identity is preserved on the shift record',()=>{
+  const {shift}=open([],{cashierEmployeeId:'employee-42'});
+  assert.equal(shift.cashier,'علی');
+  assert.equal(shift.cashierEmployeeId,'employee-42');
+  assert.throws(()=>open([],{cashierEmployeeId:'x'.repeat(101)}),/شناسه صندوقدار/);
+});
 test('invalid opening input is rejected',()=>{
   assert.throws(()=>R.openShift([],{cashier:'ع',openingFloat:0,openedAt:T(8)}),/صندوقدار/);
   assert.throws(()=>open([],{openingFloat:-1}),/موجودی/);
