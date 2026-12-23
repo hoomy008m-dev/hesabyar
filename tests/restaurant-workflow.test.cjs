@@ -214,3 +214,27 @@ test('backup validation links menu items to goods and recipes',async()=>{
  assert.throws(()=>V.validateStorage({hesabyar_restaurant_menu_v1:enc([{id:'m1',goodsId:'missing'}]),hesabyar_business_goods_v1:enc([])}),/کالای منوی رستوران/);
  assert.equal(V.validateStorage({hesabyar_restaurant_menu_v1:enc([{id:'m1',goodsId:'g1',recipeId:'r1'}]),hesabyar_business_goods_v1:enc([{id:'g1'}]),hesabyar_business_recipes_v1:enc([{id:'r1',outputGoodId:'g1',inputs:[]}])}),true);
 });
+
+test('kitchen exception: a cancelled (non-void) ticket can be requeued once, duplicate kitchen sends are rejected and prints are audited',async()=>{
+ const c=cafe();const t=table('میز صف');
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1},{goodsId:c.cake.id,quantity:2}]});
+ const sent=api.sendRestaurantOrderToKitchen(order.id);assert.equal(sent.length,2);
+ assert.throws(()=>api.sendRestaurantOrderToKitchen(order.id),/فقط سفارش باز/);
+ assert.equal(api.restaurantSnapshot().tickets.filter(x=>x.orderId===order.id).length,2,'duplicate send must not create tickets');
+ assert.throws(()=>api.requeueKitchenTicket(sent[0].id),/فقط تیکت لغوشده/);
+ api.updateKitchenTicket(sent[0].id,'cancelled');
+ assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'exception');
+ api.requeueKitchenTicket(sent[0].id);
+ const snap=api.restaurantSnapshot();
+ assert.equal(snap.tickets.find(x=>x.id===sent[0].id).status,'queued');
+ assert.equal(snap.orders.find(x=>x.id===order.id).status,'preparing');
+ assert.throws(()=>api.requeueKitchenTicket(sent[0].id),/فقط تیکت لغوشده/);
+ // a void-cancelled ticket never goes back to the kitchen
+ api.voidRestaurantOrderLine(order.id,1,{mode:'void',reason:'منصرف شد'});
+ assert.throws(()=>api.requeueKitchenTicket(sent[1].id),/فقط تیکت لغوشده/);
+ const entry=api.recordRestaurantPrint('kot',sent[0].id);
+ assert.equal(entry.action,'print.kot');
+ assert.ok(api.restaurantSnapshot().audit.some(x=>x.action==='print.kot'&&x.entityId===sent[0].id));
+ assert.throws(()=>api.recordRestaurantPrint('menu','x'),/نوع چاپ/);
+ assert.match(api.restaurantBillHtml(order.id,{title:'فاکتور فروش'}),/<h1>فاکتور فروش<\/h1>/);
+});
