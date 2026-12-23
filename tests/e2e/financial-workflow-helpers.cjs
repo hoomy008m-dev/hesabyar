@@ -44,6 +44,11 @@ async function openSection(page, section) {
   // Restaurant operations are intentionally isolated from the general panel.
   // Activate the restaurant profile before exercising its hidden workspace.
   if (section === 'restaurantSection' || section === 'businessSection') {
+    // Vault bootstrap loads application modules sequentially; after a reload,
+    // wait for the industry controller rather than racing its final script load.
+    await expect.poll(() => page.evaluate(() =>
+      !!window.HesabyarIndustryMode?.profile && typeof window.HesabyarIndustryMode.apply === 'function'
+    ), { timeout: 30000 }).toBe(true);
     const profile = section === 'restaurantSection' ? 'restaurant' : 'general';
     await page.evaluate(nextProfile => {
       const mode = window.HesabyarIndustryMode;
