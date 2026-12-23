@@ -15,7 +15,7 @@
   doc.body.classList.toggle('hesabyar-restaurant-workspace',restaurant);
   if(restaurant){
    const nav=doc.querySelector('.nav-link[data-target="restaurantSection"]');
-   if(nav)nav.setAttribute('aria-label','پنل اختصاصی کافه و رستوران');
+   if(nav){nav.setAttribute('aria-label','پنل اختصاصی کافه و رستوران');nav.hidden=false}
    if(typeof root.showPage==='function'&&doc.getElementById('restaurantSection'))root.showPage('restaurantSection');
   }else if(options.navigateGeneral===true&&typeof root.showPage==='function')root.showPage('dashboard');
   updateSwitchLabel();
@@ -27,7 +27,14 @@
  function ensureStyle(){
   if(doc.getElementById(STYLE_ID))return;
   const style=doc.createElement('style');style.id=STYLE_ID;
-  style.textContent=`
+  style.textContent=`   html[data-hesabyar-industry="general"] .nav-link[data-target="restaurantSection"],html[data-hesabyar-industry="general"] #restaurantSection{display:none!important}
+   .restaurant-workspace-nav{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 16px;padding:12px;border:1px solid var(--line,#dce4ef);border-radius:16px;background:var(--panel,#fff)}
+   .restaurant-workspace-group{flex:0 0 100%;padding:5px 3px 0;color:var(--muted,#718096);font-size:11px;font-weight:800}
+   .restaurant-workspace-link{min-height:40px;padding:9px 13px;border:1px solid var(--line,#dce4ef);border-radius:11px;background:var(--panel2,#f5f7fb);color:var(--text,#17243a);font-size:12px;font-weight:700}
+   .restaurant-workspace-link.active{border-color:var(--gold,#1769d2);background:rgba(23,105,210,.09)}
+   #restaurantSection>.panel{scroll-margin-top:100px}
+   @media(max-width:520px){.restaurant-workspace-nav{gap:6px;padding:10px}.restaurant-workspace-link{flex:1 1 calc(50% - 6px);min-width:0;font-size:11px}}
+
    html[data-hesabyar-industry="restaurant"] .nav-link:not([data-target="restaurantSection"]):not(#${SWITCH_ID}){display:none!important}
    html[data-hesabyar-industry="restaurant"] .section:not(#restaurantSection){display:none!important}
    html[data-hesabyar-industry="restaurant"] #dashboard,
@@ -77,8 +84,21 @@
   drawer.appendChild(button);
   updateSwitchLabel();
  }
+
+ function installRestaurantNavigation(){
+  const section=doc.getElementById('restaurantSection');if(!section)return;
+  let nav=doc.getElementById('restaurantWorkspaceNav');
+  if(!nav){nav=doc.createElement('nav');nav.id='restaurantWorkspaceNav';nav.className='restaurant-workspace-nav';nav.setAttribute('aria-label','دسترسی سریع بخش‌های کافه و رستوران');const h=section.querySelector(':scope > .heading');if(h)h.insertAdjacentElement('afterend',nav);else section.prepend(nav);}
+  const panels=[...section.querySelectorAll(':scope > .panel')];
+  const items=panels.map((panel,i)=>{const h=panel.querySelector(':scope > .heading h3,:scope > h3,:scope > h2');const label=(h?.textContent||'').trim().replace(/\s+/g,' ')||('بخش عملیاتی '+(i+1));if(!panel.id)panel.id='restaurantWorkspacePanel'+(i+1);return {id:panel.id,label};});
+  const signature=items.map(x=>x.id+':'+x.label).join('|');if(nav.dataset.signature===signature)return;nav.dataset.signature=signature;nav.replaceChildren();
+  const groups=[['مدیریت و راه‌اندازی',/راه‌اندازی|انبار رستوران|منو و دستور|بهای تمام‌شده|رسپی|تولید/i],['سالن و سفارش',/میز|رزرو|سفارش|پیشخدمت/i],['آشپزخانه و تحویل',/آشپزخانه|آماده‌سازی|تحویل|ارسال|پیک|KOT|KDS/i],['صندوق و گزارش',/پرداخت|فاکتور|صندوق|گزارش|انعام|برگشت|ضایعات|چاپ/i]];
+  const used=new Set();
+  for(const [name,re] of groups){const rows=items.filter(x=>re.test(x.label)&&!used.has(x.id));if(!rows.length)continue;const label=doc.createElement('div');label.className='restaurant-workspace-group';label.textContent=name;nav.append(label);for(const item of rows){used.add(item.id);const b=doc.createElement('button');b.type='button';b.className='restaurant-workspace-link';b.textContent=item.label;b.dataset.panel=item.id;b.addEventListener('click',()=>{doc.getElementById(item.id)?.scrollIntoView({behavior:'smooth',block:'start'});nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));});nav.append(b);}}
+  const rest=items.filter(x=>!used.has(x.id));if(rest.length){const label=doc.createElement('div');label.className='restaurant-workspace-group';label.textContent='سایر عملیات';nav.append(label);for(const item of rest){const b=doc.createElement('button');b.type='button';b.className='restaurant-workspace-link';b.textContent=item.label;b.addEventListener('click',()=>doc.getElementById(item.id)?.scrollIntoView({behavior:'smooth',block:'start'}));nav.append(b);}}
+ }
  function init(){
-  ensureStyle();dialog=buildDialog();installSwitch();
+  ensureStyle();dialog=buildDialog();installSwitch();installRestaurantNavigation();const observer=new MutationObserver(()=>{installSwitch();installRestaurantNavigation()});observer.observe(doc.body,{childList:true,subtree:true});
   const current=profile.get();
   if(!current){openDialog();return}
   apply();
