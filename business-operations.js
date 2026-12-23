@@ -1359,7 +1359,7 @@ async function finishGuest(orderId,k,invoice,extra,action,recovered){
  const split={...fresh.split,guests,composition:fresh.split.composition||orderComposition(fresh)};
  let updated={...fresh,split,updatedAt:now},tables=state.tables,tickets=state.tickets;
  const tipRow=extra.tip?makeTipRow('tip-'+fresh.id+'-G'+k,fresh,k,extra.tip,invoice.date):null;
- const loyalty=awardRestaurantLoyalty(invoice);
+ const loyalty=awardRestaurantLoyalty(invoice&&invoice.partyId?invoice:{...invoice,partyId:fresh.partyId||null});
  const all=guests.every(g=>g.status==='settled');
  if(all){
   const bill=C.computeBill({...fresh,split:undefined},billRates()),merged=new Map();

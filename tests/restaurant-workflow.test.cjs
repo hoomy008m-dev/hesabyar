@@ -135,7 +135,7 @@ test('full café flow: recipe consumption at weighted cost, rounds, void, comp, 
  const saleVoucher=ledger().find(v=>v.sourceKey==='business:invoice:'+inv.id),recipeVoucher=ledger().find(v=>v.sourceKey==='business:restaurant-recipe:'+order.id);
  assert.equal(saleVoucher.lines.filter(x=>x.accountCode==='5102').reduce((n,x)=>n+x.debit,0),expectedFood);
  assert.deepEqual(recipeVoucher.lines.map(x=>[x.accountCode,x.debit,x.credit]),[['1301',0,2880],['1302',2880,0]]);
- const own=v=>v.sourceKey==='business:invoice:'+inv.id||v.sourceKey==='business:restaurant-recipe:'+order.id||String(v.sourceKey).startsWith('business:settlement:');
+ const own=v=>v.sourceKey==='business:invoice:'+inv.id||v.sourceKey==='business:restaurant-recipe:'+order.id||(String(v.sourceKey).startsWith('business:settlement:')&&String(v.description||'').includes(inv.number));
  assert.equal(balance('1302',v=>v.sourceKey==='business:invoice:'+inv.id||v.sourceKey==='business:restaurant-recipe:'+order.id),0,'finished-goods account nets to zero for made-to-order recipe items');
  assert.equal(balance('1001',own),8000);assert.equal(balance(bank.accountCode,own),5000);assert.equal(balance('1101',own),1850);
  assert.equal(balance('4001',own),-(13500+1350));
