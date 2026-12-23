@@ -4,15 +4,19 @@ const { expect } = require('@playwright/test');
 const vaultPassword = 'Hesabyar-Financial-Flow-Vault-2026!';
 const backupPassword = 'Hesabyar-Financial-Flow-Backup-2026!';
 
-async function startFinancialApp(page) {
+async function startFinancialApp(page, options = {}) {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
-  await page.addInitScript(({ vaultPassword, backupPassword }) => {
+  await page.addInitScript(({ vaultPassword, backupPassword, selectIndustry }) => {
     const prompts = [vaultPassword, vaultPassword, backupPassword, backupPassword, backupPassword, backupPassword];
     window.prompt = () => prompts.shift() || backupPassword;
     window.confirm = () => true;
     window.alert = () => {};
-  }, { vaultPassword, backupPassword });
+    try {
+      if (selectIndustry === false) localStorage.removeItem('hesabyar_industry_profile_v1');
+      else localStorage.setItem('hesabyar_industry_profile_v1', JSON.stringify({ version: 1, profile: 'general', updatedAt: 'test-bootstrap' }));
+    } catch {}
+  }, { vaultPassword, backupPassword, selectIndustry: options.selectIndustry });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
