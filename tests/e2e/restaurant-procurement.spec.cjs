@@ -62,3 +62,17 @@ test('restaurant cashier opens and closes a shift with a counted-cash variance r
   expect(closed).toMatchObject({ status: 'closed', openingFloat: 1000, countedCash: 1200, expectedCash: 1000, variance: 200 });
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+test('restaurant workspace registers staff and exposes them for waiter assignment', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'restaurantSection');
+  await page.locator('#restEmployeeName').fill('پیشخدمت پنل رستوران');
+  await page.locator('#restEmployeePhone').fill('09120000000');
+  await page.locator('#restEmployeeSalary').fill('18000000');
+  await page.locator('#restEmployeeForm button[type="submit"]').click();
+  await expect(page.locator('#restEmployeeList')).toContainText('پیشخدمت پنل رستوران');
+  await expect(page.locator('#restWaiter option', { hasText: 'پیشخدمت پنل رستوران' })).toHaveCount(1);
+  const employee = await page.evaluate(() => window.HesabyarBusiness.hrOverview().employees.find(x => x.name === 'پیشخدمت پنل رستوران'));
+  expect(employee).toMatchObject({ phone: '09120000000', baseSalary: 18000000, active: true });
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
