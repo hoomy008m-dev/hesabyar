@@ -1466,7 +1466,11 @@ async function refundRestaurantOrder(orderId,d={}){
  const fresh=findOrder(orderId),allRefunds=[...(fresh.refunds||[]),record];
  const updated={...fresh,refunds:allRefunds,refundedTotal:allRefunds.reduce((n,r)=>n+r.total,0),updatedAt:nowIso()};
  const wasteRow=posted.follow.wasteTotal>0?{id:'wr-'+refundId,source:'refund',orderId,orderNumber:order.number,lineIndex:null,warehouseId:order.warehouseId,reasonCode:'refund',note:reason,items:posted.follow.wasteItems,total:posted.follow.wasteTotal,date:inv.date,createdAt:nowIso()}:null;
- await persistDurable({orders:replaceOrder(updated),waste:wasteRow?[...state.waste,wasteRow]:state.waste,audit:[...state.audit,event('order.refunded',orderId,{refundId,invoiceId:inv.id,invoiceNumber:inv.number,sourceInvoiceId:src.id,total:inv.total,paid:inv.paid,restock,reason,lines:record.lines.length})]});
+ const L=window.HesabyarRestaurantLoyalty||(typeof require==='function'?require('./restaurant-loyalty.js'):null),earned=state.loyalty.filter(x=>x.kind==='earn'&&x.invoiceId===src.id).reduce((n,x)=>n+x.points,0),alreadyReversed=state.loyalty.filter(x=>x.kind==='reverse'&&x.invoiceId===src.id).reduce((n,x)=>n+Math.abs(x.points),0),cumulativeRefunded=allRefunds.filter(x=>x.sourceInvoiceId===src.id).reduce((n,x)=>n+Number(x.total||0),0),targetReversed=src.total>0?Math.floor(earned*Math.min(src.total,cumulativeRefunded)/src.total):0,reverseDelta=Math.max(0,targetReversed-alreadyReversed);
+ const reversal=reverseDelta>0?L.reverse(state.loyalty,src,reverseDelta,refundId):null;
+ const next={orders:replaceOrder(updated),waste:wasteRow?[...state.waste,wasteRow]:state.waste,audit:[...state.audit,event('order.refunded',orderId,{refundId,invoiceId:inv.id,invoiceNumber:inv.number,sourceInvoiceId:src.id,total:inv.total,paid:inv.paid,restock,reason,lines:record.lines.length}),...(reversal?.entry?[event('loyalty.points.reversed',src.id,{partyId:src.partyId,points:reverseDelta,refundId})]:[])]};
+ if(reversal?.entry)next.loyalty=reversal.ledger;
+ await persistDurable(next);
  return {refund:copy(record),invoice:copy(inv),replay:false};
 }
 
