@@ -36,11 +36,21 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
-  // Use the application's public page router. Drawer links can be outside the
-  // scroll viewport during desktop/mobile E2E runs, which makes synthetic
-  // pointer dispatch dependent on drawer state and CSS transitions.
-  await expect.poll(() => page.evaluate(() => typeof window.showPage === 'function'), { timeout: 15000 }).toBe(true);
-  await page.evaluate(target => window.showPage(target), section);
+  // Prefer the same nav event used by real users, without depending on the
+  // drawer's animated visibility or scroll position. Verify the router changed
+  // the actual page state; use its public API only as a deterministic fallback.
+  await expect.poll(() => page.evaluate(target =>
+    typeof window.showPage === 'function' &&
+    !!document.querySelector('#appDrawer .nav-link[data-target="' + target + '"]')
+  , section), { timeout: 15000 }).toBe(true);
+  await page.evaluate(target => {
+    const nav = document.querySelector('#appDrawer .nav-link[data-target="' + target + '"]')
+      || document.querySelector('.nav-link[data-target="' + target + '"]');
+    nav?.click();
+    const sectionNode = document.getElementById(target);
+    if (sectionNode && !sectionNode.classList.contains('menu-page-open')) window.showPage(target);
+  }, section);
+  await expect(page.locator('#' + section)).toHaveClass(/menu-page-open/, { timeout: 15000 });
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
 }
 
