@@ -332,7 +332,7 @@ async function withSharedBusinessOperation(options,work){
 
 window.HesabyarVault={
  get enabled(){return active},
- async flush(){if(active){clearTimeout(timer);await persistNow()}},
+ async flush(){if(active){clearTimeout(timer);await chain.catch(()=>{});if(revision!==savedRevision||!lastPersistedEnvelope)await persistNow()}},
  async assertCurrent(){if(!active||!lastPersistedEnvelope)throw Error('مخزن امن فعال نیست.');const latest=await vaultGet(activeVaultKey||currentVaultKey());if(JSON.stringify(latest)!==JSON.stringify(lastPersistedEnvelope))throw Error('این تب از نسخه پایدار عقب‌تر است؛ ابتدا صفحه را تازه‌سازی کن.');return true},
  async refreshLatest(){
   if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
