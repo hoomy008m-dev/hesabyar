@@ -1,8 +1,6 @@
 name: Hesabyar Continuous Monitor
 
 on:
-  pull_request:
-    branches: [main, release/secure-accounts-20261215]
   push:
     branches: [main, release/secure-accounts-20261215]
   schedule:
