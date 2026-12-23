@@ -48,6 +48,6 @@ test('general-mode startup does not reset a page already opened by the user',()=
 });
 
 test('general mode hides the restaurant workspace and its navigation entry',()=>{
- assert.match(modeSource,/html\\[data-hesabyar-industry="general"\\] \.nav-link\\[data-target="restaurantSection"\\]/);
- assert.match(modeSource,/html\\[data-hesabyar-industry="general"\\] #restaurantSection\\{display:none!important\\}/);
+ assert.ok(modeSource.includes('html[data-hesabyar-industry="general"] .nav-link[data-target="restaurantSection"]'));
+ assert.ok(modeSource.includes('html[data-hesabyar-industry="general"] #restaurantSection{display:none!important}'));
 });
