@@ -940,9 +940,9 @@ function refreshRestaurantInBackground(){
   const vault=window.HesabyarVault,api=window.HesabyarBusiness;
   if(restaurantDurablePending>0||restaurantUiHooks.isBusy())return {refreshed:false,reason:'busy'};
   if(typeof vault?.readLatestKeys!=='function')return {refreshed:false,reason:'unsupported'};
-  // Complete any debounced local write through the vault's compare-and-set path before
-  // reading another tab's snapshot. A real stale-base conflict still aborts safely.
-  if(vault?.dirty)await vault.flush();
+  // Never flush a dirty, potentially stale tab: doing so can attempt a write
+  // against an outdated compare-and-set base. Defer the read until local work is saved.
+  if(vault?.dirty)return {refreshed:false,reason:'busy'};
   const latest=await vault.readLatestKeys(Object.values(KEY));
   if(!latest)return {refreshed:false,reason:'current'};
   if(restaurantDurablePending>0||restaurantUiHooks.isBusy()||vault.dirty)return {refreshed:false,reason:'busy'};
