@@ -2,6 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
+
 const storage=new Map();
 global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
 global.document={readyState:'loading',addEventListener(){}};
@@ -12,6 +13,14 @@ global.todayJalali=()=> '1405/09/24';
 global.jalaliToIso=()=> '2026-12-15';
 global.todayIso=()=> '2026-12-15';
 global.fmt=n=>String(n);
+global.alert=()=>{};
+global.window.HesabyarMoney=require('../domain/money.js');
+global.window.HesabyarRetailShifts=require('../retail-shifts.js');
+require('../restaurant-core.js');
+require('../restaurant-ops.js');
+require('../restaurant-escpos.js');
+require('../backup-validation.js');
+const Guard=require('../startup-data-guard.js');
 const core=require('../business-operations.js');
 const api=global.window.HesabyarBusiness;
 
