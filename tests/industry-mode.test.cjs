@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','industry-profile.js'),'utf8');
+const modeSource=fs.readFileSync(require('node:path').join(__dirname,'..','industry-mode.js'),'utf8');
 function makeStorage(){
  const values=new Map();
  return {getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
@@ -37,4 +38,11 @@ test('unsupported profile is rejected and corrupt storage is treated as unset',(
  api.set('general');
  api.clear();
  assert.equal(api.get(),null);
+});
+
+test('general-mode startup does not reset a page already opened by the user',()=>{
+ assert.match(modeSource,/function apply\(options=\{\}\)/);
+ assert.match(modeSource,/else if\(options\.navigateGeneral===true&&typeof root\.showPage==='function'\)root\.showPage\('dashboard'\)/);
+ assert.doesNotMatch(modeSource,/else if\(typeof root\.showPage==='function'\)root\.showPage\('dashboard'\)/);
+ assert.match(modeSource,/apply\(\{navigateGeneral:true\}\)/);
 });

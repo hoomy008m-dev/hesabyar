@@ -8,7 +8,7 @@
  const DIALOG_ID='hesabyar-industry-profile-dialog';
  const SWITCH_ID='hesabyar-industry-profile-switch';
  let dialog=null;
- function apply(){
+ function apply(options={}){
   const current=profile.get();
   const restaurant=current?.profile==='restaurant';
   doc.documentElement.dataset.hesabyarIndustry=restaurant?'restaurant':'general';
@@ -17,7 +17,7 @@
    const nav=doc.querySelector('.nav-link[data-target="restaurantSection"]');
    if(nav)nav.setAttribute('aria-label','پنل اختصاصی کافه و رستوران');
    if(typeof root.showPage==='function'&&doc.getElementById('restaurantSection'))root.showPage('restaurantSection');
-  }else if(typeof root.showPage==='function')root.showPage('dashboard');
+  }else if(options.navigateGeneral===true&&typeof root.showPage==='function')root.showPage('dashboard');
   updateSwitchLabel();
  }
  function updateSwitchLabel(){
@@ -57,7 +57,7 @@
   wrap.addEventListener('click',event=>{
    const button=event.target.closest('[data-profile]');
    if(!button)return;
-   try{profile.set(button.dataset.profile);wrap.hidden=true;apply()}
+   try{profile.set(button.dataset.profile);wrap.hidden=true;apply({navigateGeneral:true})}
    catch(error){root.alert?.(error.message||'ذخیره نوع پنل ناموفق بود.')}
   });
   doc.body.appendChild(wrap);return wrap;
