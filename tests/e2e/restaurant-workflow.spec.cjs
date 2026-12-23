@@ -79,6 +79,16 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   });
   expect(duplicateKitchenSendRejected).toBe(true);
   expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().tickets.length)).toBe(2);
+  await page.evaluate(async () => {
+    const ticket = window.HesabyarBusiness.restaurantSnapshot().tickets[0];
+    window.HesabyarBusiness.updateKitchenTicket(ticket.id, 'cancelled');
+    await window.HesabyarVault.flush();
+  });
+  await page.locator('#restRefresh').click();
+  await expect(page.locator('#restKitchen')).toContainText('cancelled');
+  await page.getByRole('button', { name: 'بازگردانی به صف آشپزخانه' }).click();
+  await expect(page.locator('#restKitchen')).toContainText('queued');
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001').status)).toBe('preparing');
   await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
   await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
