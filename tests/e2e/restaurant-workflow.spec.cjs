@@ -74,8 +74,8 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).first().click();
   const kotPopup = await kotPopupPromise;
   await expect(kotPopup.locator('body')).toContainText('غذای آزمون');
-  await expect(kotPopup.locator('html')).toHaveAttribute('data-print-invoked', 'yes');
-  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.type === 'print.kot'))).toBe(true);
+  await expect(kotPopup.locator('html')).toHaveAttribute('data-print-ready', 'yes');
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.action === 'print.kot'))).toBe(true);
   const duplicateKitchenSendRejected = await page.evaluate(() => {
     try {
       window.HesabyarBusiness.sendRestaurantOrderToKitchen(
@@ -126,7 +126,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(invoicePopup.locator('body')).toContainText('غذای آزمون');
   await expect(invoicePopup.locator('body')).toContainText('فاکتور فروش');
   await expect(invoicePopup.locator('html')).toHaveAttribute('data-print-invoked', 'yes');
-  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.type === 'print.invoice'))).toBe(true);
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.action === 'print.invoice'))).toBe(true);
   await expect(page.locator('#restTables')).toContainText('آزاد');
   await expect(page.locator('#restOverview')).toContainText('۲٬۹۴۵');
 
