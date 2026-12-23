@@ -29,6 +29,10 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
 
   await openSection(page, 'restaurantSection');
   await expect(page.locator('#restaurantSection')).toContainText('مدیریت سالن، سفارش و آشپزخانه');
+  await expect(page.locator('#restKpis')).toContainText('سفارش‌های باز');
+  await expect(page.locator('#restKpis')).toContainText('اشغال میزها');
+  await expect(page.locator('#restKpis')).toContainText('فروش امروز');
+  await expect(page.locator('#restKpis')).toContainText('میانگین فاکتور امروز');
   await page.locator('#restTableName').fill('میز آزمون');
   await page.locator('#restTableForm button[type="submit"]').click();
   await expect(page.locator('#restTables')).toContainText('میز آزمون');
