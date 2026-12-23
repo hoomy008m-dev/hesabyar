@@ -337,6 +337,9 @@ window.HesabyarVault={
  async refreshLatest(){
   if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
   await chain;
+  // Persist pending local writes (including a debounced automatic backup) through compare-and-set first; a real conflict still throws and keeps local data.
+  window.HesabyarAutoBackup?.flushPending?.();
+  if(revision!==savedRevision){clearTimeout(timer);await persistNow();await chain}
   if(revision!==savedRevision)throw Error('این تب تغییرات ذخیره‌نشده دارد؛ برای جلوگیری از حذف آن‌ها تازه‌خوانی متوقف شد.');
   const key=activeVaultKey||currentVaultKey(),latest=await vaultGet(key);
   if(!latest)throw Error('نسخه پایدار مخزن پیدا نشد.');
