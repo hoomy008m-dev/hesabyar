@@ -7,32 +7,20 @@ const backupPassword = 'Hesabyar-Financial-Flow-Backup-2026!';
 async function startFinancialApp(page, options = {}) {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
-  await page.addInitScript(({ vaultPassword, backupPassword }) => {
+  await page.addInitScript(({ vaultPassword, backupPassword, selectIndustry }) => {
     const prompts = [vaultPassword, vaultPassword, backupPassword, backupPassword, backupPassword, backupPassword];
     window.prompt = () => prompts.shift() || backupPassword;
     window.confirm = () => true;
     window.alert = () => {};
-  }, { vaultPassword, backupPassword });
+    if (selectIndustry !== false) {
+      try { localStorage.setItem('hesabyar_industry_profile_v1', JSON.stringify({ version: 1, profile: 'general', updatedAt: 'test-bootstrap' })); } catch {}
+    }
+  }, { vaultPassword, backupPassword, selectIndustry: options.selectIndustry });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await page.waitForLoadState('load');
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && window.__hesabyarAppReady === true && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
-  const industryDialog = page.locator('#hesabyar-industry-profile-dialog');
-  if (options.selectIndustry !== false) {
-    await expect.poll(() => page.evaluate(() => {
-      const modeReady = !!window.HesabyarIndustryMode;
-      const dialogOpen = !!document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])');
-      const profileApplied = ['general', 'restaurant'].includes(document.documentElement.dataset.hesabyarIndustry || '');
-      return modeReady && (dialogOpen || profileApplied);
-    }), { timeout: 30000 }).toBe(true);
-    const selectedProfile = await page.evaluate(() => window.HesabyarIndustryProfile?.get()?.profile || null);
-    if (!selectedProfile) {
-      await expect(industryDialog).toBeVisible({ timeout: 15000 });
-      await industryDialog.locator('[data-profile="general"]').click({ timeout: 15000 });
-    }
-    await expect(industryDialog).toBeHidden({ timeout: 15000 });
-  }
   return pageErrors;
 }
 
