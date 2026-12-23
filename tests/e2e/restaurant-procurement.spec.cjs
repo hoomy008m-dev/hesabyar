@@ -56,12 +56,13 @@ test('restaurant cashier opens and closes a shift with a counted-cash variance r
   await page.locator('#restShiftCashCode').selectOption('1001');
   await page.locator('#restShiftOpenForm button[type="submit"]').click();
   await expect(page.locator('#restShiftList')).toContainText('صندوقدار شیفت آزمون · شیفت باز');
-  const opened = await page.evaluate(() => window.HesabyarBusiness.cashShifts().find(x => x.status === 'open' && x.cashier === 'صندوقدار شیفت آزمون'));
-  expect(opened).toBeTruthy();
+  const opened = await page.evaluate(() => { const employee = JSON.parse(localStorage.getItem('hesabyar_business_employees_v1') || '[]').find(x => x.name === 'صندوقدار شیفت آزمون'); const shift = window.HesabyarBusiness.cashShifts().find(x => x.status === 'open' && x.cashier === 'صندوقدار شیفت آزمون'); return { employee, shift }; });
+  expect(opened.shift).toBeTruthy();
+  expect(opened.shift.cashierEmployeeId).toBe(opened.employee.id);
   await page.locator('[data-shift-count]').fill('1200');
   await page.locator('[data-shift-close]').click();
   await expect(page.locator('#restShiftList')).toContainText('شیفت بسته');
-  const closed = await page.evaluate(id => window.HesabyarBusiness.cashShifts().find(x => x.id === id), opened.id);
+  const closed = await page.evaluate(id => window.HesabyarBusiness.cashShifts().find(x => x.id === id), opened.shift.id);
   expect(closed).toMatchObject({ status: 'closed', openingFloat: 1000, countedCash: 1200, expectedCash: 1000, variance: 200 });
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
