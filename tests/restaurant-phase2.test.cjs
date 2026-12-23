@@ -433,41 +433,49 @@ test('refund of add-ons on an item without a recipe: extra ingredients go back t
  assert.ok(global.window.HesabyarBackupValidation.validateStorage(Object.fromEntries(storage)));
 });
 
-test('background cross-tab refresh keeps restaurant memory current while the screen is closed, and never runs over unsaved or in-flight work',async()=>{
- const vault=global.window.HesabyarVault,origDoc=global.document.getElementById;
- global.document.getElementById=()=>null;
+test('background cross-tab refresh: restaurant memory reads the newer snapshot while the screen is closed, never runs over unsaved or in-flight work, and refuses stale-base writes',async()=>{
+ const vault=global.window.HesabyarVault;
  const t=table('میز تب اول');
- const ORD='hesabyar_restaurant_tables_v1';
- // another tab saved a newer snapshot that adds a table; refreshLatest (compare-and-set) loads it into storage
- const otherTab=()=>{const rows=JSON.parse(storage.get(ORD));rows.push({id:'other-tab-table',name:'میز تب دوم',area:'سالن',seats:2,status:'available',active:true,createdAt:new Date().toISOString()});storage.set(ORD,JSON.stringify(rows))};
- let calls=0;vault.refreshLatest=async()=>{calls++;otherTab();return true};
+ const TABLES='hesabyar_restaurant_tables_v1';
+ const localTablesBefore=storage.get(TABLES);
+ // the other tab's newer persisted snapshot: same data plus one table (read-only peek; this tab's storage is untouched)
+ const newer=()=>{const out={};for(const k of ['hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1','hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1','hesabyar_restaurant_menu_v1','hesabyar_restaurant_reservations_v1','hesabyar_restaurant_waste_v1','hesabyar_restaurant_tips_v1'])out[k]=storage.has(k)?storage.get(k):null;const rows=JSON.parse(out[TABLES]);rows.push({id:'other-tab-table',name:'میز تب دوم',area:'سالن',seats:2,status:'available',active:true,createdAt:new Date().toISOString()});out[TABLES]=JSON.stringify(rows);return out};
+ let calls=0,latest=null;vault.readLatestKeys=async keys=>{calls++;assert.ok(keys.includes(TABLES));return latest};
  try{
-  // unsaved local changes: nothing is refreshed and nothing is overwritten
+  // nothing newer persisted: no change
+  assert.deepEqual(await api.refreshRestaurantInBackground(),{refreshed:false,reason:'current'});
+  latest=newer();
+  // unsaved local changes: nothing is read and nothing is overwritten
   Object.defineProperty(vault,'dirty',{value:true,configurable:true});
   assert.deepEqual(await api.refreshRestaurantInBackground(),{refreshed:false,reason:'busy'});
-  assert.equal(calls,0);
+  assert.equal(calls,1);
   Object.defineProperty(vault,'dirty',{value:false,configurable:true});
   // an in-flight durable restaurant write blocks the refresh as well
   let release,gated=false;const gate=new Promise(r=>{release=r});const flush=vault.flush,MENU='hesabyar_restaurant_menu_v1';
   const c=cafe();const menuBefore=JSON.parse(storage.get(MENU)||'[]').length;
-  // hold only the restaurant durable commit (the menu row is written, its vault flush has not finished)
   vault.flush=()=>{if(JSON.parse(storage.get(MENU)||'[]').length>menuBefore){gated=true;return gate}return Promise.resolve()};
   const durable=api.createRestaurantMenuItem({name:'منوی در جریان'+c.suffix,price:1000,taxRate:0});
   for(let i=0;i<50&&!gated;i++)await new Promise(r=>setImmediate(r));
   assert.equal(gated,true);
   const blocked=await api.refreshRestaurantInBackground();
   vault.flush=flush;release();await durable;
-  assert.equal(blocked.refreshed,false);assert.equal(calls,0);
-  // clean tab: newer data from the other tab reaches restaurant memory without opening the screen
-  const r=await api.refreshRestaurantInBackground();
-  assert.deepEqual(r,{refreshed:true,changed:true});assert.equal(calls,1);
+  assert.equal(blocked.refreshed,false);assert.equal(calls,1);
+  // clean tab: the newer table reaches restaurant memory without opening the screen; local storage is not touched
+  latest=newer();const localTables=storage.get(TABLES);
+  assert.deepEqual(await api.refreshRestaurantInBackground(),{refreshed:true,ahead:true});
   const snap=api.restaurantSnapshot();
   assert.ok(snap.tables.some(x=>x.id==='other-tab-table'),'table saved in the other tab is visible');
   assert.ok(snap.tables.some(x=>x.id===t.id),'this tab\'s own saved table is kept');
-  assert.ok(snap.menu.some(m=>m.goodsId&&api.restaurantMenu().find(x=>x.name==='منوی در جریان'+c.suffix)),'the committed durable write is kept');
-  // the refreshed state is what later operations build on
+  assert.equal(storage.get(TABLES),localTables,'read-only: local data and the compare-and-set base are unchanged');
+  assert.notEqual(localTablesBefore,null);
+  // writes on the stale base are refused with a clear message and change nothing
+  assert.throws(()=>api.createDiningTable({name:'میز روی مبنای کهنه',area:'سالن',seats:2}),/تب یا دستگاه دیگری/);
+  await assert.rejects(api.settleRestaurantOrder('x',{}),/تب یا دستگاه دیگری/);
+  assert.equal(storage.get(TABLES),localTables);
+  // after a full refresh (simulated: storage now holds the newer snapshot) writes build on the newer data
+  storage.set(TABLES,latest[TABLES]);api.reloadRestaurantState();
   const order=api.openRestaurantOrder({tableId:'other-tab-table',serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1}]});
   assert.equal(order.tableName,'میز تب دوم');
-  assert.ok(JSON.parse(storage.get(ORD)).some(x=>x.id==='other-tab-table'&&x.status==='occupied'));
- }finally{delete vault.refreshLatest;delete vault.dirty;global.document.getElementById=origDoc}
+  assert.ok(JSON.parse(storage.get(TABLES)).some(x=>x.id==='other-tab-table'&&x.status==='occupied'));
+ }finally{delete vault.readLatestKeys;delete vault.dirty}
 });

@@ -340,6 +340,18 @@ window.HesabyarVault={
  get dirty(){return active&&revision!==savedRevision},
  async flush(){if(active){window.HesabyarAutoBackup?.flushPending?.();clearTimeout(timer);await chain.catch(()=>{});if(revision!==savedRevision||!lastPersistedEnvelope)await persistNow()}},
  async assertCurrent(){if(!active||!lastPersistedEnvelope)throw Error('مخزن امن فعال نیست.');const latest=await vaultGet(activeVaultKey||currentVaultKey());if(JSON.stringify(latest)!==JSON.stringify(lastPersistedEnvelope))throw Error('این تب از نسخه پایدار عقب‌تر است؛ ابتدا صفحه را تازه‌سازی کن.');return true},
+ /** فقط‌خواندنی: مقدار چند کلید را از آخرین نسخه پایدار مخزن (رمزگشایی و اعتبارسنجی‌شده) برمی‌گرداند، بدون تغییر داده محلی یا مبنای compare-and-set این تب. اگر نسخه پایدار همان نسخه این تب باشد null برمی‌گرداند. */
+ async readLatestKeys(keys){
+  if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
+  await chain;
+  const key=activeVaultKey||currentVaultKey(),latest=await vaultGet(key);
+  if(!latest||JSON.stringify(latest)===JSON.stringify(lastPersistedEnvelope))return null;
+  const opened=await openEnvelope(latest,cryptoKey);
+  if(!opened||!opened.storage||!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنجی نسخه تازه مخزن در دسترس نیست.');
+  window.HesabyarStartupDataGuard.validateData(opened.storage);
+  const out={};for(const k of Array.isArray(keys)?keys:[])out[k]=Object.prototype.hasOwnProperty.call(opened.storage,k)?opened.storage[k]:null;
+  return out;
+ },
  async refreshLatest(){
   if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
   await chain;

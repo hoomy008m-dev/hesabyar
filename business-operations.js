@@ -896,14 +896,18 @@ const NAMES=Object.keys(KEY);
 const read=(k)=>{try{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[]}catch{return []}};
 const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const state={};for(const n of NAMES)state[n]=read(KEY[n]);
-const reloadState=()=>{for(const n of NAMES)state[n]=read(KEY[n])};
+let restaurantStateAhead=false;
+const reloadState=()=>{for(const n of NAMES)state[n]=read(KEY[n]);restaurantStateAhead=false};
+/* وقتی حافظه رستوران از نسخه پایدار تازه‌تر تب دیگر (فقط‌خواندنی) پر شده ولی داده محلی و مبنای مخزن این تب هنوز قدیمی است، نوشتن ممنوع است تا هیچ داده‌ای روی مبنای کهنه ذخیره یا بازنویسی نشود. */
+const assertWritable=()=>{if(restaurantStateAhead)throw Error('داده‌های رستوران در تب یا دستگاه دیگری تغییر کرده است؛ ابتدا صفحه رستوران را باز کن یا «تازه‌خوانی» را بزن، سپس دوباره ثبت کن.')};
 const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
 const clean=(v,n)=>String(v??'').trim().slice(0,n);
 const nowIso=()=>new Date().toISOString();
 const snapshotState=()=>JSON.parse(JSON.stringify(state));
-const persist=(next)=>{const before=Object.fromEntries(Object.values(KEY).map(k=>[k,localStorage.getItem(k)])),memory=snapshotState();try{for(const n of NAMES)if(next[n])state[n]=next[n];for(const n of NAMES)write(KEY[n],state[n]);const flush=window.HesabyarVault?.flush;if(typeof flush==='function')Promise.resolve(flush()).catch(()=>{})}catch(e){for(const k of Object.values(KEY)){const v=before[k];if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}Object.assign(state,memory);throw e}};
+const persist=(next)=>{assertWritable();const before=Object.fromEntries(Object.values(KEY).map(k=>[k,localStorage.getItem(k)])),memory=snapshotState();try{for(const n of NAMES)if(next[n])state[n]=next[n];for(const n of NAMES)write(KEY[n],state[n]);const flush=window.HesabyarVault?.flush;if(typeof flush==='function')Promise.resolve(flush()).catch(()=>{})}catch(e){for(const k of Object.values(KEY)){const v=before[k];if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}Object.assign(state,memory);throw e}};
 let restaurantDurableQueue=Promise.resolve();
 async function persistDurable(next){
+ assertWritable();
  const execute=async()=>{
   const keys=Object.values(KEY),before=keys.map(k=>localStorage.getItem(k)),memory=snapshotState();
   try{
@@ -926,19 +930,23 @@ async function persistDurable(next){
 let restaurantDurablePending=0,restaurantBackgroundChain=Promise.resolve();
 const restaurantUiHooks={isBusy:()=>false};
 /**
- * وقتی صفحه رستوران بسته است، با اعلان ذخیره از تب دیگر، وضعیت حافظه رستوران (و کسب‌وکار) از آخرین نسخه پایدار مخزن
- * تازه می‌شود تا گزارش شیفت، API و باز شدن بعدی صفحه داده کهنه نبینند. اگر این تب تغییر ذخیره‌نشده، عملیات پایدار در جریان
- * یا عملیات رابط کاربری در جریان داشته باشد، کاری انجام نمی‌شود (refreshLatest هم با compare-and-set هیچ داده جدیدتری را
- * بازنویسی نمی‌کند). اجراها پشت سر هم صف می‌شوند.
+ * وقتی صفحه رستوران بسته است، با اعلان ذخیره از تب دیگر، کلیدهای رستوران به‌صورت سبک و فقط‌خواندنی از آخرین نسخه پایدار
+ * مخزن (readLatestKeys) در حافظه بارگذاری می‌شوند تا API، KDS و گزارش‌ها داده کهنه نبینند. داده محلی و مبنای compare-and-set
+ * این تب دست نمی‌خورد (تب کهنه همچنان در نوشتن مستقیم به تعارض می‌خورد)؛ تا تازه‌خوانی کامل (باز شدن صفحه، دکمه تازه‌خوانی
+ * یا refreshFromVault) نوشتن رستوران با پیام روشن رد می‌شود. اگر تغییر ذخیره‌نشده یا عملیات در جریان باشد کاری انجام نمی‌شود.
  */
 function refreshRestaurantInBackground(){
  const run=async()=>{
   const vault=window.HesabyarVault,api=window.HesabyarBusiness;
   if(restaurantDurablePending>0||restaurantUiHooks.isBusy()||vault?.dirty)return {refreshed:false,reason:'busy'};
-  if(typeof api?.refreshFromVault!=='function'||typeof vault?.refreshLatest!=='function')return {refreshed:false,reason:'unsupported'};
-  const changed=await api.refreshFromVault();
-  reloadState();
-  return {refreshed:true,changed:!!changed};
+  if(typeof vault?.readLatestKeys!=='function')return {refreshed:false,reason:'unsupported'};
+  const latest=await vault.readLatestKeys(Object.values(KEY));
+  if(!latest)return {refreshed:false,reason:'current'};
+  if(restaurantDurablePending>0||restaurantUiHooks.isBusy()||vault.dirty)return {refreshed:false,reason:'busy'};
+  const parsed={};for(const n of NAMES){let v=[];try{v=JSON.parse(latest[KEY[n]]||'[]')}catch{v=[]}parsed[n]=Array.isArray(v)?v:[]}
+  for(const n of NAMES)state[n]=parsed[n];
+  restaurantStateAhead=true;
+  return {refreshed:true,ahead:true};
  };
  const pending=restaurantBackgroundChain.then(run,run);restaurantBackgroundChain=pending.catch(()=>{});return pending;
 }
@@ -959,6 +967,7 @@ const menuRow=goodsId=>state.menu.find(m=>m.goodsId===goodsId)||null;
 const stockGoodExists=gid=>goods.some(g=>g.id===gid&&g.kind==='goods'&&g.active!==false);
 function linkRestaurantMenuItem(d){const {good,recipe}=validateMenuLink(String(d.goodsId||''),d.recipeId?String(d.recipeId):null);const existing=state.menu.find(m=>m.goodsId===good.id);const modifiers=d.modifiers!==undefined?OPS().normalizeMenuModifiers(d.modifiers,stockGoodExists):(existing?.modifiers||[]);const row={...(existing||{id:id(),createdAt:nowIso()}),goodsId:good.id,recipeId:recipe?.id||null,category:clean(d.category,60)||existing?.category||'منو',active:d.active!==false,available:d.available===undefined?existing?.available!==false:d.available!==false,modifiers,updatedAt:nowIso()};persist({menu:existing?state.menu.map(m=>m.id===existing.id?row:m):[...state.menu,row],audit:[...state.audit,event(existing?'menu.item.updated':'menu.item.linked',row.id,{goodsId:good.id,recipeId:row.recipeId})]});return {...row}}
 async function createRestaurantMenuItem(d){
+ assertWritable();
  const C=RC(),name=clean(d.name,120),price=C.toMoney(d.price,'قیمت قلم منو'),category=clean(d.category,60)||'منو',modifiers=OPS().normalizeMenuModifiers(d.modifiers||[],stockGoodExists);
  const ingredients=(Array.isArray(d.ingredients)?d.ingredients:[]).filter(x=>x&&x.goodsId);
  if(name.length<2)throw Error('نام قلم منو معتبر نیست.');
@@ -1129,6 +1138,7 @@ function closeOrderState(order,invoice,bill,extra,action){
  return persistDurable({orders:replaceOrder(updated),tables:order.tableId?state.tables.map(x=>x.id===order.tableId?{...x,status:'available'}:x):state.tables,tickets:state.tickets.map(x=>x.orderId===order.id&&x.status==='ready'?{...x,status:'served',updatedAt:settledAt}:x),tips:tipRow&&!state.tips.some(t=>t.id===tipRow.id)?[...state.tips,tipRow]:state.tips,reservations:closeReservationFor(order),audit:[...state.audit,event(action,order.id,{invoiceId:invoice.id,invoiceNumber:invoice.number,total:bill.total,paid:invoice.paid,due:invoice.due,foodCost:extra.foodCost,tip:settlement.tip,waiterId:settlement.waiterId})]}).then(()=>updated);
 }
 async function settleRestaurantOrder(orderId,d={}){
+ assertWritable();
  const C=RC(),api=window.HesabyarBusiness,order=state.orders.find(x=>x.id===orderId);
  if(!order)throw Error('سفارش پیدا نشد.');
  if(api?.getRecoveryStatus?.().required)throw Error('ثبت مالی متوقف است؛ ابتدا بازیابی و تأیید سلامت داده‌ها را انجام بده.');
@@ -1220,6 +1230,7 @@ function wasteMovements(items,warehouse,isoDate,meta){
  return {rows,credits,total,items:out};
 }
 async function postRestaurantWaste(wasteId,items,warehouseId,dateText,meta){
+ assertWritable();
  const warehouse=warehouses.find(w=>w.id===warehouseId);if(!warehouse)throw Error('انبار ضایعات معتبر نیست.');
  return runDurableBusinessTransaction(()=>{
   const isoDate=toIso(dateText);if(!validDate(isoDate))throw Error('تاریخ ضایعات معتبر نیست.');
@@ -1267,6 +1278,7 @@ function setRestaurantOrderWaiter(orderId,waiterId){
 function restaurantTipBalances(){const ids=[...new Set(state.tips.map(t=>t.waiterId||''))];return ids.map(w=>({waiterId:w||null,name:w?(employees.find(e=>e.id===w)?.name||w):'بدون پیشخدمت',balance:OPS().tipBalance(state.tips,w||null)}))}
 /** پرداخت انعام به پیشخدمت: بدهکار انعام پرداختنی، بستانکار صندوق/بانک؛ حداکثر تا مانده انعام همان پیشخدمت. */
 async function payoutRestaurantTips(d={}){
+ assertWritable();
  const waiterId=d.waiterId?String(d.waiterId):null;if(waiterId)validWaiter(waiterId);
  const amount=RC().toMoney(d.amount,'مبلغ پرداخت انعام');if(!amount)throw Error('مبلغ پرداخت انعام باید بیشتر از صفر باشد.');
  const cashCode=String(d.cashCode||'1001');if(!validCashAccount(cashCode))throw Error('حساب پرداخت انعام صندوق یا بانک فعال نیست.');
@@ -1302,6 +1314,7 @@ function cancelRestaurantSplit(orderId){
  persist({orders:replaceOrder(updated),audit:[...state.audit,event('order.split.cancelled',orderId,{})]});return copy(updated);
 }
 async function settleRestaurantGuest(orderId,guestNo,d={}){
+ assertWritable();
  const C=RC(),O=OPS(),api=window.HesabyarBusiness,order=state.orders.find(x=>x.id===orderId);
  if(!order)throw Error('سفارش پیدا نشد.');
  if(api?.getRecoveryStatus?.().required)throw Error('ثبت مالی متوقف است؛ ابتدا بازیابی و تأیید سلامت داده‌ها را انجام بده.');
@@ -1407,6 +1420,7 @@ function refundStockFollowUp(order,source,plan,restock,refundId,isoDate){
  * درآمد با ۴۰۱۰ و مالیات برگشت می‌شود، وجه از صندوق/بانک پس داده می‌شود (مانده به پرداختنی مشتری)، فاکتور اصلی حذف نمی‌شود.
  */
 async function refundRestaurantOrder(orderId,d={}){
+ assertWritable();
  const C=RC(),O=OPS(),api=window.HesabyarBusiness,order=findOrder(orderId);
  if(api?.getRecoveryStatus?.().required)throw Error('ثبت مالی متوقف است؛ ابتدا بازیابی و تأیید سلامت داده‌ها را انجام بده.');
  const reason=clean(d.reason,240);if(reason.length<3)throw Error('دلیل برگشت/استرداد الزامی است (حداقل ۳ نویسه).');
@@ -1711,7 +1725,7 @@ function mountRestaurantUI(section){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&kdsOpen)closeKds()});
  /* ---------- همگام‌سازی بین تب‌ها ---------- */
  async function refreshExternal(force){
-  if(!isOpen()){pendingExternal=true;try{const r=await refreshRestaurantInBackground();if(r.refreshed)pendingExternal=false;return r.refreshed}catch(e){return false}}
+  if(!isOpen()){pendingExternal=true;try{return (await refreshRestaurantInBackground()).refreshed}catch(e){return false}}
   const vault=window.HesabyarVault;
   if(!force&&(uiDirty||busy>0||vault?.dirty)){banner.hidden=false;el('restSyncText').textContent='داده‌ها در تب یا دستگاه دیگری تغییر کرد. پس از ذخیره یا رها کردن ورودی‌های این صفحه، «تازه‌خوانی» را بزن.';return false}
   try{if(typeof api.refreshFromVault==='function')await api.refreshFromVault();reloadState();pendingExternal=false;uiDirty=false;banner.hidden=true;render();if(kdsOpen)renderKds(true);return true}

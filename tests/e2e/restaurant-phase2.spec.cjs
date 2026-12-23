@@ -275,7 +275,7 @@ test('cross-tab: a change saved in another tab refreshes the open restaurant scr
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
 
-test('cross-tab: restaurant memory stays current in a tab whose restaurant screen is closed, and it can save without a conflict', async ({ page }) => {
+test('cross-tab: restaurant memory stays current in a tab whose restaurant screen is closed, without touching its stale vault base', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await seedCafe(page, { table: 'میز بسته اول' });
   await openSection(page, 'businessSection');
@@ -283,16 +283,23 @@ test('cross-tab: restaurant memory stays current in a tab whose restaurant scree
   const second = await page.context().newPage();
   await startFinancialApp(second);
   await second.evaluate(async () => { window.HesabyarBusiness.createDiningTable({ name: 'میز بسته دوم', area: 'تراس', seats: 2 }); await window.HesabyarVault.flush(); });
-  // without opening the restaurant screen, this tab's restaurant state already sees the other tab's table
+  // without opening the restaurant screen, this tab's restaurant memory already sees the other tab's table
   await expect.poll(() => page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().tables.map(t => t.name).join('|')), { timeout: 15000 }).toContain('میز بسته دوم');
-  // and an API write from this tab builds on the refreshed state (no stale overwrite, no conflict)
-  await page.evaluate(async () => { window.HesabyarBusiness.createDiningTable({ name: 'میز بسته سوم', area: 'سالن', seats: 4 }); await window.HesabyarVault.flush(); });
+  // the read is read-only: local data is unchanged and a restaurant write on the stale base is refused instead of overwriting
+  expect(await page.evaluate(() => localStorage.getItem('hesabyar_restaurant_tables_v1').includes('میز بسته دوم'))).toBe(false);
+  const refused = await page.evaluate(() => { try { window.HesabyarBusiness.createDiningTable({ name: 'میز کهنه', area: 'سالن', seats: 2 }); return ''; } catch (e) { return e.message; } });
+  expect(refused).toContain('تب یا دستگاه دیگری');
+  // opening the screen performs the full compare-and-set refresh; then this tab saves without a conflict
+  await openSection(page, 'restaurantSection');
+  await expect(page.locator('#restTables')).toContainText('میز بسته دوم');
+  await page.locator('#restTableName').fill('میز بسته سوم');
+  await page.locator('#restTableForm button[type="submit"]').click();
+  await expect(page.locator('#restTables')).toContainText('میز بسته سوم');
   await expect.poll(() => page.evaluate(() => window.HesabyarVault.dirty)).toBe(false);
   const third = await page.context().newPage();
   await startFinancialApp(third);
   const names = await third.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_restaurant_tables_v1') || '[]').map(t => t.name));
   expect(names).toEqual(expect.arrayContaining(['میز بسته اول', 'میز بسته دوم', 'میز بسته سوم']));
-  await openSection(page, 'restaurantSection');
-  await expect(page.locator('#restTables')).toContainText('میز بسته دوم');
+  expect(names).not.toContain('میز کهنه');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
