@@ -12,9 +12,10 @@ async function startFinancialApp(page, options = {}) {
     window.prompt = () => prompts.shift() || backupPassword;
     window.confirm = () => true;
     window.alert = () => {};
-    if (selectIndustry !== false) {
-      try { localStorage.setItem('hesabyar_industry_profile_v1', JSON.stringify({ version: 1, profile: 'general', updatedAt: 'test-bootstrap' })); } catch {}
-    }
+    try {
+      if (selectIndustry === false) localStorage.removeItem('hesabyar_industry_profile_v1');
+      else localStorage.setItem('hesabyar_industry_profile_v1', JSON.stringify({ version: 1, profile: 'general', updatedAt: 'test-bootstrap' }));
+    } catch {}
   }, { vaultPassword, backupPassword, selectIndustry: options.selectIndustry });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
