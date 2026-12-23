@@ -73,7 +73,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   await expect(page.locator('#restKitchen')).toContainText('queued');
   const kotPopupPromise = page.waitForEvent('popup');
-  await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).first().click();
+  await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).nth(1).click();
   const kotPopup = await kotPopupPromise;
   await expect(kotPopup.locator('body')).toContainText('غذای آزمون');
   await expect(kotPopup.locator('style')).toContainText('@page{size:58mm');
