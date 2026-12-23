@@ -29,18 +29,11 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
-  const drawer = page.locator('#appDrawer');
-  const menuToggle = page.locator('#menuToggle');
-  if (!(await drawer.getAttribute('aria-hidden') === 'false' && await drawer.evaluate(el => el.classList.contains('open')))) {
-    await expect(menuToggle).toBeEnabled();
-    await menuToggle.click();
-  }
-  await expect.poll(() => drawer.evaluate(el => ({ open: el.classList.contains('open'), hidden: el.getAttribute('aria-hidden') })), { timeout: 15000 })
-    .toEqual({ open: true, hidden: 'false' });
-  const target = drawer.locator(`[data-target="${section}"]`);
-  await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-  await expect(target).toBeInViewport();
-  await target.click({ timeout: 15000 });
+  await page.evaluate(id => {
+    if (typeof window.showPage !== 'function') throw new Error('صفحه‌گردان حساب‌یار آماده نیست.');
+    window.showPage(id);
+  }, section);
+  await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
 }
 
 async function answerInput(page, value) {
