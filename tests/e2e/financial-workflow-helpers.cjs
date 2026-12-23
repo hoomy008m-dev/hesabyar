@@ -26,7 +26,12 @@ async function startFinancialApp(page, options = {}) {
     // The init script seeds the persisted profile before app scripts run.
     // Wait for industry-mode's normal startup application instead of calling
     // apply() again after the dashboard is already interactive.
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
+    // A second tab shares the selected workspace through localStorage. Do not
+    // assume it must be "general" when another tab has already selected restaurant.
+    await expect.poll(() => page.evaluate(() =>
+      ['general', 'restaurant'].includes(document.documentElement.dataset.hesabyarIndustry) &&
+      !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')
+    ), { timeout: 15000 }).toBe(true);
   }
   if (options.selectIndustry !== false && await page.locator('#homeBack').isVisible()) {
     await page.locator('#homeBack').click();
@@ -38,15 +43,15 @@ async function startFinancialApp(page, options = {}) {
 async function openSection(page, section) {
   // Restaurant operations are intentionally isolated from the general panel.
   // Activate the restaurant profile before exercising its hidden workspace.
-  if (section === 'restaurantSection') {
-    await page.evaluate(() => {
+  if (section === 'restaurantSection' || section === 'businessSection') {
+    const profile = section === 'restaurantSection' ? 'restaurant' : 'general';
+    await page.evaluate(nextProfile => {
       const mode = window.HesabyarIndustryMode;
-      if (mode?.profile?.get?.()?.profile !== 'restaurant') {
-        mode?.profile?.set?.('restaurant');
-        mode?.apply?.();
-      }
-    });
-    await expect(page.locator('html')).toHaveAttribute('data-hesabyar-industry', 'restaurant', { timeout: 15000 });
+      if (!mode?.profile || typeof mode.apply !== 'function') throw new Error('Industry workspace controller is unavailable');
+      if (mode.profile.get()?.profile !== nextProfile) mode.profile.set(nextProfile);
+      mode.apply({ navigateGeneral: nextProfile === 'general' });
+    }, profile);
+    await expect(page.locator('html')).toHaveAttribute('data-hesabyar-industry', profile, { timeout: 15000 });
   }
   // Prefer the same nav event used by real users, without depending on the
   // drawer's animated visibility or scroll position. Verify the router changed
