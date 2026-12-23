@@ -1,0 +1,30 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+global.window = { HesabyarVault: { flush: async () => {} }, alert: () => {} };
+const storage = new Map();
+global.localStorage = { getItem(k) { return storage.has(k) ? storage.get(k) : null }, setItem(k, v) { storage.set(k, String(v)) }, removeItem(k) { storage.delete(k) } };
+global.document = { readyState: 'loading', addEventListener() {} };
+global.chartAccounts = [{ code: '1001', name: 'صندوق', type: 'asset' }, { code: '1002', name: 'بانک', type: 'asset' }, { code: '1101', name: 'دریافتنی', type: 'asset' }, { code: '2002', name: 'پرداختنی', type: 'liability' }, { code: '3001', name: 'سرمایه', type: 'equity' }, { code: '4001', name: 'فروش', type: 'revenue' }, { code: '5001', name: 'هزینه', type: 'expense' }];
+global.journalEntries = [];
+global.syncAccountingSources = () => true;
+global.todayJalali = () => '1405/09/24';
+global.jalaliToIso = () => '2026-12-15';
+global.todayIso = () => '2026-12-15';
+global.fmt = n => String(n);
+require('../business-operations.js');
+const api = global.window.HesabyarBusiness;
+
+test('the business chart adds retention-receivable (1103) and customer-advance (2301) accounts once, with the right types', () => {
+  const c = api.createParty({ name: 'مشتری نمودار', type: 'customer' }), w = api.createWarehouse({ name: 'انبار نمودار' });
+  const g = api.createGood({ name: 'کالا نمودار', kind: 'goods', unit: 'عدد', price: 100, cost: 10, taxRate: 0, initialQty: 5, warehouseId: w.id });
+  api.postInvoice({ type: 'sale', date: '1405/09/24', partyId: c.id, warehouseId: w.id, paid: 100, cashCode: '1001', lines: [{ goodsId: g.id, quantity: 1, unitPrice: 100, discount: 0 }] });
+  api.postInvoice({ type: 'sale', date: '1405/09/24', partyId: c.id, warehouseId: w.id, paid: 100, cashCode: '1001', lines: [{ goodsId: g.id, quantity: 1, unitPrice: 100, discount: 0 }] });
+  const by = code => global.chartAccounts.filter(a => String(a.code) === code);
+  assert.equal(by('1103').length, 1);
+  assert.equal(by('1103')[0].type, 'asset');
+  assert.equal(by('2301').length, 1);
+  assert.equal(by('2301')[0].type, 'liability');
+  const codes = global.chartAccounts.map(a => String(a.code));
+  assert.equal(new Set(codes).size, codes.length, 'no duplicate account codes');
+});
