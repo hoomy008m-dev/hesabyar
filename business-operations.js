@@ -1555,6 +1555,57 @@ function mountRestaurantUI(section){
  '<div class="panel" style="margin-top:12px"><h3>انعام پیشخدمت‌ها</h3><p class="hint">انعام درآمد نیست و در «انعام دریافتی پرداختنی به کارکنان» (۲۳۰۴) نگهداری می‌شود؛ پرداخت به پیشخدمت از همین‌جا ثبت می‌شود.</p><div id="restTipBalances" class="metric-grid"></div><form id="restTipForm" style="margin-top:8px"><div class="field"><label for="restTipWaiter">پیشخدمت</label><select id="restTipWaiter"></select></div><div class="field"><label for="restTipAmount">مبلغ پرداخت (تومان)</label><input id="restTipAmount" type="number" min="1" step="1" required></div><div class="field"><label for="restTipAccount">از حساب</label><select id="restTipAccount"></select></div><div class="field"><button class="primary" type="submit">پرداخت انعام</button></div></form></div>'+
  '<div class="panel" style="margin-top:12px"><h3>چاپگر حرارتی (ESC/POS)</h3><p class="hint">چاپ فارسی و راست‌به‌چپ روی رول ۵۸ یا ۸۰ میلی‌متری؛ عرض چاپ متناسب با انتخاب تنظیم می‌شود. در مرورگر بدون Web Serial/WebUSB یا بدون چاپگر انتخاب‌شده، چاپ معمولی باز می‌شود.</p><div class="field"><label for="restPrintWidth">عرض رول چاپگر</label><select id="restPrintWidth"><option value="58">۵۸ میلی‌متر</option><option value="80">۸۰ میلی‌متر</option></select></div><div id="restPrinterStatus"></div></div>'+
  '<div class="panel" style="margin-top:12px"><h3>گزارش روزانه رستوران</h3><form id="restReportForm" class="report-filter-grid"><div class="field"><label for="restReportFrom">از تاریخ</label><input id="restReportFrom" maxlength="10" placeholder="۱۴۰۵/۰۹/۰۱"></div><div class="field"><label for="restReportTo">تا تاریخ</label><input id="restReportTo" maxlength="10"></div><div class="field"><button class="primary" type="submit" id="restReportRun">نمایش گزارش</button></div></form><div id="restReport" aria-live="polite"></div></div>';
+
+ // Convert the legacy long form into real, navigable restaurant workspaces.
+ const buildRestaurantWorkspace=()=>{
+  if(section.querySelector('#restWorkspaceNav'))return;
+  const panels=[...section.children].filter(node=>node.classList?.contains('panel'));
+  if(!panels.length)return;
+  const style=document.createElement('style');style.id='restWorkspaceStyle';
+  style.textContent=`
+   #restaurantSection .rest-workspace{display:grid;grid-template-columns: minmax(0,210px) minmax(0,1fr);gap:14px;align-items:start;margin-top:12px}
+   #restaurantSection .rest-workspace-nav{position:sticky;top:12px;display:grid;gap:7px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+   #restaurantSection .rest-workspace-nav button{display:flex;align-items:center;gap:9px;justify-content:flex-start;text-align:right;min-height:46px;padding:10px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
+   #restaurantSection .rest-workspace-nav button[aria-current=page]{background:var(--panel2);border-color:var(--gold);color:var(--gold);font-weight:800}
+   #restaurantSection .rest-workspace-nav button .rest-nav-icon{width:26px;height:26px;display:grid;place-items:center;border-radius:8px;background:var(--panel2);font-size:15px;flex:none}
+   #restaurantSection .rest-workspace-main{min-width:0}
+   #restaurantSection .rest-workspace-page[hidden]{display:none!important}
+   #restaurantSection .rest-workspace-page>.panel:first-child{margin-top:0!important}
+   #restaurantSection .rest-workspace-overview{margin-top:10px}
+   #restaurantSection .rest-workspace-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+   #restaurantSection .rest-workspace-title h3{margin:0;font-size:19px}
+   @media(max-width:760px){
+    #restaurantSection .rest-workspace{grid-template-columns:minmax(0,1fr);gap:10px}
+    #restaurantSection .rest-workspace-nav{position:sticky;top:0;z-index:30;display:flex;overflow-x:auto;gap:6px;padding:7px;border-radius:12px;scrollbar-width:thin}
+    #restaurantSection .rest-workspace-nav button{white-space:nowrap;min-height:42px;padding:8px 11px;flex:none}
+    #restaurantSection .rest-workspace-nav button .rest-nav-icon{width:23px;height:23px}
+   }
+  `;
+  document.head.append(style);
+  const groups=[
+   {id:'home',label:'نمای کلی',icon:'⌂',match:()=>false},
+   {id:'orders',label:'صندوق و سفارش',icon:'▣',match:t=>/ثبت سفارش جدید|سفارش‌های باز|سفارش‌های تسویه‌شده/.test(t)},
+   {id:'floor',label:'سالن و رزرو',icon:'▦',match:t=>/تعریف میز|رزرو میز/.test(t)},
+   {id:'menu',label:'منو و رسپی',icon:'☷',match:t=>/منو و دستور تهیه|کنترل بهای تمام‌شده/.test(t)},
+   {id:'kitchen',label:'آشپزخانه',icon:'♨',match:t=>/تیکت‌های آشپزخانه/.test(t)},
+   {id:'stock',label:'انبار و تولید',icon:'▤',match:t=>/راه‌اندازی مستقل رستوران|رسپی تولید|ضایعات مواد اولیه/.test(t)},
+   {id:'people',label:'کارکنان و انعام',icon:'♙',match:t=>/انعام پیشخدمت‌ها/.test(t)},
+   {id:'reports',label:'گزارش و چاپ',icon:'▧',match:t=>/چاپگر حرارتی|گزارش روزانه/.test(t)}
+  ];
+  const workspace=document.createElement('div');workspace.className='rest-workspace';
+  const nav=document.createElement('nav');nav.className='rest-workspace-nav';nav.id='restWorkspaceNav';nav.setAttribute('aria-label','بخش‌های پنل کافه و رستوران');
+  const main=document.createElement('div');main.className='rest-workspace-main';
+  const pages=new Map();
+  for(const group of groups){const page=document.createElement('section');page.className='rest-workspace-page';page.dataset.workspacePage=group.id;page.hidden=group.id!=='home';const title=document.createElement('div');title.className='rest-workspace-title';const h=document.createElement('h3');h.textContent=group.label;title.append(h);page.append(title);pages.set(group.id,page);main.append(page);const button=document.createElement('button');button.type='button';button.dataset.workspaceTarget=group.id;button.setAttribute('aria-current',group.id==='home'?'page':'false');const icon=document.createElement('span');icon.className='rest-nav-icon';icon.setAttribute('aria-hidden','true');icon.textContent=group.icon;const label=document.createElement('span');label.textContent=group.label;button.append(icon,label);button.addEventListener('click',()=>showWorkspace(group.id));nav.append(button)}
+  function showWorkspace(id){for(const [key,page] of pages)page.hidden=key!==id;nav.querySelectorAll('button').forEach(button=>button.setAttribute('aria-current',button.dataset.workspaceTarget===id?'page':'false'));const active=pages.get(id);if(active)active.querySelector('input,select,button')?.focus({preventScroll:true});}
+  const overview=document.createElement('div');overview.className='rest-workspace-overview';
+  const preserved=[...section.children].filter(node=>!node.classList?.contains('panel'));
+  preserved.forEach(node=>overview.append(node));
+  pages.get('home').append(overview);
+  for(const panel of panels){const heading=panel.querySelector('h3');const title=(heading?.textContent||'').trim();const group=groups.find(g=>g.id!=='home'&&g.match(title))||groups.find(g=>g.id==='stock');pages.get(group.id).append(panel)}
+  workspace.append(nav,main);section.append(workspace);
+ };
+ buildRestaurantWorkspace();
  const el=x=>document.getElementById(x);
  const make=(tag,props={},children=[])=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='text')n.textContent=v;else if(k==='aria')n.setAttribute('aria-label',v);else if(k==='style')n.style.cssText=v;else n[k]=v}for(const c of children)if(c)n.append(c);return n};
  const button=(label,fn,cls='secondary',aria)=>{const b=make('button',{type:'button',className:cls,text:label});if(aria)b.setAttribute('aria-label',aria);b.addEventListener('click',fn);return b};
