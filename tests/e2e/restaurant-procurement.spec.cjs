@@ -44,3 +44,21 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
   await expect(page.locator('#restPurchaseHistory')).toContainText('B-000001');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+test('restaurant cashier opens and closes a shift with a counted-cash variance report', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  await openSection(page, 'restaurantSection');
+  await page.locator('#restShiftCashier').fill('صندوقدار شیفت آزمون');
+  await page.locator('#restShiftOpening').fill('1000');
+  await page.locator('#restShiftCashCode').selectOption('1001');
+  await page.locator('#restShiftOpenForm button[type="submit"]').click();
+  await expect(page.locator('#restShiftList')).toContainText('صندوقدار شیفت آزمون · شیفت باز');
+  const opened = await page.evaluate(() => window.HesabyarBusiness.cashShifts().find(x => x.status === 'open' && x.cashier === 'صندوقدار شیفت آزمون'));
+  expect(opened).toBeTruthy();
+  await page.locator('[data-shift-count]').fill('1200');
+  await page.locator('[data-shift-close]').click();
+  await expect(page.locator('#restShiftList')).toContainText('شیفت بسته');
+  const closed = await page.evaluate(id => window.HesabyarBusiness.cashShifts().find(x => x.id === id), opened.id);
+  expect(closed).toMatchObject({ status: 'closed', openingFloat: 1000, countedCash: 1200, expectedCash: 1000, variance: 200 });
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
