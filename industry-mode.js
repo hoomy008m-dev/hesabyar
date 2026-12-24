@@ -66,7 +66,10 @@
     // adopt it first so the choice is written on the latest version instead of conflicting with it
     // (a tab with unsaved changes refuses the refresh and the panel stays as it was).
     if(profile.get()?.profile!==button.dataset.profile&&root.HesabyarVault?.enabled)await refreshBeforeSwitch();
-    profile.set(button.dataset.profile);wrap.hidden=true;apply({navigateGeneral:true});
+    profile.set(button.dataset.profile);
+    // Persist the choice before switching screens, so the newly shown panel starts from a saved, current vault.
+    if(root.HesabyarVault?.enabled)await root.HesabyarVault.flush();
+    wrap.hidden=true;apply({navigateGeneral:true});
    }catch(error){root.alert?.('تغییر نوع پنل انجام نشد: '+(error.message||'ذخیره نوع پنل ناموفق بود.'))}
    finally{switching=false}
   });
