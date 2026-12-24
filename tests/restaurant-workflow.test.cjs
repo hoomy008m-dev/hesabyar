@@ -38,6 +38,50 @@ async function latte(c,price=5000){return api.createRestaurantMenuItem({name:'ل
 function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&x.status==='queued')){api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
 function table(name){return api.createDiningTable({name:name+' '+(++n),area:'سالن',seats:4})}
 
+test('restaurant loyalty awards once per fully settled invoice and reverses points on a full refund',async()=>{
+ const c=cafe(),item=await latte(c,6000),t=table('باشگاه مشتریان');
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:3}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const bill=api.restaurantBill(order.id);
+ const result=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:bill.total}]});
+ assert.equal(result.invoice.due,0);
+ const earned=api.restaurantLoyaltyOverview();
+ assert.equal(earned.pointsIssued,Math.floor(bill.total/10000));
+ assert.equal(earned.ledger.filter(x=>x.kind==='earn'&&x.invoiceId===result.invoice.id).length,1);
+ await api.awardRestaurantLoyaltyDurable(result.invoice);
+ assert.equal(api.restaurantLoyaltyOverview().ledger.filter(x=>x.kind==='earn'&&x.invoiceId===result.invoice.id).length,1);
+ const refund=await api.refundRestaurantOrder(order.id,{full:true,reason:'استرداد کامل سفارش',requestId:'loyalty-full-refund-'+order.id});
+ assert.equal(refund.refund.total,result.invoice.total);
+ const after=api.restaurantLoyaltyOverview();
+ assert.equal(after.balances.find(x=>x.partyId===c.customer.id).points,0);
+ assert.equal(after.pointsReversed,earned.pointsIssued);
+});
+
+test('partial restaurant invoice earns no points until later durable settlement completes it',async()=>{
+ const c=cafe(),item=await latte(c,6000),t=table('تسویه مرحله‌ای');
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:3}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const bill=api.restaurantBill(order.id);
+ const result=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:1000}]});
+ assert.ok(result.invoice.due>0);
+ assert.equal(api.restaurantLoyaltyOverview().ledger.filter(x=>x.invoiceId===result.invoice.id).length,0);
+ await api.settleInvoiceDurable(result.invoice.id,result.invoice.due,'1001',DATE,'loyalty-later-'+result.invoice.id);
+ assert.equal(api.restaurantLoyaltyOverview().ledger.filter(x=>x.invoiceId===result.invoice.id&&x.kind==='earn').length,1);
+});
+test('split guest invoices each earn their own idempotent loyalty award',async()=>{
+ const c=cafe(),item=await latte(c,6000),t=table('فاکتور مهمانان');
+ const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:6}]});
+ api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ const split=api.createRestaurantSplit(order.id,{mode:'equal',guests:2});
+ for(const guest of split.guests)await api.settleRestaurantGuest(order.id,guest.guest,{date:DATE,payments:[{cashCode:'1001',amount:guest.total}]});
+ const settledGuests=api.restaurantSnapshot().orders.find(x=>x.id===order.id).split.guests;
+ assert.ok(settledGuests.every(g=>g.status==='settled'&&g.invoiceId));
+ const ledger=api.restaurantLoyaltyOverview().ledger.filter(x=>x.kind==='earn'&&settledGuests.some(g=>g.invoiceId===x.invoiceId));
+ assert.equal(ledger.length,2);
+ assert.equal(new Set(ledger.map(x=>x.invoiceId)).size,2);
+ assert.ok(ledger.every(x=>x.partyId===c.customer.id));
+});
+
 test('menu item with recipe is created on the shared goods/recipe core and persisted under the vaulted menu key',async()=>{
  const c=cafe();const item=await latte(c);
  assert.equal(item.good.kind,'goods');assert.equal(item.good.stockAccount,'1302');
@@ -93,7 +137,7 @@ test('full café flow: recipe consumption at weighted cost, rounds, void, comp, 
  const saleVoucher=ledger().find(v=>v.sourceKey==='business:invoice:'+inv.id),recipeVoucher=ledger().find(v=>v.sourceKey==='business:restaurant-recipe:'+order.id);
  assert.equal(saleVoucher.lines.filter(x=>x.accountCode==='5102').reduce((n,x)=>n+x.debit,0),expectedFood);
  assert.deepEqual(recipeVoucher.lines.map(x=>[x.accountCode,x.debit,x.credit]),[['1301',0,2880],['1302',2880,0]]);
- const own=v=>v.sourceKey==='business:invoice:'+inv.id||v.sourceKey==='business:restaurant-recipe:'+order.id||String(v.sourceKey).startsWith('business:settlement:');
+ const own=v=>v.sourceKey==='business:invoice:'+inv.id||v.sourceKey==='business:restaurant-recipe:'+order.id||(String(v.sourceKey).startsWith('business:settlement:')&&String(v.description||'').includes(inv.number));
  assert.equal(balance('1302',v=>v.sourceKey==='business:invoice:'+inv.id||v.sourceKey==='business:restaurant-recipe:'+order.id),0,'finished-goods account nets to zero for made-to-order recipe items');
  assert.equal(balance('1001',own),8000);assert.equal(balance(bank.accountCode,own),5000);assert.equal(balance('1101',own),1850);
  assert.equal(balance('4001',own),-(13500+1350));
