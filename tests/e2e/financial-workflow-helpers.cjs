@@ -65,20 +65,25 @@ async function openSection(page, section) {
  */
 async function selectIndustryProfile(page, profile) {
   const html = page.locator('html');
+  // After a reload the saved profile is applied by industry-mode during startup (and may navigate);
+  // wait for the app to finish starting before reading or changing it.
+  await expect.poll(() => page.evaluate(() => window.__hesabyarAppReady === true && !!document.documentElement.dataset.hesabyarIndustry), { timeout: 45000 }).toBe(true);
   if (await html.getAttribute('data-hesabyar-industry') === profile) return;
   const dialog = page.locator('#hesabyar-industry-profile-dialog');
-  if (!(await dialog.isVisible())) {
-    if (await page.locator('body.drawer-open').count() === 0) await page.locator('#menuToggle').click();
-    await expect(page.locator('body')).toHaveClass(/drawer-open/);
-    await page.locator('#hesabyar-industry-profile-switch').click();
-  }
-  await expect(dialog).toBeVisible();
+  // Startup/navigation work can close the drawer (showPage) right after it was opened, leaving the
+  // switch off-screen. Re-check the drawer's real state and retry the user's steps until the selector opens.
+  await expect(async () => {
+    if (await dialog.isVisible()) return;
+    if (await page.locator('#appDrawer.open').count() === 0) await page.locator('#menuToggle').click({ timeout: 3000 });
+    await page.locator('#hesabyar-industry-profile-switch').click({ timeout: 3000 });
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
   await dialog.locator('[data-profile="' + profile + '"]').click();
   await expect(dialog).toBeHidden();
   await expect(html).toHaveAttribute('data-hesabyar-industry', profile);
-  if (await page.locator('body.drawer-open').count()) {
+  if (await page.locator('#appDrawer.open').count()) {
     await page.keyboard.press('Escape');
-    await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
+    await expect(page.locator('#appDrawer')).not.toHaveClass(/(^|\s)open(\s|$)/);
   }
 }
 
