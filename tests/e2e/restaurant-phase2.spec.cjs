@@ -301,7 +301,7 @@ test('cross-tab: restaurant memory stays current in a tab whose restaurant scree
   expect(await page.evaluate(() => localStorage.getItem('hesabyar_restaurant_tables_v1').includes('میز بسته دوم'))).toBe(false);
   const refused = await page.evaluate(() => { try { window.HesabyarBusiness.createDiningTable({ name: 'میز کهنه', area: 'سالن', seats: 2 }); return ''; } catch (e) { return e.message; } });
   expect(refused).toContain('تب یا دستگاه دیگری');
-  // opening the screen performs the full compare-and-set refresh; then this tab saves without a conflict
+  // switching this stale tab to the restaurant panel (real selector UI) performs the full compare-and-set refresh first; then this tab saves without a conflict
   await openRestaurantWorkspace(page);
   await expect(page.locator('#restTables')).toContainText('میز بسته دوم');
   await page.locator('#restTableName').fill('میز بسته سوم');
