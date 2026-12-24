@@ -26,7 +26,10 @@ async function startFinancialApp(page, options = {}) {
     // The init script seeds the persisted profile before app scripts run.
     // Wait for industry-mode's normal startup application instead of calling
     // apply() again after the dashboard is already interactive.
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
+    // A later tab opened in the same browser follows the profile already saved in the shared vault
+    // (pass { industry: 'restaurant' } after switching the workspace with selectIndustryProfile).
+    const industry = options.industry || 'general';
+    await expect.poll(() => page.evaluate(expected => document.documentElement.dataset.hesabyarIndustry === expected && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])'), industry), { timeout: 15000 }).toBe(true);
   }
   if (options.selectIndustry !== false && await page.locator('#homeBack').isVisible()) {
     await page.locator('#homeBack').click();
@@ -52,6 +55,43 @@ async function openSection(page, section) {
   }, section);
   await expect(page.locator('#' + section)).toHaveClass(/menu-page-open/, { timeout: 15000 });
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
+}
+
+/**
+ * Choose the industry (صنف) panel through the real UI: drawer → «انتخاب نوع پنل» → option card.
+ * 'restaurant' activates the dedicated café/restaurant workspace (the only place #restaurantSection is
+ * shown); 'general' returns to the general workspace (business, accounting, …). The choice is saved
+ * in the encrypted vault like any other setting.
+ */
+async function selectIndustryProfile(page, profile) {
+  const html = page.locator('html');
+  if (await html.getAttribute('data-hesabyar-industry') === profile) return;
+  const dialog = page.locator('#hesabyar-industry-profile-dialog');
+  if (!(await dialog.isVisible())) {
+    if (await page.locator('body.drawer-open').count() === 0) await page.locator('#menuToggle').click();
+    await expect(page.locator('body')).toHaveClass(/drawer-open/);
+    await page.locator('#hesabyar-industry-profile-switch').click();
+  }
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-profile="' + profile + '"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(html).toHaveAttribute('data-hesabyar-industry', profile);
+  if (await page.locator('body.drawer-open').count()) {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('body')).not.toHaveClass(/drawer-open/);
+  }
+}
+
+/** Switch to the café/restaurant workspace via the panel selector, then make sure its screen is open. */
+async function openRestaurantWorkspace(page) {
+  await selectIndustryProfile(page, 'restaurant');
+  await openSection(page, 'restaurantSection');
+}
+
+/** Open a general-workspace section (e.g. businessSection), switching back from the restaurant panel through the UI when needed. */
+async function openGeneralSection(page, section) {
+  await selectIndustryProfile(page, 'general');
+  await openSection(page, section);
 }
 
 async function answerInput(page, value) {
@@ -209,6 +249,9 @@ module.exports = {
   backupPassword,
   startFinancialApp,
   openSection,
+  selectIndustryProfile,
+  openRestaurantWorkspace,
+  openGeneralSection,
   answerInput,
   acceptConfirmation,
   cancelConfirmation,
