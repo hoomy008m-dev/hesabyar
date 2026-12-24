@@ -23,14 +23,10 @@ async function startFinancialApp(page, options = {}) {
   await page.waitForLoadState('load');
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && window.__hesabyarAppReady === true && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
   if (options.selectIndustry !== false) {
-    const hasIndustryMode = await page.evaluate(() => !!window.HesabyarIndustryProfile && !!window.HesabyarIndustryMode);
-    if (hasIndustryMode) {
-      await page.evaluate(() => {
-        window.HesabyarIndustryProfile.set('general');
-        window.HesabyarIndustryMode.apply();
-      });
-      await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
-    }
+    // The init script seeds the persisted profile before app scripts run.
+    // Wait for industry-mode's normal startup application instead of calling
+    // apply() again after the dashboard is already interactive.
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
   }
   if (options.selectIndustry !== false && await page.locator('#homeBack').isVisible()) {
     await page.locator('#homeBack').click();

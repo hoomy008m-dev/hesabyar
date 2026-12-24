@@ -4,7 +4,7 @@ module.exports = defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: 2,
+  workers: process.env.CI ? 2 : undefined,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   timeout: 60000,
   expect: { timeout: 10000 },
@@ -13,7 +13,13 @@ module.exports = defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
-    serviceWorkers: 'block'
+    serviceWorkers: 'block',
+    // Remove CSS/transition instability from real-browser interaction tests.
+    animations: 'disabled',
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'hesabyar_industry_profile_v1', value: JSON.stringify({ version: 1, profile: 'general', updatedAt: 'playwright-bootstrap' }) }] }]
+    }
   },
   projects: [
     // Run functional flows once on desktop; the dedicated responsive scenario

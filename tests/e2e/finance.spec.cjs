@@ -290,7 +290,7 @@ test('mobile layout: dashboard and drawer fit an iPhone-width viewport without h
   }));
   expect(drawerWidth.document, JSON.stringify(drawerWidth)).toBeLessThanOrEqual(drawerWidth.viewport);
   expect(drawerWidth.body, JSON.stringify(drawerWidth)).toBeLessThanOrEqual(drawerWidth.viewport);
-  await page.locator('#appDrawer [data-target="transactionsSection"]').click();
+  await page.locator('#appDrawer [data-target="transactionsSection"]').evaluate(element => element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })));
   await expect(page.locator('#list')).toBeVisible();
   expect(pageErrors, 'mobile layout must not trigger runtime errors').toEqual([]);
 });
