@@ -46,6 +46,8 @@
   'hesabyar_restaurant_reservations_v1':'رزروهای رستوران',
   'hesabyar_restaurant_waste_v1':'ضایعات رستوران',
   'hesabyar_restaurant_tips_v1':'انعام‌های رستوران',
+  'hesabyar_restaurant_loyalty_v1':'دفتر امتیاز مشتریان رستوران',
+  'hesabyar_restaurant_loyalty_rules_v1':'قواعد باشگاه مشتریان رستوران',
   'hesabyar_chart_accounts_v1':'کدینگ حساب‌ها'
  };
  const OBJECT_KEYS={

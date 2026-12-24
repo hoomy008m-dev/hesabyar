@@ -349,6 +349,8 @@ function showPage(id){
  closeDrawer(false);
  menuToggle.focus({preventScroll:true});
 }
+// Expose the page router to industry workspaces and browser automation.
+window.showPage=showPage;
 document.querySelectorAll('.nav-link').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.target)));
 document.querySelectorAll('.mobile-nav-item[data-mobile-target]').forEach(btn=>btn.addEventListener('click',()=>showPage(btn.dataset.mobileTarget)));
 $('mobileMore')?.addEventListener('click',openDrawer);

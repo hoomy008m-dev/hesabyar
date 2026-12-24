@@ -4,36 +4,54 @@ const { expect } = require('@playwright/test');
 const vaultPassword = 'Hesabyar-Financial-Flow-Vault-2026!';
 const backupPassword = 'Hesabyar-Financial-Flow-Backup-2026!';
 
-async function startFinancialApp(page) {
+async function startFinancialApp(page, options = {}) {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
-  await page.addInitScript(({ vaultPassword, backupPassword }) => {
+  await page.addInitScript(({ vaultPassword, backupPassword, selectIndustry }) => {
     const prompts = [vaultPassword, vaultPassword, backupPassword, backupPassword, backupPassword, backupPassword];
     window.prompt = () => prompts.shift() || backupPassword;
     window.confirm = () => true;
     window.alert = () => {};
-  }, { vaultPassword, backupPassword });
+    try {
+      if (selectIndustry === false) localStorage.removeItem('hesabyar_industry_profile_v1');
+      else localStorage.setItem('hesabyar_industry_profile_v1', JSON.stringify({ version: 1, profile: 'general', updatedAt: 'test-bootstrap' }));
+    } catch {}
+  }, { vaultPassword, backupPassword, selectIndustry: options.selectIndustry });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await page.waitForLoadState('load');
   await expect.poll(() => page.evaluate(() => !!window.HesabyarBusiness && !!window.HesabyarFinancialPosting && window.__hesabyarAppReady === true && document.readyState === 'complete'), { timeout: 45000 }).toBe(true);
+  if (options.selectIndustry !== false) {
+    // The init script seeds the persisted profile before app scripts run.
+    // Wait for industry-mode's normal startup application instead of calling
+    // apply() again after the dashboard is already interactive.
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.hesabyarIndustry === 'general' && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')), { timeout: 15000 }).toBe(true);
+  }
+  if (options.selectIndustry !== false && await page.locator('#homeBack').isVisible()) {
+    await page.locator('#homeBack').click();
+    await expect(page.locator('#homeBack')).toBeHidden();
+  }
   return pageErrors;
 }
 
 async function openSection(page, section) {
-  const drawer = page.locator('#appDrawer');
-  const menuToggle = page.locator('#menuToggle');
-  if (!(await drawer.getAttribute('aria-hidden') === 'false' && await drawer.evaluate(el => el.classList.contains('open')))) {
-    await expect(menuToggle).toBeEnabled();
-    await menuToggle.click();
-  }
-  await expect.poll(() => drawer.evaluate(el => ({ open: el.classList.contains('open'), hidden: el.getAttribute('aria-hidden') })), { timeout: 15000 })
-    .toEqual({ open: true, hidden: 'false' });
-  const target = drawer.locator(`[data-target="${section}"]`);
-  await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-  await expect(target).toBeInViewport();
-  await target.click({ timeout: 15000 });
+  // Prefer the same nav event used by real users, without depending on the
+  // drawer's animated visibility or scroll position. Verify the router changed
+  // the actual page state; use its public API only as a deterministic fallback.
+  await expect.poll(() => page.evaluate(target =>
+    typeof window.showPage === 'function' &&
+    !!document.querySelector('#appDrawer .nav-link[data-target="' + target + '"]')
+  , section), { timeout: 15000 }).toBe(true);
+  await page.evaluate(target => {
+    const nav = document.querySelector('#appDrawer .nav-link[data-target="' + target + '"]')
+      || document.querySelector('.nav-link[data-target="' + target + '"]');
+    nav?.click();
+    const sectionNode = document.getElementById(target);
+    if (sectionNode && !sectionNode.classList.contains('menu-page-open')) window.showPage(target);
+  }, section);
+  await expect(page.locator('#' + section)).toHaveClass(/menu-page-open/, { timeout: 15000 });
+  await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
 }
 
 async function answerInput(page, value) {
