@@ -12,13 +12,14 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('#dashboard')).toBeHidden();
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeVisible();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeHidden();
-  const restaurantNav = page.locator('#restaurantWorkspaceNav');
+  const restaurantNav = page.locator('#restWorkspaceNav');
   await expect(restaurantNav).toBeVisible();
-  await expect(restaurantNav).toContainText('سالن و سفارش');
-  await expect(restaurantNav).toContainText('صندوق و گزارش');
-  await expect(restaurantNav.getByRole('button', { name: 'منو و دستور تهیه' })).toBeVisible();
-  await restaurantNav.getByRole('button', { name: 'منو و دستور تهیه' }).click();
-  await expect(page.locator('#restaurantSection')).toContainText('منو و دستور تهیه');
+  await expect(restaurantNav).toContainText('سالن و رزرو');
+  await expect(restaurantNav).toContainText('گزارش و چاپ');
+  await expect(restaurantNav.locator('[data-workspace-target="menu"]')).toBeVisible();
+  await restaurantNav.locator('[data-workspace-target="menu"]').click();
+  await expect(page.locator('#restaurantSection [data-workspace-page="menu"]')).toBeVisible();
+  await expect(page.locator('#restaurantSection [data-workspace-page="menu"]')).toContainText('منو و رسپی');
 
   await page.locator('#menuToggle').click();
   await page.locator('#hesabyar-industry-profile-switch').click();
