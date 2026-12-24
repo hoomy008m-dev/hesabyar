@@ -1640,6 +1640,7 @@ function mountRestaurantUI(section){
   section.__refreshRestaurantDashboard=refreshDash;
 
   for(const panel of panels){const heading=panel.querySelector('h3');const title=(heading?.textContent||'').trim();const group=groups.find(g=>g.id!=='home'&&g.id!=='other'&&g.match(title))||groups.find(g=>g.id==='other');pages.get(group.id).append(panel)}
+  for(const group of groups){if(group.id==='home')continue;const page=pages.get(group.id);if(page&&!page.querySelector('.panel')){page.remove();pages.delete(group.id);nav.querySelector('[data-workspace-target="'+group.id+'"]')?.remove()}}
   workspace.append(nav,main);section.append(workspace);
  };
  buildRestaurantWorkspace();
