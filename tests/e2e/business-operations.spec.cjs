@@ -535,6 +535,12 @@ test('two tabs posting the same saved invoice draft receive one shared document'
 
   const second = await page.context().newPage();
   await startFinancialApp(second);
+  // Precondition for "one shared document": both tabs must hold the latest persisted vault
+  // envelope. Opening the second tab must not re-seal an unchanged vault (that would leave the
+  // first tab stale, so it fails closed whenever it wins the cross-tab lock first).
+  const isCurrent = current => current.evaluate(() => window.HesabyarVault.assertCurrent().then(() => true, () => false));
+  await expect.poll(() => isCurrent(page), { message: 'first tab must still be current after the second tab opens' }).toBe(true);
+  await expect.poll(() => isCurrent(second), { message: 'second tab must be current before posting' }).toBe(true);
   const post = current => current.evaluate(id => window.HesabyarBusiness.postInvoiceFromSharedDraft(id), draftId);
   const results = await Promise.all([post(page), post(second)]);
   expect(results[0].id).toBe(results[1].id);
