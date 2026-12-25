@@ -20,6 +20,13 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await restaurantNav.locator('[data-workspace-target="menu"]').click();
   await expect(page.locator('#restaurantSection [data-workspace-page="menu"]')).toBeVisible();
   await expect(page.locator('#restaurantSection [data-workspace-page="menu"]')).toContainText('منو و رسپی');
+  // Exercise every rendered navigation destination, not just the menu tab.
+  for (const button of await navButtons.all()) {
+    const target = await button.getAttribute('data-workspace-target');
+    await button.click();
+    await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
+    await expect(button).toHaveAttribute('aria-current', 'page');
+  }
 
   await page.locator('#menuToggle').click();
   await page.locator('#hesabyar-industry-profile-switch').click();
