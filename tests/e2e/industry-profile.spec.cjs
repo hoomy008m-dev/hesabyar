@@ -21,7 +21,7 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeVisible();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeHidden();
 
-  // Exercise every real workspace page through its navigation control.
+  // Exercise the real workspace pages through both the in-page navigation and hamburger drawer.
   const buttons = restaurantNav.locator('button[data-workspace-target]');
   expect(await buttons.count()).toBeGreaterThan(0);
   for (const button of await buttons.all()) {
@@ -30,6 +30,17 @@ test('first-run industry choice activates a focused restaurant workspace and can
     await button.click();
     await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
     await expect(button).toHaveAttribute('aria-current', 'page');
+  }
+
+  const drawerTargets = page.locator('#hesabyar-restaurant-drawer-group button[data-workspace-target]');
+  await expect(drawerTargets).toHaveCount(await buttons.count());
+  for (const item of await drawerTargets.all()) {
+    const target = await item.getAttribute('data-workspace-target');
+    await page.locator('#menuToggle').click();
+    await expect(item).toBeVisible();
+    await item.click();
+    await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
+    await expect(restaurantNav.locator('button[data-workspace-target="' + target + '"]')).toHaveAttribute('aria-current', 'page');
   }
 
   await page.locator('#menuToggle').click();

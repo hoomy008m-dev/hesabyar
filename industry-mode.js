@@ -19,6 +19,7 @@
    if(typeof root.showPage==='function'&&doc.getElementById('restaurantSection'))root.showPage('restaurantSection');
   }else if(options.navigateGeneral===true&&typeof root.showPage==='function')root.showPage('dashboard');
   updateSwitchLabel();
+  installRestaurantDrawerNavigation();
  }
  function updateSwitchLabel(){
   const button=doc.getElementById(SWITCH_ID);
@@ -28,7 +29,11 @@
   if(doc.getElementById(STYLE_ID))return;
   const style=doc.createElement('style');style.id=STYLE_ID;
   style.textContent=`
-   html[data-hesabyar-industry="restaurant"] .nav-link:not([data-target="restaurantSection"]):not(#${SWITCH_ID}){display:none!important}
+   html[data-hesabyar-industry="restaurant"] .nav-link:not([data-target="restaurantSection"]):not(#${SWITCH_ID}):not(.restaurant-drawer-link){display:none!important}
+   html[data-hesabyar-industry="restaurant"] .restaurant-drawer-group{display:block!important}
+   html[data-hesabyar-industry="restaurant"] .restaurant-drawer-link{display:flex!important}
+   html[data-hesabyar-industry="general"] .restaurant-drawer-group,html[data-hesabyar-industry="general"] .restaurant-drawer-link{display:none!important}
+   .restaurant-drawer-link .rest-nav-icon{width:22px;height:22px;display:grid;place-items:center;flex:none}
    html[data-hesabyar-industry="restaurant"] .section:not(#restaurantSection){display:none!important}
    html[data-hesabyar-industry="restaurant"] #dashboard,
    html[data-hesabyar-industry="restaurant"] #homePanel,
@@ -95,8 +100,29 @@
   drawer.appendChild(button);
   updateSwitchLabel();
  }
+ function installRestaurantDrawerNavigation(){
+  const drawer=doc.getElementById("appDrawer"),source=doc.getElementById("restWorkspaceNav");
+  if(!drawer||!source)return;
+  const items=[...source.querySelectorAll("button[data-workspace-target]")];
+  if(!items.length)return;
+  const signature=items.map(b=>b.dataset.workspaceTarget+":"+b.textContent.trim()).join("|");
+  let group=doc.getElementById("hesabyar-restaurant-drawer-group");
+  if(group?.dataset.signature===signature)return;
+  if(!group){group=doc.createElement("div");group.id="hesabyar-restaurant-drawer-group";group.className="restaurant-drawer-group";const foot=drawer.querySelector(".drawer-foot");if(foot)drawer.insertBefore(group,foot);else drawer.appendChild(group);}
+  group.dataset.signature=signature;group.replaceChildren();
+  const heading=doc.createElement("div");heading.className="drawer-group-label";heading.textContent="بخش‌های کافه و رستوران";group.append(heading);
+  for(const item of items){
+   const target=item.dataset.workspaceTarget,button=doc.createElement("button");button.type="button";button.className="nav-link restaurant-drawer-link";button.dataset.workspaceTarget=target;
+   const icon=item.querySelector(".rest-nav-icon")?.cloneNode(true);if(icon)button.append(icon);
+   const label=doc.createElement("span");label.textContent=item.textContent.trim();button.append(label);
+   button.addEventListener("click",()=>{const actual=source.querySelector(`button[data-workspace-target="${target}"]`);actual?.click();doc.getElementById("drawerClose")?.click();});
+   group.append(button);
+  }
+ }
  function init(){
-  ensureStyle();dialog=buildDialog();installSwitch();
+  ensureStyle();dialog=buildDialog();installSwitch();installRestaurantDrawerNavigation();
+  const observer=new MutationObserver(()=>{installSwitch();installRestaurantDrawerNavigation()});
+  observer.observe(doc.body,{childList:true,subtree:true});
   const current=profile.get();
   if(!current){openDialog();return}
   apply();
