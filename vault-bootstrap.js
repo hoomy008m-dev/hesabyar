@@ -83,6 +83,8 @@ function snapshot(){return Object.fromEntries(Object.entries(data))}
 /* اعلان بین‌تب: پس از هر ذخیره موفق، تب‌های دیگر با رویداد hesabyar:vault-external-change باخبر می‌شوند تا در صورت نداشتن تغییر ذخیره‌نشده، با refreshLatest تازه‌خوانی کنند (هیچ داده‌ای بازنویسی نمی‌شود). */
 const TAB_ID=Math.random().toString(36).slice(2)+Date.now().toString(36);let channelInstance;
 function vaultChannel(){if(channelInstance!==undefined)return channelInstance;try{channelInstance=typeof BroadcastChannel==='function'?new BroadcastChannel('hesabyar-vault'):null;if(channelInstance)channelInstance.onmessage=event=>{const m=event&&event.data;if(!m||m.type!=='vault-saved'||m.tab===TAB_ID)return;if(m.key&&m.key!==(activeVaultKey||currentVaultKey()))return;window.dispatchEvent(new CustomEvent('hesabyar:vault-external-change',{detail:{key:m.key,at:m.at}}))}}catch(_){channelInstance=null}return channelInstance}
+// هر تب باید از زمان راه‌اندازی شنونده اعلان‌ها باشد؛ ساخت تنبل کانال فقط هنگام ذخیره، تبِ صرفاً خواننده را از اعلان محروم می‌کرد.
+vaultChannel();
 async function persistNow(){
  if(!active)return;
  const target=revision, snap=snapshot();
@@ -215,11 +217,14 @@ async function initialize(){
    if(!deviceCheck||!deviceCheck.storage)throw Error('آزمون کلید دستگاه ناموفق بود؛ گذرواژه اضطراری همچنان قابل استفاده است.');
   }
   data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
-  const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
+  // Plaintext leftovers only change the vault when they add a key it does not already hold (the vault copy wins otherwise).
+  // Re-sealing an unchanged vault would give every other open tab a newer envelope and make it fail closed as stale for nothing.
+  const leftovers=collectPlain(),merged=[];for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k)){data[k]=val;merged.push(k)}}
   if(!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنج ساختار داده‌ها بارگذاری نشده است؛ مخزن فعلی تغییر نکرد.');
   window.HesabyarStartupDataGuard.validateData(data);
-  active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
-  if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
+  active=true;revision=merged.length?1:0;savedRevision=0;patchStorage();
+  if(merged.length)await persistNow();
+  for(const k of Object.keys(leftovers))rawRemove(k);
   rawRemove(PIN_KEY);startupGrant=true;return;
  }
  const plain=collectPlain();

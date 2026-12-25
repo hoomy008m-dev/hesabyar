@@ -1555,6 +1555,95 @@ function mountRestaurantUI(section){
  '<div class="panel" style="margin-top:12px"><h3>انعام پیشخدمت‌ها</h3><p class="hint">انعام درآمد نیست و در «انعام دریافتی پرداختنی به کارکنان» (۲۳۰۴) نگهداری می‌شود؛ پرداخت به پیشخدمت از همین‌جا ثبت می‌شود.</p><div id="restTipBalances" class="metric-grid"></div><form id="restTipForm" style="margin-top:8px"><div class="field"><label for="restTipWaiter">پیشخدمت</label><select id="restTipWaiter"></select></div><div class="field"><label for="restTipAmount">مبلغ پرداخت (تومان)</label><input id="restTipAmount" type="number" min="1" step="1" required></div><div class="field"><label for="restTipAccount">از حساب</label><select id="restTipAccount"></select></div><div class="field"><button class="primary" type="submit">پرداخت انعام</button></div></form></div>'+
  '<div class="panel" style="margin-top:12px"><h3>چاپگر حرارتی (ESC/POS)</h3><p class="hint">چاپ فارسی و راست‌به‌چپ روی رول ۵۸ یا ۸۰ میلی‌متری؛ عرض چاپ متناسب با انتخاب تنظیم می‌شود. در مرورگر بدون Web Serial/WebUSB یا بدون چاپگر انتخاب‌شده، چاپ معمولی باز می‌شود.</p><div class="field"><label for="restPrintWidth">عرض رول چاپگر</label><select id="restPrintWidth"><option value="58">۵۸ میلی‌متر</option><option value="80">۸۰ میلی‌متر</option></select></div><div id="restPrinterStatus"></div></div>'+
  '<div class="panel" style="margin-top:12px"><h3>گزارش روزانه رستوران</h3><form id="restReportForm" class="report-filter-grid"><div class="field"><label for="restReportFrom">از تاریخ</label><input id="restReportFrom" maxlength="10" placeholder="۱۴۰۵/۰۹/۰۱"></div><div class="field"><label for="restReportTo">تا تاریخ</label><input id="restReportTo" maxlength="10"></div><div class="field"><button class="primary" type="submit" id="restReportRun">نمایش گزارش</button></div></form><div id="restReport" aria-live="polite"></div></div>';
+
+ // Convert the legacy long form into real, navigable restaurant workspaces.
+ const buildRestaurantWorkspace=()=>{
+  if(section.querySelector('#restWorkspaceNav'))return;
+  const panels=[...section.children].filter(node=>node.classList?.contains('panel'));
+  if(!panels.length)return;
+  const style=document.createElement('style');style.id='restWorkspaceStyle';
+  style.textContent=`
+   #restaurantSection .rest-workspace{display:grid;grid-template-columns: minmax(0,210px) minmax(0,1fr);gap:14px;align-items:start;margin-top:12px}
+   #restaurantSection .rest-workspace-nav{position:sticky;top:12px;display:grid;gap:7px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+   #restaurantSection .rest-workspace-nav button{display:flex;align-items:center;gap:9px;justify-content:flex-start;text-align:right;min-height:46px;padding:10px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
+   #restaurantSection .rest-workspace-nav button[aria-current=page]{background:var(--panel2);border-color:var(--gold);color:var(--gold);font-weight:800}
+   #restaurantSection .rest-workspace-nav button .rest-nav-icon{width:26px;height:26px;display:grid;place-items:center;border-radius:8px;background:var(--panel2);font-size:15px;flex:none}
+   #restaurantSection .rest-workspace-main{min-width:0}
+   #restaurantSection .rest-workspace-page[hidden]{display:none!important}
+   #restaurantSection .rest-workspace-page>.panel:first-child{margin-top:0!important}
+   #restaurantSection .rest-workspace-overview{margin-top:10px}
+   #restaurantSection .rest-workspace-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+   #restaurantSection .rest-workspace-title h3{margin:0;font-size:19px}
+   @media(max-width:760px){
+    #restaurantSection .rest-workspace{grid-template-columns:minmax(0,1fr);gap:10px}
+    #restaurantSection .rest-workspace-nav{position:sticky;top:0;z-index:30;display:flex;overflow-x:auto;gap:6px;padding:7px;border-radius:12px;scrollbar-width:thin}
+    #restaurantSection .rest-workspace-nav button{white-space:nowrap;min-height:42px;padding:8px 11px;flex:none}
+    #restaurantSection .rest-workspace-nav button .rest-nav-icon{width:23px;height:23px}
+   }
+  `;
+  document.head.append(style);
+  const iconPaths={
+    dashboard:'M3 3h8v8H3z M13 3h8v5h-8z M13 10h8v11h-8z M3 13h8v8H3z',
+    orders:'M6 2h9l5 5v15H6z M14 2v6h6 M9 13h8 M9 17h8',
+    floor:'M3 21V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v16 M3 10h18 M8 10v11 M16 10v11',
+    menu:'M4 5h16 M4 12h16 M4 19h16',
+    kitchen:'M6 21h12 M8 21V11a4 4 0 0 1 8 0v10 M4 7a8 8 0 0 1 16 0',
+    stock:'M3 7 12 2l9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',
+    people:'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 8v6 M17 11h6',
+    reports:'M4 3h16v18H4z M8 7h8 M8 11h8 M8 15h5',
+    settings:'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5',
+    more:'M5 12h.01 M12 12h.01 M19 12h.01'
+   };
+   const makeNavIcon=name=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','20');svg.setAttribute('height','20');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',iconPaths[name]||iconPaths.more);svg.append(path);return svg};
+   const groups=[
+    {id:'home',label:'نمای کلی',icon:'dashboard',match:()=>false},
+    {id:'orders',label:'صندوق و سفارش',icon:'orders',match:t=>/ثبت سفارش جدید|سفارش‌های باز|سفارش‌های تسویه‌شده اخیر/.test(t)},
+    {id:'floor',label:'سالن و رزرو',icon:'floor',match:t=>/تعریف میز|رزرو میز/.test(t)},
+    {id:'menu',label:'منو و رسپی',icon:'menu',match:t=>/منو و دستور تهیه|کنترل بهای تمام‌شده منو/.test(t)},
+    {id:'kitchen',label:'آشپزخانه',icon:'kitchen',match:t=>/تیکت‌های آشپزخانه/.test(t)},
+    {id:'stock',label:'انبار و تولید',icon:'stock',match:t=>/رسپی تولید و ثبت تولید واقعی|ضایعات مواد اولیه/.test(t)},
+    {id:'setup',label:'تنظیمات پایه',icon:'settings',match:t=>/راه‌اندازی مستقل رستوران/.test(t)},
+    {id:'people',label:'کارکنان و انعام',icon:'people',match:t=>/انعام پیشخدمت‌ها/.test(t)},
+    {id:'reports',label:'گزارش و چاپ',icon:'reports',match:t=>/چاپگر حرارتی|گزارش روزانه رستوران/.test(t)},
+    {id:'other',label:'سایر ابزارها',icon:'more',match:()=>false}
+   ];
+  const workspace=document.createElement('div');workspace.className='rest-workspace';
+  const nav=document.createElement('nav');nav.className='rest-workspace-nav';nav.id='restWorkspaceNav';nav.setAttribute('aria-label','بخش‌های پنل کافه و رستوران');
+  const main=document.createElement('div');main.className='rest-workspace-main';
+  const pages=new Map();
+  for(const group of groups){const page=document.createElement('section');page.className='rest-workspace-page';page.dataset.workspacePage=group.id;page.hidden=group.id!=='home';const title=document.createElement('div');title.className='rest-workspace-title';const h=document.createElement('h3');h.textContent=group.label;title.append(h);page.append(title);pages.set(group.id,page);main.append(page);const button=document.createElement('button');button.type='button';button.dataset.workspaceTarget=group.id;button.setAttribute('aria-current',group.id==='home'?'page':'false');const icon=document.createElement('span');icon.className='rest-nav-icon';icon.append(makeNavIcon(group.icon));const label=document.createElement('span');label.textContent=group.label;button.append(icon,label);button.addEventListener('click',()=>showWorkspace(group.id));nav.append(button)}
+  function showWorkspace(id){for(const [key,page] of pages)page.hidden=key!==id;nav.querySelectorAll('button').forEach(button=>button.setAttribute('aria-current',button.dataset.workspaceTarget===id?'page':'false'));const active=pages.get(id);if(active)active.querySelector('input,select,button')?.focus({preventScroll:true});}
+  const overview=document.createElement('div');overview.className='rest-workspace-overview';
+  const preserved=[...section.children].filter(node=>!node.classList?.contains('panel'));
+  preserved.forEach(node=>overview.append(node));
+  pages.get('home').append(overview);
+  const dash=document.createElement('section');dash.className='rest-live-dashboard';
+  dash.innerHTML='<div class="rest-live-head"><div><small>مدیریت کافه و رستوران</small><h2>نمای کلی عملیات</h2><p>وضعیت لحظه‌ای سالن، سفارش‌ها و آشپزخانه</p></div><span class="rest-live-mark" aria-hidden="true"></span></div><div class="rest-live-kpis" aria-live="polite"></div><div class="rest-live-shortcuts"><button type="button" data-go="orders">سفارش جدید</button><button type="button" data-go="floor">سالن و میزها</button><button type="button" data-go="kitchen">آشپزخانه</button><button type="button" data-go="menu">مدیریت منو</button></div>';dash.querySelector('.rest-live-mark').append(makeNavIcon('dashboard'));
+  const dashStyle=document.createElement('style');dashStyle.textContent=`
+   #restaurantSection .rest-live-dashboard{background:linear-gradient(135deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 14px}
+   #restaurantSection .rest-live-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+   #restaurantSection .rest-live-head small{color:var(--gold);font-weight:800}
+   #restaurantSection .rest-live-head h2{margin:5px 0;font-size:23px}
+   #restaurantSection .rest-live-head p{margin:0;color:var(--muted)}
+   #restaurantSection .rest-live-mark{font-size:30px;width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+   #restaurantSection .rest-live-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}
+   #restaurantSection .rest-live-kpi{padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--panel);min-width:0}
+   #restaurantSection .rest-live-kpi b{display:block;font-size:24px;margin-top:5px;font-variant-numeric:tabular-nums}
+   #restaurantSection .rest-live-kpi span{font-size:12px;color:var(--muted)}
+   #restaurantSection .rest-live-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+   #restaurantSection .rest-live-shortcuts button{min-height:44px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+   @media(max-width:760px){#restaurantSection .rest-live-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#restaurantSection .rest-live-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}#restaurantSection .rest-live-head h2{font-size:19px}}
+  `;dash.prepend(dashStyle);overview.prepend(dash);
+  dash.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showWorkspace(b.dataset.go)));
+  const refreshDash=()=>{try{const snap=window.HesabyarBusiness?.restaurantSnapshot?.()||{};const tables=snap.tables||[],orders=snap.orders||[],tickets=snap.tickets||[],menu=snap.menu||[];const occupied=tables.filter(t=>t.status==='occupied'||t.currentOrderId).length;const active=orders.filter(o=>!['settled','cancelled','closed'].includes(String(o.status||'').toLowerCase())).length;const kitchen=tickets.filter(t=>['queued','preparing','sent_to_kitchen'].includes(String(t.status||'').toLowerCase())).length;const activeMenu=menu.filter(m=>m.active!==false).length;const values=[['میزهای فعال',occupied+'/'+tables.length],['سفارش‌های باز',active],['در جریان آشپزخانه',kitchen],['اقلام منو',activeMenu]];dash.querySelector('.rest-live-kpis').replaceChildren(...values.map(([label,value])=>{const card=document.createElement('div');card.className='rest-live-kpi';const span=document.createElement('span');span.textContent=label;const b=document.createElement('b');b.textContent=String(value);card.append(span,b);return card}))}catch{}};
+  refreshDash();
+  section.__refreshRestaurantDashboard=refreshDash;
+
+  for(const panel of panels){const heading=panel.querySelector('h3');const title=(heading?.textContent||'').trim();const group=groups.find(g=>g.id!=='home'&&g.id!=='other'&&g.match(title))||groups.find(g=>g.id==='other');pages.get(group.id).append(panel)}
+  for(const group of groups){if(group.id==='home')continue;const page=pages.get(group.id);if(page&&!page.querySelector('.panel')){page.remove();pages.delete(group.id);nav.querySelector('[data-workspace-target="'+group.id+'"]')?.remove()}}
+  workspace.append(nav,main);section.append(workspace);
+ };
+ buildRestaurantWorkspace();
  const el=x=>document.getElementById(x);
  const make=(tag,props={},children=[])=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='text')n.textContent=v;else if(k==='aria')n.setAttribute('aria-label',v);else if(k==='style')n.style.cssText=v;else n[k]=v}for(const c of children)if(c)n.append(c);return n};
  const button=(label,fn,cls='secondary',aria)=>{const b=make('button',{type:'button',className:cls,text:label});if(aria)b.setAttribute('aria-label',aria);b.addEventListener('click',fn);return b};
@@ -1819,6 +1908,7 @@ function mountRestaurantUI(section){
   const kitchen=el('restKitchen');kitchen.replaceChildren();for(const ticket of snap.tickets.filter(x=>x.status!=='served'&&!(x.status==='cancelled'&&(x.voided||!['exception'].includes(snap.orders.find(o=>o.id===x.orderId)?.status)))).slice().reverse()){const row=make('div',{className:'actions'});const extra=[(ticket.modifiers||[]).join('، '),ticket.note].filter(Boolean).join(' · ');row.append(make('span',{text:ticket.orderNumber+' · '+(ticket.tableName||C.SERVICE_TYPES[ticket.serviceType]||'')+' · دور '+(ticket.round||1)+' · '+ticket.itemName+' × '+qtyFmt(ticket.quantity)+(extra?' · '+extra:'')+' · '+ticket.status}));row.append(button('چاپ فیش آشپزخانه',()=>{try{printHtml(api.restaurantKotHtml(ticket.orderId,{round:ticket.round||1}),'kot',ticket.id)}catch(e){notify(e.message,true)}},'smallbtn'));if(ticket.status==='cancelled')row.append(button('بازگردانی به صف آشپزخانه',()=>run(()=>api.requeueKitchenTicket(ticket.id),'تیکت به صف آشپزخانه بازگشت.')));else{const next={queued:['preparing','شروع آماده‌سازی'],preparing:['ready','آماده شد'],ready:['served','تحویل شد']}[ticket.status];if(next)row.append(button(next[1],()=>run(()=>api.updateKitchenTicket(ticket.id,next[0]))))}kitchen.append(row)}
   const settledEl=el('restSettled');settledEl.replaceChildren();const settled=snap.orders.filter(x=>x.status==='settled').slice(-10).reverse();if(!settled.length)settledEl.append(make('p',{className:'empty',text:'هنوز سفارشی تسویه نشده است.'}));for(const o of settled){const s=o.settlement||{};const wrap=make('div',{className:'rest-settled-row'});wrap.dataset.order=o.number;const holder=make('div');const actions=[printBtn('چاپ مجدد صورت‌حساب','bill',o.id,'smallbtn'),button('چاپ مجدد فاکتور',()=>{try{printHtml(api.restaurantBillHtml(o.id,{title:'فاکتور فروش'}),'invoice',o.id)}catch(e){notify(e.message,true)}},'smallbtn')];if(o.split&&Array.isArray(o.split.guests))for(const g of o.split.guests)if(g.status==='settled'&&g.invoiceId)actions.push(button('چاپ فاکتور مهمان '+g.guest,()=>{try{printGuestInvoice(o,g.guest)}catch(e){notify(e.message,true)}},'smallbtn'));actions.push(button('برگشت / استرداد',()=>{if(holder.firstChild)holder.replaceChildren();else holder.append(refundForm(o))},'smallbtn','برگشت سفارش '+o.number));wrap.append(make('div',{className:'tx'},[make('span',{text:(s.invoiceNumber||'REST-'+o.number)+' · '+(o.tableName||C.SERVICE_TYPES[o.serviceType]||'')+' · '+fmt(s.total||0)+' تومان'+(s.due?' · مانده '+fmt(s.due):'')+(s.tip?' · انعام '+fmt(s.tip):'')+(o.refundedTotal?' · برگشت '+fmt(o.refundedTotal):'')}),make('div',{className:'actions',style:'display:flex;gap:6px;flex-wrap:wrap'},actions)]),holder);settledEl.append(wrap)}
   renderMenu();renderReservations(snap);renderWasteAndTips(snap);renderPrinter();renderSetupAndCost(snap);
+  section.__refreshRestaurantDashboard?.();
  }
  const recipeGoods=()=>goods.filter(g=>g.kind==='goods'&&g.active!==false);
  const addRecipeLine=()=>{const host=el('restRecipeLines'),s=make('select',{aria:'ماده اولیه رسپی'}),q=make('input',{value:'1',inputMode:'decimal',aria:'مقدار مصرف ماده اولیه'});fill(s,recipeGoods().map(g=>({id:g.id,name:g.name})),'انتخاب ماده اولیه');const row=make('div',{className:'rest-recipe-line',style:'display:grid;grid-template-columns:minmax(130px,2fr) minmax(85px,1fr) 32px;gap:6px;margin:8px 0'},[s,q]);row.append(button('×',()=>{if(host.children.length>1)row.remove()},'smallbtn danger','حذف ماده اولیه'));host.append(row)};

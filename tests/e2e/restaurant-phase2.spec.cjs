@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openRestaurantWorkspace, openGeneralSection } = require('./financial-workflow-helpers.cjs');
 
 const ledgerIsBalanced = page => page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_journal_entries_v1') || '[]').every(v => {
   const d = v.lines.reduce((n, x) => n + Number(x.debit || 0), 0), c = v.lines.reduce((n, x) => n + Number(x.credit || 0), 0);
@@ -50,7 +50,7 @@ async function kitchenAllReady(page) {
 test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoice; two guests settle separately', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await seedCafe(page, { table: 'میز تقسیم' });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await expect(page.locator('#restMenuList')).toContainText('شات اضافه');
 
   // 86 the cake: it disappears from order entry, then comes back.
@@ -108,7 +108,7 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
 test('refund and waste: partial refund restores ingredients via sale return; prepared void becomes waste; manual waste', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   const ids = await seedCafe(page, { table: 'میز برگشت' });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await fillOrder(page, { table: 'میز برگشت', items: [{ name: 'لاته فاز دو', qty: 2 }, { name: 'کیک فاز دو', qty: 1 }, { name: 'کیک فاز دو', qty: 1 }] });
   const card = page.locator('.rest-order-card', { hasText: 'R-000001' });
   await card.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
@@ -160,7 +160,7 @@ test('waiter and tips: tips go to tips payable, per-waiter report, payout, open 
   const pageErrors = await startFinancialApp(page);
   await seedCafe(page, { table: 'میز انعام', waiter: 'علی پیشخدمت' });
   const shiftId = await page.evaluate(async () => { const s = window.HesabyarBusiness.openCashShift({ cashier: 'صندوقدار آزمون', openingFloat: 0, cashCode: '1001' }); await window.HesabyarVault.flush(); return s.id; });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await fillOrder(page, { table: 'میز انعام', waiter: 'علی پیشخدمت', items: [{ name: 'کیک فاز دو', qty: 2 }] });
   const card = page.locator('.rest-order-card', { hasText: 'R-000001' });
   await expect(card).toContainText('پیشخدمت: علی پیشخدمت');
@@ -196,7 +196,7 @@ test('waiter and tips: tips go to tips payable, per-waiter report, payout, open 
 test('reservation → conflict refused → confirm → seat opens a dine-in order that is then served', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await seedCafe(page, { table: 'میز رزرو' });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   const reserve = async (name, time) => {
     await page.locator('#restResTime').fill(time);
     await page.locator('#restResParty').fill('3');
@@ -234,7 +234,7 @@ test('reservation → conflict refused → confirm → seat opens a dine-in orde
 test('kitchen display: full-screen KDS groups tickets, changes status and closes with Escape', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await seedCafe(page, { table: 'میز KDS' });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await fillOrder(page, { table: 'میز KDS', items: [{ name: 'لاته فاز دو', qty: 1, mods: ['شات اضافه'] }, { name: 'کیک فاز دو', qty: 2 }] });
   await page.locator('.rest-order-card', { hasText: 'R-000001' }).getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   await page.locator('#restOpenKds').click();
@@ -262,9 +262,9 @@ test('kitchen display: full-screen KDS groups tickets, changes status and closes
 test('cross-tab: a change saved in another tab refreshes the open restaurant screen without overwriting newer data', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await seedCafe(page, { table: 'میز تب اول' });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   const second = await page.context().newPage();
-  await startFinancialApp(second);
+  await startFinancialApp(second, { industry: 'restaurant' });
   await second.evaluate(async () => { window.HesabyarBusiness.createDiningTable({ name: 'میز تب دوم', area: 'تراس', seats: 2 }); await window.HesabyarVault.flush(); });
   await expect(page.locator('#restTables')).toContainText('میز تب دوم', { timeout: 15000 });
   // with unsaved input on this screen the tab does not reload; it shows a banner instead
@@ -281,7 +281,7 @@ test('cross-tab: a change saved in another tab refreshes the open restaurant scr
   await expect(page.locator('#restTables')).toContainText('میز پس از همگام‌سازی');
   await expect.poll(() => page.evaluate(() => window.HesabyarVault.dirty)).toBe(false);
   const third = await page.context().newPage();
-  await startFinancialApp(third);
+  await startFinancialApp(third, { industry: 'restaurant' });
   const names = await third.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_restaurant_tables_v1') || '[]').map(t => t.name));
   expect(names).toEqual(expect.arrayContaining(['میز تب اول', 'میز تب دوم', 'میز تب سوم', 'میز پس از همگام‌سازی']));
   expect(pageErrors, 'browser runtime errors').toEqual([]);
@@ -290,7 +290,7 @@ test('cross-tab: a change saved in another tab refreshes the open restaurant scr
 test('cross-tab: restaurant memory stays current in a tab whose restaurant screen is closed, without touching its stale vault base', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   await seedCafe(page, { table: 'میز بسته اول' });
-  await openSection(page, 'businessSection');
+  await openGeneralSection(page, 'businessSection');
   await expect(page.locator('#restaurantSection')).not.toHaveClass(/menu-page-open/);
   const second = await page.context().newPage();
   await startFinancialApp(second);
@@ -301,15 +301,15 @@ test('cross-tab: restaurant memory stays current in a tab whose restaurant scree
   expect(await page.evaluate(() => localStorage.getItem('hesabyar_restaurant_tables_v1').includes('میز بسته دوم'))).toBe(false);
   const refused = await page.evaluate(() => { try { window.HesabyarBusiness.createDiningTable({ name: 'میز کهنه', area: 'سالن', seats: 2 }); return ''; } catch (e) { return e.message; } });
   expect(refused).toContain('تب یا دستگاه دیگری');
-  // opening the screen performs the full compare-and-set refresh; then this tab saves without a conflict
-  await openSection(page, 'restaurantSection');
+  // switching this stale tab to the restaurant panel (real selector UI) performs the full compare-and-set refresh first; then this tab saves without a conflict
+  await openRestaurantWorkspace(page);
   await expect(page.locator('#restTables')).toContainText('میز بسته دوم');
   await page.locator('#restTableName').fill('میز بسته سوم');
   await page.locator('#restTableForm button[type="submit"]').click();
   await expect(page.locator('#restTables')).toContainText('میز بسته سوم');
   await expect.poll(() => page.evaluate(() => window.HesabyarVault.dirty)).toBe(false);
   const third = await page.context().newPage();
-  await startFinancialApp(third);
+  await startFinancialApp(third, { industry: 'restaurant' });
   const names = await third.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_restaurant_tables_v1') || '[]').map(t => t.name));
   expect(names).toEqual(expect.arrayContaining(['میز بسته اول', 'میز بسته دوم', 'میز بسته سوم']));
   expect(names).not.toContain('میز کهنه');

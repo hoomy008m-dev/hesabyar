@@ -46,3 +46,8 @@ test('general-mode startup does not reset a page already opened by the user',()=
  assert.doesNotMatch(modeSource,/else if\(typeof root\.showPage==='function'\)root\.showPage\('dashboard'\)/);
  assert.match(modeSource,/apply\(\{navigateGeneral:true\}\)/);
 });
+
+test('general mode hides the restaurant workspace and its navigation entry',()=>{
+ assert.ok(modeSource.includes('html[data-hesabyar-industry="general"] .nav-link[data-target="restaurantSection"]'));
+ assert.ok(modeSource.includes('html[data-hesabyar-industry="general"] #restaurantSection{display:none!important}'));
+});
