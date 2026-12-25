@@ -13,17 +13,17 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeVisible();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeHidden();
 
-  // The current workspace navigation is a real panel-jump menu, not a tab/page shell.
-  const restaurantNav = page.locator('#restaurantWorkspaceNav');
+  // Exercise the actual multi-page workspace builder from the restaurant foundation.
+  const restaurantNav = page.locator('#restWorkspaceNav');
   await expect(restaurantNav).toBeVisible();
-  const buttons = restaurantNav.locator('.restaurant-workspace-link');
+  const buttons = restaurantNav.locator('button[data-workspace-target]');
   expect(await buttons.count()).toBeGreaterThan(0);
   for (const button of await buttons.all()) {
-    const target = await button.getAttribute('data-panel');
+    const target = await button.getAttribute('data-workspace-target');
     expect(target).toBeTruthy();
-    await expect(page.locator('#restaurantSection #' + target)).toHaveCount(1);
     await button.click();
-    await expect(button).toHaveClass(/active/);
+    await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
+    await expect(button).toHaveAttribute('aria-current', 'page');
   }
 
   await page.locator('#menuToggle').click();
