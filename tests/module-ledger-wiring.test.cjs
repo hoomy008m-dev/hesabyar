@@ -74,3 +74,26 @@ test('cash shift variance posts a shortage expense once', async () => {
   const r = await api.syncModuleVouchers();
   assert.equal(r.posted, 0);
 });
+
+test('closing a shift from the restaurant panel posts the cash over/short voucher immediately and only once', async () => {
+  const over = api.openCashShift({ cashier: 'صندوقدار کافه', openingFloat: '2000', cashCode: '1002' });
+  const inc0 = bal('4101'), bank0 = bal('1002'), n0 = global.journalEntries.length;
+  const closed = await api.closeCashShiftAndPost(over.id, { countedCash: '2250' });
+  assert.equal(closed.status, 'closed');
+  assert.equal(closed.variance, 250);
+  assert.equal(closed.voucherError, '');
+  assert.equal(bal('4101') - inc0, -250, 'overage is other income');
+  assert.equal(bal('1002') - bank0, 250, 'overage lands in the shift cash account');
+  assert.equal(global.journalEntries.length, n0 + 1);
+  const again = await api.syncModuleVouchers();
+  assert.equal(again.posted, 0, 'a later module sync does not post the variance twice');
+  const even = api.openCashShift({ cashier: 'صندوقدار کافه', openingFloat: '500' });
+  const evenClosed = await api.closeCashShiftAndPost(even.id, { countedCash: '500' });
+  assert.equal(evenClosed.variance, 0);
+  assert.equal(evenClosed.voucher, null);
+  assert.equal(global.journalEntries.length, n0 + 1, 'no voucher for an exact count');
+  assert.equal(totalDebit(), totalCredit());
+  const src = fs.readFileSync(require.resolve('../business-operations.js'), 'utf8');
+  const handler = src.slice(src.indexOf("el('restShiftList').addEventListener('click'"), src.indexOf("el('restShiftList').addEventListener('click'") + 600);
+  assert.match(handler, /api\.closeCashShiftAndPost\(id,/, 'restaurant shift close goes through the posting path');
+});
