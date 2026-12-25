@@ -28,6 +28,8 @@ test('first-run industry choice activates a focused restaurant workspace and can
 
   await expect(page.locator('html')).toHaveAttribute('data-hesabyar-industry', 'general');
   await expect(page.locator('#dashboard')).toBeVisible();
+  await expect(page.locator('#restaurantSection')).toBeHidden();
+  await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeHidden();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

@@ -1,10 +1,10 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openRestaurantWorkspace, openGeneralSection } = require('./financial-workflow-helpers.cjs');
 
 test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the browser', async ({ page }) => {
   await page.context().addInitScript(() => { window.print = () => { document.documentElement.dataset.printInvoked = 'yes'; }; });
   const pageErrors = await startFinancialApp(page);
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await expect(page.locator('#restPrintWidth')).toHaveValue('80');
   await page.locator('#restPrintWidth').selectOption('58');
 
@@ -134,7 +134,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(page.locator('#restTables')).toContainText('آزاد');
   await expect(page.locator('#restOverview')).toContainText('۲٬۹۴۵');
 
-  await openSection(page, 'businessSection');
+  await openGeneralSection(page, 'businessSection');
   await expect(page.locator('#bizInvoiceList')).toContainText('REST-R-000001');
   await expect(page.locator('#bizInvoiceList')).toContainText('۲٬۹۴۵');
   await expect(page.locator('#bizStockList')).toContainText('۷');
@@ -144,7 +144,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await expect(page.locator('#restTables')).toContainText('میز آزمون');
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
@@ -164,7 +164,7 @@ async function addGood(page, { name, price, cost, tax = '0', opening, unit = 'ع
 }
 
 async function setupBusiness(page, warehouse, customer) {
-  await openSection(page, 'businessSection');
+  await openGeneralSection(page, 'businessSection');
   await page.locator('#bizWarehouseName').fill(warehouse);
   await page.locator('#bizWarehouseForm button[type="submit"]').click();
   await page.locator('#bizPartyName').fill(customer);
@@ -197,7 +197,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   await addGood(page, { name: 'قهوه آزمون', price: 0, cost: 50000, opening: 2, unit: 'کیلوگرم', warehouse: 'انبار کافه آزمون' });
   await addGood(page, { name: 'کیک آزمون', price: 4000, cost: 1500, opening: 5, warehouse: 'انبار کافه آزمون' });
 
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   // Menu item linked to a recipe of raw ingredients.
   await page.locator('#restMenuName').fill('لاته آزمون');
   await page.locator('#restMenuPrice').fill('5000');
@@ -317,7 +317,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await expect(page.locator('#restSettled')).toContainText('REST-R-000001');
   await expect(page.locator('#restMenuList')).toContainText('لاته آزمون');
   const after = await page.evaluate(() => { const o = window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001'); return { status: o.status, foodCost: o.settlement.foodCost, due: o.settlement.due, payments: o.settlement.payments.length }; });
@@ -329,7 +329,7 @@ test('delivery flow: customer, phone, address, courier and delivery fee without 
   const pageErrors = await startFinancialApp(page);
   await setupBusiness(page, 'انبار ارسال آزمون', 'مشتری ارسال آزمون');
   await addGood(page, { name: 'پیتزا آزمون', price: 20000, cost: 8000, opening: 5, warehouse: 'انبار ارسال آزمون' });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await page.locator('#restService').selectOption('delivery');
   await expect(page.locator('#restTable')).toBeDisabled();
   await expect(page.locator('#restDeliveryFields')).toBeVisible();
