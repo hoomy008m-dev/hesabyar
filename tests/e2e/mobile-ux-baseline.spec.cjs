@@ -7,6 +7,8 @@ async function collectHorizontalOverflow(page) {
     return [...document.querySelectorAll('body *')].filter(node => {
       const style = getComputedStyle(node);
       if (style.position === 'fixed' || style.position === 'absolute' || style.display === 'none' || node.hidden) return false;
+      // Closed drawers and other inert/aria-hidden overlays may sit off-canvas by design.
+      if (node.closest('[inert], [aria-hidden="true"]')) return false;
       const rect = node.getBoundingClientRect();
       return rect.width > 0 && (rect.left < -1 || rect.right > width + 1);
     }).slice(0, 20).map(node => ({
