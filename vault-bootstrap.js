@@ -215,11 +215,14 @@ async function initialize(){
    if(!deviceCheck||!deviceCheck.storage)throw Error('آزمون کلید دستگاه ناموفق بود؛ گذرواژه اضطراری همچنان قابل استفاده است.');
   }
   data=opened.storage;cryptoKey=opened.key;lastPersistedEnvelope=copy(env);window.__hesabyarVaultSalt=env.salt;
-  const leftovers=collectPlain();for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k))data[k]=val}
+  // Plaintext leftovers only change the vault when they add a key it does not already hold.
+  // Re-sealing an unchanged vault on tab startup would make other open tabs stale without new data.
+  const leftovers=collectPlain(),merged=[];for(const [k,val] of Object.entries(leftovers)){if(!Object.prototype.hasOwnProperty.call(data,k)){data[k]=val;merged.push(k)}}
   if(!window.HesabyarStartupDataGuard||typeof window.HesabyarStartupDataGuard.validateData!=='function')throw Error('اعتبارسنج ساختار داده‌ها بارگذاری نشده است؛ مخزن فعلی تغییر نکرد.');
   window.HesabyarStartupDataGuard.validateData(data);
-  active=true;revision=Object.keys(leftovers).length?1:0;savedRevision=0;patchStorage();
-  if(Object.keys(leftovers).length){await persistNow();for(const k of Object.keys(leftovers))rawRemove(k)}
+  active=true;revision=merged.length?1:0;savedRevision=0;patchStorage();
+  if(merged.length)await persistNow();
+  for(const k of Object.keys(leftovers))rawRemove(k);
   rawRemove(PIN_KEY);startupGrant=true;return;
  }
  const plain=collectPlain();
@@ -343,9 +346,7 @@ window.HesabyarVault={
  /** فقط‌خواندنی: مقدار چند کلید را از آخرین نسخه پایدار مخزن (رمزگشایی و اعتبارسنجی‌شده) برمی‌گرداند، بدون تغییر داده محلی یا مبنای compare-and-set این تب. اگر نسخه پایدار همان نسخه این تب باشد null برمی‌گرداند. */
  async readLatestKeys(keys){
   if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
-  // A prior failed local write must not poison a later read-only cross-tab refresh.
-  // The read below still verifies the latest encrypted envelope and never changes the CAS base.
-  await chain.catch(()=>{});
+  await chain;
   const key=activeVaultKey||currentVaultKey(),latest=await vaultGet(key);
   if(!latest||JSON.stringify(latest)===JSON.stringify(lastPersistedEnvelope))return null;
   const opened=await openEnvelope(latest,cryptoKey);
@@ -356,9 +357,7 @@ window.HesabyarVault={
  },
  async refreshLatest(){
   if(!active||!cryptoKey)throw Error('مخزن امن فعال نیست.');
-  // Ignore a previously rejected queue only to inspect the latest envelope; dirty writes
-  // are still handled below through compare-and-set and can never overwrite a newer base.
-  await chain.catch(()=>{});
+  await chain;
   // Persist pending local writes (including a debounced automatic backup) through compare-and-set first; a real conflict still throws and keeps local data.
   window.HesabyarAutoBackup?.flushPending?.();
   if(revision!==savedRevision){clearTimeout(timer);await persistNow();await chain}
