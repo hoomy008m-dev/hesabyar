@@ -164,7 +164,7 @@ function validateBackupStorage(storage){
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_staff_v1')){
    for(const [index,row] of get('hesabyar_restaurant_staff_v1').entries()){
-    if(!['waiter','cashier','manager'].includes(row.role)||typeof row.name!=='string'||(row.pinHash!==undefined&&!/^[0-9a-f]{64}$/.test(String(row.pinHash))))throw Error('کاربر رستوران شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+    if(!row.employeeId||typeof row.employeeId!=='string'||(row.pinHash!==undefined&&row.pinHash!==null&&!/^[0-9a-f]{64}$/.test(String(row.pinHash))))throw Error('کاربر رستوران شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_par_v1')){

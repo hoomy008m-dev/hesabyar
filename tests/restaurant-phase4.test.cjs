@@ -390,8 +390,16 @@ test('manager-only actions: void, comp, discount, refund, price override and Z-r
  assert.equal(api.restaurantPermissionState().enforced,false,'single-user mode until a manager PIN exists');
  await assert.rejects(api.saveRestaurantStaff({name:'مدیر بدون رمز',role:'manager'}),/PIN/);
  const mgr=await api.saveRestaurantStaff({name:'مدیر شیفت',role:'manager',pin:'4826'});
+ await assert.rejects(api.saveRestaurantStaff({name:'پیشخدمت بدون PIN',role:'waiter'}),/مدیریت کارکنان/,'once a manager PIN exists only a signed-in manager edits staff');
+ await api.restaurantSignIn(mgr.id,'4826');
  const waiter=await api.saveRestaurantStaff({name:'پیشخدمت بدون PIN',role:'waiter'});
  const cashier=await api.saveRestaurantStaff({name:'صندوقدار',role:'cashier',pin:'1111'});
+ api.restaurantSignOut();
+ // one staff model: the role lives on the shared employee record; the restaurant key only stores PIN credentials
+ const emps=JSON.parse(storage.get('hesabyar_business_employees_v1'));
+ assert.equal(emps.find(e=>e.id===waiter.id).restaurantRole,'waiter');assert.equal(emps.find(e=>e.id===mgr.id).restaurantRole,'manager');
+ assert.ok(JSON.parse(storage.get('hesabyar_restaurant_staff_v1')).every(s=>s.employeeId&&!('role' in s)&&!('name' in s)));
+ assert.equal(api.restaurantStaff().find(s=>s.id===waiter.id).hasPin,false);
  assert.equal(api.restaurantPermissionState().enforced,true);
  assert.ok(!JSON.stringify(api.restaurantSnapshot().staff).includes('4826')&&!api.restaurantSnapshot().staff.some(s=>s.pinHash),'PIN hash never leaves storage via the snapshot');
  assert.ok(JSON.parse(storage.get('hesabyar_restaurant_staff_v1')).every(s=>!s.pinHash||/^[0-9a-f]{64}$/.test(s.pinHash)));
@@ -413,7 +421,7 @@ test('manager-only actions: void, comp, discount, refund, price override and Z-r
  await assert.rejects(api.restaurantSignIn(mgr.id,'0000'),/PIN/);
  await api.restaurantSignIn(mgr.id,'4826');
  assert.equal(api.restaurantOperator().role,'manager');
- const ref=await api.refundRestaurantOrder(o.id,{lines:[{lineIndex:2,quantity:1}],restock:true,reason:'برگشت تست',payments:[],requestId:'perm-'+n,date:DATE});
+ const ref=await api.refundRestaurantOrder(o.id,{lines:[{invoiceLineIndex:1,quantity:1}],restock:true,reason:'برگشت تست',payments:[],requestId:'perm-'+n,date:DATE});
  assert.ok(ref);
  const z=api.restaurantZReport(ISO);assert.equal(z.by,'مدیر شیفت');
  const o2=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:2,unitPrice:3500}]});
