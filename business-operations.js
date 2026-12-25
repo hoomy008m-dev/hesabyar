@@ -1598,10 +1598,12 @@ function restaurantDeliveryOrders(){
 /** تخصیص پیک: از کارکنان رستوران (courierId) یا با نام آزاد؛ هر سفارش در هر لحظه حداکثر یک ارسال فعال دارد. */
 function assignRestaurantCourier(orderId,d={}){
  const order=findOrder(orderId);
- let courier=clean(d.courier,80),courierId=d.courierId?String(d.courierId):null;
+ let courier=clean(d.courier,80)||clean(order.delivery&&order.delivery.courier,80),courierId=d.courierId?String(d.courierId):null;
  if(courierId){const m=staffMember(courierId)||employeeRows().find(e=>e.id===courierId&&e.active!==false);if(!m)throw Error('پیک انتخاب‌شده در کارکنان نیست.');courier=m.name}
  const r=DSP().assign(state.dispatches,order,{courier,courierId},Date.now());
- persist({dispatches:r.dispatches,audit:[...state.audit,event('dispatch.assigned',order.id,{dispatchId:r.dispatch.id,orderNumber:order.number,courier:r.dispatch.courier})]});
+ // نام پیک روی اطلاعات ارسال سفارش هم می‌نشیند تا کارت سفارش، صورت‌حساب و پنل ارسال یک پیک نشان دهند.
+ const synced=order.delivery&&order.delivery.courier!==r.dispatch.courier?{...order,delivery:{...order.delivery,courier:r.dispatch.courier},updatedAt:nowIso()}:null;
+ persist({dispatches:r.dispatches,...(synced?{orders:replaceOrder(synced)}:{}),audit:[...state.audit,event('dispatch.assigned',order.id,{dispatchId:r.dispatch.id,orderNumber:order.number,courier:r.dispatch.courier})]});
  return copy(r.dispatch);
 }
 function advanceRestaurantDispatch(dispatchId,status,reason){
@@ -2315,7 +2317,13 @@ function mountRestaurantUI(section){
    row.append(make('span',{text:r.date+' · '+r.time+' ('+r.durationMinutes+' دقیقه) · '+r.name+' · '+r.partySize+' نفر · '+r.phone+(r.tableName?' · '+r.tableName:'')+' · '+(resStatusFa[r.status]||r.status)}));
    const acts=make('div',{className:'actions',style:'display:flex;flex-wrap:wrap;gap:6px'});
    if(r.status==='booked')acts.append(button('تأیید',()=>run(()=>api.setRestaurantReservationStatus(r.id,'confirmed'),'رزرو تأیید شد.'),'smallbtn','تأیید رزرو '+r.name));
-   if(['booked','confirmed'].includes(r.status)){acts.append(button('نشاندن و باز کردن سفارش',()=>run(()=>api.seatRestaurantReservation(r.id,{warehouseId:el('restWarehouse').value||undefined,waiterId:el('restWaiter').value||null}),x=>'مهمان نشست؛ سفارش '+x.order.number+' باز شد.'),'smallbtn','نشاندن رزرو '+r.name),button('لغو',()=>run(()=>api.setRestaurantReservationStatus(r.id,'cancelled'),'رزرو لغو شد.'),'smallbtn danger','لغو رزرو '+r.name),button('نیامد',()=>run(()=>api.setRestaurantReservationStatus(r.id,'no_show'),'عدم حضور ثبت شد.'),'smallbtn','عدم حضور '+r.name))}
+   if(['booked','confirmed'].includes(r.status)){acts.append(button('نشاندن و باز کردن سفارش',()=>run(()=>api.seatRestaurantReservation(r.id,{warehouseId:el('restWarehouse').value||undefined,waiterId:el('restWaiter').value||null}),x=>'مهمان نشست؛ سفارش '+x.order.number+' باز شد.'),'smallbtn','نشاندن رزرو '+r.name),button('لغو',()=>run(()=>api.setRestaurantReservationStatus(r.id,'cancelled'),'رزرو لغو شد.'),'smallbtn danger','لغو رزرو '+r.name),button('نیامد',()=>run(()=>api.setRestaurantReservationStatus(r.id,'no_show'),'عدم حضور ثبت شد.'),'smallbtn','عدم حضور '+r.name))
+    // ویرایش رزرو فعال (تاریخ، ساعت، مدت، تعداد، میز) با همان کنترل تداخل
+    const ed=make('details',{className:'rest-res-edit'});ed.append(make('summary',{text:'ویرایش'}));
+    const dt=make('input',{value:r.date,maxLength:10,aria:'تاریخ رزرو '+r.name,style:'max-width:120px'}),tm=make('input',{type:'time',value:r.time,aria:'ساعت رزرو '+r.name}),du=make('input',{type:'number',min:'15',max:'600',step:'5',value:String(r.durationMinutes),aria:'مدت رزرو '+r.name,style:'max-width:90px'}),ps=make('input',{type:'number',min:'1',max:'100',step:'1',value:String(r.partySize),aria:'تعداد نفرات رزرو '+r.name,style:'max-width:80px'}),tb=make('select',{aria:'میز رزرو '+r.name});
+    fill(tb,snap.tables.filter(x=>x.active!==false).map(x=>({id:x.id,name:x.name+' · '+x.area})),'بدون میز مشخص');tb.value=r.tableId||'';
+    ed.append(make('div',{className:'actions',style:'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px'},[dt,tm,du,ps,tb,button('ذخیره رزرو',()=>run(()=>api.updateRestaurantReservation(r.id,{date:dt.value,time:tm.value,durationMinutes:Number(du.value),partySize:Number(ps.value),tableId:tb.value||null}),'رزرو به‌روز شد.'),'smallbtn primary','ذخیره ویرایش رزرو '+r.name)]));
+    acts.append(ed)}
    row.append(acts);list.append(row);
   }
  }

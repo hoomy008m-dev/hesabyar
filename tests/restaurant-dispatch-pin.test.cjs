@@ -52,7 +52,7 @@ test('delivery dispatch on the single restaurant state: eligible orders, staff o
  assert.deepEqual(api.restaurantDeliveryOrders().map(o=>o.number).filter(x=>[o1.number,o2.number,o3.number].includes(x)).sort(),[o1.number,o2.number,o3.number].sort());
  const courier=await api.saveRestaurantStaff({name:'پیک داخلی'+c.suffix,role:'waiter'});
  const d1=api.assignRestaurantCourier(o1.id,{courierId:courier.id});
- assert.equal(d1.courier,'پیک داخلی'+c.suffix);assert.equal(d1.courierId,courier.id);assert.equal(d1.address,'تهران، ولیعصر، کوچه ۵');
+ assert.equal(d1.courier,'پیک داخلی'+c.suffix);assert.equal(api.restaurantSnapshot().orders.find(o=>o.id===o1.id).delivery.courier,'پیک داخلی'+c.suffix,'the order card shows the same courier');assert.equal(d1.courierId,courier.id);assert.equal(d1.address,'تهران، ولیعصر، کوچه ۵');
  assert.throws(()=>api.assignRestaurantCourier(o1.id,{courier:'رضا'}),/فعال/);
  assert.throws(()=>api.assignRestaurantCourier(o2.id,{courierId:'ghost'}),/کارکنان/);
  assert.ok(!api.restaurantDeliveryOrders().some(o=>o.id===o1.id),'an order with an active dispatch is not offered again');
