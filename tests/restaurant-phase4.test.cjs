@@ -166,7 +166,7 @@ test('happy hour: time window, weekday, scope and overnight rules; best discount
  assert.equal(P.ruleApplies(rule,{goodsId:'g'},{dateIso:ISO,weekday:5,minutes:60}),false);
  const dated=P.normalizePriceRule({name:'محدود',type:'amount',value:100,from:'00:00',to:'23:59',validFrom:'2026-12-16'});
  assert.equal(P.ruleApplies(dated,{goodsId:'g'},{dateIso:ISO,weekday,minutes:600}),false);
- const best=P.bestPriceRule([{id:'1',kind:'rule',...P.normalizePriceRule({name:'الف',type:'percent',value:10,from:'00:00',to:'23:59'})},{id:'2',kind:'rule',...P.normalizePriceRule({name:'ب',type:'amount',value:1500,from:'00:00',to:'23:59'})}],{goodsId:'g',quantity:1,unitPrice:10000},{dateIso:ISO,weekday,minutes:600});
+ const best=P.bestPriceRule([{id:'1',kind:'rule',...P.normalizePriceRule({name:'الف',type:'percent',value:10,from:'00:00',to:'23:59'})},{id:'2',kind:'rule',...P.normalizePriceRule({name:'دوم',type:'amount',value:1500,from:'00:00',to:'23:59'})}],{goodsId:'g',quantity:1,unitPrice:10000},{dateIso:ISO,weekday,minutes:600});
  assert.equal(best.rule.id,'2');assert.equal(best.discount,1500);
  api.setRestaurantPricingActive(happy.id,false);
  const later=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,at,lines:[{goodsId:item.good.id,quantity:1}]});
@@ -252,7 +252,7 @@ test('customer club: link by phone, earn points to a liability, redeem as a disc
  prof=api.restaurantCustomerProfile(linked.party.id);
  assert.equal(prof.points,20-15+3);assert.equal(prof.visits,2);
  assert.equal(bal('2305'),-(prof.points*10));
- assert.equal(-(bal('4001',v=>v.sourceKey&&v.sourceKey.includes(o1.id)||v.sourceKey&&v.sourceKey.includes(o2.id)||(v.sourceKey||'').includes(r1.invoice.id)||(v.sourceKey||'').includes(r2.invoice.id))+bal('4012')),20000+3850-prof.points*10);
+ assert.equal(-(bal('4001',v=>v.sourceKey&&v.sourceKey.includes(o1.id)||v.sourceKey&&v.sourceKey.includes(o2.id)||(v.sourceKey||'').includes(r1.invoice.id)||(v.sourceKey||'').includes(r2.invoice.id))+bal('4012')),20000+3850-prof.points*10,'recognised revenue (4001 net of 4012) = cash received − value of points still outstanding');
  assert.ok(global.chartAccounts.some(a=>a.code==='2305'&&a.type==='liability')&&global.chartAccounts.some(a=>a.code==='4012'&&a.type==='revenue'));
  // split is refused while points are applied
  const o4=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,lines:[{goodsId:c.cake.id,quantity:2}]});api.attachRestaurantCustomer(o4.id,{phone});api.redeemRestaurantPoints(o4.id,5);
@@ -307,7 +307,7 @@ test('Z-report: sales, payments, tips, voids, waste, refunds and open orders; pr
  readyAll(o.id);
  await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:10000}],tip:{amount:500,cashCode:'1001'}});
  await api.refundRestaurantOrder(o.id,{full:true,restock:true,reason:'مشتری ناراضی',payments:[{cashCode:'1001',amount:10000}],requestId:'z-ref-'+n,date:DATE});
- await api.recordRestaurantManualWaste({goodsId:c.milk.id,warehouseId:c.warehouse.id,quantity:1,reasonCode:'spoiled',requestId:'z-w-'+n,date:DATE});
+ await api.recordRestaurantManualWaste({goodsId:c.milk.id,warehouseId:c.warehouse.id,quantity:1,reasonCode:'spoilage',requestId:'z-w-'+n,date:DATE});
  api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1}]});
  const z=api.restaurantZReport(ISO);
  const rep=api.restaurantReport({from:ISO,to:ISO});
@@ -364,20 +364,21 @@ test('digital menu: categories, prices and 86 status, local QR (matches referenc
  assert.ok(item);
  // reference matrices produced by the python qrcode package (version, mask fixed), row-major '1' = dark
  const ref=require('./fixtures/qr-reference.json');
- for(const r of ref){const q=P.qrMatrix(r.text,{version:r.version,mask:r.mask});assert.deepEqual(q.modules.map(row=>row.map(x=>x?'1':'0').join('')),r.rows,'QR v'+r.version+' mask '+r.mask)}
+ assert.ok(ref.cases.length>=8&&ref.cases.some(r=>r.version>=7),'reference set covers version-info versions');
+ for(const r of ref.cases){const q=P.qrMatrix(r.text,{version:r.version,mask:r.mask});assert.deepEqual(q.modules.map(row=>row.map(x=>x?'1':'0').join('')),r.rows,'QR v'+r.version+' mask '+r.mask)}
  const auto=P.qrMatrix('https://cafe.example/menu');assert.equal(auto.version,2);assert.ok(auto.mask>=0&&auto.mask<8);
 });
 
 test('backup validation and startup guard know every phase-4 key',()=>{
  const snap=Object.fromEntries([...storage.entries()].filter(([k])=>k.startsWith('hesabyar_')));
- assert.doesNotThrow(()=>global.window.HesabyarBackupValidation?global.window.HesabyarBackupValidation.validate(snap):null);
- for(const k of ['zones','stations','promos','loyalty','par','staff','settings']){
+ assert.doesNotThrow(()=>global.window.HesabyarBackupValidation.validateStorage(snap));
+ for(const k of ['zones','stations','promos','loyalty','loyalty_rules','par','staff']){
   const key='hesabyar_restaurant_'+k+'_v1';
   assert.ok(require('fs').readFileSync(require('path').join(__dirname,'..','backup-validation.js'),'utf8').includes("'"+key+"'"),key+' in backup validation');
   assert.ok(require('fs').readFileSync(require('path').join(__dirname,'..','startup-data-guard.js'),'utf8').includes("'"+key+"'"),key+' in startup guard');
  }
  const bad={...snap,hesabyar_restaurant_loyalty_v1:JSON.stringify([{id:'x',kind:'gift',partyId:'p',points:1,value:1}])};
- const validate=global.validateBackupStorage||global.window.validateBackupStorage||global.window.HesabyarBackupValidation?.validateBackupStorage;
+ const validate=global.window.HesabyarBackupValidation?.validateStorage;
  if(typeof validate==='function'){assert.throws(()=>validate(bad),/امتیاز/);assert.throws(()=>validate({...snap,hesabyar_restaurant_par_v1:JSON.stringify([{id:'p',goodsId:'ghost',warehouseId:'w',par:1}])}),/سطح نگهداری|ارتباط/)}
  else assert.fail('backup validator not found');
  assert.doesNotThrow(()=>Guard.validateStorage(global.localStorage));

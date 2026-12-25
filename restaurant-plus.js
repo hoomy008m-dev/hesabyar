@@ -170,22 +170,13 @@ function lineDiscountValue(spec,quantity,unitPrice){
 }
 
 /* ---------- باشگاه مشتریان ---------- */
-const LOYALTY_DEFAULT=Object.freeze({enabled:false,earnPer:10000,pointValue:100,minRedeem:0});
-function normalizeLoyaltyConfig(d){
- const earnPer=toMoney(d&&d.earnPer,'مبلغ خرید برای هر امتیاز'),pointValue=toMoney(d&&d.pointValue,'ارزش هر امتیاز');
- if(!earnPer||!pointValue)throw Error('نرخ کسب و ارزش امتیاز باید بیشتر از صفر باشد.');
- const minRedeem=Number(digits(d.minRedeem||0));if(!Number.isSafeInteger(minRedeem)||minRedeem<0)throw Error('حداقل امتیاز قابل استفاده معتبر نیست.');
- return {enabled:d.enabled!==false,earnPer,pointValue,minRedeem};
-}
 function normalizePhone(v){const p=digits(v).replace(/[\s\-()]/g,'').replace(/^\+98/,'0').replace(/^0098/,'0');if(!/^0?\d{7,14}$/.test(p))throw Error('شماره تلفن مشتری معتبر نیست.');return p}
-const pointsEarned=(net,cfg)=>cfg&&cfg.enabled!==false&&cfg.earnPer>0&&net>0?Math.floor(net/cfg.earnPer):0;
-function loyaltyBalance(ledger,partyId){return (ledger||[]).filter(r=>r.partyId===partyId).reduce((n,r)=>n+(r.kind==='earn'?Number(r.points):-Number(r.points)),0)}
 /** سابقه مشتری: تعداد مراجعه (سفارش تسویه‌شده)، جمع خرید، میانگین، آخرین مراجعه و مانده امتیاز. */
-function customerProfile(orders,ledger,partyId){
+function customerProfile(orders,partyId,points){
  const rows=(orders||[]).filter(o=>o.partyId===partyId&&o.status==='settled'&&o.settlement);
  const spend=Money.sum(rows.map(o=>Number(o.settlement.total||0)));
  const last=rows.map(o=>o.settlement.businessDate||'').sort().pop()||'';
- return {partyId,visits:rows.length,spend,average:rows.length?Math.round(spend/rows.length):0,lastVisit:last,points:loyaltyBalance(ledger,partyId),history:rows.slice(-10).reverse().map(o=>({orderNumber:o.number,date:o.settlement.businessDate,total:o.settlement.total}))};
+ return {partyId,visits:rows.length,spend,average:rows.length?Math.round(spend/rows.length):0,lastVisit:last,points:Number(points)||0,history:rows.slice(-10).reverse().map(o=>({orderNumber:o.number,date:o.settlement.businessDate,total:o.settlement.total}))};
 }
 
 /* ---------- نقش‌ها و مجوزها ---------- */
@@ -202,15 +193,16 @@ function can(staff,actor,action){
 }
 function deniedMessage(action,actor){return 'دسترسی «'+ACTIONS[action]+'» فقط برای مدیر مجاز است'+(actor?' (کاربر فعلی: '+actor.name+')':' (ابتدا با PIN وارد شوید)')+'.'}
 function validPin(pin){const p=digits(pin);if(!/^\d{4,12}$/.test(p))throw Error('PIN باید ۴ تا ۱۲ رقم باشد.');return p}
+const webCrypto=()=>root.crypto||(typeof globalThis!=='undefined'?globalThis.crypto:null);
 function b64(bytes){if(typeof btoa==='function')return btoa(String.fromCharCode(...bytes));return Buffer.from(bytes).toString('base64')}
 function unb64(s){if(typeof atob==='function')return Uint8Array.from(atob(s),c=>c.charCodeAt(0));return new Uint8Array(Buffer.from(s,'base64'))}
 async function pinDigest(pin,salt,iterations=150000){
- const subtle=root.crypto&&root.crypto.subtle;if(!subtle)throw Error('برای ذخیره امن PIN، مرورگر باید از Web Crypto پشتیبانی کند.');
+ const subtle=webCrypto()&&webCrypto().subtle;if(!subtle)throw Error('برای ذخیره امن PIN، مرورگر باید از Web Crypto پشتیبانی کند.');
  const enc=new TextEncoder(),key=await subtle.importKey('raw',enc.encode(validPin(pin)),'PBKDF2',false,['deriveBits']);
  const bits=await subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations,hash:'SHA-256'},key,256);
  return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,'0')).join('');
 }
-async function hashPin(pin,iterations=150000){const salt=b64(root.crypto.getRandomValues(new Uint8Array(16)));return {pinSalt:salt,pinIterations:iterations,pinHash:await pinDigest(pin,salt,iterations)}}
+async function hashPin(pin,iterations=150000){const salt=b64(webCrypto().getRandomValues(new Uint8Array(16)));return {pinSalt:salt,pinIterations:iterations,pinHash:await pinDigest(pin,salt,iterations)}}
 async function verifyPin(member,pin){if(!member||!member.pinHash)return false;return (await pinDigest(pin,member.pinSalt,member.pinIterations||150000))===member.pinHash}
 
 /* ---------- گزارش‌ها ---------- */
@@ -384,7 +376,7 @@ function qrSvg(text,opts={}){
 }
 
 const api=Object.freeze({DEFAULT_ZONES,TABLE_STATUS,normalizeZoneName,zoneList,tableMap,QUEUE_TYPES,nextQueueNumber,pickupBoard,DEFAULT_STATIONS,normalizeStation,stationFor,defaultStationId,ticketsForStation,
- normalizePriceRule,ruleApplies,ruleDiscount,bestPriceRule,normalizePromoCode,normalizePromo,validatePromo,lineDiscountValue,LOYALTY_DEFAULT,normalizeLoyaltyConfig,normalizePhone,pointsEarned,loyaltyBalance,customerProfile,
+ normalizePriceRule,ruleApplies,ruleDiscount,bestPriceRule,normalizePromoCode,normalizePromo,validatePromo,lineDiscountValue,normalizePhone,customerProfile,
  ROLES,ACTIONS,ROLE_PERMISSIONS,permissionsEnforced,actorFor,can,deniedMessage,validPin,pinDigest,hashPin,verifyPin,SERVICE_LABELS,salesBreakdown,ME_CLASSES,menuEngineering,bestSellers,zReport,zReportRows,zReportHtml,toCsv,
  normalizePar,lowStock,purchaseSuggestion,menuHtml,qrMatrix,qrSvg,escapeHtml:esc});
 root.HesabyarRestaurantPlus=api;

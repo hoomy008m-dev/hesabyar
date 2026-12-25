@@ -304,8 +304,8 @@ async function postQuickSaleFromSharedDraft(draftId){
 
 async function postInvoiceDurable(d){return runDurableBusinessTransaction(()=>postInvoice(d))}
 async function quickSaleDurable(d){return runDurableBusinessTransaction(()=>quickSale(d))}
-async function settleInvoiceDurable(...args){return runDurableBusinessTransaction(()=>settleInvoice(...args))}
-async function settleInstallmentDurable(...args){return runDurableBusinessTransaction(()=>settleInstallment(...args))}
+async function settleInvoiceDurable(...args){const result=await runDurableBusinessTransaction(()=>settleInvoice(...args));const invoice=invoices.find(x=>x.id===args[0]);await window.HesabyarBusiness?.awardRestaurantLoyaltyDurable?.(invoice);return result}
+async function settleInstallmentDurable(...args){const result=await runDurableBusinessTransaction(()=>settleInstallment(...args));const installment=installments.find(x=>x.id===args[0]),invoice=installment&&invoices.find(x=>x.id===installment.invoiceId);await window.HesabyarBusiness?.awardRestaurantLoyaltyDurable?.(invoice);return result}
 function postPayrollDurable(d){return runDurableBusinessTransaction(()=>postPayroll(d))}
 function runProductionDurable(d){return runDurableBusinessTransaction(()=>runProduction(d))}
 function transferStockDurable(d){return runDurableBusinessTransaction(()=>transferStock(d))}
@@ -891,7 +891,7 @@ try{migrateChequePayableAccount()}catch(error){console.error('Cheque payable acc
 'use strict';
 const RC=()=>{let c=window.HesabyarRestaurantCore;if(!c&&typeof module!=='undefined'&&module.exports&&typeof require==='function'){try{c=require('./restaurant-core.js')}catch{}}if(!c)throw Error('ماژول رستوران (restaurant-core.js) بارگذاری نشده است.');return c};
 const OPS=()=>{let c=window.HesabyarRestaurantOps;if(!c&&typeof module!=='undefined'&&module.exports&&typeof require==='function'){try{c=require('./restaurant-ops.js')}catch{}}if(!c)throw Error('ماژول عملیات رستوران (restaurant-ops.js) بارگذاری نشده است.');return c};
-const KEY={tables:'hesabyar_restaurant_tables_v1',orders:'hesabyar_restaurant_orders_v1',tickets:'hesabyar_restaurant_kitchen_tickets_v1',audit:'hesabyar_restaurant_audit_v1',menu:'hesabyar_restaurant_menu_v1',reservations:'hesabyar_restaurant_reservations_v1',waste:'hesabyar_restaurant_waste_v1',tips:'hesabyar_restaurant_tips_v1',zones:'hesabyar_restaurant_zones_v1',stations:'hesabyar_restaurant_stations_v1',promos:'hesabyar_restaurant_promos_v1',loyalty:'hesabyar_restaurant_loyalty_v1',par:'hesabyar_restaurant_par_v1',staff:'hesabyar_restaurant_staff_v1',settings:'hesabyar_restaurant_settings_v1'};
+const KEY={tables:'hesabyar_restaurant_tables_v1',orders:'hesabyar_restaurant_orders_v1',tickets:'hesabyar_restaurant_kitchen_tickets_v1',audit:'hesabyar_restaurant_audit_v1',menu:'hesabyar_restaurant_menu_v1',reservations:'hesabyar_restaurant_reservations_v1',waste:'hesabyar_restaurant_waste_v1',tips:'hesabyar_restaurant_tips_v1',zones:'hesabyar_restaurant_zones_v1',stations:'hesabyar_restaurant_stations_v1',promos:'hesabyar_restaurant_promos_v1',loyalty:'hesabyar_restaurant_loyalty_v1',par:'hesabyar_restaurant_par_v1',staff:'hesabyar_restaurant_staff_v1',loyaltyRules:'hesabyar_restaurant_loyalty_rules_v1'};
 const NAMES=Object.keys(KEY);
 const read=(k)=>{try{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[]}catch{return []}};
 const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
@@ -1138,14 +1138,71 @@ function consumeRestaurantRecipes(order,plan,isoDate,opts={}){
 }
 function invoiceFoodCost(invoiceId){const voucher=(typeof journalEntries!=='undefined'&&Array.isArray(journalEntries)?journalEntries:[]).find(x=>x.sourceKey==='business:invoice:'+invoiceId);return voucher?voucher.lines.filter(l=>String(l.accountCode)==='5102').reduce((n,l)=>n+Number(l.debit||0)-Number(l.credit||0),0):0}
 function invoicePayments(invoice){const later=payments.filter(p=>p.invoiceId===invoice.id),laterSum=later.reduce((n,p)=>n+p.amount,0),initial=invoice.paid-laterSum,out=[];if(initial>0)out.push({cashCode:invoice.cashCode||'1001',amount:initial});for(const p of later)out.push({cashCode:p.cashCode,amount:p.amount});return out}
+/* ---------- باشگاه مشتریان: یک دفتر امتیاز، یک قاعده، سند IFRS 15 ---------- */
+const LOY=()=>{let c=window.HesabyarRestaurantLoyalty;if(!c&&typeof module!=='undefined'&&module.exports&&typeof require==='function'){try{c=require('./restaurant-loyalty.js')}catch{}}if(!c)throw Error('ماژول باشگاه مشتریان (restaurant-loyalty.js) بارگذاری نشده است.');return c};
+const loyaltyRules=()=>LOY().rulesOf(state.loyaltyRules[0]);
+const loyaltyMember=partyId=>!!partyId&&partyId!==walkInId();
+const LOYALTY_SK={earn:invoiceId=>'business:restaurant-loyalty-earn:'+invoiceId,redeem:orderId=>'business:restaurant-loyalty-redeem:'+orderId,reverse:(invoiceId,refundId)=>'business:restaurant-loyalty-reverse:'+invoiceId+':'+refundId};
+const loyaltyVoucherValue=sourceKey=>{const v=journalEntries.find(x=>x.sourceKey===sourceKey);return v?Number(v.lines.find(l=>Number(l.debit)>0)?.debit||0):null};
+const mergeLoyalty=entries=>{const ids=new Set(state.loyalty.map(x=>x.id));return [...state.loyalty,...entries.filter(e=>e&&!ids.has(e.id))]};
+/**
+ * سند حسابداری امتیاز (IFRS 15: امتیاز تعهد عملکردی جداگانه است). کسب: ارزش امتیاز از درآمد به تعهد منتقل می‌شود
+ * (۴۰۱۲ بدهکار / ۲۳۰۵ بستانکار). استفاده یا برگشت: تعهد به روش میانگین آزاد و به درآمد برمی‌گردد (۲۳۰۵ بدهکار / ۴۰۱۲ بستانکار).
+ * با sourceKey یکتا تکرارناپذیر است؛ در تراکنش پایدار جداگانه پس از فاکتور ثبت می‌شود و در بازیابی دوباره ساخته می‌شود.
+ */
+async function postLoyaltyVoucher(sourceKey,kind,value,isoDate,description){
+ if(!(Number(value)>0))return null;
+ if(journalEntries.some(v=>v.sourceKey===sourceKey))return sourceKey;
+ await runDurableBusinessTransaction(()=>{
+  if(journalEntries.some(v=>v.sourceKey===sourceKey))return sourceKey;
+  const chart=stagedRestaurantChart(['loyalty','loyaltyAdj']);
+  const lines=kind==='earn'?[{accountCode:'4012',debit:value},{accountCode:'2305',credit:value}]:[{accountCode:'2305',debit:value},{accountCode:'4012',credit:value}];
+  const next={voucher:makeVoucher({voucherId:'biz-restloy-'+sourceKey.split(':').slice(1).join('-'),date:isoDate,description:String(description||'').slice(0,240),lines,sourceKey})};
+  if(chart)next.chartAccounts=chart;atomicPersist(next);return sourceKey;
+ });
+ return sourceKey;
+}
+/** پیش‌نمایش امتیاز یک فاکتور (بدون ذخیره). */
+function awardRestaurantLoyalty(invoice){
+ if(!invoice||!String(invoice.number||'').startsWith('REST-')||!loyaltyMember(invoice.partyId)||!LOY().eligible(invoice))return {ledger:copy(state.loyalty),entry:null,replay:false,notEligible:true};
+ return LOY().award(state.loyalty,invoice,loyaltyRules());
+}
+/** امتیاز تسویه: ابتدا استفاده از امتیاز سفارش (اگر هست)، سپس کسب امتیاز روی فاکتور کاملاً تسویه‌شده؛ سند هر کدام پیش از ردیف دفتر ثبت می‌شود. */
+async function loyaltyForInvoice(order,invoice,opts={}){
+ const L=LOY(),entries=[],iso=String(invoice.date||'');let ledger=state.loyalty;
+ const rd=order&&order.loyaltyRedeem;
+ if(opts.redeem!==false&&rd&&rd.points>0){
+  const r=L.redeem(ledger,{orderId:order.id,orderNumber:order.number,invoiceId:invoice.id,partyId:rd.partyId||order.partyId,points:rd.points,discount:rd.value,date:iso});
+  let entry=r.entry;
+  if(!r.replay){const sk=LOYALTY_SK.redeem(order.id),posted=loyaltyVoucherValue(sk);if(posted!==null)entry={...entry,value:-posted};else await postLoyaltyVoucher(sk,'release',-entry.value,iso,'استفاده از امتیاز باشگاه · سفارش '+order.number);entry={...entry,voucherSourceKey:sk};entries.push(entry);ledger=[...ledger,entry]}
+ }
+ if(String(invoice.number||'').startsWith('REST-')&&loyaltyMember(invoice.partyId)&&L.eligible(invoice)){
+  const a=L.award(ledger,invoice,loyaltyRules());
+  if(a.entry&&!a.replay){let entry=a.entry;const sk=LOYALTY_SK.earn(invoice.id),posted=loyaltyVoucherValue(sk);if(posted!==null)entry={...entry,value:posted};else await postLoyaltyVoucher(sk,'earn',entry.value,iso,'کسب امتیاز باشگاه · فاکتور '+invoice.number);entry={...entry,voucherSourceKey:entry.value>0?sk:null,orderId:order?.id||null};entries.push(entry);ledger=[...ledger,entry]}
+ }
+ return entries;
+}
+const loyaltyAudit=(entries,extra={})=>entries.map(e=>event(e.kind==='earn'?'loyalty.points.earned':e.kind==='redeem'?'loyalty.points.redeemed':'loyalty.points.reversed',e.invoiceId||e.orderId||'',{partyId:e.partyId,points:e.points,value:e.value,...extra}));
+/** کسب امتیاز برای فاکتوری که بعداً (پس از تسویه نسیه/اقساط) کامل پرداخت شده است. */
+async function awardRestaurantLoyaltyDurable(invoice){
+ if(!invoice||!String(invoice.number||'').startsWith('REST-'))return null;
+ const entries=await loyaltyForInvoice(null,invoice,{redeem:false});
+ if(!entries.length)return null;
+ await persistDurable({loyalty:mergeLoyalty(entries),audit:[...state.audit,...loyaltyAudit(entries)]});
+ return copy(entries[0]);
+}
+function restaurantLoyaltyOverview(){return {...LOY().summary(state.loyalty),rules:loyaltyRules(),ledger:copy(state.loyalty)}}
+function loyaltyRulesRow(input){assertRestaurantPermission('promo_manage','loyalty');const d={...(input||{})};if(d.earnEveryToman===undefined&&d.earnPer!==undefined)d.earnEveryToman=d.earnPer;delete d.earnPer;return {id:'loyalty',...LOY().normalizeRules({...loyaltyRules(),...d}),updatedAt:nowIso()}}
+async function setRestaurantLoyaltyRules(input={}){assertWritable();const rules=loyaltyRulesRow(input);await persistDurable({loyaltyRules:[rules],audit:[...state.audit,event('loyalty.rules.updated','restaurant',{rules})]});return copy(rules)}
+function setRestaurantLoyaltyConfig(input={}){const rules=loyaltyRulesRow(input);persist({loyaltyRules:[rules],audit:[...state.audit,event('loyalty.rules.updated','restaurant',{rules})]});return copy(rules)}
 function closeOrderState(order,invoice,bill,extra,action){
  const C=RC(),settledAt=nowIso();
  const settlement=C.settlementSummary(order,bill,{invoiceId:invoice.id,invoiceNumber:invoice.number,businessDate:invoice.date,settledAt,paid:invoice.paid,due:invoice.due,payments:extra.payments,foodCost:extra.foodCost});
- settlement.lineMap=bill.lines.filter(x=>x.state!=='void').map(x=>x.index);settlement.composition=orderComposition(order);settlement.waiterId=order.waiterId||null;settlement.tip=extra.tip?extra.tip.amount:0;settlement.shiftIds=shiftIdsFor(extra.payments,extra.tip);settlement.promoCode=order.promo?.code||'';settlement.promoDiscount=bill.promoDiscount||0;settlement.loyaltyDiscount=bill.loyaltyDiscount||0;settlement.pointsEarned=extra.loyalty?.earn?.points||0;settlement.pointsRedeemed=extra.loyalty?.redeem?.points||0;settlement.queueNumber=order.queueNumber||null;
+ settlement.lineMap=bill.lines.filter(x=>x.state!=='void').map(x=>x.index);settlement.composition=orderComposition(order);settlement.waiterId=order.waiterId||null;settlement.tip=extra.tip?extra.tip.amount:0;settlement.shiftIds=shiftIdsFor(extra.payments,extra.tip);settlement.promoCode=order.promo?.code||'';settlement.promoDiscount=bill.promoDiscount||0;settlement.loyaltyDiscount=bill.loyaltyDiscount||0;settlement.pointsEarned=(extra.loyalty||[]).filter(e=>e.kind==='earn').reduce((n,e)=>n+e.points,0);settlement.pointsRedeemed=-(extra.loyalty||[]).filter(e=>e.kind==='redeem').reduce((n,e)=>n+e.points,0);settlement.queueNumber=order.queueNumber||null;
  const updated={...order,status:'settled',invoiceId:invoice.id,settledAt,updatedAt:settledAt,settlement};
  const tipRow=extra.tip?makeTipRow('tip-'+order.id,order,null,extra.tip,invoice.date):null;
- const loyaltyRows=loyaltyRowsFor(order,extra.loyalty,invoice.date);
- return persistDurable({loyalty:loyaltyRows.length?[...state.loyalty,...loyaltyRows]:state.loyalty,orders:replaceOrder(updated),tables:order.tableId?state.tables.map(x=>x.id===order.tableId?{...x,status:'available'}:x):state.tables,tickets:state.tickets.map(x=>x.orderId===order.id&&x.status==='ready'?{...x,status:'served',updatedAt:settledAt}:x),tips:tipRow&&!state.tips.some(t=>t.id===tipRow.id)?[...state.tips,tipRow]:state.tips,reservations:closeReservationFor(order),audit:[...state.audit,event(action,order.id,{invoiceId:invoice.id,invoiceNumber:invoice.number,total:bill.total,paid:invoice.paid,due:invoice.due,foodCost:extra.foodCost,tip:settlement.tip,waiterId:settlement.waiterId})]}).then(()=>updated);
+ const entries=extra.loyalty||[];
+ return persistDurable({loyalty:entries.length?mergeLoyalty(entries):state.loyalty,orders:replaceOrder(updated),tables:order.tableId?state.tables.map(x=>x.id===order.tableId?{...x,status:'available'}:x):state.tables,tickets:state.tickets.map(x=>x.orderId===order.id&&x.status==='ready'?{...x,status:'served',updatedAt:settledAt}:x),tips:tipRow&&!state.tips.some(t=>t.id===tipRow.id)?[...state.tips,tipRow]:state.tips,reservations:closeReservationFor(order),audit:[...state.audit,event(action,order.id,{invoiceId:invoice.id,invoiceNumber:invoice.number,total:bill.total,paid:invoice.paid,due:invoice.due,foodCost:extra.foodCost,tip:settlement.tip,waiterId:settlement.waiterId}),...loyaltyAudit(entries)]}).then(()=>updated);
 }
 async function settleRestaurantOrder(orderId,d={}){
  assertWritable();
@@ -1154,13 +1211,14 @@ async function settleRestaurantOrder(orderId,d={}){
  if(api?.getRecoveryStatus?.().required)throw Error('ثبت مالی متوقف است؛ ابتدا بازیابی و تأیید سلامت داده‌ها را انجام بده.');
  if(order.invoiceId)throw Error('این سفارش قبلاً به فاکتور تبدیل و تسویه شده است.');
  if(order.split&&Array.isArray(order.split.guests)&&order.split.guests.length)throw Error('صورت‌حساب این سفارش بین مهمانان تقسیم شده است؛ هر مهمان را جداگانه تسویه کن یا تقسیم را لغو کن.');
- if(order.status!=='ready'&&order.status!=='served')throw Error('تا آماده‌شدن همه اقلام، تسویه سفارش مجاز نیست.');
+ if(order.lines.some(l=>l.hold&&C.lineState(l)!=='void'))throw Error('اقلام نگه‌داشته («ارسال بعدی») هنوز به آشپزخانه ارسال نشده‌اند؛ ابتدا آن‌ها را ارسال کن.');
+if(order.status!=='ready'&&order.status!=='served')throw Error('تا آماده‌شدن همه اقلام، تسویه سفارش مجاز نیست.');
  if(C.unsentLineIndexes(order,state.tickets).length)throw Error('اقلام دور جدید هنوز به آشپزخانه ارسال نشده‌اند.');
  const bill=C.computeBill(order,billRates()),invoiceNumber='REST-'+order.number;
  let existingInvoice=invoices.find(x=>x.type==='sale'&&x.number===invoiceNumber)||null;
  if(!existingInvoice){try{existingInvoice=JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1')||'[]').find(x=>x.type==='sale'&&x.number===invoiceNumber)||null}catch{}}
  if(existingInvoice){
-  const updated=await closeOrderState(order,existingInvoice,bill,{payments:invoicePayments(existingInvoice),foodCost:invoiceFoodCost(existingInvoice.id)+directCostOf(order.id),tip:recoverTip('business:restaurant-tip:'+order.id),loyalty:recoverLoyaltyPlan(order)},'order.settled.recovered');
+  const updated=await closeOrderState(order,existingInvoice,bill,{payments:invoicePayments(existingInvoice),foodCost:invoiceFoodCost(existingInvoice.id)+directCostOf(order.id),tip:recoverTip('business:restaurant-tip:'+order.id),loyalty:await loyaltyForInvoice(order,existingInvoice)},'order.settled.recovered');
   return {order:copy(updated),invoice:copy(existingInvoice),recovered:true};
  }
  const requested=Array.isArray(d.payments)?d.payments:[{cashCode:d.cashCode||'1001',amount:d.paid||0}];
@@ -1170,7 +1228,7 @@ async function settleRestaurantOrder(orderId,d={}){
  const check=restaurantStockCheck(orderId);
  if(check.shortages.length)throw Error(C.shortageMessage(check.shortages,qtyFmt));
  assertPromoStillValid(order);
- const loyaltyPlan=loyaltyPlanFor(order,bill);
+ assertRedeemStillValid(order,bill);
  const dateText=clean(d.date,10)||dateNow();
  const posted=await runDurableBusinessTransaction(()=>{
   const isoDate=toIso(dateText);if(!validDate(isoDate))throw Error('تاریخ تسویه معتبر نیست.');
@@ -1185,10 +1243,10 @@ async function settleRestaurantOrder(orderId,d={}){
   if(invoice.paid!==pay.paid||invoice.due!==pay.due)throw Error('جمع پرداخت‌های فاکتور با تقسیم پرداخت برابر نیست؛ ثبت متوقف شد.');
   annotateInvoiceLines(invoice.id,order,bill.lines.filter(x=>x.state!=='void').map(x=>x.index));
   postTipInTransaction('business:restaurant-tip:'+order.id,tip,isoDate,'انعام سفارش '+order.number);
-  postLoyaltyInTransaction(order,loyaltyPlan,isoDate);
   return {invoice:copy(invoices.find(x=>x.id===row.id)),foodCost:invoiceFoodCost(invoice.id)+consumed.directCost};
  });
- const updated=await closeOrderState(order,posted.invoice,bill,{payments:pay.payments,foodCost:posted.foodCost,tip,loyalty:loyaltyPlan},'order.settled');
+ const loyalty=await loyaltyForInvoice(order,posted.invoice);
+ const updated=await closeOrderState(order,posted.invoice,bill,{payments:pay.payments,foodCost:posted.foodCost,tip,loyalty},'order.settled');
  return {order:copy(updated),invoice:posted.invoice,foodCost:posted.foodCost,payments:pay.payments,bill,tip};
 }
 
@@ -1338,7 +1396,7 @@ async function settleRestaurantGuest(orderId,guestNo,d={}){
  const number='REST-'+order.number+'-G'+k,tipKey='business:restaurant-tip:'+order.id+':G'+k;
  let existing=invoices.find(x=>x.type==='sale'&&x.number===number)||null;
  if(!existing){try{existing=JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1')||'[]').find(x=>x.type==='sale'&&x.number===number)||null}catch{}}
- if(existing)return finishGuest(order.id,k,existing,{payments:invoicePayments(existing),foodCost:invoiceFoodCost(existing.id),tip:recoverTip(tipKey),directCost:0},'order.guest.settled.recovered',true);
+ if(existing)return finishGuest(order.id,k,existing,{payments:invoicePayments(existing),foodCost:invoiceFoodCost(existing.id),tip:recoverTip(tipKey),directCost:0,loyalty:await loyaltyForInvoice(order,existing,{redeem:false})},'order.guest.settled.recovered',true);
  const tip=O.normalizeTip(d.tip,validCashAccount,isCashBox);
  const pay=C.normalizePayments(Array.isArray(d.payments)?d.payments:[{cashCode:d.cashCode||'1001',amount:d.paid||0}],guest.total,validCashAccount);
  const consumedBefore=stock.some(x=>x.restaurantOrderId===order.id&&x.type==='restaurant-recipe-consumption');
@@ -1358,14 +1416,16 @@ async function settleRestaurantGuest(orderId,guestNo,d={}){
   postTipInTransaction(tipKey,tip,isoDate,'انعام سفارش '+order.number+' · مهمان '+k);
   return {invoice:copy(invoices.find(x=>x.id===row.id)),foodCost:invoiceFoodCost(invoice.id)+consumed.directCost,directCost:consumed.directCost};
  });
- return finishGuest(order.id,k,posted.invoice,{payments:pay.payments,foodCost:posted.foodCost,tip,directCost:posted.directCost},'order.guest.settled',false);
+ const loyalty=await loyaltyForInvoice(order,posted.invoice,{redeem:false});
+ return finishGuest(order.id,k,posted.invoice,{payments:pay.payments,foodCost:posted.foodCost,tip,directCost:posted.directCost,loyalty},'order.guest.settled',false);
 }
 async function finishGuest(orderId,k,invoice,extra,action,recovered){
  const C=RC(),now=nowIso(),fresh=findOrder(orderId);
- const guests=fresh.split.guests.map(g=>g.guest===k?{...g,status:'settled',invoiceId:invoice.id,invoiceNumber:invoice.number,paid:invoice.paid,due:invoice.due,payments:copy(extra.payments||[]),tip:extra.tip?{amount:extra.tip.amount,cashCode:extra.tip.cashCode,method:extra.tip.method}:null,foodCost:extra.foodCost||0,businessDate:invoice.date,settledAt:now,shiftIds:shiftIdsFor(extra.payments,extra.tip)}:g);
+ const guests=fresh.split.guests.map(g=>g.guest===k?{...g,status:'settled',pointsEarned:(extra.loyalty||[]).filter(e=>e.kind==='earn').reduce((n,e)=>n+e.points,0),invoiceId:invoice.id,invoiceNumber:invoice.number,paid:invoice.paid,due:invoice.due,payments:copy(extra.payments||[]),tip:extra.tip?{amount:extra.tip.amount,cashCode:extra.tip.cashCode,method:extra.tip.method}:null,foodCost:extra.foodCost||0,businessDate:invoice.date,settledAt:now,shiftIds:shiftIdsFor(extra.payments,extra.tip)}:g);
  const split={...fresh.split,guests,composition:fresh.split.composition||orderComposition(fresh)};
  let updated={...fresh,split,updatedAt:now},tables=state.tables,tickets=state.tickets;
  const tipRow=extra.tip?makeTipRow('tip-'+fresh.id+'-G'+k,fresh,k,extra.tip,invoice.date):null;
+ const loyalty=extra.loyalty||[];
  const all=guests.every(g=>g.status==='settled');
  if(all){
   const bill=C.computeBill({...fresh,split:undefined},billRates()),merged=new Map();
@@ -1377,7 +1437,9 @@ async function finishGuest(orderId,k,invoice,extra,action,recovered){
   if(fresh.tableId)tables=state.tables.map(x=>x.id===fresh.tableId?{...x,status:'available'}:x);
   tickets=state.tickets.map(x=>x.orderId===fresh.id&&x.status==='ready'?{...x,status:'served',updatedAt:now}:x);
  }
- await persistDurable({orders:replaceOrder(updated),tables,tickets,tips:tipRow&&!state.tips.some(t=>t.id===tipRow.id)?[...state.tips,tipRow]:state.tips,reservations:all?closeReservationFor(fresh):state.reservations,audit:[...state.audit,event(action,fresh.id,{guest:k,invoiceId:invoice.id,invoiceNumber:invoice.number,total:invoice.total,paid:invoice.paid,due:invoice.due,tip:extra.tip?extra.tip.amount:0,allSettled:all})]});
+ const next={orders:replaceOrder(updated),tables,tickets,tips:tipRow&&!state.tips.some(t=>t.id===tipRow.id)?[...state.tips,tipRow]:state.tips,reservations:all?closeReservationFor(fresh):state.reservations,audit:[...state.audit,event(action,fresh.id,{guest:k,invoiceId:invoice.id,invoiceNumber:invoice.number,total:invoice.total,paid:invoice.paid,due:invoice.due,tip:extra.tip?extra.tip.amount:0,allSettled:all}),...loyaltyAudit(loyalty,{guest:k})]};
+ if(loyalty.length)next.loyalty=mergeLoyalty(loyalty);
+ await persistDurable(next);
  return {order:copy(updated),invoice:copy(invoice),guest:copy(guests.find(g=>g.guest===k)),allSettled:all,recovered};
 }
 const Money=()=>window.HesabyarMoney||(typeof require==='function'?require('./domain/money.js'):null);
@@ -1471,7 +1533,13 @@ async function refundRestaurantOrder(orderId,d={}){
  const fresh=findOrder(orderId),allRefunds=[...(fresh.refunds||[]),record];
  const updated={...fresh,refunds:allRefunds,refundedTotal:allRefunds.reduce((n,r)=>n+r.total,0),updatedAt:nowIso()};
  const wasteRow=posted.follow.wasteTotal>0?{id:'wr-'+refundId,source:'refund',orderId,orderNumber:order.number,lineIndex:null,warehouseId:order.warehouseId,reasonCode:'refund',note:reason,items:posted.follow.wasteItems,total:posted.follow.wasteTotal,date:inv.date,createdAt:nowIso()}:null;
- await persistDurable({orders:replaceOrder(updated),waste:wasteRow?[...state.waste,wasteRow]:state.waste,audit:[...state.audit,event('order.refunded',orderId,{refundId,invoiceId:inv.id,invoiceNumber:inv.number,sourceInvoiceId:src.id,total:inv.total,paid:inv.paid,restock,reason,lines:record.lines.length})]});
+ const cumulativeRefunded=allRefunds.filter(x=>x.sourceInvoiceId===src.id).reduce((n,x)=>n+Number(x.total||0),0),rp=LOY().refundReversalPoints(state.loyalty,src,cumulativeRefunded);
+ let reversal=null;
+ if(rp.points>0){const r=LOY().reverse(state.loyalty,src,rp.points,refundId);if(!r.replay){const sk=LOYALTY_SK.reverse(src.id,refundId),posted=loyaltyVoucherValue(sk);reversal=posted!==null?{...r.entry,value:-posted}:r.entry;if(posted===null)await postLoyaltyVoucher(sk,'release',-reversal.value,inv.date,'برگشت امتیاز باشگاه · برگشت فروش '+inv.number);if(-reversal.value>0)reversal={...reversal,voucherSourceKey:sk}}}
+ record.pointsReversed=reversal?-reversal.points:0;if(rp.shortfall>0)record.pointsShortfall=rp.shortfall;
+ const next={orders:replaceOrder({...updated,refunds:allRefunds.map(x=>x.id===record.id?record:x)}),waste:wasteRow?[...state.waste,wasteRow]:state.waste,audit:[...state.audit,event('order.refunded',orderId,{refundId,invoiceId:inv.id,invoiceNumber:inv.number,sourceInvoiceId:src.id,total:inv.total,paid:inv.paid,restock,reason,lines:record.lines.length}),...(reversal?loyaltyAudit([reversal],{refundId,shortfall:rp.shortfall||0}):[])]};
+ if(reversal)next.loyalty=mergeLoyalty([reversal]);
+ await persistDurable(next);
  return {refund:copy(record),invoice:copy(inv),replay:false};
 }
 
@@ -1515,8 +1583,6 @@ function seatRestaurantReservation(reservationId,d={}){
 /* ---------- فاز چهارم: نقشه میز، صف، ایستگاه، قیمت‌گذاری، باشگاه مشتریان، گزارش‌ها، par، مجوزها، منوی دیجیتال ---------- */
 const ACTIVE_STATUSES=['open','sent_to_kitchen','preparing','ready','served','exception'];
 const PLUS=()=>{let c=window.HesabyarRestaurantPlus;if(!c&&typeof module!=='undefined'&&module.exports&&typeof require==='function'){try{c=require('./restaurant-plus.js')}catch{}}if(!c)throw Error('ماژول فاز چهارم رستوران (restaurant-plus.js) بارگذاری نشده است.');return c};
-const setting=(sid,fallback)=>{const row=state.settings.find(x=>x.id===sid);return row?copy(row):copy(fallback)};
-const withSetting=(row)=>[...state.settings.filter(x=>x.id!==row.id),row];
 const businessDateIso=(v)=>{if(v)return isoOrJalali(v);const iso=toIso(dateNow());return /^\d{4}-\d{2}-\d{2}$/.test(String(iso))?iso:new Date().toISOString().slice(0,10)};
 const atOf=(v)=>{const d=v?new Date(v):new Date();if(!Number.isFinite(d.getTime()))throw Error('زمان سفارش معتبر نیست.');return {dateIso:businessDateIso(v?d.toISOString().slice(0,10):undefined),weekday:d.getDay(),minutes:d.getHours()*60+d.getMinutes()}};
 const menuCategory=goodsId=>menuRow(goodsId)?.category||goods.find(g=>g.id===goodsId)?.category||'';
@@ -1686,11 +1752,9 @@ function assertPromoStillValid(order){
 }
 
 /* ---------- باشگاه مشتریان ---------- */
-const loyaltyConfig=()=>({...PLUS().LOYALTY_DEFAULT,...setting('loyalty',{})});
-function setRestaurantLoyaltyConfig(d={}){assertRestaurantPermission('promo_manage','loyalty');const cfg={id:'loyalty',...PLUS().normalizeLoyaltyConfig(d),updatedAt:nowIso()};persist({settings:withSetting(cfg),audit:[...state.audit,event('loyalty.config',null,{enabled:cfg.enabled,earnPer:cfg.earnPer,pointValue:cfg.pointValue,minRedeem:cfg.minRedeem})]});return copy(cfg)}
 const walkInId=()=>parties.find(x=>x.name==='مشتری حضوری'&&['customer','both'].includes(x.type))?.id||null;
 function findRestaurantCustomerByPhone(phone){const p=PLUS().normalizePhone(phone),key=p.replace(/^0/,'');return parties.find(x=>['customer','both'].includes(x.type)&&x.phone&&String(digits(x.phone)).replace(/\D/g,'').replace(/^98/,'').replace(/^0/,'')===key)||null}
-function restaurantCustomerProfile(partyId){const party=parties.find(x=>x.id===partyId);if(!party)throw Error('مشتری پیدا نشد.');return {...PLUS().customerProfile(state.orders,state.loyalty,partyId),name:party.name,phone:party.phone||'',reserved:reservedPoints(partyId)}}
+function restaurantCustomerProfile(partyId){const party=parties.find(x=>x.id===partyId);if(!party)throw Error('مشتری پیدا نشد.');return {...PLUS().customerProfile(state.orders,partyId,LOY().balance(state.loyalty,partyId)),name:party.name,phone:party.phone||'',reserved:reservedPoints(partyId)}}
 const reservedPoints=(partyId,excludeOrderId)=>state.orders.filter(o=>o.id!==excludeOrderId&&o.partyId===partyId&&o.loyaltyRedeem&&ACTIVE_STATUSES.includes(o.status)&&!o.invoiceId).reduce((n,o)=>n+Number(o.loyaltyRedeem.points||0),0);
 /** پیوند سفارش به مشتری با شماره تلفن؛ اگر مشتری نباشد و نام داده شود، از مسیر اشخاص هسته ساخته می‌شود. */
 function attachRestaurantCustomer(orderId,d={}){
@@ -1703,15 +1767,16 @@ function attachRestaurantCustomer(orderId,d={}){
  return {order:copy(updated),party:copy(party),created,profile:restaurantCustomerProfile(party.id)};
 }
 function redeemRestaurantPoints(orderId,points){
- const C=RC(),order=findOrder(orderId),cfg=loyaltyConfig();
+ const C=RC(),order=findOrder(orderId),cfg=loyaltyRules();
  if(order.invoiceId||!ACTIVE_STATUSES.includes(order.status))throw Error('سفارش بسته شده است.');
  if(order.split&&order.split.guests&&order.split.guests.length)throw Error('روی سفارش تقسیم‌شده امتیاز استفاده نمی‌شود.');
  const n=Number(digits(String(points??0)));if(!Number.isSafeInteger(n)||n<0)throw Error('تعداد امتیاز معتبر نیست.');
  if(n===0){const updated={...order,loyaltyRedeem:null,loyaltyDiscount:0,updatedAt:nowIso()};persist({orders:replaceOrder(updated),audit:[...state.audit,event('loyalty.redeem.cleared',orderId,{})]});return C.computeBill(updated,billRates())}
  if(!cfg.enabled)throw Error('باشگاه مشتریان فعال نیست.');
+ if(!(cfg.pointValue>0))throw Error('ارزش ریالی هر امتیاز تعریف نشده است؛ ابتدا در تنظیمات باشگاه «ارزش هر امتیاز» را تعیین کن.');
  if(!order.partyId||order.partyId===walkInId())throw Error('ابتدا سفارش را با شماره تلفن به مشتری عضو باشگاه پیوند بده.');
  if(cfg.minRedeem&&n<cfg.minRedeem)throw Error('حداقل امتیاز قابل استفاده '+cfg.minRedeem+' است.');
- const available=PLUS().loyaltyBalance(state.loyalty,order.partyId)-reservedPoints(order.partyId,orderId);
+ const available=LOY().balance(state.loyalty,order.partyId)-reservedPoints(order.partyId,orderId);
  if(n>available)throw Error('امتیاز کافی نیست (قابل استفاده: '+Math.max(0,available)+').');
  const value=Money().mulRatio(n,cfg.pointValue,1);
  const updated={...order,loyaltyRedeem:{points:n,value,pointValue:cfg.pointValue,partyId:order.partyId},loyaltyDiscount:value,updatedAt:nowIso()};
@@ -1719,37 +1784,12 @@ function redeemRestaurantPoints(orderId,points){
  persist({orders:replaceOrder(updated),audit:[...state.audit,event('loyalty.redeem.applied',orderId,{partyId:order.partyId,points:n,value})]});
  return bill;
 }
-/**
- * ثبت حسابداری امتیاز (بر پایه IFRS 15، امتیاز تعهد عملکردی جداگانه است): هنگام کسب، ارزش امتیاز از درآمد کسر و به بدهی «تعهد امتیاز
- * باشگاه مشتریان» (۲۳۰۵) منتقل می‌شود (۴۰۱۲ بدهکار / ۲۳۰۵ بستانکار). هنگام استفاده، تخفیف روی فاکتور درآمد ۴۰۰۱ را کم می‌کند و همان
- * مبلغ از ۲۳۰۵ آزاد و به ۴۰۱۲ برگشت داده می‌شود (۲۳۰۵ بدهکار / ۴۰۱۲ بستانکار) تا درآمد فروش در لحظه استفاده شناسایی شود.
- */
-function loyaltyPlanFor(order,bill){
- const cfg=loyaltyConfig(),partyId=order.partyId,member=partyId&&partyId!==walkInId();
- const redeem=order.loyaltyRedeem&&order.loyaltyRedeem.points>0?{points:order.loyaltyRedeem.points,value:order.loyaltyRedeem.value}:null;
- if(redeem&&bill.loyaltyDiscount!==redeem.value)throw Error('ارزش امتیاز سفارش با صورت‌حساب برابر نیست؛ تسویه متوقف شد.');
- if(redeem){const available=PLUS().loyaltyBalance(state.loyalty,partyId)-reservedPoints(partyId,order.id);if(redeem.points>available)throw Error('امتیاز مشتری دیگر کافی نیست؛ ابتدا استفاده از امتیاز را اصلاح کن.')}
- const net=Money().sub(bill.afterDiscount,0),points=member?PLUS().pointsEarned(net,cfg):0;
- const earn=points>0?{points,value:Money().mulRatio(points,cfg.pointValue,1)}:null;
- return earn||redeem?{partyId,earn,redeem,pointValue:cfg.pointValue}:null;
-}
-function postLoyaltyInTransaction(order,plan,isoDate){
- if(!plan)return [];const out=[];const chart=stagedRestaurantChart(['loyalty','loyaltyAdj']);if(chart)atomicPersist({chartAccounts:chart});
- if(plan.redeem){const sk='business:restaurant-loyalty-redeem:'+order.id;if(journalEntries.some(v=>v.sourceKey===sk))throw Error('استفاده از امتیاز این سفارش قبلاً ثبت شده است.');atomicPersist({voucher:makeVoucher({voucherId:'biz-restloy-r-'+order.id,date:isoDate,description:'استفاده از امتیاز باشگاه · سفارش '+order.number,lines:[{accountCode:'2305',debit:plan.redeem.value},{accountCode:'4012',credit:plan.redeem.value}],sourceKey:sk})});out.push(sk)}
- if(plan.earn){const sk='business:restaurant-loyalty-earn:'+order.id;if(journalEntries.some(v=>v.sourceKey===sk))throw Error('امتیاز این سفارش قبلاً ثبت شده است.');atomicPersist({voucher:makeVoucher({voucherId:'biz-restloy-e-'+order.id,date:isoDate,description:'کسب امتیاز باشگاه · سفارش '+order.number,lines:[{accountCode:'4012',debit:plan.earn.value},{accountCode:'2305',credit:plan.earn.value}],sourceKey:sk})});out.push(sk)}
- return out;
-}
-function loyaltyRowsFor(order,plan,isoDate){
- const rows=[];if(!plan)return rows;
- if(plan.redeem&&!state.loyalty.some(r=>r.id==='loy-r-'+order.id))rows.push({id:'loy-r-'+order.id,kind:'redeem',partyId:plan.partyId,orderId:order.id,orderNumber:order.number,points:plan.redeem.points,value:plan.redeem.value,date:isoDate,voucherSourceKey:'business:restaurant-loyalty-redeem:'+order.id,createdAt:nowIso()});
- if(plan.earn&&!state.loyalty.some(r=>r.id==='loy-e-'+order.id))rows.push({id:'loy-e-'+order.id,kind:'earn',partyId:plan.partyId,orderId:order.id,orderNumber:order.number,points:plan.earn.points,value:plan.earn.value,date:isoDate,voucherSourceKey:'business:restaurant-loyalty-earn:'+order.id,createdAt:nowIso()});
- return rows;
-}
-/** بازیابی: اگر سند امتیاز ثبت شده ولی ردیف دفتر امتیاز ذخیره نشده باشد، از روی سند بازسازی می‌شود. */
-function recoverLoyaltyPlan(order){
- const vOf=k=>journalEntries.find(v=>v.sourceKey==='business:restaurant-loyalty-'+k+':'+order.id);const e=vOf('earn'),r=vOf('redeem');if(!e&&!r)return null;
- const pv=Number(order.loyaltyRedeem?.pointValue||loyaltyConfig().pointValue)||1,val=v=>Number(v.lines.find(l=>Number(l.debit)>0).debit);
- return {partyId:order.partyId,earn:e?{value:val(e),points:Math.round(val(e)/pv)}:null,redeem:r?{value:val(r),points:order.loyaltyRedeem?.points||Math.round(val(r)/pv)}:null};
+/** پیش از ثبت فاکتور: امتیاز رزروشده سفارش هنوز معتبر و برابر تخفیف صورت‌حساب باشد. */
+function assertRedeemStillValid(order,bill){
+ const rd=order.loyaltyRedeem;if(!rd||!(rd.points>0))return;
+ if(bill.loyaltyDiscount!==rd.value)throw Error('ارزش امتیاز سفارش با صورت‌حساب برابر نیست؛ تسویه متوقف شد.');
+ const available=LOY().balance(state.loyalty,rd.partyId||order.partyId)-reservedPoints(rd.partyId||order.partyId,order.id);
+ if(rd.points>available)throw Error('امتیاز مشتری دیگر کافی نیست؛ ابتدا استفاده از امتیاز را اصلاح کن.');
 }
 
 /* ---------- گزارش‌ها ---------- */
@@ -1779,7 +1819,7 @@ function restaurantZReport(date,opts={}){
  const iso=businessDateIso(date),rep=restaurantReport({from:iso,to:iso}),b=PLUS().salesBreakdown(state.orders,{from:iso,to:iso,paymentLabel:cashLabel});
  const open=state.orders.filter(o=>ACTIVE_STATUSES.includes(o.status)&&!o.invoiceId).map(o=>{let total=0;try{total=RC().computeBill(o,billRates()).total}catch{}return {number:o.number,where:o.tableName||RC().SERVICE_TYPES[o.serviceType]||'',total}});
  const settled=state.orders.filter(o=>o.status==='settled'&&o.settlement&&o.settlement.businessDate===iso);
- const z=PLUS().zReport({date:iso,generatedAt:nowIso(),by:actor?actor.name:'',report:rep,breakdown:b,openOrders:open,loyaltyRedeemed:Money().sum(state.loyalty.filter(r=>r.kind==='redeem'&&r.date===iso).map(r=>r.value)),promoUses:settled.filter(o=>o.promo).length});
+ const z=PLUS().zReport({date:iso,generatedAt:nowIso(),by:actor?actor.name:'',report:rep,breakdown:b,openOrders:open,loyaltyRedeemed:Money().sum(state.loyalty.filter(r=>r.kind==='redeem'&&r.date===iso).map(r=>Number(r.discount||0))),promoUses:settled.filter(o=>o.promo).length});
  if(opts.audit!==false)persist({audit:[...state.audit,event('report.z',iso,{total:z.total,orderCount:z.orderCount,openOrderCount:z.openOrderCount})]});
  return z;
 }
@@ -1861,7 +1901,7 @@ function restaurantReport(range={}){
 const cashLabel=code=>({'1001':'صندوق اصلی','1002':'صندوق دوم'}[code]||banks.find(b=>b.accountCode===code)?.name||code);
 function restaurantBillHtml(orderId,d={}){const C=RC(),order=findOrder(orderId),bill=C.computeBill(order,billRates()),s=order.settlement;return C.billHtml(order,bill,{fmt:qtyFmt,businessName:clean(d.title,60)||'صورت‌حساب رستوران',dateText:s?String(s.businessDate||''):dateNow(),invoiceNumber:s?.invoiceNumber,payments:(s?.payments||[]).map(p=>({...p,label:cashLabel(p.cashCode)})),due:s?.due})}
 function restaurantKotHtml(orderId,d={}){const C=RC(),order=findOrder(orderId);let own=state.tickets.filter(t=>t.orderId===orderId);if(d.stationId)own=PLUS().ticketsForStation(own,d.stationId,state.stations);if(!own.length)throw Error(d.stationId?'تیکتی برای این ایستگاه در این سفارش وجود ندارد.':'تیکتی برای چاپ این سفارش وجود ندارد.');const round=d.round?Number(d.round):Math.max(...own.map(t=>Number(t.round||1)));return C.kotHtml(order,own.filter(t=>Number(t.round||1)===round),{fmt:qtyFmt,dateText:dateNow(),stationName:d.stationId?stationName(d.stationId):''})}
-function restaurantSnapshot(){return copy({tables:state.tables,orders:state.orders,tickets:state.tickets,audit:state.audit,menu:state.menu,reservations:state.reservations,waste:state.waste,tips:state.tips,zones:state.zones,stations:state.stations,promos:state.promos,loyalty:state.loyalty,par:state.par,staff:state.staff.map(({pinHash,pinSalt,pinIterations,...rest})=>({...rest,hasPin:!!pinHash})),settings:state.settings})}
+function restaurantSnapshot(){return copy({tables:state.tables,orders:state.orders,tickets:state.tickets,audit:state.audit,menu:state.menu,reservations:state.reservations,waste:state.waste,tips:state.tips,zones:state.zones,stations:state.stations,promos:state.promos,loyalty:state.loyalty,par:state.par,staff:state.staff.map(({pinHash,pinSalt,pinIterations,...rest})=>({...rest,hasPin:!!pinHash})),loyaltyRules:state.loyaltyRules})}
 
 /* ---------- رابط کاربری ---------- */
 function mountRestaurantUI(section){
@@ -2298,8 +2338,8 @@ function mountRestaurantUI(section){
 
 const api=window.HesabyarBusiness;
 if(api){Object.assign(api,{createDiningTable,openRestaurantOrder,sendRestaurantOrderToKitchen,updateKitchenTicket,requeueKitchenTicket,recordRestaurantPrint,settleRestaurantOrder,cancelRestaurantOrder,restaurantSnapshot,addRestaurantOrderItems,voidRestaurantOrderLine,setRestaurantBillAdjustments,setRestaurantDeliveryInfo,transferRestaurantOrder,mergeRestaurantOrders,restaurantBill,restaurantStockCheck,restaurantReport,restaurantBillHtml,restaurantKotHtml,createRestaurantMenuItem,linkRestaurantMenuItem,restaurantMenu,mountRestaurantUI,reloadRestaurantState:reloadState,refreshRestaurantInBackground,
-  setRestaurantMenuAvailability,setRestaurantMenuModifiers,setRestaurantOrderWaiter,recordRestaurantLineWaste,recordRestaurantManualWaste,payoutRestaurantTips,restaurantTipBalances,createRestaurantSplit,cancelRestaurantSplit,settleRestaurantGuest,refundRestaurantOrder,createRestaurantReservation,updateRestaurantReservation,setRestaurantReservationStatus,seatRestaurantReservation,restaurantKdsBoard,restaurantEscPosLayout,
-  restaurantStaff,saveRestaurantStaff,removeRestaurantStaff,restaurantSignIn,restaurantSignOut,restaurantOperator,restaurantPermissionState,restaurantZones,createRestaurantZone,ensureRestaurantZones,renameRestaurantZone,removeRestaurantZone,updateDiningTable,removeDiningTable,requestRestaurantBill,restaurantTableMap,restaurantPickupBoard,markRestaurantPickedUp,restaurantStations,ensureRestaurantStations,saveRestaurantStation,removeRestaurantStation,fireRestaurantHeldItems,restaurantPricing,saveRestaurantPriceRule,saveRestaurantPromo,setRestaurantPricingActive,setRestaurantLineDiscount,applyRestaurantPromo,removeRestaurantPromo,setRestaurantLoyaltyConfig,restaurantLoyaltyConfig:loyaltyConfig,findRestaurantCustomerByPhone,restaurantCustomerProfile,attachRestaurantCustomer,redeemRestaurantPoints,restaurantSalesAnalysis,restaurantSalesCsv,restaurantZReport,restaurantZReportHtml,restaurantZReportCsv,restaurantParLevels,setRestaurantParLevel,removeRestaurantParLevel,restaurantLowStock,restaurantPurchaseSuggestion,createRestaurantPurchaseDraft,restaurantDigitalMenuHtml,restaurantMenuUnitCost:menuUnitCost});
+  setRestaurantMenuAvailability,setRestaurantMenuModifiers,setRestaurantOrderWaiter,recordRestaurantLineWaste,recordRestaurantManualWaste,payoutRestaurantTips,restaurantTipBalances,setRestaurantLoyaltyRules,restaurantLoyaltyOverview,awardRestaurantLoyalty,awardRestaurantLoyaltyDurable,createRestaurantSplit,cancelRestaurantSplit,settleRestaurantGuest,refundRestaurantOrder,createRestaurantReservation,updateRestaurantReservation,setRestaurantReservationStatus,seatRestaurantReservation,restaurantKdsBoard,restaurantEscPosLayout,
+  restaurantStaff,saveRestaurantStaff,removeRestaurantStaff,restaurantSignIn,restaurantSignOut,restaurantOperator,restaurantPermissionState,restaurantZones,createRestaurantZone,ensureRestaurantZones,renameRestaurantZone,removeRestaurantZone,updateDiningTable,removeDiningTable,requestRestaurantBill,restaurantTableMap,restaurantPickupBoard,markRestaurantPickedUp,restaurantStations,ensureRestaurantStations,saveRestaurantStation,removeRestaurantStation,fireRestaurantHeldItems,restaurantPricing,saveRestaurantPriceRule,saveRestaurantPromo,setRestaurantPricingActive,setRestaurantLineDiscount,applyRestaurantPromo,removeRestaurantPromo,setRestaurantLoyaltyConfig,restaurantLoyaltyConfig:loyaltyRules,findRestaurantCustomerByPhone,restaurantCustomerProfile,attachRestaurantCustomer,redeemRestaurantPoints,restaurantSalesAnalysis,restaurantSalesCsv,restaurantZReport,restaurantZReportHtml,restaurantZReportCsv,restaurantParLevels,setRestaurantParLevel,removeRestaurantParLevel,restaurantLowStock,restaurantPurchaseSuggestion,createRestaurantPurchaseDraft,restaurantDigitalMenuHtml,restaurantMenuUnitCost:menuUnitCost});
  api._shiftCashMovements=()=>OPS().tipCashMovements(state.tips);
  api._restaurantWalkInParty=()=>{const p=api._restaurantParties?.().find(x=>x.name==='مشتری حضوری'&&['customer','both'].includes(x.type));return p?.id||api.createParty({name:'مشتری حضوری',type:'customer'}).id};api._restaurantParties=()=>{try{return JSON.parse(localStorage.getItem('hesabyar_business_parties_v1')||'[]')}catch{return []}};
 }

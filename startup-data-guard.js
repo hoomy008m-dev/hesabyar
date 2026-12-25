@@ -50,6 +50,7 @@
   'hesabyar_restaurant_stations_v1':'ایستگاه‌های آشپزخانه',
   'hesabyar_restaurant_promos_v1':'قواعد قیمت و کدهای تخفیف رستوران',
   'hesabyar_restaurant_loyalty_v1':'دفتر امتیاز باشگاه مشتریان',
+  'hesabyar_restaurant_loyalty_rules_v1':'قواعد باشگاه مشتریان رستوران',
   'hesabyar_restaurant_par_v1':'سطح نگهداری مواد اولیه',
   'hesabyar_restaurant_staff_v1':'کاربران و نقش‌های رستوران',
   'hesabyar_restaurant_settings_v1':'تنظیمات رستوران',
