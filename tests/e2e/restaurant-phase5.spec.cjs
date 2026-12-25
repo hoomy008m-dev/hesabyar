@@ -63,11 +63,13 @@ async function readyFromKitchenList(page, orderNumber) {
   await expect(kitchen.getByRole('button', { name: 'آماده شد', exact: true })).toHaveCount(0);
 }
 
-/** سفارش را به آشپزخانه می‌فرستد، آماده می‌کند و با مبلغ دلخواه (پیش‌فرض: کامل) تسویه می‌کند. */
+/** سفارشِ ارسال‌نشده را به آشپزخانه می‌فرستد، آماده می‌کند و با مبلغ دلخواه (پیش‌فرض: کامل) تسویه می‌کند. */
 async function sendReadyPay(page, number, { amount, tip } = {}) {
   const card = orderCard(page, number);
+  // The order is stored before the screen re-renders: wait for the rendered card's send button, then use it.
   const send = card.getByRole('button', { name: 'ارسال به آشپزخانه' });
-  if (await send.count()) await send.click();
+  await expect(send).toBeVisible();
+  await send.click();
   await readyFromKitchenList(page, number);
   const pay = card.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' });
   await expect(pay).toBeVisible();
