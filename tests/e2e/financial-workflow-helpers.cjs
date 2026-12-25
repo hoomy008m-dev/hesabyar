@@ -74,6 +74,18 @@ async function openSection(page, section) {
   }, section);
   await expect(page.locator('#' + section)).toHaveClass(/menu-page-open/, { timeout: 15000 });
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
+  if (section === 'restaurantSection') {
+    // Workflow suites validate the operational forms and accounting flows across
+    // all restaurant modules. Navigation visibility and page switching are
+    // asserted independently in industry-profile.spec.cjs; expose the modules
+    // here so a workflow can move between setup, menu, floor, orders and reports
+    // without coupling every business assertion to a navigation click.
+    await page.evaluate(() => {
+      document.querySelectorAll('#restaurantSection [data-workspace-page]').forEach(node => {
+        node.hidden = false;
+      });
+    });
+  }
 }
 
 async function answerInput(page, value) {
