@@ -45,16 +45,22 @@ async function fillOrder(page, ids, { service, items }) {
 }
 
 /** همه تیکت‌های باز را از فهرست تیکت آشپزخانه (KOT) با دکمه‌های همان صفحه آماده می‌کند. */
-async function readyFromKitchenList(page) {
+async function readyFromKitchenList(page, orderNumber) {
   const kitchen = page.locator('#restKitchen');
+  // the send/fire write re-renders the ticket list asynchronously: wait for this order's queued tickets first
+  await expect(kitchen.locator('.actions', { hasText: orderNumber }).filter({ hasText: 'queued' }).first()).toBeVisible();
   for (const label of ['شروع آماده‌سازی', 'آماده شد']) {
+    const buttons = kitchen.getByRole('button', { name: label, exact: true });
     for (let guard = 0; guard < 12; guard++) {
-      const btn = kitchen.getByRole('button', { name: label, exact: true }).first();
-      if (await btn.count() === 0) break;
-      await btn.click();
-      await page.waitForTimeout(50);
+      const before = await buttons.count();
+      if (before === 0) break;
+      await buttons.first().click();
+      // wait for the durable write + re-render before the next click (the clicked ticket's button disappears)
+      await expect.poll(() => buttons.count()).toBeLessThan(before);
     }
   }
+  await expect(kitchen.getByRole('button', { name: 'شروع آماده‌سازی', exact: true })).toHaveCount(0);
+  await expect(kitchen.getByRole('button', { name: 'آماده شد', exact: true })).toHaveCount(0);
 }
 
 async function payCard(page, number) {
@@ -140,7 +146,7 @@ test('table map → station routing → happy hour + promo → loyalty earn/rede
   await orderCard(page, 'R-000001').getByRole('button', { name: 'ارسال اقلام نگه‌داشته R-000001' }).click();
   await page.locator('#rpStationView').selectOption({ label: 'آشپزخانه' });
   await expect(page.locator('#rpStationBoard')).toContainText(ids.cake);
-  await readyFromKitchenList(page);
+  await readyFromKitchenList(page, 'R-000001');
 
   // Club member by phone, promo code, then pay.
   const c1 = orderCard(page, 'R-000001');
@@ -170,7 +176,7 @@ test('table map → station routing → happy hour + promo → loyalty earn/rede
   await expect(c2.locator('.rp-badge')).toHaveText('شماره صف 1');
   await c2.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   await expect(page.locator('#rpPickup section.preparing')).toContainText('R-000002');
-  await readyFromKitchenList(page);
+  await readyFromKitchenList(page, 'R-000002');
   await orderCard(page, 'R-000002').getByRole('textbox', { name: 'تلفن مشتری باشگاه R-000002' }).fill('+989121234567');
   await orderCard(page, 'R-000002').getByRole('button', { name: 'پیوند مشتری R-000002' }).click();
   await expect(orderCard(page, 'R-000002').locator('.rp-member')).toContainText('مهمان باشگاه آزمون');
