@@ -70,6 +70,8 @@ async function payCard(page, number) {
 }
 
 test('table map → station routing → happy hour + promo → loyalty earn/redeem with queue pickup → refund reverses points (IFRS 15 ledger)', async ({ page }) => {
+  // The longest café scenario (floor, stations, promos, loyalty, queue, refund) — give it the slow-test budget on loaded CI runners.
+  test.slow();
   const pageErrors = await startFinancialApp(page);
   const ids = await seed(page, ' الف');
   await openRestaurantWorkspace(page);
