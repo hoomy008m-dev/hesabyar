@@ -174,7 +174,8 @@ test('QR self-ordering: guest page from the panel → code → pasted at the til
   await page.locator('#rbQrCode').fill(code);
   await page.locator('#rbQrForm button[type="submit"]').click();
   const inbox = page.locator('#rbQrInbox');
-  await expect(inbox).toContainText('میز ' + ids.table);
+  await expect(inbox).toContainText(ids.table);
+  await expect(inbox).not.toContainText('میز میز');
   await expect(inbox).toContainText('در انتظار تأیید');
   await expect(inbox).toContainText(ids.cake + ' × 2');
   expect((await snap(page)).orders.length, 'nothing reaches the kitchen before staff accept').toBe(before);
