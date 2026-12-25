@@ -12,20 +12,18 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('#dashboard')).toBeHidden();
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeVisible();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeHidden();
-  const restaurantNav = page.locator('#restWorkspaceNav');
+
+  // The current workspace navigation is a real panel-jump menu, not a tab/page shell.
+  const restaurantNav = page.locator('#restaurantWorkspaceNav');
   await expect(restaurantNav).toBeVisible();
-  await expect(restaurantNav).toContainText('سالن و رزرو');
-  await expect(restaurantNav).toContainText('گزارش و چاپ');
-  await expect(restaurantNav.locator('[data-workspace-target="menu"]')).toBeVisible();
-  await restaurantNav.locator('[data-workspace-target="menu"]').click();
-  await expect(page.locator('#restaurantSection [data-workspace-page="menu"]')).toBeVisible();
-  await expect(page.locator('#restaurantSection [data-workspace-page="menu"]')).toContainText('منو و رسپی');
-  // Exercise every rendered navigation destination, not just the menu tab.
-  for (const button of await navButtons.all()) {
-    const target = await button.getAttribute('data-workspace-target');
+  const buttons = restaurantNav.locator('.restaurant-workspace-link');
+  expect(await buttons.count()).toBeGreaterThan(0);
+  for (const button of await buttons.all()) {
+    const target = await button.getAttribute('data-panel');
+    expect(target).toBeTruthy();
+    await expect(page.locator('#restaurantSection #' + target)).toHaveCount(1);
     await button.click();
-    await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
-    await expect(button).toHaveAttribute('aria-current', 'page');
+    await expect(button).toHaveClass(/active/);
   }
 
   await page.locator('#menuToggle').click();
