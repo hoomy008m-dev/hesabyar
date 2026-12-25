@@ -91,6 +91,15 @@ async function selectIndustryProfile(page, profile) {
 async function openRestaurantWorkspace(page) {
   await selectIndustryProfile(page, 'restaurant');
   await openSection(page, 'restaurantSection');
+  // The café/restaurant screen is split into workspace pages (#restWorkspaceNav) and only one page is shown
+  // at a time. The workflow suites exercise forms and accounting flows across setup, menu, floor, orders,
+  // kitchen and reports in one scenario, so show every workspace page here instead of coupling each business
+  // assertion to a navigation click. Navigation itself (icons, grouping, page switching) is asserted by
+  // industry-profile.spec.cjs through real clicks.
+  await expect(page.locator('#restaurantSection #restWorkspaceNav')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => {
+    document.querySelectorAll('#restaurantSection [data-workspace-page]').forEach(node => { node.hidden = false; });
+  });
 }
 
 /** Open a general-workspace section (e.g. businessSection), switching back from the restaurant panel through the UI when needed. */
