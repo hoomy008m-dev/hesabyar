@@ -13,6 +13,8 @@ function validateBackupStorage(storage){
    'hesabyar_restaurant_tables_v1','hesabyar_restaurant_orders_v1',
    'hesabyar_restaurant_kitchen_tickets_v1','hesabyar_restaurant_audit_v1','hesabyar_restaurant_menu_v1',
    'hesabyar_restaurant_reservations_v1','hesabyar_restaurant_waste_v1','hesabyar_restaurant_tips_v1',
+   'hesabyar_restaurant_zones_v1','hesabyar_restaurant_stations_v1','hesabyar_restaurant_promos_v1','hesabyar_restaurant_loyalty_v1',
+   'hesabyar_restaurant_par_v1','hesabyar_restaurant_staff_v1','hesabyar_restaurant_settings_v1',
    'hesabyar_chart_accounts_v1','hesabyar_journal_entries_v1','hesabyar_workflow_instances_v1',
    'hesabyar_reminders_v1','hesabyar_budgets_v1',
    'hesabyar_transfers_v1','hesabyar_debts_v1','hesabyar_loans_v1',
@@ -90,7 +92,14 @@ function validateBackupStorage(storage){
    ['hesabyar_restaurant_tips_v1','orderId','hesabyar_restaurant_orders_v1','سفارش انعام'],
    ['hesabyar_restaurant_tips_v1','waiterId','hesabyar_business_employees_v1','پیشخدمت انعام'],
    ['hesabyar_restaurant_waste_v1','orderId','hesabyar_restaurant_orders_v1','سفارش ضایعات'],
-   ['hesabyar_restaurant_waste_v1','warehouseId','hesabyar_business_warehouses_v1','انبار ضایعات']
+   ['hesabyar_restaurant_waste_v1','warehouseId','hesabyar_business_warehouses_v1','انبار ضایعات'],
+   ['hesabyar_restaurant_kitchen_tickets_v1','stationId','hesabyar_restaurant_stations_v1','ایستگاه تیکت آشپزخانه'],
+   ['hesabyar_restaurant_loyalty_v1','partyId','hesabyar_business_parties_v1','مشتری امتیاز باشگاه'],
+   ['hesabyar_restaurant_loyalty_v1','orderId','hesabyar_restaurant_orders_v1','سفارش امتیاز باشگاه'],
+   ['hesabyar_restaurant_par_v1','goodsId','hesabyar_business_goods_v1','کالای سطح نگهداری'],
+   ['hesabyar_restaurant_par_v1','warehouseId','hesabyar_business_warehouses_v1','انبار سطح نگهداری'],
+   ['hesabyar_restaurant_par_v1','supplierId','hesabyar_business_parties_v1','تأمین‌کننده سطح نگهداری'],
+   ['hesabyar_restaurant_staff_v1','employeeId','hesabyar_business_employees_v1','کارمند کاربر رستوران']
   ];
   for(const [from,field,to,label] of links){
    if(!Object.prototype.hasOwnProperty.call(data,from))continue;
@@ -139,6 +148,26 @@ function validateBackupStorage(storage){
     const amount=key==='hesabyar_restaurant_tips_v1'?row.amount:row.total;
     if(!Number.isSafeInteger(Number(amount))||Number(amount)<0)throw Error('مبلغ ردیف '+(index+1)+' در بخش '+key+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
     if(key==='hesabyar_restaurant_tips_v1'&&!['tip','payout'].includes(row.kind))throw Error('نوع ردیف انعام شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_loyalty_v1')){
+   for(const [index,row] of get('hesabyar_restaurant_loyalty_v1').entries()){
+    if(!['earn','redeem'].includes(row.kind)||!row.partyId||!Number.isSafeInteger(Number(row.points))||Number(row.points)<=0||!Number.isSafeInteger(Number(row.value))||Number(row.value)<0)throw Error('ردیف امتیاز باشگاه شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_promos_v1')){
+   for(const [index,row] of get('hesabyar_restaurant_promos_v1').entries()){
+    if(!['rule','promo'].includes(row.kind)||!['percent','amount'].includes(row.type)||!(Number(row.value)>0)||(row.kind==='promo'&&!/^[A-Z0-9_-]{3,20}$/.test(String(row.code||'')))||(row.type==='amount'&&!Number.isSafeInteger(Number(row.value)))||(row.type==='percent'&&Number(row.value)>100))throw Error('قاعده قیمت یا کد تخفیف شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_staff_v1')){
+   for(const [index,row] of get('hesabyar_restaurant_staff_v1').entries()){
+    if(!['waiter','cashier','manager'].includes(row.role)||typeof row.name!=='string'||(row.pinHash!==undefined&&!/^[0-9a-f]{64}$/.test(String(row.pinHash))))throw Error('کاربر رستوران شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
+   }
+  }
+  if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_par_v1')){
+   for(const [index,row] of get('hesabyar_restaurant_par_v1').entries()){
+    if(!(Number(row.par)>0)||!row.goodsId||!row.warehouseId)throw Error('سطح نگهداری شماره '+(index+1)+' معتبر نیست؛ اطلاعات فعلی تغییری نکردند.');
    }
   }
   if(Object.prototype.hasOwnProperty.call(data,'hesabyar_restaurant_reservations_v1')){

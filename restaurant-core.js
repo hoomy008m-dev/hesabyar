@@ -8,7 +8,7 @@
 const Money=root.HesabyarMoney||(typeof require==='function'?require('./domain/money.js'):null);
 if(!Money)throw Error('HesabyarMoney پیش از ماژول رستوران بارگذاری نشده است.');
 
-const SERVICE_TYPES=Object.freeze({dine_in:'داخل سالن',takeaway:'بیرون‌بر',delivery:'ارسال'});
+const SERVICE_TYPES=Object.freeze({dine_in:'داخل سالن',takeaway:'بیرون‌بر',delivery:'ارسال',counter:'پیشخوان'});
 const LINE_STATES=Object.freeze({active:'فعال',void:'ابطال‌شده',comp:'مهمانی (رایگان)'});
 const ACTIVE_ORDER=new Set(['open','sent_to_kitchen','preparing','ready','served','exception']);
 const copy=v=>JSON.parse(JSON.stringify(v));
@@ -90,6 +90,10 @@ function computeBill(order,opts={}){
  if(discount.type==='amount')orderDiscount=discount.value;
  else if(discount.type==='percent')orderDiscount=subtotal?Money.mulRatio(subtotal,percentToBasisPoints(discount.value),10000):0;
  if(orderDiscount>subtotal)throw Error('تخفیف سفارش از جمع اقلام قابل پرداخت بیشتر است.');
+ // فاز چهارم: استفاده از امتیاز باشگاه مشتریان به‌صورت تخفیف مبلغی جدا روی همان پایه (پس از تخفیف/کد تخفیف)؛ مالیات روی خالص پس از آن.
+ const promoDiscount=orderDiscount,loyaltyDiscount=toMoney(order.loyaltyDiscount||0,'تخفیف امتیاز باشگاه');
+ if(loyaltyDiscount>subtotal-orderDiscount)throw Error('ارزش امتیاز استفاده‌شده از مانده صورت‌حساب بیشتر است.');
+ orderDiscount=Money.add(orderDiscount,loyaltyDiscount);
  const allocation=billable.length?Money.allocate(orderDiscount,preNet):[];
  billable.forEach((row,i)=>{row.orderDiscount=allocation[i];row.net=preNet[i]-allocation[i];row.tax=taxOf(row.net,row.taxRate);row.total=Money.add(row.net,row.tax)});
  const afterDiscount=Money.sub(subtotal,orderDiscount);
@@ -101,7 +105,7 @@ function computeBill(order,opts={}){
  const gross=Money.sum(billable.map(x=>x.base));
  const lineDiscounts=Money.sum(billable.map(x=>x.lineDiscount));
  const voids=rows.filter(x=>x.state==='void'),comps=rows.filter(x=>x.state==='comp');
- return {lines:rows,gross,lineDiscounts,subtotal,discountType:discount.type,discountValue:discount.value,discount:orderDiscount,afterDiscount,serviceChargePercent:serviceBp/100,serviceCharge,serviceTax,deliveryFee,deliveryTax,linesTax,tax,total,
+ return {lines:rows,gross,lineDiscounts,subtotal,discountType:discount.type,discountValue:discount.value,discount:orderDiscount,promoDiscount,loyaltyDiscount,promoCode:order.promo&&order.promo.code||'',afterDiscount,serviceChargePercent:serviceBp/100,serviceCharge,serviceTax,deliveryFee,deliveryTax,linesTax,tax,total,
   voidCount:voids.length,voidValue:Money.sum(voids.map(x=>x.base-x.lineDiscount)),compCount:comps.length,compValue:Money.sum(comps.map(x=>x.base-x.lineDiscount))};
 }
 
@@ -216,11 +220,12 @@ function deriveOrderStatus(order,tickets){
  return 'preparing';
 }
 /** تیکت آشپزخانه فقط برای اقلام ارسال‌نشده (دور جدید) ساخته می‌شود. */
-function ticketsForUnsent(order,tickets,idFn,now){
- const indexes=unsentLineIndexes(order,tickets);
- if(!indexes.length)throw Error('قلم ارسال‌نشده‌ای برای آشپزخانه وجود ندارد.');
+function ticketsForUnsent(order,tickets,idFn,now,opts={}){
+ const all=unsentLineIndexes(order,tickets),indexes=all.filter(i=>!order.lines[i].hold);
+ if(!indexes.length)throw Error(all.length?'همه اقلام ارسال‌نشده برای «ارسال بعدی» نگه داشته شده‌اند؛ برای ارسال از دکمه «ارسال اقلام نگه‌داشته» استفاده کن.':'قلم ارسال‌نشده‌ای برای آشپزخانه وجود ندارد.');
+ const stationOf=typeof opts.stationOf==='function'?opts.stationOf:()=>null;
  const round=Math.max(1,...indexes.map(i=>Number(order.lines[i].round||1)));
- return indexes.map(i=>{const line=order.lines[i];return {id:idFn(),orderId:order.id,orderNumber:order.number,lineIndex:i,lineId:line.lineId||null,goodsId:line.goodsId,itemName:line.name,quantity:line.quantity,note:line.note||'',modifiers:normalizeModifiers(line.modifiers),round:Number(line.round||round),tableName:order.tableName||null,serviceType:order.serviceType,status:'queued',createdAt:now,updatedAt:now}});
+ return indexes.map(i=>{const line=order.lines[i];return {id:idFn(),orderId:order.id,orderNumber:order.number,lineIndex:i,lineId:line.lineId||null,goodsId:line.goodsId,itemName:line.name,quantity:line.quantity,note:line.note||'',modifiers:normalizeModifiers(line.modifiers),round:Number(line.round||round),tableName:order.tableName||null,serviceType:order.serviceType,queueNumber:order.queueNumber||null,stationId:stationOf(line)||null,status:'queued',createdAt:now,updatedAt:now}});
 }
 function assertModifiable(order){if(!order)throw Error('سفارش پیدا نشد.');if(!ACTIVE_ORDER.has(order.status)||order.invoiceId)throw Error('این سفارش بسته، تسویه، ادغام یا لغو شده و قابل تغییر نیست.');if(order.split&&Array.isArray(order.split.guests)&&order.split.guests.length)throw Error('صورت‌حساب این سفارش بین مهمانان تقسیم شده است؛ برای تغییر، ابتدا تقسیم را لغو کن.')}
 function addRound(order,lines,goodsLookup,idFn){
@@ -308,9 +313,9 @@ function billHtml(order,bill,meta={}){
  const where=order.serviceType==='dine_in'?('میز: '+(order.tableName||'')):SERVICE_TYPES[order.serviceType];
  const delivery=order.serviceType==='delivery'&&order.delivery?'<p class="muted">گیرنده: '+esc(order.customerName||'')+' · '+esc(order.delivery.phone||'')+'<br>'+esc(order.delivery.address||'')+(order.delivery.courier?'<br>پیک: '+esc(order.delivery.courier):'')+'</p>':'';
  const payments=(meta.payments||[]).map(p=>sum('پرداخت · '+(p.label||p.cashCode),p.amount)).join('');
- const body='<h1>'+esc(meta.businessName||'صورت‌حساب')+'</h1><p class="muted">صورت‌حساب مشتری · سفارش '+esc(order.number)+(meta.invoiceNumber?' · فاکتور '+esc(meta.invoiceNumber):'')+'<br>'+esc(where||'')+' · '+esc(meta.dateText||'')+'</p>'+delivery+
+ const body='<h1>'+esc(meta.businessName||'صورت‌حساب')+'</h1>'+(order.queueNumber?'<p class="muted big">شماره صف: '+esc(f(order.queueNumber))+'</p>':'')+'<p class="muted">صورت‌حساب مشتری · سفارش '+esc(order.number)+(meta.invoiceNumber?' · فاکتور '+esc(meta.invoiceNumber):'')+'<br>'+esc(where||'')+' · '+esc(meta.dateText||'')+'</p>'+delivery+
   '<table><thead><tr><th>شرح</th><th class="n">تعداد</th><th class="n">فی</th><th class="n">مبلغ</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-  '<table class="sum">'+sum('جمع اقلام',bill.subtotal)+(bill.discount?sum('تخفیف سفارش'+(bill.discountType==='percent'?' ('+bill.discountValue+'٪)':''),-bill.discount):'')+(bill.serviceCharge?sum('حق سرویس ('+bill.serviceChargePercent+'٪)',bill.serviceCharge):'')+(bill.deliveryFee?sum('هزینه ارسال',bill.deliveryFee):'')+(bill.tax?sum('مالیات بر ارزش افزوده',bill.tax):'')+sum('مبلغ قابل پرداخت (تومان)',bill.total,'grand')+payments+(meta.due!==undefined&&meta.due>0?sum('مانده (نسیه)',meta.due):'')+'</table>'+
+  '<table class="sum">'+sum('جمع اقلام',bill.subtotal)+((bill.promoDiscount===undefined?bill.discount:bill.promoDiscount)?sum((bill.promoCode?'کد تخفیف '+bill.promoCode:'تخفیف سفارش')+(bill.discountType==='percent'?' ('+bill.discountValue+'٪)':''),-(bill.promoDiscount===undefined?bill.discount:bill.promoDiscount)):'')+(bill.loyaltyDiscount?sum('امتیاز باشگاه مشتریان',-bill.loyaltyDiscount):'')+(bill.serviceCharge?sum('حق سرویس ('+bill.serviceChargePercent+'٪)',bill.serviceCharge):'')+(bill.deliveryFee?sum('هزینه ارسال',bill.deliveryFee):'')+(bill.tax?sum('مالیات بر ارزش افزوده',bill.tax):'')+sum('مبلغ قابل پرداخت (تومان)',bill.total,'grand')+payments+(meta.due!==undefined&&meta.due>0?sum('مانده (نسیه)',meta.due):'')+'</table>'+
   (bill.voidCount||bill.compCount?'<p class="note">اقلام ابطال/مهمانی در جمع صورت‌حساب محاسبه نشده‌اند.</p>':'')+'<p class="muted">از انتخاب شما سپاسگزاریم</p>';
  return htmlDoc('صورت‌حساب '+order.number,body);
 }
@@ -321,7 +326,7 @@ function kotHtml(order,tickets,meta={}){
  const round=Math.max(...list.map(t=>Number(t.round||1)));
  const where=order.serviceType==='dine_in'?('میز '+(order.tableName||'')):SERVICE_TYPES[order.serviceType];
  const rows=list.map(t=>{const extra=[(t.modifiers||[]).join('، '),t.note].filter(Boolean).join(' · ');return '<tr><td class="n big">'+esc(f(t.quantity))+'×</td><td><strong>'+esc(t.itemName)+'</strong>'+(extra?'<div class="note">'+esc(extra)+'</div>':'')+(t.status==='cancelled'?'<div class="note">لغو شد</div>':'')+'</td></tr>'}).join('');
- const body='<h1>KOT · سفارش آشپزخانه</h1><p class="muted big">'+esc(where||'')+'</p><p class="muted">سفارش '+esc(order.number)+' · دور '+esc(f(round))+' · '+esc(meta.dateText||'')+'</p><table><tbody>'+rows+'</tbody></table>'+(order.notes?'<p class="note">یادداشت سفارش: '+esc(order.notes)+'</p>':'');
+ const body='<h1>KOT · سفارش آشپزخانه</h1>'+(meta.stationName?'<p class="muted">ایستگاه: '+esc(meta.stationName)+'</p>':'')+'<p class="muted big">'+esc(where||'')+(order.queueNumber?' · صف '+esc(f(order.queueNumber)):'')+'</p><p class="muted">سفارش '+esc(order.number)+' · دور '+esc(f(round))+' · '+esc(meta.dateText||'')+'</p><table><tbody>'+rows+'</tbody></table>'+(order.notes?'<p class="note">یادداشت سفارش: '+esc(order.notes)+'</p>':'');
  return htmlDoc('KOT '+order.number,body);
 }
 
