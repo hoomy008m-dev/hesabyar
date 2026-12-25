@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openRestaurantWorkspace } = require('./financial-workflow-helpers.cjs');
 
 const invoice = (page, number) => page.evaluate(n => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === n) || null, number);
 
@@ -13,7 +13,7 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
     await window.HesabyarVault.flush();
     return { warehouseId: warehouse.id, supplierId: supplier.id, milkId: milk.id };
   });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await expect(page.locator('#restPurchaseForm')).toHaveCount(1);
   await expect(page.locator('#restPurchaseForm')).toContainText('اقلام خرید');
   if (await page.locator('.rest-purchase-line').count() === 0) await page.locator('#restPurchaseAddLine').click();
@@ -47,7 +47,7 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
 
 test('restaurant cashier opens and closes a shift with a counted-cash variance report', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await page.locator('#restEmployeeName').fill('صندوقدار شیفت آزمون');
   await page.locator('#restEmployeeRole').selectOption('cashier');
   await page.locator('#restEmployeeSalary').fill('0');
@@ -71,7 +71,7 @@ test('restaurant cashier opens and closes a shift with a counted-cash variance r
 
 test('restaurant workspace registers staff and exposes them for waiter assignment', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await page.locator('#restEmployeeName').fill('پیشخدمت پنل رستوران');
   await page.locator('#restEmployeePhone').fill('09120000000');
   await page.locator('#restEmployeeRole').selectOption('waiter');

@@ -283,7 +283,7 @@ function zReportHtml(z,meta={}){
  const rows=zReportRows(z).slice(1);let section='';
  const body=rows.map(r=>{const head=r[0]!==section?'<tr class="sec"><td colspan="2">'+esc(r[0])+'</td></tr>':'';section=r[0];return head+'<tr><td>'+esc(r[1])+'</td><td class="n">'+esc(f(r[2]))+'</td></tr>'}).join('');
  const css='@page{size:'+w+'mm auto;margin:'+(w==='58'?3:4)+'mm}*{box-sizing:border-box}body{font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;margin:0;padding:6px;font-size:'+(w==='58'?11:13)+'px;color:#111;background:#fff;max-width:'+w+'mm}h1{font-size:15px;text-align:center;margin:0 0 4px}.muted{text-align:center;color:#444;font-size:11px;margin:0 0 6px}table{width:100%;border-collapse:collapse}td{padding:3px 2px;border-bottom:1px dashed #999}td.n{text-align:left;white-space:nowrap}tr.sec td{font-weight:700;border-bottom:1px solid #111;padding-top:8px}';
- return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش Z '+esc(z.date)+'</title><style>'+css+'</style></head><body data-print-ready="1" data-width="'+w+'"><h1>'+esc(meta.businessName||'گزارش Z پایان روز')+'</h1><p class="muted">تاریخ '+esc(meta.dateText||z.date)+(z.by?' · '+esc(z.by):'')+'</p><table><tbody>'+body+'</tbody></table></body></html>';
+ return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>گزارش Z '+esc(z.date)+'</title><style>'+css+'</style></head><body data-print-ready="1" data-print-width="'+w+'"><h1>'+esc(meta.businessName||'گزارش Z پایان روز')+'</h1><p class="muted">تاریخ '+esc(meta.dateText||z.date)+(z.by?' · '+esc(z.by):'')+'</p><table><tbody>'+body+'</tbody></table></body></html>';
 }
 
 /* ---------- سطح نگهداری و پیشنهاد خرید ---------- */
