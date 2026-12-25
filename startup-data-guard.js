@@ -55,6 +55,12 @@
   'hesabyar_restaurant_staff_v1':'کاربران و نقش‌های رستوران',
   'hesabyar_restaurant_settings_v1':'تنظیمات رستوران',
   'hesabyar_restaurant_dispatches_v1':'ارسال و پیک رستوران',
+  'hesabyar_restaurant_combos_v1':'منوی ست رستوران',
+  'hesabyar_restaurant_stock_counts_v1':'انبارگردانی رستوران',
+  'hesabyar_restaurant_gift_cards_v1':'کارت‌های هدیه رستوران',
+  'hesabyar_restaurant_deposits_v1':'بیعانه رزرو رستوران',
+  'hesabyar_restaurant_self_orders_v1':'سفارش‌های QR مهمان',
+  'hesabyar_restaurant_eod_v1':'چک‌لیست پایان روز رستوران',
   'hesabyar_chart_accounts_v1':'کدینگ حساب‌ها'
  };
  const OBJECT_KEYS={

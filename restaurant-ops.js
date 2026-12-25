@@ -249,13 +249,14 @@ function waiterReport(orders,tips,range={},names={}){
  const inRange=d=>(!from||d>=from)&&(!to||d<=to);
  const map=new Map();const row=id=>{const key=id||'';if(!map.has(key))map.set(key,{waiterId:key||null,name:key?(names[key]||key):'بدون پیشخدمت',orderCount:0,sales:0,netSales:0,tips:0,tipsCash:0,tipsCard:0,tipsPaidOut:0});return map.get(key)};
  for(const o of orders||[]){if(o.status!=='settled'||!o.settlement||!inRange(o.settlement.businessDate))continue;const r=row(o.waiterId);r.orderCount++;r.sales=Money.add(r.sales,Number(o.settlement.total||0));r.netSales=Money.add(r.netSales,Money.sub(Number(o.settlement.total||0),Number(o.settlement.tax||0)))}
- for(const t of tips||[]){if(!inRange(t.date))continue;const r=row(t.waiterId);if(t.kind==='payout'){r.tipsPaidOut=Money.add(r.tipsPaidOut,t.amount);continue}r.tips=Money.add(r.tips,t.amount);if(t.method==='cash')r.tipsCash=Money.add(r.tipsCash,t.amount);else r.tipsCard=Money.add(r.tipsCard,t.amount)}
+ for(const t of tips||[]){if(!inRange(t.date))continue;const r=row(t.waiterId);if(t.kind==='pool_out'||t.kind==='pool_in')continue;if(t.kind==='payout'){r.tipsPaidOut=Money.add(r.tipsPaidOut,t.amount);continue}r.tips=Money.add(r.tips,t.amount);if(t.method==='cash')r.tipsCash=Money.add(r.tipsCash,t.amount);else r.tipsCard=Money.add(r.tipsCard,t.amount)}
  return [...map.values()].sort((a,b)=>b.sales-a.sales||String(a.name).localeCompare(String(b.name)));
 }
 /** مانده انعام پرداختنی هر پیشخدمت (دریافت‌ها منهای پرداخت‌ها). */
-function tipBalance(tips,waiterId){return (tips||[]).filter(t=>(t.waiterId||null)===(waiterId||null)).reduce((n,t)=>t.kind==='payout'?n-t.amount:n+t.amount,0)}
+/** مانده انعام هر نفر: انعام دریافتی + سهم صندوق انعام − پرداخت − سهم واگذارشده به صندوق انعام. */
+function tipBalance(tips,waiterId){return (tips||[]).filter(t=>(t.waiterId||null)===(waiterId||null)).reduce((n,t)=>t.kind==='payout'||t.kind==='pool_out'?n-t.amount:n+t.amount,0)}
 /** گردش نقدی انعام برای گزارش شیفت صندوق (دریافت مثبت، پرداخت منفی). */
-function tipCashMovements(tips){return (tips||[]).map(t=>({cashCode:t.cashCode,amount:t.kind==='payout'?-t.amount:t.amount,createdAt:t.createdAt,kind:'restaurant-tip'}))}
+function tipCashMovements(tips){return (tips||[]).filter(t=>t.kind==='tip'||t.kind==='payout'||!t.kind).map(t=>({cashCode:t.cashCode,amount:t.kind==='payout'?-t.amount:t.amount,createdAt:t.createdAt,kind:'restaurant-tip'}))}
 
 /* ---------- رزرو میز ---------- */
 const RESERVATION_STATUS=Object.freeze({booked:'رزرو شده',confirmed:'تأیید شده',seated:'نشسته',cancelled:'لغو شده',no_show:'نیامد'});
