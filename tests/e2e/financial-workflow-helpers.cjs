@@ -14,7 +14,7 @@ async function startFinancialApp(page, options = {}) {
     window.alert = () => {};
     try {
       if (selectIndustry === false) localStorage.removeItem('hesabyar_industry_profile_v1');
-      else localStorage.setItem('hesabyar_industry_profile_v1', JSON.stringify({ version: 1, profile: 'general', updatedAt: 'test-bootstrap' }));
+      else if (!localStorage.getItem('hesabyar_industry_profile_v1')) localStorage.setItem('hesabyar_industry_profile_v1', JSON.stringify({ version: 1, profile: 'general', updatedAt: 'test-bootstrap' }));
     } catch {}
   }, { vaultPassword, backupPassword, selectIndustry: options.selectIndustry });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
