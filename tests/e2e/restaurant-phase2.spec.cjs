@@ -80,7 +80,14 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
 
   await card.getByRole('button', { name: 'تسویه مهمان 1' }).click();
   await expect.poll(() => invoiceByNumber(page, 'REST-R-000001-G1')).toMatchObject({ total: 6500, paid: 6500, due: 0 });
+  // The invoice reaches storage before the screen re-renders; wait for the card to show guest 1 as settled
+  // so the next interaction targets the rendered guest-2 row, not one about to be replaced.
+  await expect(card.locator('.rest-guest[data-guest="1"]')).toContainText('تسویه شد (REST-R-000001-G1)');
+  await expect(card.getByRole('button', { name: 'تسویه مهمان 1' })).toHaveCount(0);
   await card.getByRole('combobox', { name: 'حساب مهمان 2' }).selectOption('1002');
+  // A re-render (another save, a refresh) must not silently reset the cashier's account choice to the default.
+  await page.locator('#restRefresh').click();
+  await expect(card.getByRole('combobox', { name: 'حساب مهمان 2' })).toHaveValue('1002');
   await card.getByRole('button', { name: 'تسویه مهمان 2' }).click();
   await expect.poll(() => invoiceByNumber(page, 'REST-R-000001-G2')).toMatchObject({ total: 10500, paid: 10500, cashCode: '1002' });
   await expect(page.locator('#restSettled')).toContainText('تقسیم 2');

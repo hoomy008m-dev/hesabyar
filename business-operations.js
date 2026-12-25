@@ -2266,6 +2266,9 @@ function mountRestaurantUI(section){
   box.append(row);
  }
  /* ---------- تقسیم صورت‌حساب در کارت سفارش ---------- */
+ /* مبلغ، حساب و انعامِ مهمانی که هنوز تسویه نشده با رندر مجدد (مثلاً پس از ذخیره تسویه مهمان دیگر) پاک نمی‌شود؛
+    وگرنه حسابی که صندوق‌دار در همان لحظه انتخاب کرده بی‌صدا به حساب پیش‌فرض برمی‌گشت. */
+ const guestDrafts=new Map();
  function splitSection(order,bill){
   const box=make('div',{className:'rest-split',style:'margin-top:10px;border-top:1px dashed var(--line);padding-top:8px'});
   box.append(make('strong',{text:'تقسیم صورت‌حساب بین مهمانان'}));
@@ -2275,10 +2278,13 @@ function mountRestaurantUI(section){
     const row=make('div',{className:'actions rest-guest',style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px'});row.dataset.guest=String(g.guest);
     row.append(make('span',{text:'مهمان '+g.guest+': '+g.lines.map(l=>l.name+' × '+qtyFmt(l.quantity)).join('، ')+' · '+fmt(g.total)+' تومان'+(g.loyaltyDiscount?' · امتیاز باشگاه −'+fmt(g.loyaltyDiscount):'')+(g.status==='settled'?' · تسویه شد ('+g.invoiceNumber+')'+(g.due?' · مانده '+fmt(g.due):''):'')}));
     if(g.status!=='settled'){
-     const amt=make('input',{type:'number',min:'0',step:'1',value:String(g.total),aria:'مبلغ مهمان '+g.guest,style:'max-width:150px'});
-     const acc=make('select',{aria:'حساب مهمان '+g.guest});fill(acc,accounts());
-     const tip=make('input',{type:'number',min:'0',step:'1',value:'0',aria:'انعام مهمان '+g.guest,style:'max-width:120px'});
-     row.append(amt,acc,tip,button('تسویه مهمان '+g.guest,()=>run(async()=>{const r=await api.settleRestaurantGuest(order.id,g.guest,{date:dateNow(),payments:[{amount:Number(amt.value),cashCode:acc.value}],tip:Number(tip.value)?{amount:Number(tip.value),cashCode:acc.value}:null});api.refresh();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.')),'primary'));
+     const dk=order.id+':'+g.guest,draft=guestDrafts.get(dk)||{};
+     const amt=make('input',{type:'number',min:'0',step:'1',value:draft.amount!==undefined?draft.amount:String(g.total),aria:'مبلغ مهمان '+g.guest,style:'max-width:150px'});
+     const acc=make('select',{aria:'حساب مهمان '+g.guest});fill(acc,accounts());if(draft.cashCode&&[...acc.options].some(o=>o.value===draft.cashCode))acc.value=draft.cashCode;
+     const tip=make('input',{type:'number',min:'0',step:'1',value:draft.tip!==undefined?draft.tip:'0',aria:'انعام مهمان '+g.guest,style:'max-width:120px'});
+     const keep=()=>guestDrafts.set(dk,{amount:amt.value,cashCode:acc.value,tip:tip.value});
+     amt.addEventListener('input',keep);acc.addEventListener('change',keep);tip.addEventListener('input',keep);
+     row.append(amt,acc,tip,button('تسویه مهمان '+g.guest,()=>run(async()=>{const r=await api.settleRestaurantGuest(order.id,g.guest,{date:dateNow(),payments:[{amount:Number(amt.value),cashCode:acc.value}],tip:Number(tip.value)?{amount:Number(tip.value),cashCode:acc.value}:null});guestDrafts.delete(dk);api.refresh();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.')),'primary'));
     }
     box.append(row);
    }
