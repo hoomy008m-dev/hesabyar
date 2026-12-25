@@ -34,6 +34,7 @@ function normalizeZoneName(name,zones,excludeId){
 function zoneList(zones,tables){
  const out=(zones||[]).filter(z=>z.active!==false).slice().sort((a,b)=>Number(a.order||0)-Number(b.order||0)||String(a.name).localeCompare(String(b.name))).map(z=>({id:z.id,name:z.name,implicit:false}));
  for(const t of tables||[])if(t.active!==false&&t.area&&!out.some(z=>z.name===t.area))out.push({id:null,name:t.area,implicit:true});
+ for(const z of out)z.tableCount=(tables||[]).filter(t=>t.active!==false&&t.area===z.name).length;
  return out;
 }
 /**

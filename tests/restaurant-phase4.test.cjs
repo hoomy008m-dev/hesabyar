@@ -53,6 +53,7 @@ test('table map: default zones, VIP table, occupancy time and total, bill reques
  assert.throws(()=>api.createRestaurantZone('حیاط'+c.suffix),/قبلاً/);
  const vip=api.createDiningTable({name:'V1'+c.suffix,area:'VIP',seats:6});
  const t2=api.createDiningTable({name:'T2'+c.suffix,area:terrace.name,seats:2});
+ {const zl=api.restaurantZones();const tz=zl.find(z=>z.name===terrace.name);assert.equal(tz.tableCount,1,'zone chip shows its active table count');for(const z of zl)assert.ok(Number.isInteger(z.tableCount),'every zone has a numeric table count: '+z.name)}
  const o=api.openRestaurantOrder({serviceType:'dine_in',tableId:vip.id,warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:2}]});
  const later=new Date(Date.parse(order(o.id).createdAt)+25*60000).toISOString();
  let cell=api.restaurantTableMap({now:later}).find(z=>z.zone==='VIP').tables.find(t=>t.id===vip.id);

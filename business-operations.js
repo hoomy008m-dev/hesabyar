@@ -1976,7 +1976,7 @@ function mountRestaurantUI(section){
    #restaurantSection .rest-workspace-page>.panel:first-child{margin-top:0!important}
    #restaurantSection .rest-workspace-overview{margin-top:10px}
    #restaurantSection .rest-workspace-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
-   #restaurantSection .rest-workspace-title h3{margin:0;font-size:19px}
+   #restaurantSection .rest-workspace-title h3{margin:0;font-size:19px;color:var(--text)}
    @media(max-width:760px){
     #restaurantSection .rest-workspace{grid-template-columns:minmax(0,1fr);gap:10px}
     #restaurantSection .rest-workspace-nav{position:sticky;top:0;z-index:30;display:flex;overflow-x:auto;gap:6px;padding:7px;border-radius:12px;scrollbar-width:thin}
