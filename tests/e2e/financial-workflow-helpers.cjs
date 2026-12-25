@@ -26,12 +26,10 @@ async function startFinancialApp(page, options = {}) {
     // The init script seeds the persisted profile before app scripts run.
     // Wait for industry-mode's normal startup application instead of calling
     // apply() again after the dashboard is already interactive.
-    // A second tab shares the selected workspace through localStorage. Do not
-    // assume it must be "general" when another tab has already selected restaurant.
-    await expect.poll(() => page.evaluate(() =>
-      ['general', 'restaurant'].includes(document.documentElement.dataset.hesabyarIndustry) &&
-      !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])')
-    ), { timeout: 15000 }).toBe(true);
+    // A later tab opened in the same browser follows the profile already saved in the shared vault
+    // (pass { industry: 'restaurant' } after switching the workspace with selectIndustryProfile).
+    const industry = options.industry || 'general';
+    await expect.poll(() => page.evaluate(expected => document.documentElement.dataset.hesabyarIndustry === expected && !document.querySelector('#hesabyar-industry-profile-dialog:not([hidden])'), industry), { timeout: 15000 }).toBe(true);
   }
   if (options.selectIndustry !== false && await page.locator('#homeBack').isVisible()) {
     await page.locator('#homeBack').click();
@@ -41,23 +39,6 @@ async function startFinancialApp(page, options = {}) {
 }
 
 async function openSection(page, section) {
-  // Restaurant operations are intentionally isolated from the general panel.
-  // Activate the restaurant profile before exercising its hidden workspace.
-  if (section === 'restaurantSection' || section === 'businessSection') {
-    // Vault bootstrap loads application modules sequentially; after a reload,
-    // wait for the industry controller rather than racing its final script load.
-    await expect.poll(() => page.evaluate(() =>
-      !!window.HesabyarIndustryMode?.profile && typeof window.HesabyarIndustryMode.apply === 'function'
-    ), { timeout: 30000 }).toBe(true);
-    const profile = section === 'restaurantSection' ? 'restaurant' : 'general';
-    await page.evaluate(nextProfile => {
-      const mode = window.HesabyarIndustryMode;
-      if (!mode?.profile || typeof mode.apply !== 'function') throw new Error('Industry workspace controller is unavailable');
-      if (mode.profile.get()?.profile !== nextProfile) mode.profile.set(nextProfile);
-      mode.apply({ navigateGeneral: nextProfile === 'general' });
-    }, profile);
-    await expect(page.locator('html')).toHaveAttribute('data-hesabyar-industry', profile, { timeout: 15000 });
-  }
   // Prefer the same nav event used by real users, without depending on the
   // drawer's animated visibility or scroll position. Verify the router changed
   // the actual page state; use its public API only as a deterministic fallback.
@@ -74,18 +55,57 @@ async function openSection(page, section) {
   }, section);
   await expect(page.locator('#' + section)).toHaveClass(/menu-page-open/, { timeout: 15000 });
   await expect(page.locator('#' + section)).toBeVisible({ timeout: 15000 });
-  if (section === 'restaurantSection') {
-    // Workflow suites validate the operational forms and accounting flows across
-    // all restaurant modules. Navigation visibility and page switching are
-    // asserted independently in industry-profile.spec.cjs; expose the modules
-    // here so a workflow can move between setup, menu, floor, orders and reports
-    // without coupling every business assertion to a navigation click.
-    await page.evaluate(() => {
-      document.querySelectorAll('#restaurantSection [data-workspace-page]').forEach(node => {
-        node.hidden = false;
-      });
-    });
+}
+
+/**
+ * Choose the industry (صنف) panel through the real UI: drawer → «انتخاب نوع پنل» → option card.
+ * 'restaurant' activates the dedicated café/restaurant workspace (the only place #restaurantSection is
+ * shown); 'general' returns to the general workspace (business, accounting, …). The choice is saved
+ * in the encrypted vault like any other setting.
+ */
+async function selectIndustryProfile(page, profile) {
+  const html = page.locator('html');
+  // After a reload the saved profile is applied by industry-mode during startup (and may navigate);
+  // wait for the app to finish starting before reading or changing it.
+  await expect.poll(() => page.evaluate(() => window.__hesabyarAppReady === true && !!document.documentElement.dataset.hesabyarIndustry), { timeout: 45000 }).toBe(true);
+  if (await html.getAttribute('data-hesabyar-industry') === profile) return;
+  const dialog = page.locator('#hesabyar-industry-profile-dialog');
+  // Startup/navigation work can close the drawer (showPage) right after it was opened, leaving the
+  // switch off-screen. Re-check the drawer's real state and retry the user's steps until the selector opens.
+  await expect(async () => {
+    if (await dialog.isVisible()) return;
+    if (await page.locator('#appDrawer.open').count() === 0) await page.locator('#menuToggle').click({ timeout: 3000 });
+    await page.locator('#hesabyar-industry-profile-switch').click({ timeout: 3000 });
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
+  await dialog.locator('[data-profile="' + profile + '"]').click();
+  await expect(dialog).toBeHidden();
+  await expect(html).toHaveAttribute('data-hesabyar-industry', profile);
+  if (await page.locator('#appDrawer.open').count()) {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#appDrawer')).not.toHaveClass(/(^|\s)open(\s|$)/);
   }
+}
+
+/** Switch to the café/restaurant workspace via the panel selector, then make sure its screen is open. */
+async function openRestaurantWorkspace(page) {
+  await selectIndustryProfile(page, 'restaurant');
+  await openSection(page, 'restaurantSection');
+  // The café/restaurant screen is split into workspace pages (#restWorkspaceNav) and only one page is shown
+  // at a time. The workflow suites exercise forms and accounting flows across setup, menu, floor, orders,
+  // kitchen and reports in one scenario, so show every workspace page here instead of coupling each business
+  // assertion to a navigation click. Navigation itself (icons, grouping, page switching) is asserted by
+  // industry-profile.spec.cjs through real clicks.
+  await expect(page.locator('#restaurantSection #restWorkspaceNav')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => {
+    document.querySelectorAll('#restaurantSection [data-workspace-page]').forEach(node => { node.hidden = false; });
+  });
+}
+
+/** Open a general-workspace section (e.g. businessSection), switching back from the restaurant panel through the UI when needed. */
+async function openGeneralSection(page, section) {
+  await selectIndustryProfile(page, 'general');
+  await openSection(page, section);
 }
 
 async function answerInput(page, value) {
@@ -243,6 +263,9 @@ module.exports = {
   backupPassword,
   startFinancialApp,
   openSection,
+  selectIndustryProfile,
+  openRestaurantWorkspace,
+  openGeneralSection,
   answerInput,
   acceptConfirmation,
   cancelConfirmation,

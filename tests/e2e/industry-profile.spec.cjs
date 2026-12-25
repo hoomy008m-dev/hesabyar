@@ -9,13 +9,19 @@ test('first-run industry choice activates a focused restaurant workspace and can
 
   await expect(page.locator('html')).toHaveAttribute('data-hesabyar-industry', 'restaurant');
   await expect(page.locator('#restaurantSection')).toBeVisible();
+  const restaurantNav = page.locator('#restWorkspaceNav');
+  await expect(restaurantNav).toBeVisible();
+  const navButtons = restaurantNav.locator('button');
+  expect(await navButtons.count()).toBeGreaterThan(0);
+  await expect(restaurantNav.locator('button svg')).toHaveCount(await navButtons.count());
+  await expect(page.locator('[data-workspace-page="setup"]')).toContainText('راه‌اندازی مستقل رستوران');
+  const restaurantPanels = page.locator('#restaurantSection .rest-workspace-page > .panel');
+  await expect(restaurantPanels).toHaveCount(await page.locator('#restaurantSection .panel').count());
   await expect(page.locator('#dashboard')).toBeHidden();
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeVisible();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeHidden();
 
   // Exercise the actual multi-page workspace builder from the restaurant foundation.
-  const restaurantNav = page.locator('#restWorkspaceNav');
-  await expect(restaurantNav).toBeVisible();
   const buttons = restaurantNav.locator('button[data-workspace-target]');
   expect(await buttons.count()).toBeGreaterThan(0);
   for (const button of await buttons.all()) {
@@ -33,8 +39,8 @@ test('first-run industry choice activates a focused restaurant workspace and can
 
   await expect(page.locator('html')).toHaveAttribute('data-hesabyar-industry', 'general');
   await expect(page.locator('#dashboard')).toBeVisible();
-  await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeVisible();
-  await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeHidden();
   await expect(page.locator('#restaurantSection')).toBeHidden();
+  await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeHidden();
+  await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

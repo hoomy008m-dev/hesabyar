@@ -41,6 +41,8 @@
    html[data-hesabyar-industry="restaurant"] #homePanel,
    html[data-hesabyar-industry="restaurant"] #mobileNav{display:none!important}
    html[data-hesabyar-industry="restaurant"] #restaurantSection{display:block!important}
+   html[data-hesabyar-industry="general"] .nav-link[data-target="restaurantSection"],
+   html[data-hesabyar-industry="general"] #restaurantSection{display:none!important}
    #${DIALOG_ID}[hidden]{display:none!important}
    #${DIALOG_ID}{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:18px;background:rgba(13,25,42,.62);backdrop-filter:blur(7px)}
    #${DIALOG_ID} .industry-card{width:min(100%,560px);max-height:min(90vh,760px);overflow:auto;background:var(--panel,#fff);color:var(--text,#17243a);border:1px solid var(--line,#dce4ef);border-radius:22px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.28)}
@@ -61,13 +63,29 @@
   if(doc.getElementById(DIALOG_ID))return doc.getElementById(DIALOG_ID);
   const wrap=doc.createElement('div');wrap.id=DIALOG_ID;wrap.hidden=true;wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-labelledby','hesabyar-industry-title');
   wrap.innerHTML='<div class="industry-card" dir="rtl"><h2 id="hesabyar-industry-title">نوع پنل حساب‌یار را انتخاب کن</h2><p>محیط کاری متناسب با کسب‌وکارت فعال می‌شود. اطلاعات مالی و دفتر حسابداری مشترک باقی می‌مانند و با تغییر پنل حذف نمی‌شوند.</p><div class="industry-options"><button type="button" class="industry-option" data-profile="restaurant"><strong>☕ کافه و رستوران</strong><span>پنل تخصصی سفارش، میز و سالن، آشپزخانه، منو، رسپی، موجودی، صندوق و چاپ فیش.</span></button><button type="button" class="industry-option" data-profile="general"><strong>▦ حسابداری عمومی</strong><span>محیط عمومی حساب‌یار برای مدیریت مالی و عملیات کسب‌وکار.</span></button></div><div class="industry-note">هر زمان خواستی از منوی برنامه می‌توانی نوع پنل را تغییر بدهی؛ داده‌های قبلی حفظ می‌شوند.</div></div>';
-  wrap.addEventListener('click',event=>{
+  let switching=false;
+  wrap.addEventListener('click',async event=>{
    const button=event.target.closest('[data-profile]');
-   if(!button)return;
-   try{profile.set(button.dataset.profile);wrap.hidden=true;apply({navigateGeneral:true})}
-   catch(error){root.alert?.(error.message||'ذخیره نوع پنل ناموفق بود.')}
+   if(!button||switching)return;
+   switching=true;
+   try{
+    // The panel choice is saved in the shared encrypted vault. If another tab saved newer data,
+    // adopt it first so the choice is written on the latest version instead of conflicting with it
+    // (a tab with unsaved changes refuses the refresh and the panel stays as it was).
+    if(profile.get()?.profile!==button.dataset.profile&&root.HesabyarVault?.enabled)await refreshBeforeSwitch();
+    profile.set(button.dataset.profile);
+    // Persist the choice before switching screens, so the newly shown panel starts from a saved, current vault.
+    if(root.HesabyarVault?.enabled)await root.HesabyarVault.flush();
+    wrap.hidden=true;apply({navigateGeneral:true});
+   }catch(error){root.alert?.('تغییر نوع پنل انجام نشد: '+(error.message||'ذخیره نوع پنل ناموفق بود.'))}
+   finally{switching=false}
   });
   doc.body.appendChild(wrap);return wrap;
+ }
+ async function refreshBeforeSwitch(){
+  const business=root.HesabyarBusiness;
+  if(typeof business?.refreshFromVault==='function')return business.refreshFromVault();
+  if(typeof root.HesabyarVault?.refreshLatest==='function')return root.HesabyarVault.refreshLatest();
  }
  function openDialog(){
   dialog=dialog||buildDialog();
