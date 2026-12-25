@@ -47,7 +47,7 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
 
 test('restaurant cashier opens and closes a shift with a counted-cash variance report', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await page.locator('#restEmployeeName').fill('صندوقدار شیفت آزمون');
   await page.locator('#restEmployeeRole').selectOption('cashier');
   await page.locator('#restEmployeeSalary').fill('0');
@@ -71,7 +71,7 @@ test('restaurant cashier opens and closes a shift with a counted-cash variance r
 
 test('restaurant workspace registers staff and exposes them for waiter assignment', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await page.locator('#restEmployeeName').fill('پیشخدمت پنل رستوران');
   await page.locator('#restEmployeePhone').fill('09120000000');
   await page.locator('#restEmployeeRole').selectOption('waiter');
