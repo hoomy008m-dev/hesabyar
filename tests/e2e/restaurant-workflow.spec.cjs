@@ -196,6 +196,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   await addGood(page, { name: 'شیر آزمون', price: 0, cost: 300, opening: 10, unit: 'لیتر', warehouse: 'انبار کافه آزمون' });
   await addGood(page, { name: 'قهوه آزمون', price: 0, cost: 50000, opening: 2, unit: 'کیلوگرم', warehouse: 'انبار کافه آزمون' });
   await addGood(page, { name: 'کیک آزمون', price: 4000, cost: 1500, opening: 5, warehouse: 'انبار کافه آزمون' });
+  await page.evaluate(async () => { await window.HesabyarBusiness.refreshFromVault(); });
 
   await openSection(page, 'restaurantSection');
   // Menu item linked to a recipe of raw ingredients.
@@ -203,9 +204,9 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   await page.locator('#restMenuPrice').fill('5000');
   await page.locator('#restMenuAddIngredient').click();
   await page.locator('#restMenuAddIngredient').click();
-  await page.getByRole('combobox', { name: 'ماده اولیه' }).nth(0).selectOption({ label: 'شیر آزمون (لیتر)' });
+  await page.locator('#restMenuIngredients .rest-ing-line select').nth(0).selectOption({ label: 'شیر آزمون (لیتر)' });
   await page.getByRole('spinbutton', { name: 'مقدار مصرف' }).nth(0).fill('0.2');
-  await page.getByRole('combobox', { name: 'ماده اولیه' }).nth(1).selectOption({ label: 'قهوه آزمون (کیلوگرم)' });
+  await page.locator('#restMenuIngredients .rest-ing-line select').nth(1).selectOption({ label: 'قهوه آزمون (کیلوگرم)' });
   await page.getByRole('spinbutton', { name: 'مقدار مصرف' }).nth(1).fill('0.018');
   await page.locator('#restMenuForm button[type="submit"]').click();
   await expect(page.locator('#restMenuList')).toContainText('لاته آزمون');

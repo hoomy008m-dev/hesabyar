@@ -18,7 +18,8 @@ function openShift(shifts,d){
   if(shifts.some(s=>s.status==='open'&&s.cashCode===cashCode))throw Error('برای این صندوق شیفت باز وجود دارد؛ ابتدا آن را ببند.');
   const last=shifts.filter(s=>s.cashCode===cashCode&&s.closedAt).map(s=>toTime(s.closedAt)).sort((a,b)=>b-a)[0];
   if(last!==undefined&&toTime(d.openedAt)<last)throw Error('شیفت جدید نمی‌تواند پیش از بسته‌شدن شیفت قبلی شروع شود.');
-  const row={id:makeId(),cashier,cashCode,branchId:d.branchId||null,openingFloat:d.openingFloat,openedAt:new Date(toTime(d.openedAt)).toISOString(),closedAt:null,status:'open'};
+  const cashierEmployeeId=d?.cashierEmployeeId===undefined||d?.cashierEmployeeId===null||d?.cashierEmployeeId===''?null:String(d.cashierEmployeeId).trim();if(cashierEmployeeId&&cashierEmployeeId.length>100)throw Error('شناسه صندوقدار معتبر نیست.');
+  const row={id:makeId(),cashier,...(cashierEmployeeId?{cashierEmployeeId}:{}),cashCode,branchId:d.branchId||null,openingFloat:d.openingFloat,openedAt:new Date(toTime(d.openedAt)).toISOString(),closedAt:null,status:'open'};
   return {shifts:[...shifts,row],shift:row};
 }
 
