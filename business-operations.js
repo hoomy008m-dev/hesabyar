@@ -2207,6 +2207,7 @@ function mountRestaurantUI(section){
  const menuRows=()=>restaurantMenu();
  const reqId=prefix=>prefix+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
  let uiDirty=false,busy=0,kdsOpen=false,kdsTimer=0,kdsTick=0,kdsSig='',pendingExternal=false;
+ const guestAccountDrafts=new Map();
  restaurantUiHooks.isBusy=()=>busy>0;
  const banner=el('restSyncBanner');
  const markClean=()=>{uiDirty=false};
@@ -2266,9 +2267,9 @@ function mountRestaurantUI(section){
     row.append(make('span',{text:'مهمان '+g.guest+': '+g.lines.map(l=>l.name+' × '+qtyFmt(l.quantity)).join('، ')+' · '+fmt(g.total)+' تومان'+(g.loyaltyDiscount?' · امتیاز باشگاه −'+fmt(g.loyaltyDiscount):'')+(g.status==='settled'?' · تسویه شد ('+g.invoiceNumber+')'+(g.due?' · مانده '+fmt(g.due):''):'')}));
     if(g.status!=='settled'){
      const amt=make('input',{type:'number',min:'0',step:'1',value:String(g.total),aria:'مبلغ مهمان '+g.guest,style:'max-width:150px'});
-     const acc=make('select',{aria:'حساب مهمان '+g.guest});fill(acc,accounts());
+     const acc=make('select',{aria:'حساب مهمان '+g.guest});fill(acc,accounts());acc.value=guestAccountDrafts.get(g.guest)||acc.value;acc.addEventListener('change',()=>guestAccountDrafts.set(g.guest,acc.value));
      const tip=make('input',{type:'number',min:'0',step:'1',value:'0',aria:'انعام مهمان '+g.guest,style:'max-width:120px'});
-     row.append(amt,acc,tip,button('تسویه مهمان '+g.guest,()=>run(async()=>{const r=await api.settleRestaurantGuest(order.id,g.guest,{date:dateNow(),payments:[{amount:Number(amt.value),cashCode:acc.value}],tip:Number(tip.value)?{amount:Number(tip.value),cashCode:acc.value}:null});api.refresh();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.')),'primary'));
+     row.append(amt,acc,tip,button('تسویه مهمان '+g.guest,()=>run(async()=>{const cashCode=guestAccountDrafts.get(g.guest)||acc.value;const r=await api.settleRestaurantGuest(order.id,g.guest,{date:dateNow(),payments:[{amount:Number(amt.value),cashCode}],tip:Number(tip.value)?{amount:Number(tip.value),cashCode}:null});guestAccountDrafts.delete(g.guest);api.refresh();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.')),'primary'));
     }
     box.append(row);
    }
