@@ -146,15 +146,93 @@ test('split bills: each guest invoice earns on its own net (proportional) and a 
  assertLiabilityReconciles();
 });
 
-test('redeemed points and split bills are mutually exclusive (clear message, nothing posted)',async()=>{
- const c=cafe();await settled(c,[{goodsId:c.cake.id,quantity:3}]);
+test('redeemed points on a split bill land on the chosen guest invoice; redeem after split needs the guest; nothing posted until that guest settles',async()=>{
+ const c=cafe();await settled(c,[{goodsId:c.cake.id,quantity:3}]);   // +12 · 120
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:2}]});
  api.redeemRestaurantPoints(o.id,5);api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
  const before=ledger().length;
- assert.throws(()=>api.createRestaurantSplit(o.id,{mode:'equal',guests:2}),/امتیاز/);
- assert.equal(ledger().length,before);
- api.redeemRestaurantPoints(o.id,0);
- assert.ok(api.createRestaurantSplit(o.id,{mode:'equal',guests:2}).guests.length===2,'after clearing the redemption the split works');
+ const split=api.createRestaurantSplit(o.id,{mode:'equal',guests:2,loyaltyGuest:1});
+ assert.equal(ledger().length,before,'creating the split posts nothing');
+ assert.deepEqual(split.guests.map(g=>[g.total,g.loyaltyDiscount||0]),[[3950,50],[4000,0]]);
+ assert.equal(split.total,api.restaurantBill(o.id).total);assert.equal(split.taxRoundingDelta,0);
+ assert.throws(()=>api.redeemRestaurantPoints(o.id,6),/مهمان/,'after a split the guest must be named');
+ const moved=api.redeemRestaurantPoints(o.id,6,{guest:2});
+ assert.equal(moved.loyaltyDiscount,60);assert.deepEqual(moved.split.guests.map(g=>g.total),[4000,3940]);
+ assert.equal(order(o.id).loyaltyRedeem.guest,2);
+ const g2=order(o.id).split.guests[1];
+ const r2=await api.settleRestaurantGuest(o.id,2,{date:DATE,payments:[{cashCode:'1001',amount:g2.total}]});
+ assert.equal(r2.invoice.total,3940);
+ const red=ledgerRows().find(x=>x.kind==='redeem'&&x.orderId===o.id);
+ assert.equal(red.invoiceId,r2.invoice.id,'the redemption is recorded on guest 2 invoice');assert.equal(red.points,-6);
+ assert.equal(bal('2305',v=>v.sourceKey==='business:restaurant-loyalty-redeem:'+o.id),60);
+ assert.throws(()=>api.redeemRestaurantPoints(o.id,0,{guest:2}),/تسویه/,'locked once a guest settled');
+ // the posted redemption is not also counted as reserved: the customer can spend the rest elsewhere
+ const other=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1}]});
+ assert.equal(api.redeemRestaurantPoints(other.id,6).loyaltyDiscount,60);api.redeemRestaurantPoints(other.id,0);api.cancelRestaurantOrder(other.id,'تست');
+ const g1=order(o.id).split.guests[0];
+ const r1=await api.settleRestaurantGuest(o.id,1,{date:DATE,payments:[{cashCode:'1001',amount:g1.total}]});
+ assert.equal(r1.allSettled,true);assert.equal(ledgerRows().filter(x=>x.kind==='redeem'&&x.orderId===o.id).length,1,'redeemed once');
+ assert.equal(order(o.id).settlement.loyaltyDiscount,60);assert.equal(order(o.id).settlement.pointsRedeemed,6);
+ // refunding guest 2 returns the 6 redeemed points (Dr 4012 / Cr 2305); guest 1 refund returns none
+ const ref=await api.refundRestaurantOrder(o.id,{guest:2,full:true,restock:true,reason:'برگشت مهمان دوم',requestId:'loy-sr-'+n,date:DATE});
+ assert.equal(ref.refund.pointsRestored,6);
+ const rv=ledger().find(v=>v.sourceKey==='business:restaurant-loyalty-restore:'+o.id+':'+ref.refund.id);
+ assert.deepEqual(rv.lines.map(l=>[l.accountCode,l.debit,l.credit]),[['4012',60,0],['2305',0,60]]);
+ const ref1=await api.refundRestaurantOrder(o.id,{guest:1,full:true,restock:true,reason:'برگشت مهمان اول',requestId:'loy-sr1-'+n,date:DATE});
+ assert.equal(ref1.refund.pointsRestored,0);
+ assertLiabilityReconciles();
+});
+
+test('refunding an invoice that used points returns them proportionally (partial then exact remainder) and reverses the redemption voucher',async()=>{
+ const c=cafe();await settled(c,[{goodsId:c.cake.id,quantity:5}]);           // +20 · 200
+ const s=await settled(c,[{goodsId:c.cake.id,quantity:4}],{redeem:15});      // −15 · 150 released; total 16000−150=15850
+ assert.equal(s.r.invoice.total,15850);
+ const redV=ledger().find(v=>v.sourceKey==='business:restaurant-loyalty-redeem:'+s.o.id);
+ assert.deepEqual(redV.lines.map(l=>[l.accountCode,l.debit,l.credit]),[['2305',150,0],['4012',0,150]]);
+ const p0=pts(c.customer.id);
+ const a=await api.refundRestaurantOrder(s.o.id,{lines:[{invoiceLineIndex:0,quantity:1}],restock:true,reason:'یک کیک برگشت',requestId:'loy-rr1-'+n,date:DATE});
+ // floor(15 × refunded/15850)
+ const expectA=Math.floor(15*a.refund.total/15850);
+ assert.equal(a.refund.pointsRestored,expectA);assert.ok(expectA>=3&&expectA<=4);
+ const restA=ledgerRows().find(x=>x.kind==='restore'&&x.refundId===a.refund.id);
+ assert.equal(restA.value,Math.floor(150*a.refund.total/15850));assert.equal(restA.points,expectA);
+ assert.equal(pts(c.customer.id),p0+expectA-a.refund.pointsReversed);
+ assertLiabilityReconciles();
+ const b=await api.refundRestaurantOrder(s.o.id,{full:true,restock:true,reason:'بقیه برگشت',requestId:'loy-rr2-'+n,date:DATE});
+ assert.equal(a.refund.pointsRestored+b.refund.pointsRestored,15,'a full refund returns every redeemed point');
+ const restored=ledgerRows().filter(x=>x.kind==='restore'&&x.orderId===s.o.id);
+ assert.equal(restored.reduce((n,x)=>n+x.value,0),150,'and exactly the value released at redemption');
+ const own=v=>String(v.sourceKey||'').includes(s.o.id)&&/loyalty-(redeem|restore)/.test(v.sourceKey);
+ assert.equal(bal('2305',own),0,'redemption and its restoration net to zero on 2305');assert.equal(bal('4012',own),0,'and on 4012');
+ const replay=await api.refundRestaurantOrder(s.o.id,{full:true,restock:true,reason:'بقیه برگشت',requestId:'loy-rr2-'+n,date:DATE});
+ assert.equal(replay.replay,true);assert.equal(ledgerRows().filter(x=>x.kind==='restore'&&x.orderId===s.o.id).length,restored.length,'replay restores nothing twice');
+ assertLiabilityReconciles();
+});
+
+test('pure ledger: restore and expire rows, FIFO expiry with month arithmetic, rules and summary',()=>{
+ assert.equal(L.normalizeRules({}).expiryMonths,0,'expiry is off by default');
+ assert.equal(L.normalizeRules({expiryMonths:'۶'}).expiryMonths,6);
+ assert.throws(()=>L.normalizeRules({expiryMonths:121}),/اعتبار امتیاز/);
+ assert.equal(L.addMonths('2026-03-31',-1),'2026-02-28');assert.equal(L.addMonths('2026-01-15',-2),'2025-11-15');assert.equal(L.addMonths('2024-03-31',-1),'2024-02-29');
+ const inv=(id,net,date)=>({id,number:'REST-'+id,type:'sale',status:'posted',partyId:'q',net,total:net,paid:net,due:0,date});
+ let led=[];
+ led=L.award(led,inv('a',10000,'2026-01-10'),{earnEveryToman:1000,pointValue:10}).ledger;   // 10 · 100
+ led=L.award(led,inv('b',5000,'2026-03-05'),{earnEveryToman:1000,pointValue:10}).ledger;    // 5 · 50
+ led=L.redeem(led,{orderId:'o',partyId:'q',points:4,discount:40,invoiceId:'x'}).ledger;      // −4 (consumes oldest)
+ assert.equal(L.expiringPoints(led,'q','2026-07-09',6),0,'not yet 6 months');
+ assert.equal(L.expiringPoints(led,'q','2026-07-10',6),6,'10 earned in January minus 4 spent');
+ assert.equal(L.expiringPoints(led,'q','2026-07-10',0),0,'months 0 = off');
+ assert.equal(L.availableBalance(led,'q','2026-07-10',6),5);
+ const e=L.expire(led,'q','2026-07-10',6);assert.equal(e.entry.points,-6);assert.equal(e.entry.value,-Math.floor(110*6/11));
+ led=e.ledger;assert.equal(L.expire(led,'q','2026-07-10',6).replay,true);
+ assert.equal(L.expiringPoints(led,'q','2026-09-05',6),5,'March points expire in September');
+ const all=L.expireAll(led,'2026-09-05',6);assert.equal(all.entries.length,1);assert.deepEqual(L.outstanding(all.ledger,'q'),{points:0,value:0},'last expiry releases the rest');
+ assert.ok(all.ledger.every(L.validRow));
+ const rs=L.restoreRedeemed(led,{orderId:'o',invoiceId:'x',invoiceTotal:1000,cumulativeRefunded:500,refundId:'r1'});
+ assert.deepEqual([rs.entry.kind,rs.entry.points,rs.entry.value],['restore',2,Math.floor(Math.abs(led.find(x=>x.kind==='redeem').value)/2)]);
+ assert.ok(L.validRow(rs.entry));assert.equal(L.validRow({kind:'restore',partyId:'q',points:-1,value:0}),false);assert.equal(L.validRow({kind:'expire',partyId:'q',points:2,value:0}),false);
+ assert.equal(L.restoreRedeemed(rs.ledger,{orderId:'o',invoiceId:'x',invoiceTotal:1000,cumulativeRefunded:500,refundId:'r1'}).replay,true);
+ const sum=L.summary(all.ledger);assert.equal(sum.pointsExpired,11);assert.ok(sum.breakage>0);
 });
 
 test('a credit sale earns only when paid in full later, with its voucher dated at that settlement',async()=>{
@@ -178,4 +256,31 @@ test('backup validation rejects malformed loyalty rows and dangling invoice link
  const rows=JSON.parse(snap.hesabyar_restaurant_loyalty_v1);
  assert.throws(()=>validate({...snap,hesabyar_restaurant_loyalty_v1:JSON.stringify([...rows,{id:'z',kind:'redeem',partyId:rows[0].partyId,points:4,value:0}])}),/امتیاز/);
  assert.throws(()=>validate({...snap,hesabyar_restaurant_loyalty_v1:JSON.stringify([...rows,{id:'y',kind:'earn',partyId:rows[0].partyId,invoiceId:'ghost',points:4,value:0}])}),/فاکتور امتیاز|ارتباط|پیدا/);
+});
+
+test('points expiry (off by default): FIFO expiry releases the liability to breakage revenue 4013, idempotent per day, blocks spending expired points, backup accepts the rows',async()=>{
+ const c=cafe();await settled(c,[{goodsId:c.cake.id,quantity:5}]);            // +20 · 200 dated 2026-12-15
+ assert.equal((await api.expireRestaurantLoyalty('2027-06-20')).disabled,true,'expiry is off until configured');
+ api.setRestaurantLoyaltyConfig({enabled:true,earnPer:1000,pointValue:10,minRedeem:0,expiryMonths:6});
+ assert.equal(api.restaurantLoyaltyOverview().rules.expiryMonths,6);
+ const early=await api.expireRestaurantLoyalty('2027-06-14');assert.equal(early.points,0,'six months not reached yet');
+ const before4013=bal('4013'),liab0=api.restaurantLoyaltyOverview().liability;
+ const r=await api.expireRestaurantLoyalty('2027-06-15');
+ assert.ok(r.points>=20,'every point earned on or before 2026-12-15 and not yet spent expires (all customers)');
+ const mine=r.entries.find(e=>e.partyId===c.customer.id);assert.equal(mine.points,-20);assert.equal(mine.value,-200);
+ const v=ledger().find(x=>x.sourceKey==='business:restaurant-loyalty-expire:'+c.customer.id+':2027-06-15');
+ assert.deepEqual(v.lines.map(l=>[l.accountCode,l.debit,l.credit]),[['2305',200,0],['4013',0,200]]);
+ assert.ok(global.chartAccounts.some(a=>a.code==='4013'&&a.type==='revenue'));
+ assert.equal(bal('4013')-before4013,-r.value,'breakage revenue equals the released liability');
+ assert.equal(api.restaurantLoyaltyOverview().liability,liab0-r.value);
+ assert.equal(pts(c.customer.id),0);
+ const again=await api.expireRestaurantLoyalty('2027-06-15');assert.equal(again.points,0,'idempotent');
+ const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1}]});
+ assert.throws(()=>api.redeemRestaurantPoints(o.id,1),/کافی نیست/);api.cancelRestaurantOrder(o.id,'تست');
+ assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='loyalty.points.expired'&&e.details.months===6));
+ assertLiabilityReconciles();
+ const snap=Object.fromEntries([...storage.entries()].filter(([k])=>k.startsWith('hesabyar_')));
+ assert.doesNotThrow(()=>global.window.HesabyarBackupValidation.validateStorage(snap));
+ assert.ok(JSON.parse(snap.hesabyar_restaurant_loyalty_v1).some(x=>x.kind==='expire')&&JSON.parse(snap.hesabyar_restaurant_loyalty_v1).some(x=>x.kind==='restore'));
+ api.setRestaurantLoyaltyConfig({expiryMonths:0});
 });

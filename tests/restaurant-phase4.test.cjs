@@ -255,10 +255,12 @@ test('customer club: link by phone, earn points to a liability, redeem as a disc
  assert.equal(bal('2305'),-(prof.points*10));
  assert.equal(-(bal('4001',v=>v.sourceKey&&v.sourceKey.includes(o1.id)||v.sourceKey&&v.sourceKey.includes(o2.id)||(v.sourceKey||'').includes(r1.invoice.id)||(v.sourceKey||'').includes(r2.invoice.id))+bal('4012')),20000+3850-prof.points*10,'recognised revenue (4001 net of 4012) = cash received − value of points still outstanding');
  assert.ok(global.chartAccounts.some(a=>a.code==='2305'&&a.type==='liability')&&global.chartAccounts.some(a=>a.code==='4012'&&a.type==='revenue'));
- // split is refused while points are applied
+ // split with points applied: the whole redemption lands on the chosen guest's share (not refused, not spread)
  const o4=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,lines:[{goodsId:c.cake.id,quantity:2}]});api.attachRestaurantCustomer(o4.id,{phone});api.redeemRestaurantPoints(o4.id,5);
  api.sendRestaurantOrderToKitchen(o4.id);readyAll(o4.id);
- assert.throws(()=>api.createRestaurantSplit(o4.id,{mode:'equal',guests:2}),/امتیاز/);
+ const sp4=api.createRestaurantSplit(o4.id,{mode:'equal',guests:2,loyaltyGuest:2});
+ assert.equal(sp4.loyaltyGuest,2);assert.deepEqual(sp4.guests.map(g=>g.total),[4000,3950]);assert.equal(sp4.total,api.restaurantBill(o4.id).total);
+ assert.ok(api.cancelRestaurantSplit(o4.id));
  assertLedgerBalanced();
 });
 

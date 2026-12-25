@@ -54,6 +54,7 @@
   'hesabyar_restaurant_par_v1':'سطح نگهداری مواد اولیه',
   'hesabyar_restaurant_staff_v1':'کاربران و نقش‌های رستوران',
   'hesabyar_restaurant_settings_v1':'تنظیمات رستوران',
+  'hesabyar_restaurant_dispatches_v1':'ارسال و پیک رستوران',
   'hesabyar_chart_accounts_v1':'کدینگ حساب‌ها'
  };
  const OBJECT_KEYS={

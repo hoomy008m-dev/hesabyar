@@ -110,6 +110,49 @@ function splitBill(order,bill,spec,rates={}){
  if(tax!==bill.tax||total!==bill.total)throw Error('جمع مالیات یا مبلغ سهم مهمانان با صورت‌حساب برابر نیست؛ تقسیم متوقف شد.');
  return {mode,guestCount:N,guests,total,billTotal:bill.total,taxRoundingDelta:total-bill.total};
 }
+/**
+ * امتیاز باشگاه روی صورت‌حساب تقسیم‌شده: تقسیم روی صورت‌حساب «بدون» تخفیف امتیاز انجام شده (split) و کل تخفیف امتیاز
+ * فقط روی فاکتور مهمانی می‌نشیند که امتیاز را استفاده کرده است. تخفیف بین ردیف‌های فعال همان مهمان به نسبت خالص با
+ * Money.allocate پخش و مالیات ردیف دوباره (با همان تعدیل گرد کردن) محاسبه می‌شود؛ حق سرویس کل برابر صورت‌حساب با امتیاز
+ * (loyaltyBill) می‌شود و کاهش آن ابتدا از سهم همان مهمان برداشته می‌شود؛ مالیات حق سرویس دوباره با allocateTax پخش می‌شود.
+ * اختلاف گرد کردن احتمالی با صورت‌حساب واحد در taxRoundingDelta نشان داده می‌شود.
+ */
+function applyGuestLoyalty(split,loyaltyBill,guestNo,amount,rates={}){
+ const L=Number(amount),k=Number(guestNo);
+ if(!split||!Array.isArray(split.guests))throw Error('تقسیم صورت‌حساب معتبر نیست.');
+ if(!isMoney(L))throw Error('تخفیف امتیاز معتبر نیست.');
+ const out=copy(split);if(!L)return out;
+ const g=out.guests.find(x=>x.guest===k);if(!g)throw Error('مهمان استفاده‌کننده از امتیاز در تقسیم نیست.');
+ const rows=g.lines.filter(l=>l.state==='active'&&l.net>0);
+ const base=Money.sum(rows.map(l=>l.net));
+ if(L>base)throw Error('ارزش امتیاز ('+L+') از سهم اقلام مهمان '+k+' ('+base+') بیشتر است؛ مهمان دیگری را انتخاب کن یا امتیاز کمتری استفاده کن.');
+ const rateOf=l=>{const b=(loyaltyBill.lines||[]).find(x=>x.index===l.lineIndex);return Number(b&&b.taxRate||0)};
+ const alloc=Money.allocate(L,rows.map(l=>l.net));
+ rows.forEach((l,i)=>{
+  const net=l.net-alloc[i],qm=milli(l.quantity),adj=Number(l.invoiceLine.taxRoundingAdjustment||0);
+  const inv=invoiceLineForNet(l.goodsId,qm,l.invoiceLine.unitPrice,net);
+  let tax=taxOf(net,rateOf(l))+adj,keep=adj;if(tax<0||!net){tax=taxOf(net,rateOf(l));keep=0}
+  if(keep)inv.taxRoundingAdjustment=keep;
+  l.loyaltyDiscount=alloc[i];l.net=net;l.tax=tax;l.invoiceLine=inv;
+ });
+ g.loyaltyDiscount=L;
+ // حق سرویس: جمع کل برابر صورت‌حساب با امتیاز؛ کاهش ابتدا از سهم مهمان استفاده‌کننده
+ const target=Number(loyaltyBill.serviceCharge||0),current=Money.sum(out.guests.map(x=>x.serviceCharge));
+ let cut=current-target;
+ if(cut<0)throw Error('حق سرویس صورت‌حساب با امتیاز معتبر نیست.');
+ const order=[g,...out.guests.filter(x=>x!==g)];
+ for(const x of order){if(!cut)break;const c=Math.min(cut,x.serviceCharge);x.serviceCharge-=c;cut-=c}
+ const sTax=allocateTax(Number(loyaltyBill.serviceTax||0),out.guests.map(x=>x.serviceCharge),rates.serviceTaxRate);
+ out.guests.forEach((x,i)=>{
+  x.serviceTax=sTax[i].tax;x.serviceTaxAdjustment=sTax[i].adjustment;
+  x.net=Money.sum(x.lines.map(l=>l.net));
+  x.tax=Money.sum([Money.sum(x.lines.map(l=>l.tax)),x.serviceTax,x.deliveryTax]);
+  x.total=Money.sum([x.net,x.serviceCharge,x.deliveryFee,x.tax]);
+ });
+ out.total=Money.sum(out.guests.map(x=>x.total));out.billTotal=loyaltyBill.total;out.taxRoundingDelta=out.total-loyaltyBill.total;
+ out.loyaltyGuest=k;out.loyaltyDiscount=L;
+ return out;
+}
 /** ردیف‌های فاکتور هسته برای یک مهمان (به‌اضافه ردیف خدمت حق سرویس/ارسال). */
 function guestInvoiceLines(guest,refs={}){
  const lines=guest.lines.map(l=>copy(l.invoiceLine));
@@ -265,7 +308,7 @@ function kdsBoard(tickets,orders,now,opts={}){
  return [...groups.values()].map(g=>{const elapsed=Math.max(0,Math.floor((t-g.oldest)/1000));g.tickets.sort((a,b)=>a.round-b.round||b.elapsedSeconds-a.elapsedSeconds);return {...g,oldest:new Date(g.oldest).toISOString(),elapsedSeconds:elapsed,elapsed:elapsedLabel(elapsed),level:elapsed>=late?'late':elapsed>=warn?'warn':'ok',allReady:g.tickets.every(x=>x.status==='ready')}}).sort((a,b)=>b.elapsedSeconds-a.elapsedSeconds);
 }
 
-const api=Object.freeze({invoiceLineForNet,allocateTax,splitBill,guestInvoiceLines,refundPlan,refundedMilli,WASTE_REASONS,wasteItemsForLine,normalizeManualWaste,normalizeMenuModifiers,resolveModifierSelection,assertOrderable,groupMenuByCategory,normalizeTip,waiterReport,tipBalance,tipCashMovements,RESERVATION_STATUS,normalizeReservation,reservationConflicts,transitionReservation,toMinutes,elapsedLabel,kdsBoard,milli});
+const api=Object.freeze({invoiceLineForNet,allocateTax,splitBill,applyGuestLoyalty,guestInvoiceLines,refundPlan,refundedMilli,WASTE_REASONS,wasteItemsForLine,normalizeManualWaste,normalizeMenuModifiers,resolveModifierSelection,assertOrderable,groupMenuByCategory,normalizeTip,waiterReport,tipBalance,tipCashMovements,RESERVATION_STATUS,normalizeReservation,reservationConflicts,transitionReservation,toMinutes,elapsedLabel,kdsBoard,milli});
 root.HesabyarRestaurantOps=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
