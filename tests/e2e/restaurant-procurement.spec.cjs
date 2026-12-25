@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { startFinancialApp, openSection } = require('./financial-workflow-helpers.cjs');
+const { startFinancialApp, openRestaurantWorkspace } = require('./financial-workflow-helpers.cjs');
 
 const invoice = (page, number) => page.evaluate(n => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === n) || null, number);
 
@@ -13,7 +13,7 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
     await window.HesabyarVault.flush();
     return { warehouseId: warehouse.id, supplierId: supplier.id, milkId: milk.id };
   });
-  await openSection(page, 'restaurantSection');
+  await openRestaurantWorkspace(page);
   await expect(page.locator('#restPurchaseForm')).toHaveCount(1);
   await expect(page.locator('#restPurchaseForm')).toContainText('اقلام خرید');
   if (await page.locator('.rest-purchase-line').count() === 0) await page.locator('#restPurchaseAddLine').click();
