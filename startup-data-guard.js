@@ -46,6 +46,15 @@
   'hesabyar_restaurant_reservations_v1':'رزروهای رستوران',
   'hesabyar_restaurant_waste_v1':'ضایعات رستوران',
   'hesabyar_restaurant_tips_v1':'انعام‌های رستوران',
+  'hesabyar_restaurant_zones_v1':'بخش‌های سالن رستوران',
+  'hesabyar_restaurant_stations_v1':'ایستگاه‌های آشپزخانه',
+  'hesabyar_restaurant_promos_v1':'قواعد قیمت و کدهای تخفیف رستوران',
+  'hesabyar_restaurant_loyalty_v1':'دفتر امتیاز باشگاه مشتریان',
+  'hesabyar_restaurant_loyalty_rules_v1':'قواعد باشگاه مشتریان رستوران',
+  'hesabyar_restaurant_par_v1':'سطح نگهداری مواد اولیه',
+  'hesabyar_restaurant_staff_v1':'کاربران و نقش‌های رستوران',
+  'hesabyar_restaurant_settings_v1':'تنظیمات رستوران',
+  'hesabyar_restaurant_dispatches_v1':'ارسال و پیک رستوران',
   'hesabyar_chart_accounts_v1':'کدینگ حساب‌ها'
  };
  const OBJECT_KEYS={
