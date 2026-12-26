@@ -1,5 +1,5 @@
 -- Industry identity belongs to each workspace (tenant), never to the user profile.
--- Existing workspaces are safely classified as general; no financial data is moved.
+-- Existing workspaces retain a null industry key so any previously saved local panel profile remains intact.
 alter table public.workspaces
   add column if not exists industry_key text;
 
