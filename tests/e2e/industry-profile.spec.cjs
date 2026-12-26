@@ -34,6 +34,8 @@ test('first-run industry choice activates a focused restaurant workspace and can
   }
   await expect(page.locator('#rbTerminalForm')).toBeAttached();
   await expect(page.locator('#rbTerminalAccount')).toBeAttached();
+  await expect(page.locator('#rbTerminalBank')).toBeAttached();
+  await expect(page.locator('#rbTerminalBankLinks')).toBeAttached();
   await expect(page.locator('#rbTerminalFrom')).toBeAttached();
   await expect(page.locator('#rbTerminalTo')).toBeAttached();
   await expect(page.locator('#restaurantSection [data-workspace-page="other"]')).toHaveCount(0);
