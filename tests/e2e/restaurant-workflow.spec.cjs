@@ -161,7 +161,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restInvoiceArchive')).toContainText('R-000001');
   const openShiftRow = page.locator('#restShiftList [data-shift-row]');
-  await expect(openShiftRow).toContainText('تسویه نقدی ۱٬۰۰۰');
+  await expect(openShiftRow).toContainText('فروش نقدی ۱٬۰۰۰');
   await expect(openShiftRow).toContainText('نقد مورد انتظار: ۱٬۵۰۰ تومان');
   await openShiftRow.locator('[data-shift-count]').fill('1490');
   await expect(openShiftRow.locator('[data-shift-preview]')).toContainText('کسری صندوق: ۱۰ تومان');
