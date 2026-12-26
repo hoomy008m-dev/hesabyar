@@ -35,6 +35,8 @@
   style.textContent=`
    html[data-hesabyar-industry="restaurant"] .nav-link:not([data-target="restaurantSection"]):not(#${SWITCH_ID}):not(.restaurant-drawer-link){display:none!important}
    html[data-hesabyar-industry="restaurant"] .restaurant-drawer-group{display:block!important}
+   html[data-hesabyar-industry="restaurant"] #appDrawer > .drawer-group-label{display:none!important}
+   html[data-hesabyar-industry="restaurant"] #hesabyar-restaurant-drawer-group .drawer-group-label{display:block!important}
    html[data-hesabyar-industry="restaurant"] .restaurant-drawer-link{display:flex!important}
    html[data-hesabyar-industry="general"] .restaurant-drawer-group,html[data-hesabyar-industry="general"] .restaurant-drawer-link{display:none!important}
    .restaurant-drawer-link .rest-nav-icon{width:22px;height:22px;display:grid;place-items:center;flex:none}
