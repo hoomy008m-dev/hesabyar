@@ -19,7 +19,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#restEmployeeForm button[type="submit"]').click();
   await page.locator('#restShiftCashier').selectOption({ label: 'صندوقدار آزمون' });
   await page.locator('#restShiftOpening').fill('500');
-  await page.locator('#restShiftCashCode').selectOption('1002');
+  await page.locator('#restShiftCashCode').selectOption('1001');
   await page.locator('#restShiftOpenForm button[type="submit"]').click();
   await expect(page.locator('#restShiftList')).toContainText('موجودی اول ۵۰۰');
 
