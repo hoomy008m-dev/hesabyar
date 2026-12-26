@@ -2102,7 +2102,7 @@ function mountRestaurantUI(section){
     const cards=document.createElement('div');cards.className='rest-setup-cards';
     cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;align-items:start';
     for(const item of formGroups){
-     const card=document.createElement('section');card.className='panel rest-setup-card';card.style.cssText='margin:0;min-width:0';
+     const card=document.createElement('section');card.className='panel rest-setup-card';card.dataset.restaurantPage=({restSetupWarehouseForm:'rest-setup-warehouse',restSetupPartyForm:'rest-setup-customers',restSetupGoodForm:'rest-setup-goods'})[item.id];card.dataset.restaurantGroup='setup';card.style.cssText='margin:0;min-width:0';
      const heading=document.createElement('h4');heading.textContent=item.title;
      const hint=document.createElement('p');hint.className='hint';hint.textContent=item.description;
      card.append(heading,hint,grid.querySelector('#'+item.id));cards.append(card);
