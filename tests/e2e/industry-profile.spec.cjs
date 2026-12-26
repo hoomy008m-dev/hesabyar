@@ -32,7 +32,34 @@ test('first-run industry choice activates a focused restaurant workspace and can
     await expect(workspacePage).toBeAttached();
     for (const heading of headings) await expect(workspacePage).toContainText(heading);
   }
+  const moreToggle = restaurantNav.locator('[data-workspace-more-toggle]');
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+  await moreToggle.click();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(restaurantNav.locator('.rest-workspace-more')).toBeVisible();
+  await restaurantNav.locator('[data-workspace-target="reports"]').click();
+  await expect(page.locator('[data-workspace-page="reports"]')).toBeVisible();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+  await restaurantNav.locator('[data-workspace-target="orders"]').click();
+  await expect(page.locator('[data-workspace-page="orders"]')).toBeVisible();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#restaurantSection [data-workspace-page="other"]')).toHaveCount(0);
+  // Every restaurant panel must declare stable routing metadata; titles are presentation only.
+  const allRestaurantPanels = page.locator('#restaurantSection .rest-workspace-page .panel');
+  const panelCount = await allRestaurantPanels.count();
+  const pageIds = new Set();
+  for (const panel of await allRestaurantPanels.all()) {
+    const pageId = await panel.getAttribute('data-restaurant-page');
+    const groupId = await panel.getAttribute('data-restaurant-group');
+    expect(pageId, 'every panel needs a stable page identifier').toBeTruthy();
+    expect(groupId, 'every panel needs an explicit group').toBeTruthy();
+    expect(pageIds.has(pageId), 'page identifiers must be unique: ' + pageId).toBe(false);
+    pageIds.add(pageId);
+    await expect(panel.locator('xpath=ancestor::*[@data-workspace-page][1]')).toHaveAttribute('data-workspace-page', groupId);
+  }
+  expect(pageIds.size).toBe(panelCount);
+  await expect(page.locator('#restaurantSection [data-workspace-page="other"] .panel')).toHaveCount(0);
+
   const restaurantPanels = page.locator('#restaurantSection .rest-workspace-page .panel');
   await expect(restaurantPanels).toHaveCount(await page.locator('#restaurantSection .panel').count());
   await expect(page.locator('#dashboard')).toBeHidden();
