@@ -14,7 +14,7 @@ test('first-run industry choice activates a focused restaurant workspace and can
   const navButtons = restaurantNav.locator('button');
   expect(await navButtons.count()).toBeGreaterThan(0);
   await expect(restaurantNav.locator('button svg')).toHaveCount(await navButtons.count());
-  await expect(page.locator('[data-workspace-page="setup"]')).toContainText('راه‌اندازی مستقل رستوران');
+  await expect(page.locator('[data-workspace-page="setup"]')).toContainText('اطلاعات پایه رستوران');
 
   // Verify real panel routing, not merely that every navigation button can be clicked.
   const routedPanels = {
