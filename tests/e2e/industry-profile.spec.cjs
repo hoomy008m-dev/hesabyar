@@ -88,3 +88,30 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('#hesabyar-restaurant-drawer-group .restaurant-drawer-link:visible')).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
+
+
+test('restaurant operational dashboard exposes real work queues and stays within a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors = await startFinancialApp(page, { selectIndustry: false });
+  const selector = page.locator('#hesabyar-industry-profile-dialog');
+  await expect(selector).toBeVisible();
+  await selector.locator('[data-profile="restaurant"]').click();
+
+  const dashboard = page.locator('#restaurantSection .rest-live-dashboard');
+  await expect(dashboard).toBeVisible();
+  await expect(dashboard.locator('.rest-live-tasks-head')).toContainText('کارهای نیازمند رسیدگی');
+  await expect(dashboard.locator('.rest-live-task-list')).toBeVisible();
+  await expect(dashboard.locator('.rest-live-kpis .rest-live-kpi')).toHaveCount(6);
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    nav: document.querySelector('#restWorkspaceNav')?.scrollWidth || 0,
+    navClient: document.querySelector('#restWorkspaceNav')?.clientWidth || 0,
+  }));
+  expect(dimensions.document, 'restaurant page must not create horizontal page overflow').toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.body, 'body must not overflow horizontally').toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.nav, 'the workspace navigation may scroll internally on mobile').toBeGreaterThanOrEqual(dimensions.navClient);
+  expect(pageErrors).toEqual([]);
+});
