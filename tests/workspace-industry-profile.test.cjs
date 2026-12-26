@@ -8,6 +8,7 @@ const root = path.join(__dirname, '..');
 const account = fs.readFileSync(path.join(root, 'account.js'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'account.html'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/202612260001_workspace_industry_profile.sql'), 'utf8');
+const industryMode = fs.readFileSync(path.join(root, 'industry-mode.js'), 'utf8');
 
 test('workspace industry is stored per tenant with a safe legacy default', () => {
   assert.ok(migration.includes('add column if not exists industry_key text;'));
@@ -34,4 +35,10 @@ test('account UI creates workspaces with explicit industry and reads each worksp
   assert.ok(account.includes('const industryLabels={'));
   assert.ok(account.includes("hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key"));
   assert.ok(account.includes("sessionStorage.removeItem('hesabyar_active_workspace_industry_v1')"));
+});
+
+test('the app shell follows the active workspace industry without overriding legacy profiles', () => {
+  assert.ok(account.includes('activeWorkspaceRow=workspaces.find(w=>w.id===activeWorkspace())'));
+  assert.ok(industryMode.includes("workspaceIndustry==='restaurant'?'restaurant':'general'"));
+  assert.ok(industryMode.includes("profile.set(workspaceProfile)"));
 });
