@@ -151,6 +151,14 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restInvoiceArchive')).toContainText('R-000001');
   await page.locator('#restPrintWidth').selectOption('80');
+  const receiptPopupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'چاپ رسید دریافت' }).click();
+  const receiptPopup = await receiptPopupPromise;
+  await expect(receiptPopup.locator('body')).toContainText('رسید دریافت وجه');
+  await expect(receiptPopup.locator('body')).toContainText('۱٬۰۰۰ تومان');
+  await expect(receiptPopup.locator('html')).toHaveAttribute('dir', 'rtl');
+  expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().audit.some(x => x.action === 'print.receipt'))).toBe(true);
+  await receiptPopup.close();
   const invoicePopupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'چاپ مجدد فاکتور' }).click();
   const invoicePopup = await invoicePopupPromise;
