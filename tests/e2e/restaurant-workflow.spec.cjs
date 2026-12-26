@@ -70,9 +70,13 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#restLines select').nth(1).selectOption({ label: 'نوشیدنی آزمون' });
   await page.locator('#restOrderForm button[type="submit"]').click();
   await expect(page.locator('#restOrders')).toContainText('R-000001');
+  const orderCard = page.locator('.rest-order-card', { hasText: 'R-000001' });
+  await expect(orderCard.locator('.rest-order-progress [data-step="registered"]')).toHaveClass(/is-current/);
+  await expect(orderCard.locator('.rest-order-progress [data-step="settlement"]')).toBeAttached();
   await expect(page.locator('#restTables')).toContainText('اشغال');
 
   await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
+  await expect(orderCard.locator('.rest-order-progress [data-step="kitchen"]')).toHaveClass(/is-current/);
   await expect(page.locator('#restKitchen')).toContainText('queued');
   const kotPopupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).nth(1).click();
@@ -108,6 +112,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
   await expect(page.locator('#restOrders')).toContainText('ready');
+  await expect(orderCard.locator('.rest-order-progress [data-step="ready"]')).toHaveClass(/is-current/);
   await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
   await page.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1002');
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
