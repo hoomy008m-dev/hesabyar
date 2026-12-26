@@ -1813,4 +1813,72 @@ input:focus,select:focus,textarea:focus{border-color:#c9a866!important;box-shado
 
 </style>
 
+
+<!-- Finosa-inspired visual direction: deep blue surfaces, luminous grid, soft pink actions. -->
+<style id="hesabyar-finosa-visual">
+:root{
+ color-scheme:dark;
+ --bg:#061d3b;--panel:#0b2b52;--panel2:#103762;--text:#f4f8ff;--muted:#a9c1df;
+ --line:rgba(112,164,218,.22);--gold:#eab4d1;--gold-bright:#f3c6df;
+ --green:#58d7b0;--red:#ff8997;--focus:rgba(234,180,209,.2);
+}
+html,body{background:#061d3b!important;color:#f4f8ff!important}
+body{
+ background:
+  radial-gradient(ellipse at 18% 22%,rgba(54,111,174,.34),transparent 38%),
+  radial-gradient(ellipse at 90% 78%,rgba(23,87,151,.32),transparent 42%),
+  linear-gradient(rgba(111,161,211,.075) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(111,161,211,.075) 1px,transparent 1px),
+  linear-gradient(145deg,#082b55 0%,#061d3b 58%,#08264b 100%)!important;
+ background-size:auto,auto,76px 76px,76px 76px,auto!important;
+ background-attachment:fixed!important;
+}
+.top,.card,.panel,.metric,.home-trend,.dashboard-period-insight{
+ background:linear-gradient(145deg,rgba(13,49,91,.97),rgba(8,35,69,.98))!important;
+ border:1px solid rgba(123,174,226,.22)!important;color:#f4f8ff!important;
+ box-shadow:0 12px 30px rgba(0,10,28,.2),inset 0 1px rgba(255,255,255,.035)!important;
+}
+.brand,.brand span,.brand-lockup .brand,.heading h2,.tx-title,.k,.card .k,
+.balance-hero .k,.summary-card .k,.networth-card .k,.period-insight-head strong{color:#f4f8ff!important}
+.brand span,.brand-lockup .brand span,.v,.balance,.balance-hero .v,.networth-card .v{color:#f0bfd8!important}
+.sub,.hint,.tx-meta,label,.foot,.summary-caption,.metric small,.drawer-group-label{color:#a9c1df!important}
+.top{border-bottom-color:rgba(126,180,233,.28)!important}
+.primary,.home-action.primary,.app-confirm-accept,.menu-page .primary{
+ background:linear-gradient(135deg,#f2c4dc,#e8a9ca)!important;color:#102b50!important;
+ border:1px solid #f5cde2!important;box-shadow:0 7px 20px rgba(232,169,202,.22)!important;font-weight:800!important
+}
+button.secondary,.secondary,.smallbtn,.menu-page .secondary{
+ background:#123b68!important;color:#e5efff!important;border:1px solid rgba(142,185,229,.27)!important
+}
+input,select,textarea,input:focus,select:focus,textarea:focus{
+ background:#08264a!important;color:#f4f8ff!important;border-color:rgba(135,181,228,.32)!important
+}
+input::placeholder,textarea::placeholder{color:#89a9ce!important}
+input:focus,select:focus,textarea:focus{border-color:#eab4d1!important;box-shadow:0 0 0 3px rgba(234,180,209,.16)!important}
+.income,.income-card .v{color:#62dfb5!important}.expense,.expense-card .v{color:#ff929d!important}
+.income-card{background:rgba(20,83,75,.48)!important;border-color:rgba(88,215,176,.25)!important}
+.expense-card{background:rgba(103,39,62,.42)!important;border-color:rgba(255,137,151,.24)!important}
+.tx{border-bottom-color:rgba(123,174,226,.18)!important}
+.heading h2:before{background:#eab4d1!important;box-shadow:0 0 14px rgba(234,180,209,.35)!important}
+.drawer{background:#08264a!important;border-left:1px solid rgba(123,174,226,.25)!important;box-shadow:-16px 0 42px rgba(0,10,28,.38)!important}
+.drawer-head{background:#0d315b!important;border-bottom:1px solid rgba(123,174,226,.2)!important}
+.drawer-head .brand,.drawer-head .brand span,.drawer-head strong,.drawer-head small,.drawer-head p{color:#f4f8ff!important}
+.drawer-foot{color:#a9c1df!important;border-color:rgba(123,174,226,.2)!important}
+.nav-link{color:#dceaff!important;background:transparent!important;border-color:transparent!important}
+.nav-link .nav-icon{color:#eab4d1!important;background:#123b68!important;border:1px solid rgba(142,185,229,.24)!important;box-shadow:none!important}
+.nav-link.active,.nav-link[aria-current=page]{background:rgba(234,180,209,.12)!important;border-color:rgba(234,180,209,.3)!important;color:#f7d8e8!important;box-shadow:inset -3px 0 #eab4d1!important}
+.nav-link.active .nav-icon{background:#254c75!important;color:#f5c9df!important;border-color:rgba(234,180,209,.38)!important}
+.mobile-nav{background:rgba(8,38,74,.97)!important;border-color:rgba(123,174,226,.25)!important}
+.mobile-nav-item{color:#a9c1df!important}.mobile-nav-item.active{color:#f4c9df!important;background:rgba(234,180,209,.12)!important;border-color:rgba(234,180,209,.25)!important}
+.menu-page th{color:#e4efff!important;background:#123b68!important}
+.app-dialog,.app-confirm-card,.app-input-card{background:#0b2b52!important;border:1px solid rgba(123,174,226,.3)!important;color:#f4f8ff!important}
+.app-confirm-title,.app-confirm-card h3{color:#f4f8ff!important}
+.app-toast{background:#103762!important;border-color:rgba(123,174,226,.28)!important;color:#f4f8ff!important}
+#securityLock{background:rgba(6,29,59,.98)!important}
+#securityLock .lock-card{background:#0b2b52!important;border-color:rgba(123,174,226,.3)!important;color:#f4f8ff!important}
+#securityLock p{color:#a9c1df!important}
+:focus-visible{outline:2px solid #f0bfd8!important;outline-offset:3px}
+@media(max-width:700px){.drawer{padding-bottom:calc(22px + env(safe-area-inset-bottom))!important}}
+</style>
+
 </body></html>
