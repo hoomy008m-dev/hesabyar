@@ -49,7 +49,7 @@ function panelsHtml(){
   field('rpPromoType','نوع','<select id="rpPromoType"><option value="percent">درصدی</option><option value="amount">مبلغی</option></select>')+field('rpPromoValue','مقدار','<input id="rpPromoValue" type="number" min="0" step="0.01" required>')+
   field('rpPromoMin','حداقل مبلغ سفارش','<input id="rpPromoMin" type="number" min="0" step="1" value="0">')+field('rpPromoMax','سقف دفعات استفاده (۰ = نامحدود)','<input id="rpPromoMax" type="number" min="0" step="1" value="0">')+
   field('rpPromoFrom','اعتبار از (شمسی)','<input id="rpPromoFrom" maxlength="10" placeholder="۱۴۰۵/۱۰/۰۱">')+field('rpPromoTo','اعتبار تا (شمسی)','<input id="rpPromoTo" maxlength="10">')+
-  '<div class="field"><button class="primary" type="submit">ذخیره کد تخفیف</button></div></form><div id="rpPricingList" class="rp-list" style="margin-top:10px"></div>','rpPricingPanel','menu')+
+  '<div class="field"><button class="primary" type="submit">ذخیره کد تخفیف</button></div></form><div id="rpPricingList" class="rp-list" style="margin-top:10px"></div>','rpPricingPanel','club')+
  panel('باشگاه مشتریان','امتیاز روی فروش خالص فاکتور کاملاً تسویه‌شده؛ ارزش امتیاز طبق IFRS 15 تا زمان استفاده در «تعهد امتیاز باشگاه مشتریان» (۲۳۰۵) می‌ماند',
   '<form id="rpLoyaltyForm" class="grid"><div class="field"><label class="rest-chip"><input type="checkbox" id="rpLoyaltyEnabled" checked> باشگاه فعال است</label></div>'+
   field('rpLoyaltyEvery','هر چند تومان خرید خالص','<input id="rpLoyaltyEvery" type="number" min="1" step="1" required>')+field('rpLoyaltyPoints','امتیاز به ازای هر آستانه','<input id="rpLoyaltyPoints" type="number" min="1" step="1" required>')+
