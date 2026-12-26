@@ -1,7 +1,10 @@
 -- Industry identity belongs to each workspace (tenant), never to the user profile.
 -- Existing workspaces are safely classified as general; no financial data is moved.
 alter table public.workspaces
-  add column if not exists industry_key text not null default 'general';
+  add column if not exists industry_key text;
+
+-- Preserve any existing local industry profile. New workspaces default to general.
+alter table public.workspaces alter column industry_key set default 'general';
 
 alter table public.workspaces
   drop constraint if exists workspaces_industry_key_check;
