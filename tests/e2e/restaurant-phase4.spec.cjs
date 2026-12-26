@@ -48,7 +48,7 @@ async function fillOrder(page, ids, { service, items }) {
 async function readyFromKitchenList(page, orderNumber) {
   const kitchen = page.locator('#restKitchen');
   // the send/fire write re-renders the ticket list asynchronously: wait for this order's queued tickets first
-  await expect(kitchen.locator('.actions', { hasText: orderNumber }).filter({ hasText: 'queued' }).first()).toBeVisible();
+  await expect(kitchen.locator('.actions', { hasText: orderNumber }).filter({ hasText: 'وضعیت: در صف' }).first()).toBeVisible();
   for (const label of ['شروع آماده‌سازی', 'آماده شد']) {
     const buttons = kitchen.getByRole('button', { name: label, exact: true });
     for (let guard = 0; guard < 12; guard++) {

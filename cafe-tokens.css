@@ -105,6 +105,9 @@ html[data-hesabyar-industry="restaurant"] [data-cafe-role-hidden]{display:none!i
 html[data-hesabyar-industry="restaurant"] #restaurantSection>.heading,
 html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-overview>.heading{display:none}
 html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-live-dashboard{display:none!important}
+/* صفحه امروز کافه: کارت‌های متریک قدیمی و عنوان تکراری «امروز» فقط در پوسته کافه پنهان می‌شوند (عنصرها در DOM می‌مانند) */
+html[data-hesabyar-industry="restaurant"] #restaurantSection #restOverview{display:none!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection [data-workspace-page="home"]>.rest-workspace-title{display:none!important}
 html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-title{margin:0 0 var(--s3)!important}
 html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-title h3{font-size:var(--t-lg)!important;font-weight:800!important;color:var(--text)!important}
 html[data-hesabyar-industry="restaurant"] #restaurantSection :is(.panel,.card,.metric){background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:var(--r-lg)!important;box-shadow:var(--e1)!important;color:var(--text)!important}
