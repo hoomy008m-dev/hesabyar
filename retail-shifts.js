@@ -68,7 +68,28 @@ function closeShift(shifts,id,d){
   return {shifts:shifts.map(s=>s.id===id?closed:s),shift:closed,report};
 }
 
-const api={openShift,closeShift,shiftReport};
+/** تجمیع عملکرد صندوقدار از شیفت‌های بسته‌شده؛ بدون ساخت دفترکل موازی. */
+function cashierPerformance(shifts,range={}){
+  if(!Array.isArray(shifts))throw Error('فهرست شیفت‌ها نامعتبر است.');
+  const from=String(range.from||''),to=String(range.to||'');
+  const inRange=s=>{const d=String(s.closedAt||'').slice(0,10);return !!d&&(!from||d>=from)&&(!to||d<=to)};
+  const map=new Map();
+  const add=(a,b)=>{const n=Number(b||0);if(!Number.isSafeInteger(n))throw Error('مقدار گزارش شیفت معتبر نیست.');const v=a+n;if(!Number.isSafeInteger(v))throw Error('جمع گزارش صندوقدار از محدوده امن خارج شد.');return v};
+  for(const s of shifts){
+    if(!s||s.status!=='closed'||!inRange(s))continue;
+    const employeeId=s.cashierEmployeeId?String(s.cashierEmployeeId):null;
+    const key=employeeId?'employee:'+employeeId:'name:'+String(s.cashier||'بدون نام').trim().toLocaleLowerCase();
+    if(!map.has(key))map.set(key,{cashierEmployeeId:employeeId,cashier:s.cashier||'بدون نام',shiftCount:0,salesCount:0,returnsCount:0,salesTotal:0,salesCash:0,settlementsCash:0,returnsCash:0,expectedCash:0,countedCash:0,variance:0});
+    const r=map.get(key),p=s.report||{};
+    r.shiftCount++;
+    for(const k of ['salesCount','returnsCount','salesTotal','salesCash','settlementsCash','returnsCash','expectedCash'])r[k]=add(r[k],p[k]);
+    r.countedCash=add(r.countedCash,s.countedCash);
+    r.variance=add(r.variance,s.variance);
+  }
+  return [...map.values()].sort((a,b)=>b.salesTotal-a.salesTotal||Math.abs(b.variance)-Math.abs(a.variance)||a.cashier.localeCompare(b.cashier));
+}
+
+const api={openShift,closeShift,shiftReport,cashierPerformance};
 root.HesabyarRetailShifts=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
