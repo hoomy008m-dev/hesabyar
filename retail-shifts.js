@@ -45,11 +45,11 @@ function shiftReport(shift,invoices,payments,until,cheques,movements){
   const saleIds=new Set(posted.filter(x=>x.type==='sale').map(x=>x.id));
   let settlementsCash=0;
   for(const p of pays){if(p&&p.cashCode===shift.cashCode&&saleIds.has(p.invoiceId)&&inWin(p.createdAt))settlementsCash+=p.amount}
-  let otherCash=0;
-  for(const m of Array.isArray(movements)?movements:[]){if(m&&m.cashCode===shift.cashCode&&Number.isSafeInteger(m.amount)&&inWin(m.createdAt))otherCash+=m.amount}
+  let otherCash=0;const otherCashByKind={};
+  for(const m of Array.isArray(movements)?movements:[]){if(m&&m.cashCode===shift.cashCode&&Number.isSafeInteger(m.amount)&&inWin(m.createdAt)){otherCash+=m.amount;const kind=String(m.kind||'other');otherCashByKind[kind]=(otherCashByKind[kind]||0)+m.amount}}
   const expectedCash=shift.openingFloat+salesCash+settlementsCash-returnsCash+otherCash;
   const out={salesCount,returnsCount,salesTotal,salesCash,settlementsCash,returnsCash,creditSales,expectedCash};
-  if(Array.isArray(movements))out.otherCash=otherCash;
+  if(Array.isArray(movements)){out.otherCash=otherCash;out.otherCashByKind=otherCashByKind}
   return out;
 }
 
