@@ -34,7 +34,7 @@ test('first-run industry choice activates a focused restaurant workspace and can
     for (const heading of headings) await expect(workspacePage).toContainText(heading);
   }
   await expect(page.locator('#restaurantSection [data-workspace-page="other"]')).toHaveCount(0);
-  const restaurantPanels = page.locator('#restaurantSection .rest-workspace-page > .panel');
+  const restaurantPanels = page.locator('#restaurantSection .rest-workspace-page .panel');
   await expect(restaurantPanels).toHaveCount(await page.locator('#restaurantSection .panel').count());
   await expect(page.locator('#dashboard')).toBeHidden();
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeVisible();
