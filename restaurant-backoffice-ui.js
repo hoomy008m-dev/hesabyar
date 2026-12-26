@@ -118,6 +118,8 @@ function render(){
  const terminalSource=typeof ctx.cashAccounts==='function'?safe(()=>ctx.cashAccounts(),[]):ctx.cashAccounts;
  const terminalAccounts=(Array.isArray(terminalSource)?terminalSource:[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
  setOptions($('rbTerminalAccount'),terminalAccounts,'انتخاب حساب پایانه');
+ const terminalBanks=safe(()=>api.restaurantTerminalBankAccounts(),[]).map(x=>({id:String(x.accountCode||''),name:String(x.name||x.accountCode||'')})).filter(x=>x.id);
+ setOptions($('rbTerminalBank'),terminalBanks,'انتخاب حساب بانکی');
  const openOrders=snap.orders.filter(o=>['open','sent_to_kitchen','preparing','ready','served','exception'].includes(o.status)&&!o.invoiceId);
  setOptions($('rbComboOrderTarget'),[{id:'new',name:'سفارش بیرون‌بر جدید'},...openOrders.map(o=>({id:o.id,name:o.number+' · '+(o.tableName||o.customerName||'')}))]);
  $('rbSchList').innerHTML=menu.filter(m=>Array.isArray(m.schedule)&&m.schedule.length).map(m=>'<div class="rb-item"><div><b>'+esc(m.name)+'</b><small>'+esc(safe(()=>window.HesabyarRestaurantBackoffice.scheduleText(m.schedule),''))+'</small></div></div>').join('')||'<div class="empty">همه اقلام منو همیشه موجودند.</div>';
@@ -154,22 +156,22 @@ function renderDash(d){
  $('rbDashOut').innerHTML='<div class="rb-kpis">'+kpi('سفارش تسویه‌شده',f(d.orderCount))+kpi('فروش کل',f(d.total))+kpi('میانگین صورت‌حساب',f(d.avgTicket))+kpi('نفرات (ثبت‌شده)',d.covers?f(d.covers)+' · '+f(d.perCover)+'/نفر':'—')+'</div>'+(d.peak?'<p class="hint">اوج فروش: '+esc(d.peak.dayLabel)+' ساعت '+esc(d.peak.hour)+' ('+esc(f(d.peak.net))+' تومان)</p>':'')+heat+'<h4>پرفروش‌ها</h4>'+table(['قلم','تعداد','فروش خالص'],d.topItems.map(i=>[i.name,i.quantity,f(i.net)]));
 }
 function renderTerminalReconciliation(){
- const {api,fmt:f}=ctx,host=$('rbTerminalOut');
+ const {api,fmt:f,run,notify}=ctx,host=$('rbTerminalOut'),bankHost=$('rbTerminalBankLinks');
  try{
-  const account=$('rbTerminalAccount').value,from=$('rbTerminalFrom').value,to=$('rbTerminalTo').value;
+  const account=$('rbTerminalAccount').value,bankCode=$('rbTerminalBank').value,from=$('rbTerminalFrom').value,to=$('rbTerminalTo').value;
   const engine=window.HesabyarRestaurantTerminalReconciliation;
   if(!engine||typeof api.restaurantTerminalSalesSummary!=='function')throw Error('موتور گزارش کارت‌خوان بارگذاری نشده است.');
+  if(!bankCode)throw Error('حساب بانکی واریزی را انتخاب کن.');
   const rows=api.restaurantTerminalSalesSummary(account,{from,to});
   const terminalSource=typeof ctx.cashAccounts==='function'?safe(()=>ctx.cashAccounts(),[]):ctx.cashAccounts;
   const accounts=(Array.isArray(terminalSource)?terminalSource:[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
   if(!accounts.some(x=>x.id===account))throw Error('حساب پایانه فروش معتبر نیست.');
-  if(!rows.length){host.innerHTML='<div class="rb-item">در بازه انتخابی فروش تسویه‌شده‌ای با این حساب ثبت نشده است.</div>';return}
+  if(!rows.length){host.innerHTML='<div class="rb-item">در بازه انتخابی فروش تسویه‌شده‌ای با این حساب ثبت نشده است.</div>';bankHost.innerHTML='';return}
   host.innerHTML=table(['تاریخ کاری','تعداد سفارش','تعداد پرداخت','فروش ناخالص (تومان)','واریزی خالص (تومان)','اختلاف (تومان)'],rows.map((r,i)=>[
    r.date,f(r.orderCount),f(r.transactionCount),f(r.gross),
    '<input type="number" min="0" step="1" inputmode="numeric" data-terminal-net="'+i+'" aria-label="واریزی خالص '+r.date+'" placeholder="مبلغ واریزی بانک">',
    '<output data-terminal-diff="'+i+'">—</output>'
   ]));
-  // Render the editable cells as trusted controls; values are never used as HTML.
   [...host.querySelectorAll('tbody tr')].forEach((tr,i)=>{
    const cells=tr.querySelectorAll('td');if(cells.length!==6)return;
    cells[4].innerHTML='<input type="number" min="0" step="1" inputmode="numeric" data-terminal-net="'+i+'" aria-label="واریزی خالص '+esc(rows[i].date)+'" placeholder="مبلغ واریزی بانک">';
@@ -180,7 +182,22 @@ function renderTerminalReconciliation(){
    if(input.value===''){out.textContent='—';return}
    try{const diff=engine.compareDeposit(rows[Number(input.dataset.terminalNet)].gross,input.value);out.textContent=(diff.difference>0?'اختلاف/کسری: ':diff.difference<0?'واریزی بیشتر: ':'بدون اختلاف: ')+f(Math.abs(diff.difference))+' تومان'}catch(err){out.textContent=err.message}
   }));
- }catch(err){host.innerHTML='<div class="rb-item" role="alert">'+esc(err.message||'محاسبه تطبیق کارت‌خوان ناموفق بود.')+'</div>'}
+  const bankRows=api.restaurantTerminalBankRows(bankCode,from,to),groups=new Map();
+  bankRows.forEach(row=>{if(!groups.has(row.date))groups.set(row.date,[]);groups.get(row.date).push(row)});
+  bankHost.innerHTML='<h4>اتصال به ردیف‌های صورت‌حساب بانکی</h4>'+rows.map(day=>{
+   const items=groups.get(day.date)||[],linked=items.filter(x=>x.terminalMatch),available=items.filter(x=>!x.terminalMatch);
+   return '<section class="rb-item"><b>'+esc(day.date)+' · فروش ناخالص '+esc(f(day.gross))+' تومان</b>'+
+    (linked.length?'<p class="hint">این تاریخ قبلاً به واریزی بانکی متصل شده است.</p>':'')+
+    (available.length?'<div class="rb-terminal-bank-rows">'+available.map(x=>'<label class="rest-chip"><input type="checkbox" data-terminal-bank-row="'+esc(x.id)+'"> '+esc(x.description||x.reference||'ردیف بانکی')+' · '+esc(f(x.amount))+' تومان</label>').join('')+'</div><button type="button" class="smallbtn" data-terminal-link="'+esc(day.date)+'" data-terminal-gross="'+esc(day.gross)+'">اتصال ردیف‌های انتخابی به این روز</button>':'<p class="hint">ردیف واریزی واردشده و قابل اتصال برای این تاریخ وجود ندارد.</p>')+
+   '</section>';
+  }).join('');
+  bankHost.querySelectorAll('[data-terminal-link]').forEach(button=>button.addEventListener('click',async()=>{
+   const date=button.dataset.terminalLink,gross=Number(button.dataset.terminalGross),rowIds=[...bankHost.querySelectorAll('[data-terminal-bank-row]:checked')].map(x=>x.dataset.terminalBankRow).filter(id=>bankRows.some(x=>x.id===id&&x.date===date));
+   if(!rowIds.length){notify('ابتدا ردیف‌های واریزی همین تاریخ را انتخاب کن.',true);return}
+   await run(()=>api.linkRestaurantTerminalBankRows({accountCode:bankCode,businessDate:date,gross,rowIds}),r=>'اتصال ثبت شد؛ اختلاف فروش و واریزی: '+f(r.difference)+' تومان. سند حسابداری ایجاد نشد.');
+   renderTerminalReconciliation();
+  }));
+ }catch(err){host.innerHTML='<div class="rb-item" role="alert">'+esc(err.message||'محاسبه تطبیق کارت‌خوان ناموفق بود.')+'</div>';bankHost.innerHTML=''}
 }
 function renderEod(){const {api,notify}=ctx;try{const st=api.restaurantEodStatus({date:$('rbEodDate').value});$('rbEodOut').innerHTML='<p class="hint">'+esc(st.done)+' از '+esc(st.total)+' مورد انجام شده'+(st.closedAt?' · روز بسته شده است':'')+'</p>'+st.items.map(i=>'<div class="rb-check '+(i.ok?'ok':'no')+'"><span class="st" aria-hidden="true">'+(i.ok?'✓':'!')+'</span><div style="flex:1;min-width:0"><b>'+esc(i.label)+'</b>'+(i.detail?'<small style="display:block;color:var(--muted)">'+esc(i.detail)+'</small>':'')+'</div>'+(i.auto?'<span class="rb-badge ok">خودکار</span>':'<label class="rest-chip"><input type="checkbox" data-eod="'+esc(i.id)+'" '+(i.manual?'checked':'')+'> انجام شد</label>')+'</div>').join('')}catch(err){notify(err.message,true)}}
 
