@@ -24,7 +24,7 @@ test('first-run industry choice activates a focused restaurant workspace and can
     stock: ['رسپی تولید و ثبت تولید واقعی', 'ضایعات مواد اولیه', 'انبارگردانی (شمارش فیزیکی)', 'سطح نگهداری و پیشنهاد خرید'],
     procurement: ['خرید و تأمین مواد اولیه'],
     people: ['انعام پیشخدمت‌ها', 'صندوق و شیفت کاری', 'کارکنان کافه و رستوران', 'صندوق انعام', 'کاربران، نقش‌ها و PIN مدیر'],
-    reports: ['چاپگر حرارتی (ESC/POS)', 'گزارش روزانه رستوران', 'داشبورد فروش روزانه', 'چک‌لیست پایان روز', 'گزارش Z پایان روز'],
+    reports: ['چاپگر حرارتی (ESC/POS)', 'گزارش روزانه رستوران', 'تطبیق فروش کارت‌خوان و واریزی بانک', 'داشبورد فروش روزانه', 'چک‌لیست پایان روز', 'گزارش Z پایان روز'],
     club: ['کارت هدیه', 'قیمت‌گذاری، ساعت خوش و کد تخفیف', 'باشگاه مشتریان'],
   };
   for (const [target, headings] of Object.entries(routedPanels)) {
@@ -32,6 +32,10 @@ test('first-run industry choice activates a focused restaurant workspace and can
     await expect(workspacePage).toBeAttached();
     for (const heading of headings) await expect(workspacePage).toContainText(heading);
   }
+  await expect(page.locator('#rbTerminalForm')).toBeAttached();
+  await expect(page.locator('#rbTerminalAccount')).toBeAttached();
+  await expect(page.locator('#rbTerminalFrom')).toBeAttached();
+  await expect(page.locator('#rbTerminalTo')).toBeAttached();
   await expect(page.locator('#restaurantSection [data-workspace-page="other"]')).toHaveCount(0);
   // Every restaurant panel must declare stable routing metadata; titles are presentation only.
   const allRestaurantPanels = page.locator('#restaurantSection .rest-workspace-page .panel');
