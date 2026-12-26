@@ -2087,7 +2087,36 @@ function mountRestaurantUI(section){
  // Convert the legacy long form into real, navigable restaurant workspaces.
  const buildRestaurantWorkspace=()=>{
   if(section.querySelector('#restWorkspaceNav'))return;
-  const panels=[...section.children].filter(node=>node.classList?.contains('panel'));
+  // Break the initial restaurant setup into clear, task-sized cards without changing
+ // the existing forms, IDs, handlers, storage keys, or accounting behavior.
+ const setupPanel=section.querySelector('#restSetupWarehouseForm')?.closest('.panel');
+ if(setupPanel&&!setupPanel.dataset.setupCards){
+  const grid=setupPanel.querySelector(':scope > .grid');
+  const status=setupPanel.querySelector('#restSetupStatus');
+  const formGroups=[
+   {id:'restSetupWarehouseForm',title:'انبارها',description:'انبار محل نگهداری مواد اولیه و محصولات را تعریف کنید.'},
+   {id:'restSetupPartyForm',title:'مشتریان',description:'مشتریان پیش‌فرض و طرف‌حساب‌های فروش رستوران را ثبت کنید.'},
+   {id:'restSetupGoodForm',title:'کالاها و مواد اولیه',description:'محصولات منو و مواد اولیه را با واحد، قیمت و موجودی اولیه تعریف کنید.'}
+  ];
+  if(grid&&formGroups.every(item=>grid.querySelector('#'+item.id))){
+   const cards=document.createElement('div');cards.className='rest-setup-cards';
+   cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;align-items:start';
+   for(const item of formGroups){
+    const card=document.createElement('section');card.className='panel rest-setup-card';card.style.cssText='margin:0;min-width:0';
+    const heading=document.createElement('h4');heading.textContent=item.title;
+    const hint=document.createElement('p');hint.className='hint';hint.textContent=item.description;
+    card.append(heading,hint,grid.querySelector('#'+item.id));cards.append(card);
+   }
+   grid.replaceWith(cards);
+   if(status)setupPanel.append(status);
+   const heading=setupPanel.querySelector(':scope > .heading h3');
+   if(heading)heading.textContent='اطلاعات پایه رستوران';
+   const intro=setupPanel.querySelector(':scope > .heading .hint');
+   if(intro)intro.textContent='هر بخش را جداگانه تکمیل کنید؛ اطلاعات ثبت‌شده در عملیات رستوران استفاده می‌شود.';
+   setupPanel.dataset.setupCards='yes';
+  }
+ }
+ const panels=[...section.children].filter(node=>node.classList?.contains('panel'));
   if(!panels.length)return;
   const style=document.createElement('style');style.id='restWorkspaceStyle';
   style.textContent=`
