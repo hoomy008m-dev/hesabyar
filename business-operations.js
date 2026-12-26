@@ -2028,7 +2028,7 @@ function restaurantEscPosLayout(kind,orderId,d={}){
  const C=RC(),order=findOrder(orderId);
  if(kind==='kot'){let own=state.tickets.filter(t=>t.orderId===orderId);if(d.stationId)own=PLUS().ticketsForStation(own,d.stationId,state.stations);if(!own.length)throw Error('تیکتی برای چاپ این سفارش وجود ندارد.');const round=d.round?Number(d.round):Math.max(...own.map(t=>Number(t.round||1)));return P.kotLayout(order,own.filter(t=>Number(t.round||1)===round),{fmt:qtyFmt,dateText:dateNow(),serviceLabel:C.SERVICE_TYPES[order.serviceType]})}
  const bill=C.computeBill({...order,split:undefined},billRates()),s=order.settlement;
- return P.billLayout(order,bill,{fmt:qtyFmt,businessName:'صورت‌حساب رستوران',dateText:s?String(s.businessDate||''):dateNow(),invoiceNumber:s?.invoiceNumber,serviceLabel:C.SERVICE_TYPES[order.serviceType],payments:(s?.payments||[]).map(p=>({...p,label:cashLabel(p.cashCode)})),due:s?.due,tip:s?.tip,total:s?.total});
+ return P.billLayout(order,bill,{fmt:qtyFmt,businessName:clean(d.title,60)||'صورت‌حساب رستوران',dateText:s?String(s.businessDate||''):dateNow(),invoiceNumber:s?.invoiceNumber,serviceLabel:C.SERVICE_TYPES[order.serviceType],payments:(s?.payments||[]).map(p=>({...p,label:cashLabel(p.cashCode)})),due:s?.due,tip:s?.tip,total:s?.total});
 }
 
 /* ---------- گزارش و چاپ ---------- */
