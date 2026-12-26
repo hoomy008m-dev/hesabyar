@@ -13,6 +13,16 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#restSetupPartyName').fill('مشتری آزمون رستوران');
   await page.locator('#restSetupPartyForm button[type="submit"]').click();
 
+  await page.locator('#restEmployeeName').fill('صندوقدار آزمون');
+  await page.locator('#restEmployeeRole').selectOption('cashier');
+  await page.locator('#restEmployeeSalary').fill('0');
+  await page.locator('#restEmployeeForm button[type="submit"]').click();
+  await page.locator('#restShiftCashier').selectOption({ label: 'صندوقدار آزمون' });
+  await page.locator('#restShiftOpening').fill('500');
+  await page.locator('#restShiftCashCode').selectOption('1002');
+  await page.locator('#restShiftOpenForm button[type="submit"]').click();
+  await expect(page.locator('#restShiftList')).toContainText('موجودی اول ۵۰۰');
+
   await page.locator('#restSetupGoodName').fill('غذای آزمون');
   await page.locator('#restSetupGoodRole').selectOption('finished');
   await page.locator('#restSetupGoodPrice').fill('1200');
@@ -150,6 +160,13 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   expect(duplicateSettlementRejected).toBe(true);
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restInvoiceArchive')).toContainText('R-000001');
+  const openShiftRow = page.locator('#restShiftList [data-shift-row]');
+  await expect(openShiftRow).toContainText('تسویه نقدی ۱٬۰۰۰');
+  await expect(openShiftRow).toContainText('نقد مورد انتظار: ۱٬۵۰۰ تومان');
+  await openShiftRow.locator('[data-shift-count]').fill('1490');
+  await expect(openShiftRow.locator('[data-shift-preview]')).toContainText('کسری صندوق: ۱۰ تومان');
+  await openShiftRow.locator('[data-shift-close]').click();
+  await expect(page.locator('#restShiftList')).toContainText('اختلاف: -۱۰ تومان');
   await page.locator('#restPrintWidth').selectOption('80');
   const receiptPopupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'چاپ رسید دریافت' }).click();
