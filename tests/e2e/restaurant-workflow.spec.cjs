@@ -79,6 +79,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(orderCard).toBeHidden();
   await page.getByRole('combobox', { name: 'فیلتر وضعیت سفارش' }).selectOption('open');
   await expect(orderCard).toBeVisible();
+  await page.getByRole('combobox', { name: 'فیلتر وضعیت سفارش' }).selectOption('all');
   await expect(orderCard.locator('.rest-order-progress [data-step="registered"]')).toHaveClass(/is-current/);
   await expect(orderCard.locator('.rest-order-progress [data-step="settlement"]')).toBeAttached();
   await expect(orderCard.locator('.rest-bill-summary')).toContainText('قابل پرداخت:');
