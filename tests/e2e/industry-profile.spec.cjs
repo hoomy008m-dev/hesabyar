@@ -16,7 +16,6 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(restaurantNav.locator('button svg')).toHaveCount(await navButtons.count());
   await expect(page.locator('[data-workspace-page="setup"]')).toContainText('اطلاعات پایه رستوران');
 
-  // Verify real panel routing, not merely that every navigation button can be clicked.
   const routedPanels = {
     orders: ['ثبت سفارش جدید', 'سفارش‌های باز و گردش آشپزخانه', 'سفارش‌های تسویه‌شده اخیر', 'سفارش منوی ست', 'سفارش QR مهمان', 'صف تحویل بیرون‌بر و پیشخوان'],
     floor: ['تعریف میز', 'رزرو میز', 'نقشه سالن و میزها', 'بیعانه رزرو'],
@@ -40,7 +39,6 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeVisible();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeHidden();
 
-  // Exercise the real workspace pages through both the in-page navigation and hamburger drawer.
   const buttons = restaurantNav.locator('button[data-workspace-target]');
   expect(await buttons.count()).toBeGreaterThan(0);
   for (const button of await buttons.all()) {
@@ -51,9 +49,10 @@ test('first-run industry choice activates a focused restaurant workspace and can
     await expect(button).toHaveAttribute('aria-current', 'page');
   }
 
+  await expect(page.locator('#appDrawer > .drawer-group-label:visible')).toHaveCount(0);
+  await expect(page.locator('#hesabyar-restaurant-drawer-group > .drawer-group-label:visible')).toHaveCount(1);
   const drawerTargets = page.locator('#hesabyar-restaurant-drawer-group button[data-workspace-target]');
   await expect(drawerTargets).toHaveCount(await buttons.count());
-  // The restaurant drawer must expose only restaurant navigation, not general accounting/business links.
   const visibleDrawerLinks = page.locator('#appDrawer .nav-link:visible');
   for (const link of await visibleDrawerLinks.all()) {
     const id = await link.getAttribute('id');
