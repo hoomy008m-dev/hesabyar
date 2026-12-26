@@ -35,20 +35,23 @@ function shiftReport(shift,invoices,payments,until,cheques,movements){
   // invoice.paid با تسویه‌های بعدی بزرگ می‌شود؛ پرداخت اولیه = paid منهای تسویه‌ها و چک‌های وصل‌شده.
   const laterSettled=id=>pays.filter(p=>p&&p.invoiceId===id).reduce((n,p)=>n+p.amount,0)+chqs.filter(c=>c&&c.invoiceId===id&&c.invoiceSettlementActive).reduce((n,c)=>n+c.amount,0);
   let salesCash=0,returnsCash=0,salesCount=0,returnsCount=0,salesTotal=0,creditSales=0;
+  const salesByAccount={},returnsByAccount={},settlementsByAccount={};
   for(const x of posted){
     if(!inWin(x.createdAt))continue;
     if(x.type==='sale'){
-      const initial=Math.max(0,(x.paid||0)-laterSettled(x.id)),cash=x.cashCode===shift.cashCode?initial:0;
-      salesCount++;salesTotal+=x.total;salesCash+=cash;creditSales+=x.total-cash;
-    }else if(x.type==='sale_return'&&x.cashCode===shift.cashCode){returnsCount++;returnsCash+=x.paid||0}
+      const initial=Math.max(0,(x.paid||0)-laterSettled(x.id)),cash=x.cashCode===shift.cashCode?initial:0,code=String(x.cashCode||'');
+      salesCount++;salesTotal+=x.total;salesCash+=cash;creditSales+=x.total-cash;if(initial>0)salesByAccount[code]=(salesByAccount[code]||0)+initial;
+    }else if(x.type==='sale_return'){
+      returnsCount++;if(x.cashCode===shift.cashCode)returnsCash+=x.paid||0;if(x.paid>0){const code=String(x.cashCode||'');returnsByAccount[code]=(returnsByAccount[code]||0)+(x.paid||0)}
+    }
   }
   const saleIds=new Set(posted.filter(x=>x.type==='sale').map(x=>x.id));
   let settlementsCash=0;
-  for(const p of pays){if(p&&p.cashCode===shift.cashCode&&saleIds.has(p.invoiceId)&&inWin(p.createdAt))settlementsCash+=p.amount}
+  for(const p of pays){if(p&&saleIds.has(p.invoiceId)&&inWin(p.createdAt)){if(p.cashCode===shift.cashCode)settlementsCash+=p.amount;const code=String(p.cashCode||'');settlementsByAccount[code]=(settlementsByAccount[code]||0)+p.amount}}
   let otherCash=0;const otherCashByKind={};
   for(const m of Array.isArray(movements)?movements:[]){if(m&&m.cashCode===shift.cashCode&&Number.isSafeInteger(m.amount)&&inWin(m.createdAt)){otherCash+=m.amount;const kind=String(m.kind||'other');otherCashByKind[kind]=(otherCashByKind[kind]||0)+m.amount}}
   const expectedCash=shift.openingFloat+salesCash+settlementsCash-returnsCash+otherCash;
-  const out={salesCount,returnsCount,salesTotal,salesCash,settlementsCash,returnsCash,creditSales,expectedCash};
+  const out={salesCount,returnsCount,salesTotal,salesCash,settlementsCash,returnsCash,creditSales,expectedCash,salesByAccount,settlementsByAccount,returnsByAccount};
   if(Array.isArray(movements)){out.otherCash=otherCash;out.otherCashByKind=otherCashByKind}
   return out;
 }
