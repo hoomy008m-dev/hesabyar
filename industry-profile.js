@@ -2,7 +2,8 @@
 (function(root){
  'use strict';
  const KEY='hesabyar_industry_profile_v1';
- const ALLOWED=new Set(['general','restaurant']);
+ const PROFILES=['general','restaurant','retail','manufacturing','services','clinic','education'];
+ const ALLOWED=new Set(PROFILES);
  function normalize(value){
   if(!value||typeof value!=='object'||value.version!==1||!ALLOWED.has(value.profile))return null;
   return {version:1,profile:value.profile,updatedAt:typeof value.updatedAt==='string'?value.updatedAt:''};
@@ -18,6 +19,6 @@
   return value;
  }
  function clear(){root.localStorage.removeItem(KEY)}
- const api=Object.freeze({key:KEY,profiles:Object.freeze(['general','restaurant']),get,set,clear,isRestaurant:()=>get()?.profile==='restaurant'});
+ const api=Object.freeze({key:KEY,profiles:Object.freeze(PROFILES),get,set,clear,isRestaurant:()=>get()?.profile==='restaurant'});
  root.HesabyarIndustryProfile=api;
 })(typeof window!=='undefined'?window:globalThis);

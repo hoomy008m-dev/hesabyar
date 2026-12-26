@@ -1,0 +1,52 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const W = require('../industry-workspaces.js');
+const root = path.join(__dirname, '..');
+const headings = [...fs.readFileSync(path.join(root, 'business-operations.js'), 'utf8').matchAll(/<h2>([^<]+)<\/h2>/g)].map(m => m[1]).filter(h => !/مدیریت سالن، سفارش و آشپزخانه/.test(h));
+
+test('five guild workspaces are defined with unique page ids and an "other" fallback', () => {
+  assert.deepEqual([...W.KEYS].sort(), ['clinic', 'education', 'manufacturing', 'retail', 'services']);
+  for (const k of W.KEYS) {
+    const ids = W.pagesFor(k).map(p => p.id);
+    assert.equal(new Set(ids).size, ids.length, k);
+    assert.equal(ids.at(-1), 'other');
+    assert.ok(ids.length >= 6, k);
+  }
+  assert.equal(W.classify('restaurant', 'x'), null);
+});
+
+test('each industry puts its own module panel on a dedicated page', () => {
+  assert.equal(W.classify('clinic', 'درمانی · نوبت‌دهی و صورتحساب'), 'appointments');
+  assert.equal(W.classify('education', 'آموزشی · دوره و شهریه'), 'courses');
+  assert.equal(W.classify('manufacturing', 'تولید پیشرفته · ظرفیت و کیفیت'), 'production');
+  assert.equal(W.classify('services', 'خدماتی · سفارش کار'), 'work');
+  assert.equal(W.classify('retail', 'شیفت صندوق و گزارش Z'), 'sale');
+});
+
+test('every real business panel heading is claimed by a page in every industry (no silent drift)', () => {
+  assert.ok(headings.length >= 20);
+  for (const k of W.KEYS) {
+    const other = headings.filter(h => W.classify(k, h) === 'other');
+    // a panel unrelated to an industry may live under "other"; the core flows must never be there
+    for (const h of other) assert.doesNotMatch(h, /ثبت فاکتور|خزانه|گزارش‌های مالی|کارکنان|تعریف طرف حساب|مانده اشخاص/, k + ': ' + h);
+  }
+});
+
+test('profiles accept guild keys, everything else stays rejected', () => {
+  const src = fs.readFileSync(path.join(root, 'industry-profile.js'), 'utf8');
+  const store = new Map(), g = { localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) } };
+  new Function('window', 'globalThis', src.replace(/\}\)\(typeof window.*$/s, '})(window);'))(g, g);
+  const api = g.HesabyarIndustryProfile;
+  for (const k of W.KEYS) { api.set(k); assert.equal(api.get().profile, k); assert.equal(api.isRestaurant(), false); }
+  assert.throws(() => api.set('bakery'), /نوع پنل/);
+});
+
+test('wiring: loaded after business-operations, precached, syntax-checked', () => {
+  const vb = fs.readFileSync(path.join(root, 'vault-bootstrap.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), pkg = fs.readFileSync(path.join(root, 'package.json'), 'utf8');
+  assert.ok(vb.indexOf("loadScript('./business-operations.js')") < vb.indexOf("loadScript('./industry-workspaces.js')"));
+  assert.ok(sw.includes("'./industry-workspaces.js'"));
+  assert.ok(pkg.includes('node --check industry-workspaces.js'));
+});
