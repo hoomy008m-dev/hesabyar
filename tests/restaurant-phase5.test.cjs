@@ -275,7 +275,9 @@ test('KOT thermal layout prints only the requested kitchen round and records the
  api.sendRestaurantOrderToKitchen(order.id);
  const tickets=api.restaurantSnapshot().tickets.filter(t=>t.orderId===order.id);
  assert.deepEqual([...new Set(tickets.map(t=>Number(t.round)))].sort(),[1,2]);
- const invoiceLayout=api.restaurantEscPosLayout('invoice',order.id,{title:'فاکتور فروش'});\n assert.match(JSON.stringify(invoiceLayout),/فاکتور فروش/);\n const first=api.restaurantEscPosLayout('kot',order.id,{round:1});
+ const invoiceLayout=api.restaurantEscPosLayout('invoice',order.id,{title:'فاکتور فروش'});
+ assert.match(JSON.stringify(invoiceLayout),/فاکتور فروش/);
+ const first=api.restaurantEscPosLayout('kot',order.id,{round:1});
  const second=api.restaurantEscPosLayout('kot',order.id,{round:2});
  assert.match(JSON.stringify(first),/کیک/);
  assert.doesNotMatch(JSON.stringify(first),/شیر/);
