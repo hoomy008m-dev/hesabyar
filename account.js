@@ -340,6 +340,8 @@
    const rows=await request('/rest/v1/profiles?select=display_name&id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
    const workspaces=await request('/rest/v1/workspaces?select=id,name,industry_key,created_at&order=created_at.asc',{token:s.access_token});
+   const activeWorkspaceRow=workspaces.find(w=>w.id===activeWorkspace());
+   if(activeWorkspaceRow?.industry_key)sessionStorage.setItem('hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key);else sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');
    $('workspaceList').replaceChildren();
    if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
    const role=workspaces.length?await activeRole(activeWorkspace()):null;
@@ -378,7 +380,7 @@
    return true;
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return false}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true);return false}
  }
- function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
+ function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');$('authPanel').hidden=false;$('profilePanel').hidden=true}
  async function handleAuthRedirect(){
   const params=new URLSearchParams(window.location.hash.slice(1));
   const query=new URLSearchParams(window.location.search);
