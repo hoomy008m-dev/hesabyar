@@ -182,7 +182,7 @@ function customerProfile(orders,partyId,points){
 
 /* ---------- نقش‌ها و مجوزها ---------- */
 const ROLES=Object.freeze({waiter:'پیشخدمت',cashier:'صندوقدار',barista:'باریستا',cook:'آشپز',manager:'مدیر'});
-const ACTIONS=Object.freeze({void:'ابطال قلم',comp:'مهمانی (رایگان)',discount:'تخفیف',refund:'برگشت/استرداد',price_override:'تغییر قیمت',z_report:'گزارش Z',promo_manage:'مدیریت قیمت و کد تخفیف',staff_manage:'مدیریت کارکنان و دسترسی'});
+const ACTIONS=Object.freeze({void:'ابطال قلم',comp:'مهمانی (رایگان)',discount:'تخفیف',refund:'برگشت/استرداد',price_override:'تغییر قیمت',z_report:'گزارش Z',promo_manage:'مدیریت قیمت و کد تخفیف',staff_manage:'مدیریت کارکنان و دسترسی',stock_count:'انبارگردانی و اصلاح موجودی',gift_card:'کارت هدیه، بیعانه و استرداد آن‌ها'});
 const ROLE_PERMISSIONS=Object.freeze({manager:Object.freeze(Object.keys(ACTIONS)),cashier:Object.freeze([]),waiter:Object.freeze([]),barista:Object.freeze([]),cook:Object.freeze([])});
 /** کنترل دسترسی به سبک موتور گردش‌کار (actor با roles و permissions). اگر هیچ مدیری با PIN تعریف نشده باشد، حالت تک‌کاربره است و همه‌چیز مجاز است. */
 function permissionsEnforced(staff){return (staff||[]).some(s=>s.active!==false&&s.role==='manager'&&s.pinHash)}
