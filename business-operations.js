@@ -2161,7 +2161,7 @@ function mountRestaurantUI(section){
     {id:'kitchen',label:'آشپزخانه',icon:'kitchen',match:t=>/تیکت‌های آشپزخانه/.test(t)},
     {id:'procurement',label:'خرید و تأمین',icon:'procurement',match:t=>/خرید و تأمین مواد اولیه/.test(t)},
      {id:'stock',label:'انبار و تولید',icon:'stock',match:t=>/رسپی تولید و ثبت تولید واقعی|ضایعات مواد اولیه/.test(t)},
-    {id:'setup',label:'تنظیمات پایه',icon:'settings',match:t=>/راه‌اندازی مستقل رستوران/.test(t)},
+    {id:'setup',label:'تنظیمات پایه',icon:'settings',match:t=>/اطلاعات پایه رستوران|راه‌اندازی مستقل رستوران/.test(t)},
     {id:'people',label:'کارکنان و انعام',icon:'people',match:t=>/انعام پیشخدمت‌ها|کارکنان کافه و رستوران|صندوق و شیفت کاری/.test(t)},
     {id:'reports',label:'گزارش و چاپ',icon:'reports',match:t=>/چاپگر حرارتی|گزارش روزانه رستوران/.test(t)},
     {id:'other',label:'سایر ابزارها',icon:'more',match:()=>false}
