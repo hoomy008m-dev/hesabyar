@@ -73,7 +73,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(page.locator('#restTables')).toContainText('اشغال');
 
   await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
-  await expect(page.locator('#restKitchen')).toContainText('queued');
+  await expect(page.locator('#restKitchen')).toContainText('وضعیت: در صف');
   const kotPopupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'چاپ فیش آشپزخانه' }).nth(1).click();
   const kotPopup = await kotPopupPromise;
@@ -99,15 +99,15 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
     await window.HesabyarVault.flush();
   });
   await page.locator('#restRefresh').click();
-  await expect(page.locator('#restKitchen')).toContainText('cancelled');
+  await expect(page.locator('#restKitchen')).toContainText('وضعیت: لغو');
   await page.getByRole('button', { name: 'بازگردانی به صف آشپزخانه' }).click();
-  await expect(page.locator('#restKitchen')).toContainText('queued');
+  await expect(page.locator('#restKitchen')).toContainText('وضعیت: در صف');
   expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001').status)).toBe('preparing');
   await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
   await page.getByRole('button', { name: 'شروع آماده‌سازی' }).nth(0).click();
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
-  await expect(page.locator('#restOrders')).toContainText('ready');
+  await expect(page.locator('#restOrders')).toContainText('وضعیت: آماده');
   await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
   await page.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1002');
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
@@ -259,7 +259,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   expect(await kot.evaluate(() => document.documentElement.dir)).toBe('rtl');
   await kot.close();
   await processKitchen(page);
-  await expect(card).toContainText('ready');
+  await expect(card).toContainText('وضعیت: آماده');
 
   // Round 2 on an order already in the kitchen: only the new lines get tickets.
   await card.getByRole('combobox', { name: 'قلم دور جدید' }).selectOption({ label: 'لاته آزمون' });
@@ -283,7 +283,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   await expect(card).toContainText('ابطال‌شده · مشتری منصرف شد');
   await expect(card).toContainText('مهمانی (رایگان) · مهمان مدیر');
   await processKitchen(page);
-  await expect(card).toContainText('ready');
+  await expect(card).toContainText('وضعیت: آماده');
 
   await card.getByRole('combobox', { name: 'نوع تخفیف سفارش' }).selectOption('percent');
   await card.getByRole('spinbutton', { name: 'مقدار تخفیف سفارش' }).fill('10');
@@ -362,7 +362,7 @@ test('delivery flow: customer, phone, address, courier and delivery fee without 
   await expect(card.locator('.rest-bill-summary')).toContainText('۷۰٬۰۰۰');
   await card.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   await processKitchen(page);
-  await expect(card).toContainText('ready');
+  await expect(card).toContainText('وضعیت: آماده');
   await card.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1002');
   await card.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
   await expect(page.locator('#restSettled')).toContainText('REST-R-000001');

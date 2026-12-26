@@ -123,8 +123,12 @@ function invoiceLinesFromBill(bill,refs={}){
  return lines;
 }
 
-/** پرداخت چندگانه: کدهای تکراری ادغام، مبالغ صفر حذف؛ جمع نباید از مبلغ صورت‌حساب بیشتر شود. */
-function normalizePayments(payments,total,isValidAccount){
+/**
+ * پرداخت چندگانه: کدهای تکراری ادغام، مبالغ صفر حذف؛ جمع نباید از مبلغ صورت‌حساب بیشتر شود.
+ * روش «کارت‌به‌کارت» (method:'card2card') جدا از پرداخت معمولی همان حساب نگه داشته می‌شود و شماره پیگیری
+ * (ref) را حفظ می‌کند؛ اگر options.isCashBox داده شود، کارت‌به‌کارت به صندوق نقدی پذیرفته نیست.
+ */
+function normalizePayments(payments,total,isValidAccount,options={}){
  if(!isMoney(total))throw Error('مبلغ صورت‌حساب معتبر نیست.');
  const list=Array.isArray(payments)?payments:[];
  if(list.length>10)throw Error('حداکثر ۱۰ روش پرداخت برای یک صورت‌حساب مجاز است.');
@@ -133,9 +137,13 @@ function normalizePayments(payments,total,isValidAccount){
   const amount=toMoney(p&&p.amount,'مبلغ پرداخت');if(!amount)continue;
   const cashCode=clean(p.cashCode,20);if(!cashCode)throw Error('برای هر پرداخت، حساب صندوق یا بانک را انتخاب کن.');
   if(typeof isValidAccount==='function'&&!isValidAccount(cashCode))throw Error('حساب دریافت '+cashCode+' صندوق یا بانک فعال نیست.');
-  merged.set(cashCode,Money.add(merged.get(cashCode)||0,amount));
+  const c2c=p.method==='card2card';
+  if(c2c&&options&&typeof options.isCashBox==='function'&&options.isCashBox(cashCode))throw Error('کارت‌به‌کارت باید به یک حساب بانکی واریز شود، نه صندوق نقدی.');
+  const key=c2c?cashCode+'|c2c':cashCode,prev=merged.get(key);
+  const ref=c2c?clean(String(p.ref??'').replace(/[\u0000-\u001f]/g,''),40):'';
+  merged.set(key,{cashCode,amount:Money.add(prev?prev.amount:0,amount),...(c2c?{method:'card2card',ref:[prev&&prev.ref,ref].filter(Boolean).join('، ').slice(0,80)}:{})});
  }
- const out=[...merged].map(([cashCode,amount])=>({cashCode,amount}));
+ const out=[...merged.values()].map(x=>x.method?{cashCode:x.cashCode,amount:x.amount,method:x.method,ref:x.ref}:{cashCode:x.cashCode,amount:x.amount});
  const paid=Money.sum(out.map(x=>x.amount));
  if(paid>total)throw Error('جمع پرداخت‌ها ('+paid+') از مبلغ صورت‌حساب ('+total+') بیشتر است.');
  return {payments:out,paid,due:total-paid};
