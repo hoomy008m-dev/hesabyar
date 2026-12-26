@@ -41,7 +41,7 @@ function panelsHtml(){
  panel('زمان‌بندی آشپزخانه (SLA)','زمان هشدار و دیرکرد کارت‌های KDS و گزارش میانگین زمان آماده‌سازی',
   '<form id="rbSlaForm" class="rb-row">'+field('rbSlaWarn','هشدار پس از (دقیقه)','<input id="rbSlaWarn" type="number" min="1" max="120" required>')+field('rbSlaLate','دیرکرد پس از (دقیقه)','<input id="rbSlaLate" type="number" min="2" max="180" required>')+'<div class="field"><button class="primary" type="submit">ذخیره</button></div></form><div id="rbSlaOut"></div>','rbSlaPanel','kitchen')+
  panel('تطبیق فروش کارت‌خوان و واریزی بانک','فروش ناخالص ثبت‌شده با حساب انتخابی را روزانه جمع می‌کند؛ مبلغ خالص واریزی را وارد کن تا اختلاف محاسبه شود. اختلاف الزاماً کارمزد نیست.',
-  '<form id="rbTerminalForm" class="rb-row">'+field('rbTerminalAccount','حساب پایانه فروش','<select id="rbTerminalAccount" required></select>')+field('rbTerminalFrom','از تاریخ','<input id="rbTerminalFrom" type="date">')+field('rbTerminalTo','تا تاریخ','<input id="rbTerminalTo" type="date">')+'<div class="field"><button class="primary" type="submit">محاسبه فروش کارت‌خوان</button></div></form><div id="rbTerminalOut" aria-live="polite"></div><p class="hint">این بخش فعلاً گزارش و محاسبه اختلاف است؛ تا زمان تطبیق با ردیف بانکی، هیچ کارمزدی ثبت یا سندی صادر نمی‌کند.</p>','rbTerminalPanel','reports')+\n panel('داشبورد فروش روزانه','نقشه حرارتی روز × ساعت، پرفروش‌ها، میانگین صورت‌حساب و نفرات',
+  '<form id="rbTerminalForm" class="rb-row">'+field('rbTerminalAccount','حساب پایانه فروش','<select id="rbTerminalAccount" required></select>')+field('rbTerminalFrom','از تاریخ','<input id="rbTerminalFrom" maxlength="10" placeholder="۱۴۰۵/۱۰/۰۵">')+field('rbTerminalTo','تا تاریخ','<input id="rbTerminalTo" maxlength="10" placeholder="۱۴۰۵/۱۰/۰۵">')+'<div class="field"><button class="primary" type="submit">محاسبه فروش کارت‌خوان</button></div></form><div id="rbTerminalOut" aria-live="polite"></div><p class="hint">این بخش فعلاً گزارش و محاسبه اختلاف است؛ تا زمان تطبیق با ردیف بانکی، هیچ کارمزدی ثبت یا سندی صادر نمی‌کند.</p>','rbTerminalPanel','reports')+\n panel('داشبورد فروش روزانه','نقشه حرارتی روز × ساعت، پرفروش‌ها، میانگین صورت‌حساب و نفرات',
   '<form id="rbDashForm" class="rb-row">'+field('rbDashFrom','از تاریخ','<input id="rbDashFrom" maxlength="10">')+field('rbDashTo','تا تاریخ','<input id="rbDashTo" maxlength="10">')+'<div class="field"><button class="primary" type="submit">نمایش داشبورد</button></div></form><div id="rbDashOut" aria-live="polite"></div>','rbDashPanel','reports')+
  panel('چک‌لیست پایان روز','موارد خودکار از داده‌ها بررسی می‌شوند؛ موارد دستی را پس از انجام علامت بزن',
   '<form id="rbEodForm" class="rb-row">'+field('rbEodDate','روز کاری','<input id="rbEodDate" maxlength="10" required>')+'<div class="field"><button class="secondary" type="submit">بررسی</button> <button class="primary" type="button" id="rbEodClose">بستن روز</button></div></form><div id="rbEodOut" aria-live="polite"></div>','rbEodPanel','reports')+
@@ -155,9 +155,9 @@ function renderTerminalReconciliation(){
  const {api,fmt:f}=ctx,host=$('rbTerminalOut');
  try{
   const account=$('rbTerminalAccount').value,from=$('rbTerminalFrom').value,to=$('rbTerminalTo').value;
-  const snapshot=api.restaurantSnapshot(),engine=window.HesabyarRestaurantTerminalReconciliation;
-  if(!engine)throw Error('موتور گزارش کارت‌خوان بارگذاری نشده است.');
-  const rows=engine.summarize(snapshot.orders||[],account,{from,to});
+  const engine=window.HesabyarRestaurantTerminalReconciliation;
+  if(!engine||typeof api.restaurantTerminalSalesSummary!=='function')throw Error('موتور گزارش کارت‌خوان بارگذاری نشده است.');
+  const rows=api.restaurantTerminalSalesSummary(account,{from,to});
   const accounts=(ctx.cashAccounts||[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
   if(!accounts.some(x=>x.id===account))throw Error('حساب پایانه فروش معتبر نیست.');
   if(!rows.length){host.innerHTML='<div class="rb-item">در بازه انتخابی فروش تسویه‌شده‌ای با این حساب ثبت نشده است.</div>';return}
