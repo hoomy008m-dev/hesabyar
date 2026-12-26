@@ -17,6 +17,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tenant-isolation:
+    name: Supabase tenant isolation (real Postgres)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Checkout pull request or pushed commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Apply every migration and run cross-tenant RLS tests
+        run: ./supabase/tests/run.sh
   quality:
     name: Automated regression and syntax tests
     runs-on: ubuntu-24.04
