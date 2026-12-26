@@ -353,7 +353,8 @@
    workspaces.forEach(w=>{
     const active=w.id===activeWorkspace(),el=document.createElement('div');el.className='workspace'+(active?' selected':'');
     const title=document.createElement('strong');title.textContent=w.name;
-    const industryLabels={general:'عمومی',restaurant:'کافه و رستوران',retail:'فروشگاه و خرده‌فروشی',manufacturing:'تولید و صنعت',services:'شرکت و خدمات',clinic:'کلینیک و درمانگاه',education:'آموزش'};\n    const meta=document.createElement('small');meta.textContent=(industryLabels[w.industry_key]||'نوع کسب‌وکار نامشخص')+(active?' · فضای فعال':' · فضای مستقل');
+    const industryLabels={general:'عمومی',restaurant:'کافه و رستوران',retail:'فروشگاه و خرده‌فروشی',manufacturing:'تولید و صنعت',services:'شرکت و خدمات',clinic:'کلینیک و درمانگاه',education:'آموزش'};
+    const meta=document.createElement('small');meta.textContent=(industryLabels[w.industry_key]||'نوع کسب‌وکار نامشخص')+(active?' · فضای فعال':' · فضای مستقل');
     const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=active?'فعال':'انتخاب این فضا';choose.disabled=active;
     choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});
     el.append(title,meta,choose);
