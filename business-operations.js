@@ -2230,18 +2230,32 @@ function mountRestaurantUI(section){
   for(const group of groups){if(group.id==='home')continue;const page=pages.get(group.id);if(page&&!page.querySelector('.panel')){page.remove();pages.delete(group.id);nav.querySelector('[data-workspace-target="'+group.id+'"]')?.remove()}}
   workspace.append(nav,main);section.append(workspace);
  // Give every nested/legacy panel stable routing metadata as well as the
- // top-level workspace cards. IDs are derived from its fixed DOM id or group
- // and DOM order, and the group is taken from the actual containing workspace.
- const routedPanels=[...section.querySelectorAll('.rest-workspace-page .panel')];
+ // top-level workspace cards. Observe later UI insertions too: back-office
+ // modules and live order cards can create nested panels after startup.
  const usedPageIds=new Set();
- routedPanels.forEach((panel,index)=>{
-  const page=panel.closest('[data-workspace-page]'),groupId=page?.dataset.workspacePage||'other';
-  let pageId=panel.dataset.restaurantPage||panel.id||('restaurant-'+groupId+'-panel-'+(index+1));
-  if(usedPageIds.has(pageId))pageId='restaurant-'+groupId+'-panel-'+(index+1);
-  usedPageIds.add(pageId);
-  panel.dataset.restaurantPage=pageId;
-  panel.dataset.restaurantGroup=groupId;
+ let generatedPanelSequence=0;
+ const annotateRestaurantPanels=(rootNode)=>{
+  const candidates=[];
+  if(rootNode?.matches?.('.rest-workspace-page .panel'))candidates.push(rootNode);
+  if(rootNode?.querySelectorAll)candidates.push(...rootNode.querySelectorAll('.rest-workspace-page .panel'));
+  for(const panel of candidates){
+   const page=panel.closest('[data-workspace-page]');
+   if(!page)continue;
+   const groupId=page.dataset.workspacePage||'other';
+   let pageId=panel.dataset.restaurantPage||panel.id||'';
+   if(!pageId||usedPageIds.has(pageId)){
+    do{pageId='restaurant-'+groupId+'-panel-'+(++generatedPanelSequence)}while(usedPageIds.has(pageId));
+   }
+   usedPageIds.add(pageId);
+   panel.dataset.restaurantPage=pageId;
+   panel.dataset.restaurantGroup=groupId;
+  }
+ };
+ annotateRestaurantPanels(section);
+ const panelObserver=new MutationObserver(records=>{
+  for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)annotateRestaurantPanels(node);
  });
+ panelObserver.observe(section,{childList:true,subtree:true});
  };
  buildRestaurantWorkspace();
  const el=x=>document.getElementById(x);
