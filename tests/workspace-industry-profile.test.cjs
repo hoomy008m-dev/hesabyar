@@ -11,13 +11,16 @@ const migration = fs.readFileSync(path.join(root, 'supabase/migrations/202612260
 
 test('workspace industry is stored per tenant with a safe legacy default', () => {
   assert.ok(migration.includes("add column if not exists industry_key text not null default 'general'"));
-  assert.match(migration, /check \\(industry_key in \\([\\s\\S]*'restaurant'[\\s\\S]*'retail'[\\s\\S]*'manufacturing'[\\s\\S]*'services'[\\s\\S]*'clinic'[\\s\\S]*'education'/i);
+  assert.ok(migration.includes('check (industry_key in ('));
+  for (const key of ['restaurant', 'retail', 'manufacturing', 'services', 'clinic', 'education']) {
+    assert.ok(migration.includes("'" + key + "'"));
+  }
   assert.ok(migration.includes('create or replace function public.create_hesabyar_workspace('));
   assert.ok(migration.includes('workspace_name text,'));
   assert.ok(migration.includes('workspace_industry text'));
   assert.ok(migration.includes('insert into public.workspaces(name, created_by, industry_key)'));
   assert.ok(migration.includes('grant execute on function public.create_hesabyar_workspace(text, text) to authenticated'));
-  assert.doesNotMatch(migration, /drop function public\\.create_hesabyar_workspace\\(text\\)/i);
+  assert.ok(!migration.includes('drop function public.create_hesabyar_workspace(text)'));
 });
 
 test('account UI creates workspaces with explicit industry and reads each workspace industry', () => {
@@ -27,5 +30,5 @@ test('account UI creates workspaces with explicit industry and reads each worksp
   }
   assert.ok(account.includes('select=id,name,industry_key,created_at'));
   assert.ok(account.includes('workspace_industry:industry'));
-  assert.match(account, /industryLabels\\s*=\\s*\\{/);
+  assert.ok(account.includes('const industryLabels={'));
 });
