@@ -35,6 +35,8 @@
   style.textContent=`
    html[data-hesabyar-industry="restaurant"] .nav-link:not([data-target="restaurantSection"]):not(#${SWITCH_ID}):not(.restaurant-drawer-link){display:none!important}
    html[data-hesabyar-industry="restaurant"] .restaurant-drawer-group{display:block!important}
+   html[data-hesabyar-industry="restaurant"] #appDrawer > .drawer-group-label{display:none!important}
+   html[data-hesabyar-industry="restaurant"] #hesabyar-restaurant-drawer-group .drawer-group-label{display:block!important}
    html[data-hesabyar-industry="restaurant"] .restaurant-drawer-link{display:flex!important}
    html[data-hesabyar-industry="general"] .restaurant-drawer-group,html[data-hesabyar-industry="general"] .restaurant-drawer-link{display:none!important}
    .restaurant-drawer-link .rest-nav-icon{width:22px;height:22px;display:grid;place-items:center;flex:none}
@@ -72,12 +74,8 @@
    if(hasCloudWorkspace()){openWorkspaceIndustrySettings();return}
    switching=true;
    try{
-    // The panel choice is saved in the shared encrypted vault. If another tab saved newer data,
-    // adopt it first so the choice is written on the latest version instead of conflicting with it
-    // (a tab with unsaved changes refuses the refresh and the panel stays as it was).
     if(profile.get()?.profile!==button.dataset.profile&&root.HesabyarVault?.enabled)await refreshBeforeSwitch();
     profile.set(button.dataset.profile);
-    // Persist the choice before switching screens, so the newly shown panel starts from a saved, current vault.
     if(root.HesabyarVault?.enabled)await root.HesabyarVault.flush();
     wrap.hidden=true;apply({navigateGeneral:true});
    }catch(error){root.alert?.('تغییر نوع پنل انجام نشد: '+(error.message||'ذخیره نوع پنل ناموفق بود.'))}
