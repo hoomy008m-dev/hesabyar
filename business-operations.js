@@ -2233,11 +2233,11 @@ function mountRestaurantUI(section){
  const isOpen=()=>section.classList.contains('menu-page-open')||kdsOpen;
  /* گروه‌بندی کالاهای قابل سفارش بر اساس دسته منو؛ اقلام ناموجود (۸۶) در ورود سفارش نمایش داده نمی‌شوند. */
  function fillOrderGoods(select,keep){
-  const prev=keep===undefined?select.value:keep,menu=menuRows(),inMenu=new Set(menu.map(m=>m.goodsId));
-  select.replaceChildren(make('option',{value:'',text:'انتخاب کالا'}));
-  for(const group of O.groupMenuByCategory(menu.filter(m=>m.available!==false&&saleGoods().some(g=>g.id===m.goodsId)))){const og=make('optgroup',{label:group.category});for(const m of group.items)og.append(make('option',{value:m.goodsId,text:m.name}));select.append(og)}
-  const others=saleGoods().filter(g=>!inMenu.has(g.id));
-  if(others.length){const og=make('optgroup',{label:'سایر کالاها'});for(const g of others)og.append(make('option',{value:g.id,text:g.name}));select.append(og)}
+  const prev=keep===undefined?select.value:keep,menu=menuRows(),goods=new Set(saleGoods().map(g=>g.id));
+  select.replaceChildren(make('option',{value:'',text:'انتخاب از منوی رستوران'}));
+  // سفارش رستوران فقط باید از اقلام فعالِ منوی تأییدشده ساخته شود؛ کالاهای عمومی انبار/فروش
+  // تا زمانی که صراحتاً به منوی رستوران پیوند نخورده‌اند، نباید در صندوق سفارش ظاهر شوند.
+  for(const group of O.groupMenuByCategory(menu.filter(m=>m.available!==false&&goods.has(m.goodsId)))){const og=make('optgroup',{label:group.category});for(const m of group.items)og.append(make('option',{value:m.goodsId,text:m.name}));select.append(og)}
   if([...select.options].some(o=>o.value===prev))select.value=prev;
  }
  function modifierChoices(box,goodsId){
