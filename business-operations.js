@@ -2442,15 +2442,16 @@ function mountRestaurantUI(section){
   const where=order.tableName||C.SERVICE_TYPES[order.serviceType]||'سفارش';
   card.append(make('strong',{text:order.number+' · '+where+(order.customerName?' · '+order.customerName:'')}));
   card.append(make('p',{text:order.lines.map(x=>x.name+' × '+x.quantity).join('، ')+' · وضعیت: '+order.status+' ('+(statusFa[order.status]||order.status)+')'}));
+  let bill=null;try{bill=C.computeBill(order,billRates())}catch(e){card.append(make('p',{className:'hint',text:e.message}))}
   const orderStage=({open:0,sent_to_kitchen:1,preparing:1,ready:2,served:3,exception:1,cancelled:0})[order.status]??0;
   const progress=make('ol',{className:'rest-order-progress',aria:'مراحل گردش سفارش'});
   const progressLabels=[['registered','ثبت سفارش'],['kitchen','آشپزخانه'],['ready','آماده'],['served','تحویل'],['settlement','تسویه']];
   progressLabels.forEach(([key,label],index)=>{const item=make('li',{className:'rest-order-progress-step'+(index<orderStage?' is-done':'')+(index===orderStage?' is-current':'')+(order.status==='exception'&&index===orderStage?' is-alert':'')});item.dataset.step=key;item.append(make('span',{className:'rest-order-progress-dot',aria:'مرحله '+(index+1)}),make('span',{className:'rest-order-progress-label',text:label}));progress.append(item)});
   if(!document.getElementById('restOrderProgressStyle')){const style=document.createElement('style');style.id='restOrderProgressStyle';style.textContent='.rest-order-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;padding:10px 0;margin:8px 0 12px;direction:rtl}.rest-order-progress-step{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted);font-size:11px}.rest-order-progress-dot{width:9px;height:9px;flex:0 0 9px;border:2px solid var(--line);border-radius:50%;background:var(--panel)}.rest-order-progress-step.is-done .rest-order-progress-dot{background:var(--green);border-color:var(--green)}.rest-order-progress-step.is-current{color:var(--text);font-weight:700}.rest-order-progress-step.is-current .rest-order-progress-dot{border-color:var(--accent,var(--gold));background:var(--accent,var(--gold));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--gold)) 18%,transparent)}.rest-order-progress-step.is-alert{color:var(--red)}.rest-order-progress-step.is-alert .rest-order-progress-dot{background:var(--red);border-color:var(--red)}.rest-order-progress-label{overflow-wrap:anywhere}@media(max-width:520px){.rest-order-progress{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}.rest-order-progress-step{flex-direction:column;justify-content:center;text-align:center;gap:4px;font-size:10px}.rest-order-progress-label{font-size:10px}}';document.head.append(style)}
   card.append(progress);
+  if(bill)card.append(make('p',{className:'hint rest-bill-summary',text:billText(bill)}));
   {const ws=make('select',{aria:'پیشخدمت سفارش'});fill(ws,restaurantRoleEmployees('waiter').map(e=>({id:e.id,name:e.name})),'بدون پیشخدمت');ws.value=order.waiterId||'';card.append(make('div',{className:'actions',style:'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0'},[make('span',{className:'hint',text:'پیشخدمت: '+(order.waiterName||'تعیین نشده')}),ws,button('ثبت پیشخدمت',()=>run(()=>api.setRestaurantOrderWaiter(order.id,ws.value||null),'پیشخدمت سفارش ثبت شد.'),'smallbtn')]))}
   if(order.serviceType==='delivery'&&order.delivery)card.append(make('p',{className:'hint',text:'ارسال به: '+order.delivery.address+' · تلفن: '+order.delivery.phone+(order.delivery.courier?' · پیک: '+order.delivery.courier:' · پیک: تعیین نشده')}));
-  let bill=null;try{bill=C.computeBill(order,billRates())}catch(e){card.append(make('p',{className:'hint',text:e.message}))}
   const reason=make('input',{maxLength:240,aria:'دلیل ابطال یا مهمانی',placeholder:'دلیل ابطال / مهمانی',value:reasonDrafts.get(order.id)||''});reason.addEventListener('input',()=>reasonDrafts.set(order.id,reason.value));
   const list=make('div',{className:'table-wrap'}),table=make('table'),tbody=make('tbody');
   table.append(make('thead',{},[make('tr',{},['قلم','تعداد','دور','آشپزخانه','وضعیت','عملیات'].map(t=>make('th',{text:t})))]));
@@ -2472,7 +2473,6 @@ function mountRestaurantUI(section){
   {const px=window.HesabyarRestaurantPlusUI?.orderExtras?.(order,bill,snap);if(px)card.append(px)}
   let shortage=null;try{shortage=restaurantStockCheck(order.id).shortages}catch{}
   if(shortage&&shortage.length)card.append(make('p',{className:'hint',role:'alert',style:'color:#b42318',text:'هشدار: '+C.shortageMessage(shortage,qtyFmt)}));
-  if(bill)card.append(make('p',{className:'hint rest-bill-summary',text:billText(bill)}));
   const hasSplit=!!(order.split&&order.split.guests&&order.split.guests.length);
   if(bill&&['ready','served'].includes(order.status)&&!unsent.length&&order.lines.some(x=>x.state!=='void'))card.append(splitSection(order,bill));
   if(bill&&['ready','served'].includes(order.status)&&!unsent.length&&!hasSplit){
