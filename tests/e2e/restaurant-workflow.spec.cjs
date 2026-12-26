@@ -144,6 +144,8 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(page.locator('.rest-payment-preview')).toContainText('اضافه‌دریافت: ۵۵ تومان');
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').some(x => x.number === 'REST-R-000001'))).toBe(false);
+  // The shift opened on صندوق اصلی (1001); explicitly settle this invoice to that same cash account.
+  await page.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1001');
   await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
   const settlement = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === 'REST-R-000001'));
