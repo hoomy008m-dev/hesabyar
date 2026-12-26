@@ -124,6 +124,8 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'آماده شد' }).nth(0).click();
   await expect(page.locator('#restOrders')).toContainText('ready');
   await expect(orderCard.locator('.rest-order-progress [data-step="ready"]')).toHaveClass(/is-current/);
+  await expect(page.locator('.rest-settlement-panel')).toContainText('تسویه و دریافت وجه');
+  await expect(page.locator('.rest-settlement-panel')).toContainText('واریز به حساب');
   await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
   await expect(page.locator('.rest-payment-preview')).toContainText('جمع دریافتی: ۱٬۰۰۰ تومان');
   await expect(page.locator('.rest-payment-preview')).toContainText('مانده فاکتور: ۱٬۹۴۵ تومان');
