@@ -344,7 +344,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
 
   await card.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('8000');
   await card.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1001');
-  await card.getByRole('button', { name: '＋ پرداخت ترکیبی' }).click();
+  await card.getByRole('button', { name: '＋ افزودن روش پرداخت' }).click();
   await card.getByRole('spinbutton', { name: 'مبلغ پرداخت 2' }).fill('5000');
   await card.getByRole('combobox', { name: 'حساب پرداخت 2' }).selectOption('1002');
   await card.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
