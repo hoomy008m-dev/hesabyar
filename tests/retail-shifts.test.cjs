@@ -63,3 +63,19 @@ test('a new shift cannot start before the previous one closed',()=>{
   assert.doesNotThrow(()=>R.openShift(r.shifts,{cashier:'رضا',openingFloat:0,openedAt:T(12)}));
 });
 
+
+test('shift report separates tips, gift cards and deposits without changing expected cash',()=>{
+  const {shift}=open();
+  const movements=[
+    {cashCode:'1001',amount:250,createdAt:T(9),kind:'restaurant-tip'},
+    {cashCode:'1001',amount:-50,createdAt:T(10),kind:'restaurant-tip'},
+    {cashCode:'1001',amount:400,createdAt:T(11),kind:'restaurant-gift'},
+    {cashCode:'1001',amount:-100,createdAt:T(12),kind:'restaurant-deposit'},
+    {cashCode:'1002',amount:900,createdAt:T(12),kind:'restaurant-tip'},
+    {cashCode:'1001',amount:300,createdAt:T(7),kind:'restaurant-tip'}
+  ];
+  const report=R.shiftReport(shift,[],[],T(16),[],movements);
+  assert.equal(report.otherCash,500);
+  assert.deepEqual(report.otherCashByKind,{'restaurant-tip':200,'restaurant-gift':400,'restaurant-deposit':-100});
+  assert.equal(report.expectedCash,1500);
+});
