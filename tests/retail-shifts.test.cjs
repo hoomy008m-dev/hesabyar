@@ -82,3 +82,25 @@ test('shift report separates tips, gift cards and deposits without changing expe
   assert.deepEqual(report.otherCashByKind,{'restaurant-tip':200,'restaurant-gift':400,'restaurant-deposit':-100});
   assert.equal(report.expectedCash,1500);
 });
+
+test('cashier performance aggregates closed shifts by employee identity and date range',()=>{
+  const base=(id,name,employeeId,closedAt,salesTotal,variance)=>({id,cashier:name,cashierEmployeeId:employeeId,status:'closed',closedAt,countedCash:1200,variance,report:{salesCount:2,returnsCount:1,salesTotal,salesCash:500,settlementsCash:100,returnsCash:50,expectedCash:1100}});
+  const rows=R.cashierPerformance([
+    base('a','علی','emp-1',T(12),3000,100),
+    base('b','علی رضایی','emp-1',T(13),2000,-50),
+    base('c','رضا',null,T(14),1500,20),
+    {...base('d','علی','emp-1',T(15),9000,0),status:'open'}
+  ],{from:'2026-12-18',to:'2026-12-18'});
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].cashierEmployeeId,'emp-1');
+  assert.equal(rows[0].shiftCount,2);
+  assert.equal(rows[0].salesTotal,5000);
+  assert.equal(rows[0].expectedCash,2200);
+  assert.equal(rows[0].countedCash,2400);
+  assert.equal(rows[0].variance,50);
+  assert.equal(rows[1].cashier,'رضا');
+});
+test('cashier performance rejects unsafe aggregate values',()=>{
+  const shift={cashier:'علی',status:'closed',closedAt:T(12),countedCash:0,variance:0,report:{salesTotal:Number.MAX_SAFE_INTEGER}};
+  assert.throws(()=>R.cashierPerformance([shift,shift]),/محدوده امن/);
+});
