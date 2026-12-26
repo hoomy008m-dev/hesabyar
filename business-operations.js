@@ -2229,6 +2229,19 @@ function mountRestaurantUI(section){
   for(const panel of panels){const groupId=panel.dataset.restaurantGroup;const group=groups.find(g=>g.id===groupId&&g.id!=='home'&&g.id!=='other');if(!group){panel.dataset.restaurantGroup='other';console.warn('[HesabYar] Unclassified restaurant panel:',panel.dataset.restaurantPage||panel.id||'unknown');pages.get('other').append(panel);continue;}pages.get(group.id).append(panel)}
   for(const group of groups){if(group.id==='home')continue;const page=pages.get(group.id);if(page&&!page.querySelector('.panel')){page.remove();pages.delete(group.id);nav.querySelector('[data-workspace-target="'+group.id+'"]')?.remove()}}
   workspace.append(nav,main);section.append(workspace);
+ // Give every nested/legacy panel stable routing metadata as well as the
+ // top-level workspace cards. IDs are derived from its fixed DOM id or group
+ // and DOM order, and the group is taken from the actual containing workspace.
+ const routedPanels=[...section.querySelectorAll('.rest-workspace-page .panel')];
+ const usedPageIds=new Set();
+ routedPanels.forEach((panel,index)=>{
+  const page=panel.closest('[data-workspace-page]'),groupId=page?.dataset.workspacePage||'other';
+  let pageId=panel.dataset.restaurantPage||panel.id||('restaurant-'+groupId+'-panel-'+(index+1));
+  if(usedPageIds.has(pageId))pageId='restaurant-'+groupId+'-panel-'+(index+1);
+  usedPageIds.add(pageId);
+  panel.dataset.restaurantPage=pageId;
+  panel.dataset.restaurantGroup=groupId;
+ });
  };
  buildRestaurantWorkspace();
  const el=x=>document.getElementById(x);
