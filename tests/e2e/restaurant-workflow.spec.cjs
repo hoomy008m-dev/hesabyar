@@ -71,6 +71,14 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('#restOrderForm button[type="submit"]').click();
   await expect(page.locator('#restOrders')).toContainText('R-000001');
   const orderCard = page.locator('.rest-order-card', { hasText: 'R-000001' });
+  await page.getByRole('searchbox', { name: 'جست‌وجوی سفارش‌های باز' }).fill('مشتری‌ای که وجود ندارد');
+  await expect(orderCard).toBeHidden();
+  await page.getByRole('searchbox', { name: 'جست‌وجوی سفارش‌های باز' }).fill('R-000001');
+  await expect(orderCard).toBeVisible();
+  await page.getByRole('combobox', { name: 'فیلتر وضعیت سفارش' }).selectOption('preparing');
+  await expect(orderCard).toBeHidden();
+  await page.getByRole('combobox', { name: 'فیلتر وضعیت سفارش' }).selectOption('open');
+  await expect(orderCard).toBeVisible();
   await expect(orderCard.locator('.rest-order-progress [data-step="registered"]')).toHaveClass(/is-current/);
   await expect(orderCard.locator('.rest-order-progress [data-step="settlement"]')).toBeAttached();
   await expect(orderCard.locator('.rest-bill-summary')).toContainText('قابل پرداخت:');
