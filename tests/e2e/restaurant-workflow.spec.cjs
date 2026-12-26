@@ -377,7 +377,7 @@ test('delivery flow: customer, phone, address, courier and delivery fee without 
 });
 
 test('restaurant live dashboard shows daily sales and average settled invoice alongside operations', async ({ page }) => {
-  await startFinancialApp(page);
+  const pageErrors = await startFinancialApp(page);
   await openRestaurantWorkspace(page);
   const dashboard = page.locator('#restaurantSection .rest-live-dashboard');
   await expect(dashboard).toBeVisible();
