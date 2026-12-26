@@ -233,7 +233,7 @@ function salesBreakdown(orders,ctx={}){
   const h=hourOf(s.settledAt||o.settledAt);add(hours,h,String(h).padStart(2,'0')+':00');
   add(types,o.serviceType,SERVICE_LABELS[o.serviceType]||o.serviceType);
   const w=s.waiterId||o.waiterId||'';add(waiters,w,w?wn(w):'بدون پیشخدمت');
-  for(const p of s.payments||[])bump(pays,p.cashCode,()=>({key:p.cashCode,label:pl(p.cashCode),count:0,amount:0}),r=>{r.count++;r.amount=Money.add(r.amount,Number(p.amount||0))});
+  for(const p of s.payments||[]){const c2c=p.method==='card2card',key=c2c?p.cashCode+'|c2c':p.cashCode;bump(pays,key,()=>({key,label:c2c?'کارت‌به‌کارت · '+pl(p.cashCode):pl(p.cashCode),count:0,amount:0}),r=>{r.count++;r.amount=Money.add(r.amount,Number(p.amount||0))})}
   if(Number(s.due||0)>0)bump(pays,'credit',()=>({key:'credit',label:'نسیه (حساب دریافتنی)',count:0,amount:0}),r=>{r.count++;r.amount=Money.add(r.amount,Number(s.due))});
  }
  for(const it of items.values())bump(cats,it.category,()=>({key:it.category,label:it.category,quantity:0,net:0,items:0}),r=>{r.quantity=round3(r.quantity+it.quantity);r.net=Money.add(r.net,it.net);r.items++});

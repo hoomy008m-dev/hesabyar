@@ -262,7 +262,7 @@ test('kitchen display: full-screen KDS groups tickets, changes status and closes
   await expect(kds.locator('.rest-kds-ticket[data-status="preparing"]')).toHaveCount(1, { timeout: 5000 });
   await page.keyboard.press('Escape');
   await expect(kds).toHaveCount(0);
-  await expect(page.locator('#restKitchen')).toContainText('ready');
+  await expect(page.locator('#restKitchen')).toContainText('وضعیت: آماده');
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
 
