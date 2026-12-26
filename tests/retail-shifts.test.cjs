@@ -35,7 +35,10 @@ test('expected cash = float + cash sales + settlements − cash refunds, credit 
   assert.equal(report.salesCash,800);       // 500 + 300 (initial part only)
   assert.equal(report.settlementsCash,100);
   assert.equal(report.returnsCash,200);
-  assert.equal(report.creditSales,500+900); // b credit part + c on other drawer
+  assert.equal(report.creditSales,500+900); // legacy aggregate: unpaid + other receiving accounts
+  assert.deepEqual(report.salesByAccount,{'1001':800,'1002':900});
+  assert.deepEqual(report.settlementsByAccount,{'1001':100});
+  assert.deepEqual(report.returnsByAccount,{'1001':200});
   assert.equal(report.expectedCash,1000+800+100-200);
   assert.equal(closed.variance,1700-1700);
   assert.equal(closed.status,'closed');
