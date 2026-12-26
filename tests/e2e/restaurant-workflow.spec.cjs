@@ -386,3 +386,17 @@ test('restaurant live dashboard shows daily sales and average settled invoice al
   await expect(dashboard.locator('.rest-live-kpi')).toHaveCount(6);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('restaurant initial setup separates warehouse, customers and goods into focused cards', async ({ page }) => {
+  await startFinancialApp(page);
+  await openRestaurantWorkspace(page);
+  const setup = page.locator('#restaurantSection #restSetupWarehouseForm').locator('xpath=ancestor::section[contains(@class,"rest-setup-card")]');
+  await expect(setup).toContainText('انبارها');
+  await expect(page.locator('#restaurantSection #restSetupPartyForm').locator('xpath=ancestor::section[contains(@class,"rest-setup-card")]')).toContainText('مشتریان');
+  await expect(page.locator('#restaurantSection #restSetupGoodForm').locator('xpath=ancestor::section[contains(@class,"rest-setup-card")]')).toContainText('کالاها و مواد اولیه');
+  await expect(page.locator('#restaurantSection [data-setup-cards="yes"] .rest-setup-cards .rest-setup-card')).toHaveCount(3);
+  await expect(page.locator('#restSetupWarehouseForm')).toBeVisible();
+  await expect(page.locator('#restSetupPartyForm')).toBeVisible();
+  await expect(page.locator('#restSetupGoodForm')).toBeVisible();
+});
