@@ -12,7 +12,7 @@
   try{return !!root.sessionStorage?.getItem('hesabyar_account_user_v1')&&!!root.sessionStorage?.getItem('hesabyar_active_workspace_v1')}catch{return false}
  }
  function openWorkspaceIndustrySettings(){root.location.href='./account.html#workspaceList'}
- function apply(options={} ){
+ function apply(options={}){
   const current=profile.get();
   const restaurant=current?.profile==='restaurant';
   doc.documentElement.dataset.hesabyarIndustry=restaurant?'restaurant':'general';
