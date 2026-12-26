@@ -32,6 +32,8 @@ test('account UI creates workspaces with explicit industry and reads each worksp
   }
   assert.ok(account.includes('select=id,name,industry_key,created_at'));
   assert.ok(account.includes('workspace_industry:industry'));
+  assert.ok(account.includes('body:{industry_key:industrySelect.value,updated_at:new Date().toISOString()}'));
+  assert.ok(account.includes('saveIndustry.addEventListener(\'click\''));
   assert.ok(account.includes('const industryLabels={'));
   assert.ok(account.includes("hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key"));
   assert.ok(account.includes("sessionStorage.removeItem('hesabyar_active_workspace_industry_v1')"));
