@@ -1,5 +1,5 @@
 'use strict';
-/* بازطراحی کافه فاز ۰ و ۱: توکن‌ها و کنتراست، فونت و آیکن آفلاین، ارقام فارسی، برچسب وضعیت‌ها، پنج مقصد،
+/* بازطراحی کافه فاز ۰ و ۱: توکن‌ها روی تم اصلی و کنتراست، آیکن آفلاین، ارقام فارسی، برچسب وضعیت‌ها، پنج مقصد،
  * دسترسی صفحه‌ها بر اساس نقش، خلاصه امروز و سود واقعی امروز. */
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -16,51 +16,60 @@ function tokens(css,selector){
  const out={};for(const m of body.matchAll(/--([a-z0-9-]+):([^;]+);/g))out[m[1]]=m[2].trim();return out;
 }
 const css=read('cafe-tokens.css');
-const light=tokens(css,'html[data-hesabyar-industry="restaurant"]');
-const dark={...light,...tokens(css,'html[data-hesabyar-industry="restaurant"][data-cafe-theme="dark"]')};
+const cafe=tokens(css,'html[data-hesabyar-industry="restaurant"]');
+// تم اصلی برنامه: آخرین بلوک :root در index.html (hesabyar-finosa-visual) که مالک ظاهر برنامه است
+const indexHtml=read('index.html');
+const mainBlock=indexHtml.slice(indexHtml.indexOf('<style id="hesabyar-finosa-visual">'));
+const mainVars=tokens(mainBlock,':root');
+const resolve=v=>{let x=String(v||'');for(let i=0;i<5;i++){const m=x.match(/^var\(--([a-z0-9-]+)\)$/);if(!m)break;x=cafe[m[1]]!==undefined?cafe[m[1]]:mainVars[m[1]]}return x};
+const t=new Proxy({},{get:(_,k)=>resolve(cafe[k]!==undefined?cafe[k]:'var(--'+k+')')});
 
-test('design tokens v3: finosa-inspired palette values from the approved design and WCAG contrast in light and dark themes',()=>{
- assert.equal(light.bg,'#f2f5f9');assert.equal(light.surface,'#ffffff');assert.equal(light.line,'#e3e8ef');assert.equal(light.text,'#162137');
- assert.equal(light.icon,'#2563eb');assert.equal(light['icon-tile'],'#eaf0fe');assert.equal(light.primary,'#1d4ed8');assert.equal(light.navy,'#0b1a3f');assert.equal(light['r-lg'],'16px');
- assert.equal(light.tap,'48px');assert.equal(light['tap-min'],'44px');assert.equal(light['t-xs'],'12px','smallest type step is 12px');
- for(const [name,t] of [['light',light],['dark',dark]]){
-  for(const [fg,bg] of [['text','bg'],['text','surface'],['text-2','surface'],['text-2','bg'],['text-3','surface'],['brand-strong','brand-soft'],['on-primary','primary'],['ok','ok-soft'],['warn','warn-soft'],['danger','danger-soft'],['st-res','st-res-soft']])
-   assert.ok(CC.contrastRatio(t[fg],t[bg])>=4.5,name+': '+fg+' on '+bg+' = '+CC.contrastRatio(t[fg],t[bg]));
-  for(const [fg,bg] of [['icon','surface'],['icon','icon-tile'],['line-field','surface']])
-   assert.ok(CC.contrastRatio(t[fg],t[bg])>=3,name+': '+fg+' on '+bg+' = '+CC.contrastRatio(t[fg],t[bg]));
- }
- // متن روی نوار کناری سرمه‌ای و کارت گرادیان
- assert.ok(CC.contrastRatio(light['navy-text'],light.navy)>=4.5);assert.ok(CC.contrastRatio(light['navy-section'],light.navy)>=4.5);assert.ok(CC.contrastRatio(light['navy-icon'],light.navy)>=3);
- assert.ok(CC.contrastRatio('#ffffff','#1e4798')>=4.5);assert.ok(CC.contrastRatio(light['hero-label'],'#1e4798')>=4.5);
- assert.ok(CC.contrastRatio(light.mint,'#1e4798')>=4.5,'mint trend text on the hero end colour');
+test('café colour tokens are aliases of the main theme variables and keep WCAG contrast on the main theme',()=>{
+ assert.ok(indexHtml.indexOf('<style id="hesabyar-finosa-visual">')>0,'main theme block is present');
+ assert.equal(mainVars.bg,'#061d3b');assert.equal(mainVars.panel,'#0b2b52');assert.equal(mainVars.text,'#f4f8ff');assert.equal(mainVars.gold,'#eab4d1');
+ assert.equal(cafe.surface,'var(--panel)');assert.equal(cafe['surface-2'],'var(--panel2)');assert.equal(cafe['text-2'],'var(--muted)');
+ assert.equal(cafe.brand,'var(--gold)');assert.equal(cafe.primary,'var(--gold)');assert.equal(cafe.icon,'var(--gold)');
+ assert.equal(cafe.ok,'var(--green)');assert.equal(cafe.danger,'var(--red)');
+ for(const k of ['bg','panel','panel2','text','muted','line','gold','gold-bright','green','red','focus'])assert.equal(cafe[k],undefined,'café block must not redefine the main theme variable --'+k);
+ assert.equal(cafe['r-lg'],'16px');assert.equal(cafe.tap,'48px');assert.equal(cafe['tap-min'],'44px');assert.equal(cafe['t-xs'],'12px','smallest type step is 12px');
+ for(const [fg,bg] of [['text','bg'],['text','surface'],['text-2','surface'],['text-2','bg'],['text-2','surface-2'],['text-3','surface'],['brand-strong','brand-soft'],['on-primary','primary'],['ok','ok-soft'],['warn','warn-soft'],['danger','danger-soft'],['st-res','st-res-soft'],['info','info-soft']])
+  assert.ok(CC.contrastRatio(t[fg],t[bg])>=4.5,fg+' on '+bg+' = '+CC.contrastRatio(t[fg],t[bg]));
+ for(const [fg,bg] of [['icon','surface'],['icon','icon-tile']])
+  assert.ok(CC.contrastRatio(t[fg],t[bg])>=3,fg+' on '+bg+' = '+CC.contrastRatio(t[fg],t[bg]));
+ // متن روی ستون کناری کافه (همان رنگ کشوی منوی تم اصلی)
+ assert.equal(t.navy,'#08264a');assert.ok(indexHtml.includes('.drawer{background:#08264a!important'),'rail colour is the main drawer colour');
+ assert.ok(CC.contrastRatio(t['navy-text'],t.navy)>=4.5);assert.ok(CC.contrastRatio(t['navy-section'],t.navy)>=4.5);assert.ok(CC.contrastRatio(t['navy-icon'],t.navy)>=3);
  assert.equal(CC.contrastRatio('#000000','#ffffff'),21);
 });
 
-test('the café theme is scoped to restaurant mode, has light and dark variants and follows the system preference by default',()=>{
+test('the café shell keeps the main theme: scoped to restaurant mode, no own palette, fonts or light/dark switch',()=>{
  assert.ok(!/(^|\n)\s*:root\s*\{/.test(css),'no global :root override: the general accounting theme stays untouched');
- assert.ok(css.includes('[data-cafe-theme="dark"]'));assert.ok(/color-scheme:dark/.test(css)&&/color-scheme:light/.test(css));
+ assert.ok(!css.includes('data-cafe-theme'),'no separate café dark theme');assert.ok(!/color-scheme:/.test(css),'colour scheme comes from the main theme');
+ assert.ok(!/@font-face/.test(css)&&!/font-family:(?!inherit)/.test(css),'no café font: the main theme font stack applies');
+ assert.ok(!/(^|[\s,}])body\{[^}]*background/.test(css)&&!/\]\s*body\{[^}]*background/.test(css),'body background is the main theme');
+ assert.ok(!/\.top\{[^}]*background/.test(css)&&!/\.drawer\{[^}]*background/.test(css)&&!/\.nav-link[^{]*\{[^}]*background/.test(css),'top bar, drawer and drawer links keep the main look');
+ assert.ok(!/#restaurantSection :is\(\.panel,\.card,\.metric\)\{[^}]*background/.test(css),'existing panels keep the main surfaces');
+ for(const m of css.matchAll(/#([0-9a-fA-F]{6})\b/g))assert.ok(['08264a','102b50','f2c4dc','e8a9ca','f5cde2','f7d8e8','123b68','254c75','dceaff','f0bfd8','12463f','4a2338','f0b44c','3a2c12','c4b5fd','2a2140'].includes(m[1].toLowerCase()),'colour #'+m[1]+' is not from the main theme or the documented café status additions');
  const shell=read('cafe-shell.js');
- assert.ok(shell.includes("prefers-color-scheme: dark"));assert.ok(shell.includes("pref==='system'"));
- assert.ok(!shell.includes("'hesabyar_"+"cafe"),'theme preference key is not a vault-managed hesabyar_ key');
- assert.match(shell,/const THEME_KEY='hy\.cafe\.theme'/);
+ assert.ok(!/THEME_KEY|cafeThemeToggle|cafeThemeChoice|prefers-color-scheme|cafeTheme/.test(shell),'no café theme switch');
+ assert.ok(!shell.includes("'hesabyar_"+"cafe"),'no vault-managed café keys');
 });
 
-test('fonts and icons are bundled for offline use: Vazirmatn + Persian-digit face, Tabler subset, licences, precached by the service worker',()=>{
- for(const f of ['fonts/Vazirmatn-wght.woff2','fonts/HesabyarDigits-wght.woff2','fonts/OFL.txt','icons/TABLER-ICONS-LICENSE.txt']){assert.ok(fs.existsSync(path.join(root,f)),f)}
- for(const f of ['fonts/Vazirmatn-wght.woff2','fonts/HesabyarDigits-wght.woff2'])assert.equal(fs.readFileSync(path.join(root,f)).subarray(0,4).toString('latin1'),'wOF2',f+' is woff2');
- assert.ok(fs.statSync(path.join(root,'fonts/HesabyarDigits-wght.woff2')).size<12000,'digit face is a tiny subset');
- assert.match(read('fonts/OFL.txt'),/SIL OPEN FONT LICENSE Version 1\.1/);assert.match(read('icons/TABLER-ICONS-LICENSE.txt'),/MIT License/);
- assert.ok(!/url\(["']?https?:/i.test(css),'no CDN fonts');
- assert.match(css,/font-family:"HesabyarDigits";src:url\("\.\/fonts\/HesabyarDigits-wght\.woff2"\)[^}]*unicode-range:U\+0030-0039,U\+00B7/);
+test('icons are bundled for offline use (Tabler subset, licence), café files precached by the service worker, no extra font download',()=>{
+ assert.ok(fs.existsSync(path.join(root,'icons/TABLER-ICONS-LICENSE.txt')));
+ assert.match(read('icons/TABLER-ICONS-LICENSE.txt'),/MIT License/);
+ assert.ok(!/url\(["']?https?:/i.test(css),'no CDN assets');
  const sw=read('sw.js');
- for(const f of ['./cafe-core.js','./cafe-icons.js','./cafe-shell.js','./cafe-tokens.css','./fonts/Vazirmatn-wght.woff2','./fonts/HesabyarDigits-wght.woff2'])assert.ok(sw.includes("'"+f+"'"),f+' precached');
- assert.match(sw,/const C='hesabyar-pwa-v229';/);
+ for(const f of ['./cafe-core.js','./cafe-icons.js','./cafe-shell.js','./cafe-tokens.css'])assert.ok(sw.includes("'"+f+"'"),f+' precached');
+ assert.ok(!sw.includes('.woff2'),'the café adds no font files to the precache');
+ assert.match(sw,/const C='hesabyar-pwa-v230';/);
  const boot=read('vault-bootstrap.js');const bo=boot.indexOf("loadScript('./business-operations.js')");
  assert.ok(boot.indexOf("loadScript('./cafe-core.js')")>0&&boot.indexOf("loadScript('./cafe-core.js')")<bo);
  assert.ok(boot.indexOf("loadScript('./cafe-icons.js')")>0&&boot.indexOf("loadScript('./cafe-icons.js')")<bo);
  assert.ok(boot.indexOf("loadScript('./cafe-shell.js')")>boot.indexOf("loadScript('./industry-mode.js')"));
- assert.ok(read('index.html').includes('<link rel="stylesheet" href="./cafe-tokens.css">'));
- for(const n of ['home','tables','pos','kitchen','more','search','moon','sun','lock','wallet','users'])assert.ok(ICONS.has(n),'icon '+n);
+ assert.ok(indexHtml.includes('<link rel="stylesheet" href="./cafe-tokens.css">'));
+ assert.ok(indexHtml.indexOf('<link rel="stylesheet" href="./cafe-tokens.css">')<indexHtml.indexOf('<style id="hesabyar-finosa-visual">'),'main theme block comes after the café sheet and wins any tie');
+ for(const n of ['home','tables','pos','kitchen','more','search','lock','wallet','users'])assert.ok(ICONS.has(n),'icon '+n);
  assert.match(ICONS.markup('home'),/^<svg viewBox="0 0 24 24"[^>]*stroke="currentColor"[^>]*aria-hidden="true"/);
  assert.match(read('cafe-icons.js'),/Tabler Icons[^\n]*MIT License/);
 });

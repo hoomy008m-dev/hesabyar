@@ -1,13 +1,12 @@
 /* حساب‌یار کافه — پوسته جدید (بازطراحی فاز ۱): پنج مقصد (امروز، میزها، سفارش، آشپزخانه، مدیریت) با نوار پایین در گوشی
- * و ستون کناری سرمه‌ای در دسکتاپ، صفحه «امروز» کافه با کارت فروش و «سود واقعی امروز»، هاب «مدیریت» با جستجو و «مشتریان»،
- * نمایش صفحه‌ها بر اساس نقش پس از ورود با PIN، و کلید تم روشن/تیره. منطق مالی را تغییر نمی‌دهد و فقط از API موجود
+ * و ستون کناری در دسکتاپ، صفحه «امروز» کافه با شاخص‌های زنده داشبورد اصلی و «سود واقعی امروز»، هاب «مدیریت» با جستجو و «مشتریان»،
+ * نمایش صفحه‌ها بر اساس نقش پس از ورود با PIN. ظاهر (رنگ، فونت، سطح‌ها) همان تم اصلی برنامه است و پوسته کافه تم جداگانه ندارد. منطق مالی را تغییر نمی‌دهد و فقط از API موجود
  * (window.HesabyarBusiness) می‌خواند؛ شناسه فرم‌ها و data-workspace-page دست‌نخورده می‌مانند. */
 (function(root){
  'use strict';
  const doc=root.document;if(!doc)return;
  const CC=root.HesabyarCafeCore,ICONS=root.HesabyarCafeIcons;
  if(!CC||!ICONS)return;
- const THEME_KEY='hy.cafe.theme';
  const html=doc.documentElement;
  const isCafe=()=>html.dataset.hesabyarIndustry==='restaurant';
  const api=()=>root.HesabyarBusiness||{};
@@ -19,19 +18,7 @@
  const todayJalali=()=>typeof root.todayJalali==='function'?root.todayJalali():'';
  const todayIso=()=>{const j=todayJalali();const iso=j&&typeof root.jalaliToIso==='function'?safe(()=>root.jalaliToIso(j),null):null;if(/^\d{4}-\d{2}-\d{2}$/.test(String(iso||'')))return iso;const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
- /* ---------- تم ---------- */
- function themePref(){const v=safe(()=>root.localStorage.getItem(THEME_KEY),null);return ['light','dark','system'].includes(v)?v:'system'}
- const mq=root.matchMedia?root.matchMedia('(prefers-color-scheme: dark)'):null;
- function applyTheme(){const pref=themePref();const dark=pref==='dark'||(pref==='system'&&!!(mq&&mq.matches));html.dataset.cafeTheme=dark?'dark':'light';updateThemeControls()}
- function setTheme(pref){safe(()=>root.localStorage.setItem(THEME_KEY,pref));applyTheme()}
- if(mq&&mq.addEventListener)mq.addEventListener('change',applyTheme);
- function updateThemeControls(){
-  const dark=html.dataset.cafeTheme==='dark';
-  const b=doc.getElementById('cafeThemeToggle');if(b){b.replaceChildren(ico(dark?'sun':'moon',20));b.setAttribute('aria-label',dark?'تم روشن':'تم تیره');b.title=b.getAttribute('aria-label')}
-  doc.querySelectorAll('#cafeThemeChoice button[data-theme-pref]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.themePref===themePref())));
- }
-
- /* ---------- دسترسی نقش ---------- */
+  /* ---------- دسترسی نقش ---------- */
  function permission(){const st=safe(()=>api().restaurantPermissionState(),null);return {enforced:!!(st&&st.enforced),operator:st&&st.operator||null}}
  function roleNow(){const p=permission();return {enforced:p.enforced,role:p.operator?p.operator.role:null,operator:p.operator}}
 
@@ -74,11 +61,9 @@
   const date=make('span',{id:'cafeDate',class:'cafe-datepill'});
   const op=make('button',{type:'button',id:'cafeOperatorChip',class:'cafe-chip',aria:'ورود یا تغییر کاربر'});
   op.addEventListener('click',openSignIn);
-  const theme=make('button',{type:'button',id:'cafeThemeToggle',class:'cafe-icon-btn'});
-  theme.addEventListener('click',()=>setTheme(html.dataset.cafeTheme==='dark'?'light':'dark'));
-  info.append(crumb,date,op,theme);
+  info.append(crumb,date,op);
   const right=top.lastElementChild;top.insertBefore(info,right);
-  updateThemeControls();updateTopInfo();
+  updateTopInfo();
  }
  function updateTopInfo(){
   const date=doc.getElementById('cafeDate');if(date)date.textContent=CC.formatJalaliLong(todayJalali());
@@ -182,24 +167,12 @@
   const acts=make('div',{class:'cafe-actions',role:'group',aria:'کارهای سریع'});
   const act=(label,icon,page,primary)=>{const b=make('button',{type:'button',class:'cafe-action'+(primary?' is-primary':''),'data-cafe-go':page},[tile(icon),make('span',{text:label})]);b.addEventListener('click',()=>go(page));if(!CC.canSeePage(page,r.role,r.enforced))b.hidden=true;return b};
   acts.append(act('سفارش جدید','plus','orders',true),act('باز کردن میز','tables','floor'),act('آشپزخانه','kitchen','kitchen'),act('پایان روز','lock','reports'));
-  // کارت اصلی فروش + شاخص‌ها
-  const top=make('div',{class:'cafe-top'});
-  if(canMoney){
-   const hero=make('section',{class:'cafe-hero',id:'cafeSalesHero',aria:'فروش امروز'});
-   const pill=make('span',{class:'cafe-pill'},[make('span',{class:'cafe-dot'}),make('span',{text:shiftOpen?'صندوق باز':'صندوق بسته'})]);
-   const amount=make('span',{class:'cafe-amount'});amount.append(CC.formatNumber(sum.sales),make('small',{text:'تومان'}));
-   const foot=make('div',{class:'cafe-hero-foot'},[make('span',{},['فاکتور ',make('b',{text:CC.formatNumber(sum.invoiceCount)})]),make('span',{},['میانگین ',make('b',{text:CC.formatNumber(sum.average)})]),make('span',{},['نقد ',make('b',{text:CC.formatNumber(sum.cash)})])]);
-   hero.append(make('div',{class:'cafe-hero-row'},[make('span',{class:'cafe-lbl',text:'فروش امروز'}),pill]),amount,foot);
-   top.append(hero);
-  }
-  const kpi=(icon,label,value,sub,danger)=>make('div',{class:'cafe-card cafe-kpi'},[tile(icon),make('span',{class:'cafe-lbl',text:label}),make('span',{class:'cafe-val',text:value}),make('span',{class:'cafe-sub'+(danger?' is-danger':''),text:sub})]);
-  const kpis=make('div',{class:'cafe-kpis',id:'cafeKpis'},[
-   kpi('pos','سفارش باز',CC.formatNumber(sum.openOrders),CC.formatNumber(sum.takeawayOpen)+' بیرون‌بر و پیشخوان'),
-   kpi('tables','میز اشغال',CC.formatNumber(sum.occupiedTables)+' از '+CC.formatNumber(sum.totalTables),sum.totalTables?'میزهای فعال سالن':'هنوز میزی تعریف نشده'),
-   kpi('hourglass','آشپزخانه',CC.formatNumber(sum.kitchenActive)+' تیکت',sum.lateTickets?CC.formatNumber(sum.lateTickets)+' دیرکرد':'بدون دیرکرد',!!sum.lateTickets)
-  ]);
-  top.append(kpis);
-  nodes.push(top,acts);
+  // شاخص‌های زنده: همان داشبورد زنده اصلی رستوران (فروش امروز، میانگین فاکتور، میزها، سفارش‌ها، آشپزخانه، منو) داخل صفحه امروز
+  // جابه‌جا و تازه می‌شود تا دو بلوک شاخص رقیب نداشته باشیم. نقش‌های بدون دسترسی مالی دو شاخص مبلغی را نمی‌بینند.
+  const dash=section&&section.querySelector('.rest-live-dashboard');
+  if(dash){safe(()=>section.__refreshRestaurantDashboard&&section.__refreshRestaurantDashboard());if(canMoney)delete dash.dataset.cafeNoMoney;else dash.dataset.cafeNoMoney='1'}
+  if(dash)nodes.push(dash);
+  nodes.push(acts);
   // سود واقعی امروز (فقط مدیر یا حالت تک‌کاربره)
   const grid=make('div',{class:'cafe-grid two'});
   if(r.role===null||r.role==='manager'||!r.enforced){
@@ -256,9 +229,7 @@
    search.append(input);
    const hub=make('div',{class:'cafe-hub',id:'cafeHub'});
    input.addEventListener('input',()=>{const q=input.value.trim();hub.querySelectorAll('[data-hub-page]').forEach(b=>{b.hidden=!!q&&!b.textContent.includes(q)})});
-   const themeCard=make('section',{class:'cafe-card',style:'padding:16px',id:'cafeThemeCard'},[make('h3',{style:'margin:0 0 10px;font-size:var(--t-md)',text:'ظاهر'}),make('div',{class:'cafe-themes',id:'cafeThemeChoice',role:'group',aria:'انتخاب تم'})]);
-   for(const [pref,label,icon] of [['light','روشن','sun'],['dark','تیره','moon'],['system','مطابق دستگاه','settings']]){const b=make('button',{type:'button',class:'cafe-btn','data-theme-pref':pref},[ico(icon,20),make('span',{text:label})]);b.addEventListener('click',()=>setTheme(pref));themeCard.lastChild.append(b)}
-   host.append(search,hub,themeCard);
+   host.append(search,hub);
   }
   const hub=doc.getElementById('cafeHub');hub.replaceChildren();
   for(const m of CC.MANAGE_PAGES){
@@ -266,7 +237,7 @@
    const b=make('button',{type:'button',class:'cafe-hub-item','data-hub-page':m.page},[tile(m.icon),make('span',{},[make('b',{text:labelFor(m.page)||m.label}),make('span',{class:'hint',text:m.hint})])]);
    b.addEventListener('click',()=>go(m.page));hub.append(b);
   }
-  updateThemeControls();applyRole();
+  applyRole();
  }
 
  /* ---------- مشتریان ---------- */
@@ -318,11 +289,10 @@
   return true;
  }
  function init(){
-  applyTheme();
   if(mount())return;
   const obs=new MutationObserver(()=>{if(mount())obs.disconnect()});
   obs.observe(doc.body,{childList:true,subtree:true});
  }
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
- root.HesabyarCafeShell=Object.freeze({go,applyTheme,setTheme,themePref,renderToday,applyRole,openSignIn});
+ root.HesabyarCafeShell=Object.freeze({go,renderToday,applyRole,openSignIn});
 })(typeof window!=='undefined'?window:globalThis);

@@ -42,32 +42,43 @@ async function openCafe(page) {
   await expect(page.locator('#cafeToday')).toBeVisible({ timeout: 15000 });
 }
 
-test('café shell: navy rail with five destinations, Today page with sales hero and real-profit card, management hub, customers, dark theme and Persian-digit font', async ({ page }) => {
+test('café shell on the main theme: rail with five destinations, Today page with the main live KPIs and real-profit card, management hub, customers, Persian digits', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   const ids = await seed(page);
   await openCafe(page);
   const rail = page.locator('#restaurantSection #restWorkspaceNav');
   await expect(rail).toBeVisible();
   expect(await rail.evaluate(n => getComputedStyle(n).position)).toBe('fixed');
-  expect(await rail.evaluate(n => getComputedStyle(n).backgroundColor)).toBe('rgb(11, 26, 63)');
+  expect(await rail.evaluate(n => getComputedStyle(n).backgroundColor)).toBe('rgb(8, 38, 74)'); // main drawer colour #08264a
   for (const [target, label] of [['home', 'امروز'], ['floor', 'میزها'], ['orders', 'سفارش'], ['kitchen', 'آشپزخانه'], ['manage', 'مدیریت']])
     await expect(rail.locator('button[data-workspace-target="' + target + '"]')).toHaveText(label);
   await expect(page.locator('#cafeBottomNav')).toBeHidden();
-  await expect(page.locator('#cafeSalesHero')).toContainText('فروش امروز');
+  // One KPI block: the main live dashboard is reused inside the café Today page (no competing café hero/KPI block).
+  const live = page.locator('#cafeToday .rest-live-dashboard');
+  await expect(live).toContainText('فروش امروز');
+  await expect(live).toContainText('میانگین فاکتور');
+  await expect(live.locator('.rest-live-kpi')).toHaveCount(6);
+  await expect(page.locator('#restaurantSection .rest-live-kpis')).toHaveCount(1);
+  await expect(page.locator('#cafeSalesHero, #cafeKpis')).toHaveCount(0);
   await expect(page.locator('#cafeProfitCard')).toContainText('سود واقعی امروز');
   // The personal finance dashboard intro does not leak into the café Today page.
   await expect(page.locator('.brand-intro')).toBeHidden();
   await expect(page.locator('#dashboardPeriodInsight')).toBeHidden();
 
-  // Settle one order and the hero + profit card follow the ledger-backed numbers, formatted with Persian digits.
+  // Settle one order and the live KPIs + profit card follow the ledger-backed numbers, formatted with Persian digits.
   const number = await readyOrder(page, ids, 2);
   await page.evaluate(async n => { const b = window.HesabyarBusiness; const o = b.restaurantSnapshot().orders.find(x => x.number === n); await b.settleRestaurantOrder(o.id, { payments: [{ cashCode: '1001', amount: 8000 }] }); b.refresh?.(); }, number);
   await page.evaluate(() => window.HesabyarCafeShell.renderToday());
-  await expect(page.locator('#cafeSalesHero .cafe-amount')).toContainText('۸٬۰۰۰');
+  await expect(live).toContainText('۸٬۰۰۰ تومان');
+  for (const i of [2, 3, 4, 5]) await expect(live.locator('.rest-live-kpi b').nth(i)).not.toHaveText(/[0-9]/); // counts use Persian digits too
   await expect(page.locator('#cafeProfitCard [data-profit="sales"]')).toHaveText('۸٬۰۰۰ تومان');
   await expect(page.locator('#cafeProfitCard [data-profit="food"]')).toHaveText('−۳٬۰۰۰ تومان');
-  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?HesabyarDigits"?, "?Vazirmatn"?/);
-  await expect.poll(() => page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px HesabyarDigits', '۱۲۳') && [...document.fonts].some(f => f.family.replace(/"/g, '') === 'Vazirmatn' && f.status === 'loaded'); }), { timeout: 15000 }).toBe(true);
+  // The café keeps the main theme: the main font stack, background and text colours.
+  const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  expect(font).not.toMatch(/Vazirmatn|HesabyarDigits/);
+  expect(font).toMatch(/Tahoma/);
+  expect(await page.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, /linear-gradient/.test(getComputedStyle(document.body).backgroundImage)])).toEqual(['rgb(6, 29, 59)', true]);
+  expect(await page.locator('#cafeProfitCard').evaluate(n => getComputedStyle(n).color)).toBe('rgb(244, 248, 255)');
 
   // Management hub → menu page, and the customers page.
   await rail.locator('button[data-workspace-target="manage"]').click();
@@ -84,15 +95,10 @@ test('café shell: navy rail with five destinations, Today page with sales hero 
   await expect(page.locator('#cafeCustomerList li[data-customer]')).toHaveCount(1);
   await expect(page.locator('#cafeCrumb')).toContainText('مشتریان');
 
-  // Theme: dark tokens apply to the café surfaces and the choice is remembered on this device.
-  await page.locator('#cafeThemeToggle').click();
-  await expect(page.locator('html')).toHaveAttribute('data-cafe-theme', 'dark');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(11, 18, 34)');
-  expect(await page.evaluate(() => localStorage.getItem('hy.cafe.theme'))).toBe('dark');
-  await rail.locator('button[data-workspace-target="manage"]').click();
-  await page.locator('#cafeThemeChoice [data-theme-pref="light"]').click();
-  await expect(page.locator('html')).toHaveAttribute('data-cafe-theme', 'light');
-  await expect(page.locator('#cafeThemeChoice [data-theme-pref="light"]')).toHaveAttribute('aria-pressed', 'true');
+  // No separate café light/dark theme: no switch, no theme attribute, the page stays on the main theme.
+  await expect(page.locator('#cafeThemeToggle, #cafeThemeChoice')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.hasAttribute('data-cafe-theme'))).toBe(false);
+  expect(await page.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, /linear-gradient/.test(getComputedStyle(document.body).backgroundImage)])).toEqual(['rgb(6, 29, 59)', true]);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
 
