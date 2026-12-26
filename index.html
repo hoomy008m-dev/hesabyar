@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Referrer-Policy" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
-<meta name="theme-color" content="#eef2f7">
+<meta name="theme-color" content="#10131b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="حساب‌یار">
@@ -1756,6 +1756,60 @@ input::placeholder,textarea::placeholder{color:#8997a9!important}
 .drawer-group-label{color:#60738e!important}
 .drawer-foot{color:#71839c!important;border-color:#dce6f3!important}
 @media(hover:hover){.nav-link:hover{background:#f4f7fc!important;border-color:#e1eaf6!important}.nav-link:hover .nav-icon{background:#e2edff!important}}
+
+/* Restore the requested navy-and-gold banking theme across the main shell. */
+:root{
+ --bg:#10131b;--panel:#191e29;--panel2:#222a38;--text:#f3f5f8;--muted:#a4adbd;
+ --line:#30394a;--gold:#e6c27a;--green:#55d6a5;--red:#ff7d87;color-scheme:dark;
+}
+html,body{background:#10131b!important;color:#f3f5f8!important}
+body{background:linear-gradient(180deg,#141a25 0%,#0e1118 100%)!important}
+.wrap{color:#f3f5f8!important}
+.top,.card,.panel,.dashboard-period-insight,.home-trend{
+ background:#191e29!important;border-color:#30394a!important;color:#f3f5f8!important;
+ box-shadow:0 8px 24px rgba(0,0,0,.22)!important
+}
+.brand-lockup .brand,.brand,.v,.tx-title,.heading h2,.period-insight-head strong,
+.k,.card .k,.balance-hero .k,.summary-card .k,.networth-card .k{color:#f3f5f8!important}
+.brand-lockup .brand span,.brand span,.balance,.balance-hero .v,.networth-card .v{color:#e6c27a!important}
+.sub,.hint,.k,.tx-meta,label,.foot,.summary-caption,.metric small{color:#a4adbd!important}
+.income,.period-up,.income-card .v{color:#55d6a5!important}
+.expense,.period-down,.expense-card .v{color:#ff7d87!important}
+.income-card{background:#172820!important;border-color:#294c3c!important}
+.expense-card{background:#2a1d25!important;border-color:#56313c!important}
+button.secondary,.secondary,.smallbtn,.menu-page .secondary{
+ background:#252d3b!important;color:#e4e9f1!important;border:1px solid #3a465a!important
+}
+.primary,.home-action.primary,.app-confirm-accept,.menu-page .primary{
+ background:#b89554!important;color:#11151d!important;border:1px solid #d5b66f!important;
+ box-shadow:0 5px 16px rgba(184,149,84,.2)!important
+}
+input,select,textarea,input:focus,select:focus,textarea:focus{
+ background:#202735!important;color:#f3f5f8!important;border-color:#3a465a!important
+}
+input::placeholder,textarea::placeholder{color:#8793a6!important}
+input:focus,select:focus,textarea:focus{border-color:#c9a866!important;box-shadow:0 0 0 3px rgba(201,168,102,.16)!important}
+.tx{border-bottom-color:#30394a!important}
+.heading h2:before{background:#c9a866!important;box-shadow:0 0 12px rgba(201,168,102,.25)!important}
+.mobile-nav{background:rgba(25,30,41,.97)!important;border-color:#30394a!important}
+.mobile-nav-item{color:#a4adbd!important}.mobile-nav-item.active{color:#e6c27a!important;background:#2c2a25!important;border-color:#594b32!important}
+.drawer{background:#171c27!important;border-left:1px solid #30394a!important;box-shadow:-16px 0 42px rgba(0,0,0,.35)!important}
+.drawer-head{background:#1e2532!important;border-bottom:1px solid #30394a!important}
+.drawer-head .brand,.drawer-head .brand span,.drawer-head strong,.drawer-head small,.drawer-head p{color:#e6c27a!important}
+.drawer-group-label,.drawer-foot{color:#a4adbd!important;border-color:#30394a!important}
+.nav-link{color:#d5dbe5!important;background:transparent!important;border-color:transparent!important}
+.nav-link .nav-icon{color:#e6c27a!important;background:#292a2b!important;border:1px solid #514632!important;box-shadow:none!important}
+.nav-link.active,.nav-link[aria-current=page]{background:#2b2a25!important;border-color:#514632!important;color:#f1d69c!important;box-shadow:inset -3px 0 #c9a866!important}
+.nav-link.active .nav-icon{background:#383126!important;color:#f1d69c!important;border-color:#76613c!important}
+.menu-page th{color:#e1e6ef!important;background:#252d3b!important}
+.foot{background:#171c27!important;border-color:#30394a!important}
+.app-dialog,.app-confirm-card,.app-input-card{background:#191e29!important;border:1px solid #3a465a!important;color:#f3f5f8!important;box-shadow:0 18px 50px rgba(0,0,0,.4)!important}
+.app-confirm-title,.app-confirm-card h3{color:#f3f5f8!important}
+.app-toast{background:#202735!important;border-color:#3a465a!important;color:#f3f5f8!important}
+#securityLock{background:rgba(16,19,27,.98)!important}
+#securityLock .lock-card{background:#191e29!important;border-color:#3a465a!important;color:#f3f5f8!important}
+#securityLock p{color:#a4adbd!important}
+:focus-visible{outline:2px solid #e6c27a!important;outline-offset:3px}
 
 </style>
 
