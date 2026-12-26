@@ -71,6 +71,16 @@ function billLayout(order,bill,meta={}){
  rows.push({rule:true},{text:meta.footer||'از انتخاب شما سپاسگزاریم',align:'center'});
  return rows;
 }
+function receiptLayout(order,settlement,meta={}){
+ if(!order||!settlement)throw Error('اطلاعات رسید دریافت کامل نیست.');
+ const f=typeof meta.fmt==='function'?meta.fmt:String;
+ const rows=[{text:meta.businessName||'رسید دریافت وجه',size:'lg',align:'center',bold:true},{text:'سفارش '+String(order.number)+(settlement.invoiceNumber?' · فاکتور '+String(settlement.invoiceNumber):''),align:'center'},{text:(order.serviceType==='dine_in'?'میز '+String(order.tableName||''):(meta.serviceLabel||''))+(settlement.businessDate?' · '+String(settlement.businessDate):''),align:'center'},{rule:true},{pair:['مبلغ فاکتور (تومان)',f(settlement.total||0)],bold:true}];
+ for(const p of settlement.payments||[])rows.push({pair:['دریافت · '+String(p.label||p.cashCode||''),f(p.amount||0)]});
+ rows.push({rule:true},{pair:['جمع دریافتی (تومان)',f(settlement.paid||0)],bold:true,size:'lg'},{pair:['مانده مشتری (تومان)',f(settlement.due||0)],bold:true});
+ if(settlement.tip)rows.push({pair:['انعام (تومان)',f(settlement.tip)]});
+ rows.push({rule:true},{text:meta.footer||'این رسید، دریافت‌های ثبت‌شده برای سفارش را نشان می‌دهد.',align:'center'});
+ return rows;
+}
 function kotLayout(order,tickets,meta={}){
  const f=typeof meta.fmt==='function'?meta.fmt:String;
  const list=(tickets||[]).filter(t=>t.orderId===order.id);
@@ -174,7 +184,7 @@ async function sendToPrinter(bytes,opts={}){
  return {sent:true,kind,bytes:bytes.length};
 }
 
-const api=Object.freeze({PAPER_DOTS,PRINTER_KEY,init,align,feed,cut,packBitmap,rasterImage,buildPrintJob,billLayout,kotLayout,guestInvoiceLayout,renderLayout,jobFromLayout,support,readPreference,writePreference,rememberedDevice,choosePrinter,sendToPrinter,concat});
+const api=Object.freeze({PAPER_DOTS,PRINTER_KEY,init,align,feed,cut,packBitmap,rasterImage,buildPrintJob,billLayout,kotLayout,guestInvoiceLayout,receiptLayout,renderLayout,jobFromLayout,support,readPreference,writePreference,rememberedDevice,choosePrinter,sendToPrinter,concat});
 root.HesabyarEscPos=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
