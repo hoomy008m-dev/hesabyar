@@ -563,6 +563,46 @@ test('bank reconciliation audit log supports account, action and date filters',(
  assert.throws(()=>api.bankReconciliationAuditLog(bank.accountCode,null,{from:'2026-12-20',to:'2026-12-01'}),/بازه تاریخ/);
 });
 
+test('restaurant terminal reconciliation links only selected positive bank rows once and audits the comparison',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک تطبیق پایانه',kind:'bank',accountCode:'1024'});
+ const imported=api.importBankStatement(bank.accountCode,[
+  {date:'2026-12-15',amount:97000,reference:'POS-NET-1',description:'واریز پایانه'},
+  {date:'2026-12-15',amount:1500,reference:'POS-NET-2',description:'واریز تکمیلی'},
+  {date:'2026-12-15',amount:-2500,reference:'POS-FEE-1',description:'کارمزد بانکی'}
+ ]);
+ const deposits=imported.filter(row=>row.amount>0);
+ const result=api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-15',gross:100000,rowIds:deposits.map(row=>row.id)});
+ assert.deepEqual({gross:result.gross,net:result.net,difference:result.difference,status:result.status,bankRows:result.bankRows},
+  {gross:100000,net:98500,difference:1500,status:'net_below_gross',bankRows:2});
+ const rows=api.restaurantTerminalBankRows(bank.accountCode,'2026-12-15','2026-12-15');
+ assert.equal(rows.filter(row=>row.terminalMatch?.linkId===result.linkId).length,2);
+ assert.equal(rows.find(row=>row.reference==='POS-FEE-1').terminalMatch,null);
+ const audit=api.bankReconciliationAuditLog(bank.accountCode,null,{action:'bank-statement.restaurant-terminal-linked'});
+ assert.equal(audit.length,1);
+ assert.equal(audit[0].details.linkId,result.linkId);
+ assert.deepEqual(audit[0].details.rowIds,deposits.map(row=>row.id));
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-15',gross:100000,rowIds:deposits.map(row=>row.id)}),/قبلاً/);
+});
+
+test('restaurant terminal reconciliation rejects foreign, wrong-date and non-deposit bank rows without writing a link',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک مبدا تطبیق',kind:'bank',accountCode:'1025'});
+ const other=api.createBankAccount({name:'بانک مقصد تطبیق',kind:'bank',accountCode:'1026'});
+ const imported=api.importBankStatement(bank.accountCode,[
+  {date:'2026-12-15',amount:50000,reference:'POS-VALID'},
+  {date:'2026-12-15',amount:-1000,reference:'POS-NEGATIVE'}
+ ]);
+ const positive=imported.find(row=>row.reference==='POS-VALID');
+ const negative=imported.find(row=>row.reference==='POS-NEGATIVE');
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:other.accountCode,businessDate:'2026-12-15',gross:50000,rowIds:[positive.id]}),/همین حساب بانکی و تاریخ/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-16',gross:50000,rowIds:[positive.id]}),/همین حساب بانکی و تاریخ/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-15',gross:50000,rowIds:[negative.id]}),/مثبت/);
+ const rows=api.restaurantTerminalBankRows(bank.accountCode,'2026-12-15','2026-12-15');
+ assert.equal(rows.every(row=>!row.terminalMatch),true);
+ assert.equal(api.bankReconciliationAuditLog(bank.accountCode,null,{action:'bank-statement.restaurant-terminal-linked'}).length,0);
+});
+
 test('cash flow report totals cash and active bank ledger movements by date',()=>{
  const api=global.window.HesabyarBusiness;
  const originalDateConverter=global.jalaliToIso;
