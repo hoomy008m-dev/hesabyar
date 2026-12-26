@@ -34,6 +34,19 @@ test('first-run industry choice activates a focused restaurant workspace and can
 
   const drawerTargets = page.locator('#hesabyar-restaurant-drawer-group button[data-workspace-target]');
   await expect(drawerTargets).toHaveCount(await buttons.count());
+  // The restaurant drawer must expose only restaurant navigation, not general accounting/business links.
+  const visibleDrawerLinks = page.locator('#appDrawer .nav-link:visible');
+  for (const link of await visibleDrawerLinks.all()) {
+    const id = await link.getAttribute('id');
+    const target = await link.getAttribute('data-target');
+    const workspaceTarget = await link.getAttribute('data-workspace-target');
+    expect(id === 'hesabyar-industry-profile-switch' || target === 'restaurantSection' || !!workspaceTarget,
+      'unexpected general navigation link is visible in restaurant mode').toBe(true);
+  }
+  for (const item of await drawerTargets.all()) {
+    expect((await item.innerText()).trim().length, 'drawer item must have a readable Persian label').toBeGreaterThan(2);
+    await expect(item.locator('.rest-nav-icon')).toHaveCount(1);
+  }
   for (const item of await drawerTargets.all()) {
     const target = await item.getAttribute('data-workspace-target');
     await page.locator('#menuToggle').click();
@@ -53,5 +66,7 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('#restaurantSection')).toBeHidden();
   await expect(page.locator('.nav-link[data-target="restaurantSection"]')).toBeHidden();
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeVisible();
+  await expect(page.locator('#hesabyar-restaurant-drawer-group')).toBeHidden();
+  await expect(page.locator('#hesabyar-restaurant-drawer-group .restaurant-drawer-link:visible')).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
