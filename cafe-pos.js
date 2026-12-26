@@ -15,11 +15,11 @@ const CSS=`
 #cafePos .cafe-pos-head h3{margin:0}
 #cafePos .cafe-pos-tools{display:flex;gap:8px;flex-wrap:wrap;position:relative}
 #cafePos button{font:inherit}
-#cafePos .cafe-pos-tools button,#cafePos .cafe-pos-ghost{min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:700;font-size:13px;cursor:pointer}
-#cafePos kbd{font:inherit;font-size:12px;font-weight:700;direction:ltr;unicode-bidi:isolate;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
+#cafePos .cafe-pos-tools button,#cafePos .cafe-pos-ghost{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:700;font-size:13px;cursor:pointer}
+#cafePos kbd{font:inherit;font-size:12px;font-weight:700;unicode-bidi:isolate;white-space:nowrap;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
 #cafePos .cafe-pos-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:var(--pos-gap);align-items:start}
 #cafePos .cafe-pos-search{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
-#cafePos .cafe-pos-search input{flex:1;min-width:0;min-height:44px;border:0;background:transparent;color:var(--text);font:inherit;font-size:15px;outline:none;box-shadow:none;padding:0}
+#cafePos .cafe-pos-search input{flex:1;min-width:0;min-height:44px;border:0!important;background:transparent!important;color:var(--text);font:inherit;font-size:15px;outline:none;box-shadow:none!important;padding:0!important;width:auto!important}
 #cafePos .cafe-pos-search:focus-within{border-color:var(--gold)}
 #cafePos .cafe-pos-cats{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:thin}
 #cafePos .cafe-pos-cats button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
@@ -70,6 +70,8 @@ const CSS=`
 #cafePos .cafe-pos-pop table{width:100%;border-collapse:collapse;font-size:13px}
 #cafePos .cafe-pos-pop td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 #cafePos .cafe-pos-pop td:first-child{white-space:nowrap}
+#cafePos .cafe-pos-pop td:last-child{white-space:normal!important;overflow-wrap:anywhere}
+#cafePos .cafe-pos-pop table{table-layout:auto;max-width:100%}
 #cafePos .cafe-pos-held{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 #cafePos .cafe-pos-held li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 #cafePos .cafe-pos-held li div{display:flex;gap:6px}
@@ -175,7 +177,7 @@ function mount(ctx){
  /* ---------- نمایش ---------- */
  function renderCats(list){
   const all=K.categoriesOf(list);if(category&&!all.includes(category))category='';
-  const btn=(label,value,index,count)=>{const b=make('button',{type:'button','data-cat':value,'aria-pressed':String(category===value),title:index<=9?'کلید '+K.faDigits(index):undefined},[make('span',{text:label}),make('span',{class:'cafe-pos-count',text:qtyText(count)}),index<=9?make('kbd',{class:'cafe-pos-kbdhint',text:K.faDigits(index)}):null]);b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>{setCategory(value)});return b};
+  const btn=(label,value,index,count)=>{const b=make('button',{type:'button','data-cat':value,'aria-pressed':String(category===value),title:index<=9?'کلید '+K.faDigits(index):undefined},[make('span',{text:label}),value===''?make('span',{class:'cafe-pos-count',text:qtyText(count)}):null,index<=9?make('kbd',{class:'cafe-pos-kbdhint',text:K.faDigits(index)}):null]);b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>{setCategory(value)});return b};
   cats.replaceChildren(btn('همه','',0,list.length),...all.map((c,i)=>btn(c,c,i+1,list.filter(x=>x.category===c).length)));
  }
  function renderGrid(){
@@ -223,11 +225,11 @@ function mount(ctx){
     make('div',{},[edit]),
     make('div',{class:'cafe-pos-lineactions'},[make('span',{class:'cafe-pos-stepper'},[plus,make('output',{class:'cafe-pos-qty',text:qtyText(l.quantity),'aria-label':'تعداد '+l.name}),minus])])]);
   }));
-  sum.replaceChildren(
+  sum.replaceChildren(...[
    make('div',{},[make('span',{text:'جمع اقلام ('+qtyText(tot.count)+' قلم)'}),make('span',{text:K.formatNumber(tot.subtotal)})]),
    tot.deliveryFee?make('div',{},[make('span',{text:'هزینه ارسال'}),make('span',{text:K.formatNumber(tot.deliveryFee)})]):null,
    make('div',{class:'cafe-pos-total'},[make('span',{text:'جمع'}),make('span',{id:'cafePosTotal',text:K.formatNumber(tot.subtotal+tot.deliveryFee)})]),
-   make('small',{text:'مالیات، تخفیف و حق سرویس هنگام صورت‌حساب محاسبه می‌شود.'}));
+   make('small',{text:'مالیات، تخفیف و حق سرویس هنگام صورت‌حساب محاسبه می‌شود.'})].filter(Boolean));
   sendBtn.disabled=busy||!cart.lines.length;holdBtn.disabled=!cart.lines.length;clearBtn.disabled=!cart.lines.length;barSend.disabled=busy||!cart.lines.length;
   bar.hidden=!cart.lines.length;
   barInfo.replaceChildren(make('span',{text:qtyText(tot.count)+' قلم'+(cart.serviceType==='dine_in'&&cart.tableId?'، '+(activeTables().find(t=>t.id===cart.tableId)?.name||''):'، '+K.SERVICE_LABELS[cart.serviceType])}),make('b',{id:'cafePosBarTotal',text:amount(tot.subtotal+tot.deliveryFee)}));
@@ -265,11 +267,11 @@ function mount(ctx){
   const qm=make('button',{type:'button',text:'−',aria:'کم کردن تعداد'}),qp=make('button',{type:'button',text:'+',aria:'افزودن تعداد'});
   qm.addEventListener('click',()=>{q=Math.max(1,q-1);qOut.textContent=qtyText(q)});qp.addEventListener('click',()=>{q=Math.min(999,q+1);qOut.textContent=qtyText(q)});
   const cancel=make('button',{type:'button',class:'secondary',text:'انصراف'});cancel.addEventListener('click',closeModifiers);
-  f.append(make('h4',{id:'cafePosModTitle',text:it.name}),
+  f.append(...[make('h4',{id:'cafePosModTitle',text:it.name}),
    boxes.length?make('fieldset',{class:'cafe-pos-mods',style:'border:0;padding:0;margin:0'},[make('legend',{class:'cafe-pos-status',text:'افزودنی‌ها'}),...boxes]):null,
    make('label',{class:'cafe-pos-field'},[make('span',{text:'یادداشت قلم'}),noteIn]),
    line?null:make('div',{class:'cafe-pos-field'},[make('span',{text:'تعداد'}),make('span',{class:'cafe-pos-stepper'},[qp,qOut,qm])]),
-   make('div',{class:'cafe-pos-modactions'},[cancel,make('button',{type:'submit',class:'primary',id:'cafePosModAdd',text:line?'ذخیره':'افزودن به سبد'})]));
+   make('div',{class:'cafe-pos-modactions'},[cancel,make('button',{type:'submit',class:'primary',id:'cafePosModAdd',text:line?'ذخیره':'افزودن به سبد'})])].filter(Boolean));
   f.addEventListener('submit',e=>{e.preventDefault();const ids=[...f.querySelectorAll('.cafe-pos-modchoice:checked')].map(x=>x.value);
    try{if(line)update(K.editLine(cart,line.key,it,{modifierIds:ids,note:noteIn.value}));else update(K.addItem(cart,it,{modifierIds:ids,note:noteIn.value,quantity:q}));closeModifiers();setStatus('«'+it.name+'» '+(line?'به‌روزرسانی شد.':'به سبد اضافه شد.'))}catch(err){notify(err.message,true)}});
   modal.replaceChildren(f);modal.hidden=false;modal.onclick=e=>{if(e.target===modal)closeModifiers()};
