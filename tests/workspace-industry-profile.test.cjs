@@ -44,3 +44,10 @@ test('the app shell follows the active workspace industry without overriding leg
   assert.ok(industryMode.includes("workspaceIndustry==='restaurant'?'restaurant':'general'"));
   assert.ok(industryMode.includes("profile.set(workspaceProfile)"));
 });
+
+test('cloud workspace industry changes are routed through owner-controlled account settings', () => {
+  assert.ok(industryMode.includes("function hasCloudWorkspace()"));
+  assert.ok(industryMode.includes("root.location.href='./account.html#workspaceList'"));
+  assert.ok(industryMode.includes("if(hasCloudWorkspace())openWorkspaceIndustrySettings();else openDialog()"));
+  assert.ok(industryMode.includes("if(hasCloudWorkspace()){openWorkspaceIndustrySettings();return}"));
+});
