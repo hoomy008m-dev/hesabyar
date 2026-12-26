@@ -288,3 +288,16 @@ test('KOT thermal layout prints only the requested kitchen round and records the
  assert.equal(printed.action,'print.kot');
  assert.equal(printed.entityId,ticket.id);
 });
+
+
+test('split guest invoice thermal layout preserves guest-specific lines, totals, payments and invoice number',()=>{
+ const P=global.window.HesabyarEscPos;
+ const rows=P.guestInvoiceLayout(
+  {id:'order-1',number:42,tableName:'میز ۳'},
+  {guest:2,invoiceNumber:'REST-42-G2',businessDate:'1405/09/25',total:85000,paid:60000,due:25000,payments:[{cashCode:'1001',label:'صندوق اصلی',amount:60000}]},
+  {number:'REST-42-G2',date:'1405/09/25',lines:[{name:'کیک شکلاتی',quantity:1,unitPrice:50000,total:50000},{title:'قهوه',quantity:2,unitPrice:17500,total:35000}]}
+ );
+ const text=JSON.stringify(rows);
+ for(const value of ['فاکتور فروش · مهمان 2','REST-42-G2','کیک شکلاتی','قهوه','85000','60000','25000','صندوق اصلی'])assert.ok(text.includes(value),value);
+ assert.equal(rows.filter(r=>r.pair&&r.pair[0]==='جمع فاکتور').length,1);
+});
