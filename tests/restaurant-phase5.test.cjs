@@ -263,3 +263,28 @@ test('KDS SLA settings, sales dashboard, end-of-day checklist, tax export and ba
  for(const k of ['combos','stock_counts','gift_cards','deposits','self_orders','eod'])assert.ok(guard.includes("'hesabyar_restaurant_"+k+"_v1'"),k);
  balanced();
 });
+
+
+test('KOT thermal layout prints only the requested kitchen round and records the ticket as the audit reference',()=>{
+ const c=cafe();
+ api.linkRestaurantMenuItem({goodsId:c.cake.id,category:'شیرینی'});
+ api.linkRestaurantMenuItem({goodsId:c.milk.id,category:'نوشیدنی'});
+ const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1}]});
+ api.sendRestaurantOrderToKitchen(order.id);
+ api.addRestaurantOrderItems(order.id,[{goodsId:c.milk.id,quantity:1}]);
+ api.sendRestaurantOrderToKitchen(order.id);
+ const tickets=api.restaurantSnapshot().tickets.filter(t=>t.orderId===order.id);
+ assert.deepEqual([...new Set(tickets.map(t=>Number(t.round)))].sort(),[1,2]);
+ const invoiceLayout=api.restaurantEscPosLayout('invoice',order.id,{title:'فاکتور فروش'});
+ assert.match(JSON.stringify(invoiceLayout),/فاکتور فروش/);
+ const first=api.restaurantEscPosLayout('kot',order.id,{round:1});
+ const second=api.restaurantEscPosLayout('kot',order.id,{round:2});
+ assert.match(JSON.stringify(first),/کیک/);
+ assert.doesNotMatch(JSON.stringify(first),/شیر/);
+ assert.match(JSON.stringify(second),/شیر/);
+ assert.doesNotMatch(JSON.stringify(second),/کیک/);
+ const ticket=tickets.find(t=>Number(t.round)===2);
+ const printed=api.recordRestaurantPrint('kot',ticket.id);
+ assert.equal(printed.action,'print.kot');
+ assert.equal(printed.entityId,ticket.id);
+});
