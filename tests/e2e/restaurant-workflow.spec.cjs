@@ -130,6 +130,11 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(page.locator('.rest-payment-preview')).toContainText('جمع دریافتی: ۱٬۰۰۰ تومان');
   await expect(page.locator('.rest-payment-preview')).toContainText('مانده فاکتور: ۱٬۹۴۵ تومان');
   await page.getByRole('combobox', { name: 'حساب دریافت وجه' }).selectOption('1002');
+  await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('3000');
+  await expect(page.locator('.rest-payment-preview')).toContainText('اضافه‌دریافت: ۵۵ تومان');
+  await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').some(x => x.number === 'REST-R-000001'))).toBe(false);
+  await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
   const settlement = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === 'REST-R-000001'));
   expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1002' });
