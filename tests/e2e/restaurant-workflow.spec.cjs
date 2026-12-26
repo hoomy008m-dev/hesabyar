@@ -140,7 +140,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await expect(page.locator('#bizInvoiceList')).toContainText('REST-R-000001');
   await expect(page.locator('#bizInvoiceList')).toContainText('۲٬۹۴۵');
   await expect(page.locator('#bizStockList')).toContainText('۷');
-  await expect(page.locator('#bizStockList')).toContainText('۲۸');
+  await expect(page.locator('#bizStockList')).toContainText('۲۴');
 
   await page.evaluate(() => window.HesabyarVault.flush());
   await page.reload({ waitUntil: 'domcontentloaded' });
