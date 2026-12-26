@@ -10,7 +10,8 @@ const page = fs.readFileSync(path.join(root, 'account.html'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/202612260001_workspace_industry_profile.sql'), 'utf8');
 
 test('workspace industry is stored per tenant with a safe legacy default', () => {
-  assert.ok(migration.includes("add column if not exists industry_key text not null default 'general'"));
+  assert.ok(migration.includes('add column if not exists industry_key text;'));
+  assert.ok(migration.includes("alter column industry_key set default 'general'"));
   assert.ok(migration.includes('check (industry_key in ('));
   for (const key of ['restaurant', 'retail', 'manufacturing', 'services', 'clinic', 'education']) {
     assert.ok(migration.includes("'" + key + "'"));
@@ -31,4 +32,6 @@ test('account UI creates workspaces with explicit industry and reads each worksp
   assert.ok(account.includes('select=id,name,industry_key,created_at'));
   assert.ok(account.includes('workspace_industry:industry'));
   assert.ok(account.includes('const industryLabels={'));
+  assert.ok(account.includes("hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key"));
+  assert.ok(account.includes("sessionStorage.removeItem('hesabyar_active_workspace_industry_v1')"));
 });
