@@ -1435,3 +1435,71 @@ test('installment payment idempotency returns the original payment and rejects c
  assert.equal(JSON.parse(storage.get('hesabyar_business_payments_v1')).filter(x=>x.requestKey==='installment-payment:'+requestId).length,1);
  assert.throws(()=>api.settleInstallment(plan[0].id,'1001','1405/09/26',requestId),/اطلاعات متفاوت/);
 });
+
+test('restaurant terminal sales link to same-day positive bank deposit rows once, with audit and no voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک واریز کارت‌خوان',kind:'bank',accountCode:'1031'});
+ assert.ok(api.restaurantTerminalBankAccounts().some(x=>x.accountCode==='1031'&&x.kind==='bank'));
+ const rows=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:60000,reference:'POS-A'},{date:'1405/09/24',amount:38500,reference:'POS-B'},{date:'1405/09/24',amount:-2000,reference:'FEE-POS'}]);
+ const date=rows[0].date;
+ const listed=api.restaurantTerminalBankRows(bank.accountCode,'1405/09/24','1405/09/24');
+ assert.equal(listed.length,3);
+ assert.ok(listed.every(x=>x.date===date&&x.terminalMatch===null));
+ const vouchersBefore=global.journalEntries.length;
+ const link=api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:date,gross:100000,rowIds:[rows[0].id,rows[1].id,rows[0].id]});
+ assert.equal(link.accountCode,'1031');
+ assert.equal(link.businessDate,date);
+ assert.deepEqual(link.rowIds,[rows[0].id,rows[1].id]);
+ assert.equal(link.bankRows,2);
+ assert.equal(link.net,98500);
+ assert.equal(link.difference,1500);
+ assert.equal(link.status,'net_below_gross');
+ assert.equal(global.journalEntries.length,vouchersBefore,'linking is informational and must not post a voucher');
+ const after=api.restaurantTerminalBankRows(bank.accountCode);
+ const linked=after.filter(x=>x.terminalMatch);
+ assert.deepEqual(linked.map(x=>x.id).sort(),[rows[0].id,rows[1].id].sort());
+ for(const row of linked)assert.deepEqual({linkId:row.terminalMatch.linkId,businessDate:row.terminalMatch.businessDate,gross:row.terminalMatch.gross,net:row.terminalMatch.net,difference:row.terminalMatch.difference},{linkId:link.linkId,businessDate:date,gross:100000,net:98500,difference:1500});
+ assert.equal(after.find(x=>x.id===rows[2].id).terminalMatch,null);
+ const audit=api.bankReconciliationAuditLog(bank.accountCode).filter(x=>x.action==='bank-statement.restaurant-terminal-linked');
+ assert.equal(audit.length,1);
+ assert.equal(audit[0].details.linkId,link.linkId);
+ assert.equal(audit[0].details.net,98500);
+ // A row that is already linked, or a second link for the same account and day, is refused.
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:date,gross:100000,rowIds:[rows[0].id]}),/قبلاً به فروش کارت‌خوان متصل/);
+ const extra=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:1500,reference:'POS-C'}]);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:date,gross:1500,rowIds:[extra[0].id]}),/قبلاً به واریزی بانکی متصل/);
+ assert.equal(api.bankReconciliationAuditLog(bank.accountCode).filter(x=>x.action==='bank-statement.restaurant-terminal-linked').length,1);
+});
+
+test('restaurant terminal bank link rejects foreign, misdated, negative and invalid selections without persisting',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک کارت‌خوان دوم',kind:'bank',accountCode:'1032'});
+ const other=api.createBankAccount({name:'بانک دیگر',kind:'bank',accountCode:'1033'});
+ const realJalaliToIso=global.jalaliToIso;
+ let rows,later,foreign;
+ try{
+  global.jalaliToIso=v=>({'1405/09/24':'2026-12-15','1405/09/25':'2026-12-16'})[v]||realJalaliToIso(v);
+  rows=api.importBankStatement(bank.accountCode,[{date:'1405/09/24',amount:50000,reference:'D1'},{date:'1405/09/24',amount:-700,reference:'D1-FEE'}]);
+  later=api.importBankStatement(bank.accountCode,[{date:'1405/09/25',amount:20000,reference:'D2'}]);
+  foreign=api.importBankStatement(other.accountCode,[{date:'1405/09/24',amount:50000,reference:'X1'}]);
+  assert.deepEqual(api.restaurantTerminalBankRows(bank.accountCode,'1405/09/25','1405/09/25').map(x=>x.id),[later[0].id]);
+  assert.equal(api.restaurantTerminalBankRows(bank.accountCode,'1405/09/24','1405/09/25').length,3);
+  assert.throws(()=>api.restaurantTerminalBankRows(bank.accountCode,'1405/09/25','1405/09/24'),/بازه تاریخ/);
+ }finally{global.jalaliToIso=realJalaliToIso}
+ const day='2026-12-15';
+ assert.throws(()=>api.restaurantTerminalBankRows('9999'),/حساب بانکی فعال/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:'9999',businessDate:day,gross:50000,rowIds:[rows[0].id]}),/حساب بانکی فعال/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:day,gross:50000,rowIds:[foreign[0].id]}),/همین حساب بانکی و تاریخ/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:day,gross:50000,rowIds:[rows[0].id,later[0].id]}),/همین حساب بانکی و تاریخ/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:day,gross:50000,rowIds:['missing-row']}),/همین حساب بانکی و تاریخ/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:day,gross:50000,rowIds:[rows[0].id,rows[1].id]}),/ردیف‌های واریزی مثبت/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:day,gross:50000,rowIds:[]}),/یک تا ۱۰۰ ردیف/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:day,gross:0,rowIds:[rows[0].id]}),/فروش ناخالص معتبر نیست/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:day,gross:1.5,rowIds:[rows[0].id]}),/فروش ناخالص معتبر نیست/);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-02-30',gross:50000,rowIds:[rows[0].id]}),/تاریخ کاری/);
+ assert.ok(api.restaurantTerminalBankRows(bank.accountCode).every(x=>x.terminalMatch===null),'refused links leave every row unlinked');
+ assert.equal(api.bankReconciliationAuditLog(bank.accountCode).filter(x=>x.action==='bank-statement.restaurant-terminal-linked').length,0);
+ // A deposit above gross is reported as excess, not hidden.
+ const ok=api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-16',gross:19000,rowIds:[later[0].id]});
+ assert.deepEqual({net:ok.net,difference:ok.difference,status:ok.status},{net:20000,difference:-1000,status:'net_above_gross'});
+});

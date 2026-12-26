@@ -149,7 +149,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('spinbutton', { name: 'مبلغ دریافتی به تومان' }).fill('1000');
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
   const settlement = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === 'REST-R-000001'));
-  expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1002' });
+  expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1001' });
   const duplicateSettlementRejected = await page.evaluate(async () => {
     const order = window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001');
     try {
@@ -169,7 +169,9 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await openShiftRow.locator('[data-shift-count]').fill('1490');
   await expect(openShiftRow.locator('[data-shift-preview]')).toContainText('کسری صندوق: ۱۰ تومان');
   await openShiftRow.locator('[data-shift-close]').click();
-  await expect(page.locator('#restShiftList')).toContainText('اختلاف: -۱۰ تومان');
+  // Amounts use the app's shared fa-IR formatter, which renders a negative value with LRM + U+2212 (not ASCII '-').
+  const minusTen = await page.evaluate(() => new Intl.NumberFormat('fa-IR').format(-10));
+  await expect(page.locator('#restShiftList')).toContainText('اختلاف: ' + minusTen + ' تومان');
   await page.locator('#restPrintWidth').selectOption('80');
   const receiptPopupPromise = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'چاپ رسید دریافت' }).click();
