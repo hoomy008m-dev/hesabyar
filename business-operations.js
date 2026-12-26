@@ -2250,7 +2250,7 @@ function mountRestaurantUI(section){
  async function printDoc(kind,orderId,options={}){
   const pref=P?P.readPreference():null,sup=P?P.support():{serial:false,usb:false};
   const auditRef=options.auditRef||orderId;
-  const html=()=>kind==='kot'?api.restaurantKotHtml(orderId,options):api.restaurantBillHtml(orderId);
+  const html=()=>kind==='kot'?api.restaurantKotHtml(orderId,options):api.restaurantBillHtml(orderId,options);
   if(!pref||!(sup.serial||sup.usb)){printHtml(html(),kind,auditRef);return 'html'}
   try{const bytes=P.jobFromLayout(api.restaurantEscPosLayout(kind,orderId,options),{feed:4,width:printWidth()==='58'?384:576});const r=await P.sendToPrinter(bytes,{allowPick:false});if(r.sent){try{api.recordRestaurantPrint(kind,auditRef)}catch{}notify((kind==='kot'?'KOT':'صورت‌حساب')+' به چاپگر حرارتی ارسال شد.');return 'escpos'}}catch(e){notify('چاپ حرارتی ناموفق بود ('+e.message+')؛ چاپ معمولی باز می‌شود.',true)}
   printHtml(html(),kind,auditRef);return 'html';
