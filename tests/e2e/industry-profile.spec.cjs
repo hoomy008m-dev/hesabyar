@@ -15,6 +15,24 @@ test('first-run industry choice activates a focused restaurant workspace and can
   expect(await navButtons.count()).toBeGreaterThan(0);
   await expect(restaurantNav.locator('button svg')).toHaveCount(await navButtons.count());
   await expect(page.locator('[data-workspace-page="setup"]')).toContainText('راه‌اندازی مستقل رستوران');
+
+  // Verify real panel routing, not merely that every navigation button can be clicked.
+  const routedPanels = {
+    orders: ['ثبت سفارش جدید', 'سفارش‌های باز و گردش آشپزخانه', 'سفارش‌های تسویه‌شده اخیر', 'سفارش منوی ست', 'سفارش QR مهمان', 'صف تحویل بیرون‌بر و پیشخوان'],
+    floor: ['تعریف میز', 'رزرو میز', 'نقشه سالن و میزها', 'بیعانه رزرو'],
+    menu: ['منو و دستور تهیه', 'کنترل بهای تمام‌شده منو', 'برنامه زمانی منو', 'منوی دیجیتال و QR'],
+    kitchen: ['تیکت‌های آشپزخانه (KOT)', 'ایستگاه‌های آشپزخانه', 'زمان‌بندی آشپزخانه (SLA)'],
+    stock: ['خرید و تأمین مواد اولیه', 'رسپی تولید و ثبت تولید واقعی', 'ضایعات مواد اولیه', 'انبارگردانی (شمارش فیزیکی)', 'سطح نگهداری و پیشنهاد خرید'],
+    people: ['انعام پیشخدمت‌ها', 'صندوق و شیفت کاری', 'کارکنان کافه و رستوران', 'صندوق انعام', 'کاربران، نقش‌ها و PIN مدیر'],
+    reports: ['چاپگر حرارتی (ESC/POS)', 'گزارش روزانه رستوران', 'داشبورد فروش روزانه', 'چک‌لیست پایان روز', 'گزارش Z پایان روز'],
+    club: ['کارت هدیه', 'قیمت‌گذاری، ساعت خوش و کد تخفیف', 'باشگاه مشتریان'],
+  };
+  for (const [target, headings] of Object.entries(routedPanels)) {
+    const workspacePage = page.locator('#restaurantSection [data-workspace-page="' + target + '"]');
+    await expect(workspacePage).toBeAttached();
+    for (const heading of headings) await expect(workspacePage).toContainText(heading);
+  }
+  await expect(page.locator('#restaurantSection [data-workspace-page="other"]')).toHaveCount(0);
   const restaurantPanels = page.locator('#restaurantSection .rest-workspace-page > .panel');
   await expect(restaurantPanels).toHaveCount(await page.locator('#restaurantSection .panel').count());
   await expect(page.locator('#dashboard')).toBeHidden();
