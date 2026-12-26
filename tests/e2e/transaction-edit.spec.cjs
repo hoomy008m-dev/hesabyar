@@ -61,7 +61,14 @@ test('editing a transaction updates its amount, account balance and persisted re
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await page.locator('#menuToggle').click();
-  await page.locator('#appDrawer [data-target="transactionsSection"]').click();
+  const drawer = page.locator('#appDrawer');
+  await expect(drawer).toHaveAttribute('aria-hidden', 'false');
+  // The drawer is an independently scrollable panel. Scroll its own viewport
+  // before selecting a lower item; scrolling the document cannot reveal it.
+  const transactionsNav = drawer.locator('[data-target="transactionsSection"]');
+  await drawer.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(transactionsNav).toBeInViewport();
+  await transactionsNav.click();
   await expect(page.locator('#list')).toContainText('E2E ویرایش‌شده و منتقل‌شده');
   await expect.poll(() => page.evaluate(() => {
     const rows = JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]');
