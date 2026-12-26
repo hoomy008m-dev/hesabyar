@@ -65,6 +65,16 @@ test('bill and KOT layouts carry Persian items, modifiers, totals and payments f
  assert.throws(()=>P.kotLayout(order,[],{}),/تیکتی/);
 });
 
+test('receipt layout prints invoice amount, each tender, customer balance and tip',()=>{
+ const order={id:'o',number:'R-000010',serviceType:'dine_in',tableName:'میز ۲'};
+ const rows=P.receiptLayout(order,{invoiceNumber:'REST-R-000010',businessDate:'۱۴۰۵/۱۰/۰۵',total:25000,paid:20000,due:5000,tip:1000,payments:[{cashCode:'1001',label:'صندوق اصلی',amount:12000},{cashCode:'6037',label:'کارت‌خوان',amount:8000}]},{fmt:n=>'N'+n});
+ assert.equal(rows[0].text,'رسید دریافت وجه');
+ assert.ok(rows.some(x=>x.pair?.[0]==='دریافت · صندوق اصلی'&&x.pair[1]==='N12000'));
+ assert.ok(rows.some(x=>x.pair?.[0]==='دریافت · کارت‌خوان'&&x.pair[1]==='N8000'));
+ assert.ok(rows.some(x=>x.pair?.[0]==='مانده مشتری (تومان)'&&x.pair[1]==='N5000'));
+ assert.ok(rows.some(x=>x.pair?.[0]==='انعام (تومان)'&&x.pair[1]==='N1000'));
+});
+
 test('printer preference is stored as a plain object and transport falls back when unsupported',async()=>{
  const store=new Map(),s={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const saved=P.writePreference({kind:'usb',vendorId:1208,productId:3587,label:'TM'},s);
