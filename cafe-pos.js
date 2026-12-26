@@ -151,7 +151,7 @@ function mount(ctx){
  const note=make('input',{id:'cafePosNote',maxLength:240,placeholder:'مثلاً حساسیت غذایی',autocomplete:'off'});
  const noteField=make('label',{class:'cafe-pos-field'},[make('span',{text:'یادداشت برای آشپزخانه'}),note]);
  const sum=make('div',{class:'cafe-pos-sum',id:'cafePosSum',role:'status','aria-live':'polite'});
- const sendBtn=make('button',{type:'button',class:'primary',id:'cafePosSend'},[ico('kitchen')||'',make('span',{text:'ارسال به آشپزخانه'}),make('kbd',{class:'cafe-pos-kbdhint',text:'F10'})]);
+ const sendBtn=make('button',{type:'button',class:'primary',id:'cafePosSend'},[ico('kitchen')||'',make('span',{text:'ارسال سفارش به آشپزخانه'}),make('kbd',{class:'cafe-pos-kbdhint',text:'F10'})]);
  const holdBtn=make('button',{type:'button',class:'secondary',id:'cafePosHold'},[make('span',{text:'نگه‌داشتن'}),make('kbd',{class:'cafe-pos-kbdhint',text:'F9'})]);
  const clearBtn=make('button',{type:'button',class:'secondary',id:'cafePosClear'},[make('span',{text:'خالی کردن'}),make('kbd',{class:'cafe-pos-kbdhint',text:'Esc'})]);
  const autoPrint=make('input',{type:'checkbox',id:'cafePosAutoPrint'});
@@ -162,7 +162,7 @@ function mount(ctx){
  const cartEl=make('aside',{class:'cafe-pos-cart',id:'cafePosCart','aria-labelledby':'cafePosCartTitle'},[make('div',{class:'cafe-pos-carthead'},[cartTitle,sheetClose]),service,tableField,custField,delivery,lines,noteField,sum,make('div',{class:'cafe-pos-actions'},[sendBtn,holdBtn,clearBtn]),autoPrintLabel,status]);
  const backdrop=make('div',{class:'cafe-pos-backdrop',id:'cafePosBackdrop'});
  const barInfo=make('button',{type:'button',class:'cafe-pos-barinfo',id:'cafePosBarOpen',aria:'نمایش سبد سفارش'});
- const barSend=make('button',{type:'button',class:'primary',id:'cafePosBarSend',text:'ارسال'});
+ const barSend=make('button',{type:'button',class:'primary',id:'cafePosBarSend',text:'ارسال',aria:'ارسال سفارش به آشپزخانه'});
  const bar=make('div',{class:'cafe-pos-bar',id:'cafePosBar',hidden:true},[barInfo,barSend]);
  const modal=make('div',{class:'cafe-pos-modal',id:'cafePosMod',hidden:true});
  panel.append(make('div',{class:'cafe-pos-layout'},[menuCol,cartEl]),backdrop,bar,modal);
@@ -214,7 +214,7 @@ function mount(ctx){
   const tot=K.totals(cart);
   if(!cart.lines.length)lines.replaceChildren(make('li',{class:'cafe-pos-empty',text:'سبد خالی است؛ روی قلم‌های منو بزن.'}));
   else lines.replaceChildren(...cart.lines.map(l=>{
-   const minus=make('button',{type:'button',class:'cafe-pos-dec',aria:'کم کردن '+l.name,text:'−'}),plus=make('button',{type:'button',class:'cafe-pos-inc',aria:'افزودن '+l.name,text:'+'});
+   const minus=make('button',{type:'button',class:'cafe-pos-dec',aria:'یکی کمتر در سبد: '+l.name,text:'−'}),plus=make('button',{type:'button',class:'cafe-pos-inc',aria:'یکی بیشتر در سبد: '+l.name,text:'+'});
    for(const b of [minus,plus])b.addEventListener('mousedown',e=>e.preventDefault());
    minus.addEventListener('click',()=>{lastKey=l.key;update(K.step(cart,l.key,-1))});plus.addEventListener('click',()=>{lastKey=l.key;update(K.step(cart,l.key,1))});
    const edit=make('button',{type:'button',class:'cafe-pos-linkbtn cafe-pos-edit',text:'افزودنی و یادداشت',aria:'افزودنی و یادداشت '+l.name});edit.addEventListener('click',()=>openModifiers(itemOf(l.goodsId)||{goodsId:l.goodsId,name:l.name,price:l.unitPrice,modifiers:[],available:true},l));

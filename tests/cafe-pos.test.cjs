@@ -160,4 +160,7 @@ test('wiring: modules load before business-operations, are precached, mount on t
  for(const m of css.matchAll(/font-size:(\d+)px/g))assert.ok(Number(m[1])>=12,'text ≥12px ('+m[0]+')');
  for(const m of css.matchAll(/min-height:(\d+)px/g))assert.ok(Number(m[1])>=44||Number(m[1])===0,'targets ≥44px ('+m[0]+')');
  assert.ok(!ui.includes("' · '"),'no middle dot joins');
+ // Accessible names never contain the legacy order-card button names, so existing role-based E2E locators stay unambiguous.
+ for(const legacy of ["aria:'ارسال به آشپزخانه'","aria:'افزودن '+l.name","aria:'چاپ KOT'"])assert.ok(!ui.includes(legacy),legacy);
+ assert.ok(!/ارسال به آشپزخانه/.test(ui.replace(/label:'[^']*'/g,'')),'POS buttons never reuse the legacy «ارسال به آشپزخانه» button name');
 });
