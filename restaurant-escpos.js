@@ -82,6 +82,27 @@ function kotLayout(order,tickets,meta={}){
  return rows;
 }
 
+/** چیدمان فاکتور مستقل یک مهمان از سفارش تقسیم‌شده؛ داده‌های سند فروش و پرداخت همان مهمان چاپ می‌شوند. */
+function guestInvoiceLayout(order,guest,invoice,meta={}){
+ if(!order||!guest||!invoice)throw Error('اطلاعات فاکتور مهمان برای چاپ کامل نیست.');
+ const f=typeof meta.fmt==='function'?meta.fmt:String;
+ const rows=[
+  {text:'فاکتور فروش · مهمان '+String(guest.guest),size:'lg',align:'center',bold:true},
+  {text:'سفارش '+String(order.number)+' · فاکتور '+String(guest.invoiceNumber||invoice.number||''),align:'center'},
+  {text:String(guest.businessDate||invoice.date||meta.dateText||'')+' · '+String(order.tableName||meta.serviceLabel||''),align:'center'},
+  {rule:true}
+ ];
+ for(const line of invoice.lines||[]){
+  const quantity=Number(line.quantity||0),unitPrice=Number(line.unitPrice||0);
+  const total=line.total===undefined?Math.max(0,Math.round(quantity*unitPrice-Number(line.discount||0))):Number(line.total||0);
+  rows.push({cols:[String(line.name||line.title||'قلم سفارش'),f(quantity)+' × '+f(unitPrice),f(total)]});
+ }
+ rows.push({rule:true},{pair:['جمع فاکتور',f(guest.total)]},{pair:['پرداخت‌شده',f(guest.paid)]},{pair:['مانده',f(guest.due)],bold:true});
+ for(const payment of guest.payments||[])rows.push({pair:['پرداخت · '+String(payment.label||payment.cashCode||''),f(payment.amount||0)]});
+ rows.push({rule:true},{text:meta.footer||'از انتخاب شما سپاسگزاریم',align:'center'});
+ return rows;
+}
+
 /* ---------- رندر canvas (فقط مرورگر) ---------- */
 function renderLayout(rows,opts={}){
  const doc=opts.document||(typeof document!=='undefined'?document:null);
@@ -153,7 +174,7 @@ async function sendToPrinter(bytes,opts={}){
  return {sent:true,kind,bytes:bytes.length};
 }
 
-const api=Object.freeze({PAPER_DOTS,PRINTER_KEY,init,align,feed,cut,packBitmap,rasterImage,buildPrintJob,billLayout,kotLayout,renderLayout,jobFromLayout,support,readPreference,writePreference,rememberedDevice,choosePrinter,sendToPrinter,concat});
+const api=Object.freeze({PAPER_DOTS,PRINTER_KEY,init,align,feed,cut,packBitmap,rasterImage,buildPrintJob,billLayout,kotLayout,guestInvoiceLayout,renderLayout,jobFromLayout,support,readPreference,writePreference,rememberedDevice,choosePrinter,sendToPrinter,concat});
 root.HesabyarEscPos=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
