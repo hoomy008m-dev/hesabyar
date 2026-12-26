@@ -73,6 +73,8 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   const orderCard = page.locator('.rest-order-card', { hasText: 'R-000001' });
   await expect(orderCard.locator('.rest-order-progress [data-step="registered"]')).toHaveClass(/is-current/);
   await expect(orderCard.locator('.rest-order-progress [data-step="settlement"]')).toBeAttached();
+  await expect(orderCard.locator('.rest-bill-summary')).toContainText('قابل پرداخت:');
+  expect(await orderCard.locator('.rest-bill-summary').evaluate(summary => summary.compareDocumentPosition(summary.parentElement.querySelector('.table-wrap')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
   await expect(page.locator('#restTables')).toContainText('اشغال');
 
   await page.getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
