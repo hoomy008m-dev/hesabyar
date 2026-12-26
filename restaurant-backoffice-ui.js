@@ -115,7 +115,8 @@ function render(){
  for(const sel of $('rbComboComps').querySelectorAll('.rbc-good'))setOptions(sel,menu.map(m=>({id:m.goodsId,name:m.name+' · '+f(m.price)})),'انتخاب');
  $('rbComboList').innerHTML=combos.length?combos.map(x=>'<div class="rb-item"><div><b>'+esc(x.name)+'</b> <span class="rb-badge '+(x.active===false?'warn':'ok')+'">'+(x.active===false?'غیرفعال':x.available?'فعال':'ناموجود')+'</span><small>'+esc(x.components.map(cp=>cp.name+' × '+cp.quantity).join('، '))+'</small><small>قیمت ست '+esc(f(x.price))+' · جمع مستقل '+esc(f(x.standaloneTotal))+' · صرفه مشتری '+esc(f(x.saving))+' تومان'+(x.unavailableReason?' · '+esc(x.unavailableReason):'')+'</small></div><div class="actions"><button type="button" class="smallbtn" data-combo="'+esc(x.id)+'" data-on="'+(x.active===false?'1':'0')+'">'+(x.active===false?'فعال‌سازی':'غیرفعال')+'</button></div></div>').join(''):'<div class="empty">منوی ستی تعریف نشده است.</div>';
  setOptions($('rbComboOrderCombo'),combos.filter(x=>x.active!==false).map(x=>({id:x.id,name:x.name+' · '+f(x.price)})),'انتخاب ست');
- const terminalAccounts=(ctx.cashAccounts||[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
+ const terminalSource=typeof ctx.cashAccounts==='function'?safe(()=>ctx.cashAccounts(),[]):ctx.cashAccounts;
+ const terminalAccounts=(Array.isArray(terminalSource)?terminalSource:[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
  setOptions($('rbTerminalAccount'),terminalAccounts,'انتخاب حساب پایانه');
  const openOrders=snap.orders.filter(o=>['open','sent_to_kitchen','preparing','ready','served','exception'].includes(o.status)&&!o.invoiceId);
  setOptions($('rbComboOrderTarget'),[{id:'new',name:'سفارش بیرون‌بر جدید'},...openOrders.map(o=>({id:o.id,name:o.number+' · '+(o.tableName||o.customerName||'')}))]);
@@ -159,7 +160,8 @@ function renderTerminalReconciliation(){
   const engine=window.HesabyarRestaurantTerminalReconciliation;
   if(!engine||typeof api.restaurantTerminalSalesSummary!=='function')throw Error('موتور گزارش کارت‌خوان بارگذاری نشده است.');
   const rows=api.restaurantTerminalSalesSummary(account,{from,to});
-  const accounts=(ctx.cashAccounts||[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
+  const terminalSource=typeof ctx.cashAccounts==='function'?safe(()=>ctx.cashAccounts(),[]):ctx.cashAccounts;
+  const accounts=(Array.isArray(terminalSource)?terminalSource:[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
   if(!accounts.some(x=>x.id===account))throw Error('حساب پایانه فروش معتبر نیست.');
   if(!rows.length){host.innerHTML='<div class="rb-item">در بازه انتخابی فروش تسویه‌شده‌ای با این حساب ثبت نشده است.</div>';return}
   host.innerHTML=table(['تاریخ کاری','تعداد سفارش','تعداد پرداخت','فروش ناخالص (تومان)','واریزی خالص (تومان)','اختلاف (تومان)'],rows.map((r,i)=>[
