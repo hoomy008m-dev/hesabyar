@@ -134,7 +134,7 @@ test('user can create and select an isolated financial workspace', async ({ page
   const base = 'https://demo.supabase.co';
   const user = { id: 'user-2', email: 'multi@example.test', user_metadata: { display_name: 'Multi' } };
   const session = { access_token: 'access-token', refresh_token: 'refresh-token', user };
-  let workspaces = [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'فضای مالی من' }];
+  let workspaces = [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'فضای مالی من', industry_key: 'general' }];
   await page.route('**/cloud-config.js', route => route.fulfill({
     contentType: 'application/javascript',
     body: "window.HESABYAR_CLOUD_CONFIG = { supabaseUrl: 'https://demo.supabase.co', supabaseAnonKey: 'public-anon-key-for-tests' };"
@@ -144,7 +144,8 @@ test('user can create and select an isolated financial workspace', async ({ page
   await stubWorkspaceAdministration(page, base, user.id);
   await page.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: workspaces }));
   await page.route(base + '/rest/v1/rpc/create_hesabyar_workspace', async route => {
-    workspaces.push({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: route.request().postDataJSON().workspace_name });
+    const payload = route.request().postDataJSON();
+    workspaces.push({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: payload.workspace_name, industry_key: payload.workspace_industry });
     await route.fulfill({ json: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
   });
   await page.goto('/account.html');
@@ -156,7 +157,7 @@ test('user can create and select an isolated financial workspace', async ({ page
   await page.locator('#createWorkspace').click();
   await expect(page.locator('#accountStatus')).toContainText('فضای مالی جدید ساخته و فعال شد');
   await expect(page.locator('#workspaceList')).toContainText('دفتر دوم');
-  await expect(page.locator('#workspaceList')).toContainText('فضای مالی فعال');
+  await expect(page.locator('#workspaceList')).toContainText('عمومی · فضای فعال');
 });
 
 

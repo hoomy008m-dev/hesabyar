@@ -8,6 +8,10 @@
  const DIALOG_ID='hesabyar-industry-profile-dialog';
  const SWITCH_ID='hesabyar-industry-profile-switch';
  let dialog=null;
+ function hasCloudWorkspace(){
+  try{return !!root.sessionStorage?.getItem('hesabyar_account_user_v1')&&!!root.sessionStorage?.getItem('hesabyar_active_workspace_v1')}catch{return false}
+ }
+ function openWorkspaceIndustrySettings(){root.location.href='./account.html#workspaceList'}
  function apply(options={}){
   const current=profile.get();
   const restaurant=current?.profile==='restaurant';
@@ -65,6 +69,7 @@
   wrap.addEventListener('click',async event=>{
    const button=event.target.closest('[data-profile]');
    if(!button||switching)return;
+   if(hasCloudWorkspace()){openWorkspaceIndustrySettings();return}
    switching=true;
    try{
     // The panel choice is saved in the shared encrypted vault. If another tab saved newer data,
@@ -96,7 +101,7 @@
   const drawer=doc.getElementById('appDrawer');
   if(!drawer)return;
   const button=doc.createElement('button');button.type='button';button.id=SWITCH_ID;button.className='nav-link';button.innerHTML='<span class="nav-icon" aria-hidden="true">▦</span><span>انتخاب نوع پنل</span>';
-  button.addEventListener('click',openDialog);
+  button.addEventListener('click',()=>{if(hasCloudWorkspace())openWorkspaceIndustrySettings();else openDialog()});
   drawer.appendChild(button);
   updateSwitchLabel();
  }
@@ -123,6 +128,11 @@
   ensureStyle();dialog=buildDialog();installSwitch();installRestaurantDrawerNavigation();
   const observer=new MutationObserver(()=>{installSwitch();installRestaurantDrawerNavigation()});
   observer.observe(doc.body,{childList:true,subtree:true});
+  const workspaceIndustry=(()=>{try{return root.sessionStorage?.getItem('hesabyar_active_workspace_industry_v1')||''}catch{return ''}})();
+  const workspaceProfile=workspaceIndustry?(workspaceIndustry==='restaurant'?'restaurant':'general'):'';
+  if(workspaceProfile&&profile.get()?.profile!==workspaceProfile){
+   try{profile.set(workspaceProfile)}catch(error){console.warn('Workspace industry could not be applied to the local vault profile.',error)}
+  }
   const current=profile.get();
   if(!current){openDialog();return}
   apply();

@@ -298,7 +298,7 @@
   const rows=await request('/rest/v1/encrypted_vaults?select=workspace_id,envelope,revision,updated_at&workspace_id=eq.'+encodeURIComponent(id)+'&limit=1',{token:current()});
   return rows[0]||null;
  }
- $('createWorkspace').addEventListener('click',async()=>{const button=$('createWorkspace');button.disabled=true;try{const name=prompt('نام فضای مالی جدید را وارد کن:');if(name===null)return;if(!name.trim()||name.trim().length>100)throw Error('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.');const result=await request('/rest/v1/rpc/create_hesabyar_workspace',{method:'POST',token:current(),body:{workspace_name:name.trim()}});const id=typeof result==='string'?result:result?.create_hesabyar_workspace;if(!id)throw Error('فضای جدید ایجاد شد اما شناسه آن دریافت نشد؛ صفحه را تازه‌سازی کن.');sessionStorage.setItem(activeWorkspaceKey,id);await loadAccount();message('فضای مالی جدید ساخته و فعال شد.')}catch(err){message(err.message,true)}finally{button.disabled=false}});
+ $('createWorkspace').addEventListener('click',async()=>{const button=$('createWorkspace');button.disabled=true;try{const name=prompt('نام فضای مالی جدید را وارد کن:');if(name===null)return;if(!name.trim()||name.trim().length>100)throw Error('نام فضا باید بین ۱ تا ۱۰۰ نویسه باشد.');const industry=$('createWorkspaceIndustry').value;const result=await request('/rest/v1/rpc/create_hesabyar_workspace',{method:'POST',token:current(),body:{workspace_name:name.trim(),workspace_industry:industry}});const id=typeof result==='string'?result:result?.create_hesabyar_workspace;if(!id)throw Error('فضای جدید ایجاد شد اما شناسه آن دریافت نشد؛ صفحه را تازه‌سازی کن.');sessionStorage.setItem(activeWorkspaceKey,id);await loadAccount();message('فضای مالی جدید ساخته و فعال شد.')}catch(err){message(err.message,true)}finally{button.disabled=false}});
  $('cloudUpload').addEventListener('click',async()=>{
   const button=$('cloudUpload');button.disabled=true;
   try{
@@ -339,9 +339,11 @@
 
    const rows=await request('/rest/v1/profiles?select=display_name&id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
-   const workspaces=await request('/rest/v1/workspaces?select=id,name,created_at&order=created_at.asc',{token:s.access_token});
+   const workspaces=await request('/rest/v1/workspaces?select=id,name,industry_key,created_at&order=created_at.asc',{token:s.access_token});
    $('workspaceList').replaceChildren();
    if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
+   const activeWorkspaceRow=workspaces.find(w=>w.id===activeWorkspace());
+   if(activeWorkspaceRow?.industry_key)sessionStorage.setItem('hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key);else sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');
    const role=workspaces.length?await activeRole(activeWorkspace()):null;
    $('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';
    $('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
@@ -353,11 +355,27 @@
    workspaces.forEach(w=>{
     const active=w.id===activeWorkspace(),el=document.createElement('div');el.className='workspace'+(active?' selected':'');
     const title=document.createElement('strong');title.textContent=w.name;
-    const meta=document.createElement('small');meta.textContent=active?'فضای مالی فعال':'فضای مالی مستقل';
+    const industryLabels={general:'عمومی',restaurant:'کافه و رستوران',retail:'فروشگاه و خرده‌فروشی',manufacturing:'تولید و صنعت',services:'شرکت و خدمات',clinic:'کلینیک و درمانگاه',education:'آموزش'};
+    const meta=document.createElement('small');meta.textContent=(industryLabels[w.industry_key]||'نوع کسب‌وکار نامشخص')+(active?' · فضای فعال':' · فضای مستقل');
     const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=active?'فعال':'انتخاب این فضا';choose.disabled=active;
     choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});
     el.append(title,meta,choose);
     if(active&&(role==='owner'||role==='admin')){
+     const industrySelect=document.createElement('select');industrySelect.setAttribute('aria-label','نوع کسب‌وکار این فضا');
+     industrySelect.innerHTML='<option value="">انتخاب نوع کسب‌وکار</option><option value="general">عمومی و سایر کسب‌وکارها</option><option value="restaurant">کافه و رستوران</option><option value="retail">فروشگاه و خرده‌فروشی</option><option value="manufacturing">تولید و صنعت</option><option value="services">شرکت و خدمات</option><option value="clinic">کلینیک و درمانگاه</option><option value="education">آموزش</option>';
+     industrySelect.value=w.industry_key||'';
+     const saveIndustry=document.createElement('button');saveIndustry.type='button';saveIndustry.className='secondary';saveIndustry.textContent='ذخیره نوع کسب‌وکار';saveIndustry.disabled=!industrySelect.value||industrySelect.value===w.industry_key;
+     industrySelect.addEventListener('change',()=>{saveIndustry.disabled=!industrySelect.value||industrySelect.value===w.industry_key});
+     saveIndustry.addEventListener('click',async()=>{
+      if(!industrySelect.value)return;
+      if(!confirm('نوع پنل این فضای کاری تغییر کند؟ اطلاعات مالی و اسناد حذف نمی‌شوند؛ فقط محیط و گردش‌کار پیش‌فرض تغییر می‌کند.'))return;
+      saveIndustry.disabled=true;
+      try{
+       await request('/rest/v1/workspaces?id=eq.'+encodeURIComponent(w.id),{method:'PATCH',token:current(),headers:{Prefer:'return=minimal'},body:{industry_key:industrySelect.value,updated_at:new Date().toISOString()}});
+       await loadAccount();message('نوع کسب‌وکار فضای فعال به‌روزرسانی شد.');
+      }catch(err){message(err.message,true);saveIndustry.disabled=false}
+     });
+     el.append(industrySelect,saveIndustry);
      const rename=document.createElement('button');rename.type='button';rename.className='secondary';rename.textContent='تغییر نام فضا';
      rename.addEventListener('click',async()=>{
       const name=prompt('نام جدید فضای مالی را وارد کن:',w.name);
@@ -377,7 +395,7 @@
    return true;
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return false}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true);return false}
  }
- function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);$('authPanel').hidden=false;$('profilePanel').hidden=true}
+ function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');$('authPanel').hidden=false;$('profilePanel').hidden=true}
  async function handleAuthRedirect(){
   const params=new URLSearchParams(window.location.hash.slice(1));
   const query=new URLSearchParams(window.location.search);
