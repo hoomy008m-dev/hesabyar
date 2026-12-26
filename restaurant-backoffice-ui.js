@@ -165,7 +165,7 @@ function renderTerminalReconciliation(){
    r.date,f(r.orderCount),f(r.transactionCount),f(r.gross),
    '<input type="number" min="0" step="1" inputmode="numeric" data-terminal-net="'+i+'" aria-label="واریزی خالص '+r.date+'" placeholder="مبلغ واریزی بانک">',
    '<output data-terminal-diff="'+i+'">—</output>'
-  ]).map(row=>row.map((v)=>v).join('|')));
+  ]));
   // Render the editable cells as trusted controls; values are never used as HTML.
   [...host.querySelectorAll('tbody tr')].forEach((tr,i)=>{
    const cells=tr.querySelectorAll('td');if(cells.length!==6)return;
