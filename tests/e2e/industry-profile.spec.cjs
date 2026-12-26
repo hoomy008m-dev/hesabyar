@@ -71,6 +71,10 @@ test('first-run industry choice activates a focused restaurant workspace and can
   for (const button of await buttons.all()) {
     const target = await button.getAttribute('data-workspace-target');
     expect(target).toBeTruthy();
+    if (!(await button.isVisible())) {
+      await moreToggle.click();
+      await expect(button).toBeVisible();
+    }
     await button.click();
     await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
     await expect(button).toHaveAttribute('aria-current', 'page');
