@@ -123,6 +123,10 @@
   ensureStyle();dialog=buildDialog();installSwitch();installRestaurantDrawerNavigation();
   const observer=new MutationObserver(()=>{installSwitch();installRestaurantDrawerNavigation()});
   observer.observe(doc.body,{childList:true,subtree:true});
+  const workspaceIndustry=(()=>{try{return root.sessionStorage?.getItem('hesabyar_active_workspace_industry_v1')||''}catch{return ''}})();
+  if(['general','restaurant'].includes(workspaceIndustry)&&profile.get()?.profile!==workspaceIndustry){
+   try{profile.set(workspaceIndustry)}catch(error){console.warn('Workspace industry could not be applied to the local vault profile.',error)}
+  }
   const current=profile.get();
   if(!current){openDialog();return}
   apply();
