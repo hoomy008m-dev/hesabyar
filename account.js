@@ -361,6 +361,21 @@
     choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});
     el.append(title,meta,choose);
     if(active&&(role==='owner'||role==='admin')){
+     const industrySelect=document.createElement('select');industrySelect.setAttribute('aria-label','نوع کسب‌وکار این فضا');
+     industrySelect.innerHTML='<option value="">انتخاب نوع کسب‌وکار</option><option value="general">عمومی و سایر کسب‌وکارها</option><option value="restaurant">کافه و رستوران</option><option value="retail">فروشگاه و خرده‌فروشی</option><option value="manufacturing">تولید و صنعت</option><option value="services">شرکت و خدمات</option><option value="clinic">کلینیک و درمانگاه</option><option value="education">آموزش</option>';
+     industrySelect.value=w.industry_key||'';
+     const saveIndustry=document.createElement('button');saveIndustry.type='button';saveIndustry.className='secondary';saveIndustry.textContent='ذخیره نوع کسب‌وکار';saveIndustry.disabled=!industrySelect.value||industrySelect.value===w.industry_key;
+     industrySelect.addEventListener('change',()=>{saveIndustry.disabled=!industrySelect.value||industrySelect.value===w.industry_key});
+     saveIndustry.addEventListener('click',async()=>{
+      if(!industrySelect.value)return;
+      if(!confirm('نوع پنل این فضای کاری تغییر کند؟ اطلاعات مالی و اسناد حذف نمی‌شوند؛ فقط محیط و گردش‌کار پیش‌فرض تغییر می‌کند.'))return;
+      saveIndustry.disabled=true;
+      try{
+       await request('/rest/v1/workspaces?id=eq.'+encodeURIComponent(w.id),{method:'PATCH',token:current(),headers:{Prefer:'return=minimal'},body:{industry_key:industrySelect.value,updated_at:new Date().toISOString()}});
+       await loadAccount();message('نوع کسب‌وکار فضای فعال به‌روزرسانی شد.');
+      }catch(err){message(err.message,true);saveIndustry.disabled=false}
+     });
+     el.append(industrySelect,saveIndustry);
      const rename=document.createElement('button');rename.type='button';rename.className='secondary';rename.textContent='تغییر نام فضا';
      rename.addEventListener('click',async()=>{
       const name=prompt('نام جدید فضای مالی را وارد کن:',w.name);
