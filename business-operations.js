@@ -2122,6 +2122,10 @@ function mountRestaurantUI(section){
   style.textContent=`
    #restaurantSection .rest-workspace{display:grid;grid-template-columns: minmax(0,210px) minmax(0,1fr);gap:14px;align-items:start;margin-top:12px}
    #restaurantSection .rest-workspace-nav{position:sticky;top:12px;display:grid;gap:7px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+   #restaurantSection .rest-workspace-nav{position:sticky;z-index:35}
+   #restaurantSection .rest-workspace-nav button[data-workspace-more-toggle]{border-color:var(--line);background:var(--panel2);font-weight:800}
+   #restaurantSection .rest-workspace-more{position:absolute;inset-inline-start:0;top:calc(100% + 6px);width:min(420px,calc(100vw - 32px));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px #0005}
+   #restaurantSection .rest-workspace-more[hidden]{display:none!important}
    #restaurantSection .rest-workspace-nav button{display:flex;align-items:center;gap:9px;justify-content:flex-start;text-align:right;min-height:46px;padding:10px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
    #restaurantSection .rest-workspace-nav button[aria-current=page]{background:var(--panel2);border-color:var(--gold);color:var(--gold);font-weight:800}
    #restaurantSection .rest-workspace-nav button .rest-nav-icon{width:26px;height:26px;display:grid;place-items:center;border-radius:8px;background:var(--panel2);font-size:15px;flex:none}
@@ -2134,6 +2138,7 @@ function mountRestaurantUI(section){
    @media(max-width:760px){
     #restaurantSection .rest-workspace{grid-template-columns:minmax(0,1fr);gap:10px}
     #restaurantSection .rest-workspace-nav{position:sticky;top:0;z-index:30;display:flex;overflow-x:auto;gap:6px;padding:7px;border-radius:12px;scrollbar-width:thin}
+    #restaurantSection .rest-workspace-more{position:absolute;inset-inline-start:0;top:calc(100% + 5px);width:min(440px,calc(100vw - 24px));grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
     #restaurantSection .rest-workspace-nav button{white-space:nowrap;min-height:42px;padding:8px 11px;flex:none}
     #restaurantSection .rest-workspace-nav button .rest-nav-icon{width:23px;height:23px}
    }
@@ -2171,8 +2176,12 @@ function mountRestaurantUI(section){
   const nav=document.createElement('nav');nav.className='rest-workspace-nav';nav.id='restWorkspaceNav';nav.setAttribute('aria-label','بخش‌های پنل کافه و رستوران');
   const main=document.createElement('div');main.className='rest-workspace-main';
   const pages=new Map();
-  for(const group of groups){const page=document.createElement('section');page.className='rest-workspace-page';page.dataset.workspacePage=group.id;page.hidden=group.id!=='home';const title=document.createElement('div');title.className='rest-workspace-title';const h=document.createElement('h3');h.textContent=group.label;title.append(h);page.append(title);pages.set(group.id,page);main.append(page);const button=document.createElement('button');button.type='button';button.dataset.workspaceTarget=group.id;button.setAttribute('aria-current',group.id==='home'?'page':'false');const icon=document.createElement('span');icon.className='rest-nav-icon';icon.append(makeNavIcon(group.icon));const label=document.createElement('span');label.textContent=group.label;button.append(icon,label);button.addEventListener('click',()=>showWorkspace(group.id));nav.append(button)}
-  function showWorkspace(id){for(const [key,page] of pages)page.hidden=key!==id;nav.querySelectorAll('button').forEach(button=>button.setAttribute('aria-current',button.dataset.workspaceTarget===id?'page':'false'));const active=pages.get(id);if(active)active.querySelector('input,select,button')?.focus({preventScroll:true});}
+  const primaryWorkspaceIds=new Set(['home','orders','floor','kitchen','menu']);
+  const moreWorkspaceIds=new Set(groups.filter(group=>!primaryWorkspaceIds.has(group.id)).map(group=>group.id));
+  const morePanel=document.createElement('div');morePanel.className='rest-workspace-more';morePanel.id='restWorkspaceMore';morePanel.hidden=true;
+  for(const group of groups){const page=document.createElement('section');page.className='rest-workspace-page';page.dataset.workspacePage=group.id;page.hidden=group.id!=='home';const title=document.createElement('div');title.className='rest-workspace-title';const h=document.createElement('h3');h.textContent=group.label;title.append(h);page.append(title);pages.set(group.id,page);main.append(page);const button=document.createElement('button');button.type='button';button.dataset.workspaceTarget=group.id;button.setAttribute('aria-current',group.id==='home'?'page':'false');const icon=document.createElement('span');icon.className='rest-nav-icon';icon.append(makeNavIcon(group.icon));const label=document.createElement('span');label.textContent=group.label;button.append(icon,label);button.addEventListener('click',()=>showWorkspace(group.id));(primaryWorkspaceIds.has(group.id)?nav:morePanel).append(button)}
+  const moreToggle=document.createElement('button');moreToggle.type='button';moreToggle.dataset.workspaceMoreToggle='true';moreToggle.setAttribute('aria-controls',morePanel.id);moreToggle.setAttribute('aria-expanded','false');const moreIcon=document.createElement('span');moreIcon.className='rest-nav-icon';moreIcon.append(makeNavIcon('more'));const moreLabel=document.createElement('span');moreLabel.textContent='بیشتر';moreToggle.append(moreIcon,moreLabel);moreToggle.addEventListener('click',()=>{const open=morePanel.hidden;morePanel.hidden=!open;moreToggle.setAttribute('aria-expanded',String(open))});nav.append(moreToggle,morePanel);
+  function showWorkspace(id){for(const [key,page] of pages)page.hidden=key!==id;nav.querySelectorAll('button[data-workspace-target]').forEach(button=>button.setAttribute('aria-current',button.dataset.workspaceTarget===id?'page':'false'));const showMore=moreWorkspaceIds.has(id);morePanel.hidden=!showMore;moreToggle.setAttribute('aria-expanded',String(showMore));const active=pages.get(id);const heading=active?.querySelector('.rest-workspace-title h3');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}
   const overview=document.createElement('div');overview.className='rest-workspace-overview';
   const preserved=[...section.children].filter(node=>!node.classList?.contains('panel'));
   preserved.forEach(node=>overview.append(node));
