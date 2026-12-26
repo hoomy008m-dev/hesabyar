@@ -118,6 +118,16 @@ function mount(ctx){
   const tier=tierOf(order),wallet=walletOf(order);
   const box=h('div',{className:'co-card co-cust'},[h('span',{},[h('b',{text:order.customerName||'مشتری'}),tier?h('span',{text:' '}):null,tier?h('span',{className:'co-badge',title:'سطح بر اساس خرید ۱۲ ماه اخیر: '+T(tier.spend),text:'سطح '+tier.label}):null]),h('span',{className:'co-note',text:'کیف پول: '+T(wallet)})]);
   if(tier&&tier.next)box.append(h('small',{className:'co-note',style:'flex-basis:100%',text:K.fmt(tier.next.remaining)+' تومان تا سطح '+tier.next.label}));
+  if(typeof api.topUpRestaurantWallet==='function'){
+   const det=h('details',{className:'co-wallet',style:'flex-basis:100%'});if(S.walletOpen)det.open=true;det.addEventListener('toggle',()=>{S.walletOpen=det.open});
+   const amt=h('input',{type:'text',inputMode:'numeric',aria:'مبلغ کیف پول',placeholder:'مبلغ (تومان)'});
+   const acc=h('select',{aria:'صندوق یا حساب کیف پول'});for(const a of (ctx.accounts?ctx.accounts():[]))acc.append(h('option',{value:a.id,text:a.name}));
+   const rid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+   const top=()=>{const v=K.money(amt.value);if(Number.isNaN(v)||!v){notify('مبلغ شارژ را درست وارد کن.',true);return}act(()=>api.topUpRestaurantWallet({partyId:order.partyId,amount:v,cashCode:acc.value,requestId:rid(),date:ctx.dateNow()}),r=>'کیف پول شارژ شد؛ موجودی: '+T(r.balance))};
+   const out=()=>{const v=K.money(amt.value);if(Number.isNaN(v)){notify('مبلغ بازپرداخت معتبر نیست.',true);return}act(()=>api.refundRestaurantWallet({partyId:order.partyId,amount:v||undefined,cashCode:acc.value,requestId:rid(),date:ctx.dateNow()}),r=>'موجودی کیف پول بازپرداخت شد؛ مانده: '+T(r.balance))};
+   det.append(h('summary',{style:'min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:700',text:'شارژ یا بازپرداخت کیف پول'}),h('div',{className:'co-row'},[h('label',{},['مبلغ',amt]),h('label',{},['صندوق / حساب',acc])]),h('div',{className:'co-row'},[h('button',{type:'button',className:'co-chip',text:'شارژ کیف پول',onclick:top}),h('button',{type:'button',className:'co-chip',text:'بازپرداخت موجودی',title:'بدون مبلغ، کل موجودی بازپرداخت می‌شود (نیاز به دسترسی برگشت/استرداد)',onclick:out})]));
+   box.append(det);
+  }
   return box;
  }
  function billCard(order,bill){
