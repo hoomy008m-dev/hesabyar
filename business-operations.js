@@ -392,7 +392,7 @@ function restaurantTerminalBankRows(accountCode,from='',to=''){
 function linkRestaurantTerminalBankRows(d={}){
  const code=String(d.accountCode||'').trim(),bank=banks.find(x=>x.accountCode===code&&x.active);
  if(!bank)throw Error('حساب بانکی فعال برای اتصال واریزی انتخاب نشده است.');
- const rawDate=String(d.businessDate||''),date=/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate)?rawDate:toIso(rawDate),gross=Number(d.gross),rowIds=Array.isArray(d.rowIds)?[...new Set(d.rowIds.map(String))]:[];
+ const rawDate=String(d.businessDate||''),date=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate:toIso(rawDate),gross=Number(d.gross),rowIds=Array.isArray(d.rowIds)?[...new Set(d.rowIds.map(String))]:[];
  if(!validDate(date)||!Number.isSafeInteger(gross)||gross<=0)throw Error('تاریخ کاری یا فروش ناخالص معتبر نیست.');
  if(!rowIds.length||rowIds.length>100)throw Error('برای اتصال، یک تا ۱۰۰ ردیف واریزی انتخاب کن.');
  const selected=reconciliations.filter(x=>rowIds.includes(x.id));
