@@ -8,7 +8,11 @@
  const DIALOG_ID='hesabyar-industry-profile-dialog';
  const SWITCH_ID='hesabyar-industry-profile-switch';
  let dialog=null;
- function apply(options={}){
+ function hasCloudWorkspace(){
+  try{return !!root.sessionStorage?.getItem('hesabyar_account_user_v1')&&!!root.sessionStorage?.getItem('hesabyar_active_workspace_v1')}catch{return false}
+ }
+ function openWorkspaceIndustrySettings(){root.location.href='./account.html#workspaceList'}
+ function apply(options={} ){
   const current=profile.get();
   const restaurant=current?.profile==='restaurant';
   doc.documentElement.dataset.hesabyarIndustry=restaurant?'restaurant':'general';
@@ -65,6 +69,7 @@
   wrap.addEventListener('click',async event=>{
    const button=event.target.closest('[data-profile]');
    if(!button||switching)return;
+   if(hasCloudWorkspace()){openWorkspaceIndustrySettings();return}
    switching=true;
    try{
     // The panel choice is saved in the shared encrypted vault. If another tab saved newer data,
@@ -96,7 +101,7 @@
   const drawer=doc.getElementById('appDrawer');
   if(!drawer)return;
   const button=doc.createElement('button');button.type='button';button.id=SWITCH_ID;button.className='nav-link';button.innerHTML='<span class="nav-icon" aria-hidden="true">▦</span><span>انتخاب نوع پنل</span>';
-  button.addEventListener('click',openDialog);
+  button.addEventListener('click',()=>{if(hasCloudWorkspace())openWorkspaceIndustrySettings();else openDialog()});
   drawer.appendChild(button);
   updateSwitchLabel();
  }
