@@ -40,14 +40,15 @@ function panelsHtml(){
   '<form id="rbPoolForm"><div class="rb-row">'+field('rbPoolFrom','از تاریخ','<input id="rbPoolFrom" maxlength="10" required>')+field('rbPoolTo','تا تاریخ','<input id="rbPoolTo" maxlength="10" required>')+'</div><div id="rbPoolPeople" class="rb-list"></div><div class="rb-row" style="margin-top:8px"><button class="secondary" type="button" id="rbPoolPreview">پیش‌نمایش تقسیم</button> <button class="primary" type="submit">ثبت تقسیم انعام</button></div></form><div id="rbPoolOut"></div>','rbPoolPanel','people')+
  panel('زمان‌بندی آشپزخانه (SLA)','زمان هشدار و دیرکرد کارت‌های KDS و گزارش میانگین زمان آماده‌سازی',
   '<form id="rbSlaForm" class="rb-row">'+field('rbSlaWarn','هشدار پس از (دقیقه)','<input id="rbSlaWarn" type="number" min="1" max="120" required>')+field('rbSlaLate','دیرکرد پس از (دقیقه)','<input id="rbSlaLate" type="number" min="2" max="180" required>')+'<div class="field"><button class="primary" type="submit">ذخیره</button></div></form><div id="rbSlaOut"></div>','rbSlaPanel','kitchen')+
- panel('داشبورد فروش روزانه','نقشه حرارتی روز × ساعت، پرفروش‌ها، میانگین صورت‌حساب و نفرات',
+ panel('تطبیق فروش کارت‌خوان و واریزی بانک','فروش ناخالص ثبت‌شده با حساب انتخابی را روزانه جمع می‌کند؛ مبلغ خالص واریزی را وارد کن تا اختلاف محاسبه شود. اختلاف الزاماً کارمزد نیست.',
+  '<form id="rbTerminalForm" class="rb-row">'+field('rbTerminalAccount','حساب پایانه فروش','<select id="rbTerminalAccount" required></select>')+field('rbTerminalFrom','از تاریخ','<input id="rbTerminalFrom" type="date">')+field('rbTerminalTo','تا تاریخ','<input id="rbTerminalTo" type="date">')+'<div class="field"><button class="primary" type="submit">محاسبه فروش کارت‌خوان</button></div></form><div id="rbTerminalOut" aria-live="polite"></div><p class="hint">این بخش فعلاً گزارش و محاسبه اختلاف است؛ تا زمان تطبیق با ردیف بانکی، هیچ کارمزدی ثبت یا سندی صادر نمی‌کند.</p>','rbTerminalPanel','reports')+\n panel('داشبورد فروش روزانه','نقشه حرارتی روز × ساعت، پرفروش‌ها، میانگین صورت‌حساب و نفرات',
   '<form id="rbDashForm" class="rb-row">'+field('rbDashFrom','از تاریخ','<input id="rbDashFrom" maxlength="10">')+field('rbDashTo','تا تاریخ','<input id="rbDashTo" maxlength="10">')+'<div class="field"><button class="primary" type="submit">نمایش داشبورد</button></div></form><div id="rbDashOut" aria-live="polite"></div>','rbDashPanel','reports')+
  panel('چک‌لیست پایان روز','موارد خودکار از داده‌ها بررسی می‌شوند؛ موارد دستی را پس از انجام علامت بزن',
   '<form id="rbEodForm" class="rb-row">'+field('rbEodDate','روز کاری','<input id="rbEodDate" maxlength="10" required>')+'<div class="field"><button class="secondary" type="submit">بررسی</button> <button class="primary" type="button" id="rbEodClose">بستن روز</button></div></form><div id="rbEodOut" aria-live="polite"></div>','rbEodPanel','reports')+
  panel('خروجی سامانه مودیان (آماده‌سازی، بدون ارسال)','ردیف‌های فاکتور فروش و برگشت رستوران به‌صورت CSV برای بارگذاری دستی؛ ارسال برخط، امضای الکترونیک و شناسه ۱۳ رقمی کالا/خدمت با خودت است',
   '<form id="rbTaxForm" class="rb-row">'+field('rbTaxFrom','از تاریخ','<input id="rbTaxFrom" maxlength="10">')+field('rbTaxTo','تا تاریخ','<input id="rbTaxTo" maxlength="10">')+'<div class="field"><button class="primary" type="submit">دریافت CSV</button></div></form>','rbTaxPanel','reports');
 }
-const GROUP_MATCHERS={orders:/سفارش QR مهمان|سفارش منوی ست/,floor:/بیعانه رزرو/,menu:/منوی ست \(کمبو\)|برنامه زمانی منو/,kitchen:/زمان‌بندی آشپزخانه/,stock:/آیتم‌های آماده‌سازی|تاریخچه قیمت خرید|انبارگردانی/,club:/کارت هدیه/,people:/صندوق انعام/,reports:/داشبورد فروش روزانه|چک‌لیست پایان روز|خروجی سامانه مودیان/};
+const GROUP_MATCHERS={orders:/سفارش QR مهمان|سفارش منوی ست/,floor:/بیعانه رزرو/,menu:/منوی ست \(کمبو\)|برنامه زمانی منو/,kitchen:/زمان‌بندی آشپزخانه/,stock:/آیتم‌های آماده‌سازی|تاریخچه قیمت خرید|انبارگردانی/,club:/کارت هدیه/,people:/صندوق انعام/,reports:/تطبیق فروش کارت‌خوان|داشبورد فروش روزانه|چک‌لیست پایان روز|خروجی سامانه مودیان/};
 
 let ctx=null,scanTimer=null;
 const $=id=>document.getElementById(id);
@@ -62,7 +63,7 @@ const table=(head,rows)=>'<div class="rb-wrap"><table><thead><tr>'+head.map(h=>'
 function mount(c){
  ctx=c;const {api,run,notify,fmt}=c;
  const f=n=>fmt(n);
- $('rbPoolFrom').value=c.dateNow();$('rbPoolTo').value=c.dateNow();$('rbDashFrom').value=c.dateNow();$('rbDashTo').value=c.dateNow();$('rbEodDate').value=c.dateNow();$('rbTaxFrom').value=c.dateNow();$('rbTaxTo').value=c.dateNow();
+ $('rbPoolFrom').value=c.dateNow();$('rbPoolTo').value=c.dateNow();$('rbDashFrom').value=c.dateNow();$('rbDashTo').value=c.dateNow();$('rbTerminalFrom').value=c.dateNow();$('rbTerminalTo').value=c.dateNow();$('rbEodDate').value=c.dateNow();$('rbTaxFrom').value=c.dateNow();$('rbTaxTo').value=c.dateNow();
  const s=safe(()=>api.restaurantBackofficeSettings(),{warnMinutes:10,lateMinutes:15,giftBreakagePercent:0,giftExpiryMonths:0});$('rbSlaWarn').value=s.warnMinutes;$('rbSlaLate').value=s.lateMinutes;$('rbGiftBreakage').value=s.giftBreakagePercent;$('rbGiftExpiry').value=s.giftExpiryMonths;
  compRow($('rbComboComps'),c.menuGoods(),'rbc');compRow($('rbComboComps'),c.menuGoods(),'rbc');
  $('rbComboAdd').onclick=()=>compRow($('rbComboComps'),c.menuGoods(),'rbc');
@@ -93,6 +94,7 @@ function mount(c){
  $('rbPoolForm').onsubmit=async e=>{e.preventDefault();await run(()=>{const r=api.createRestaurantTipPool({from:$('rbPoolFrom').value,to:$('rbPoolTo').value,participants:poolParts()});renderPool(r,true);return r},r=>'انعام '+f(r.total)+' تومان بین '+f(r.shares.length)+' نفر تقسیم شد.')};
  $('rbSlaForm').onsubmit=async e=>{e.preventDefault();await run(()=>api.setRestaurantKdsSla($('rbSlaWarn').value,$('rbSlaLate').value),'زمان‌بندی آشپزخانه ذخیره شد.')};
  $('rbDashForm').onsubmit=e=>{e.preventDefault();try{renderDash(api.restaurantSalesDashboard({from:$('rbDashFrom').value,to:$('rbDashTo').value}))}catch(err){notify(err.message,true)}};
+ $('rbTerminalForm').onsubmit=e=>{e.preventDefault();renderTerminalReconciliation()};
  $('rbEodForm').onsubmit=e=>{e.preventDefault();renderEod()};
  $('rbEodOut').addEventListener('change',async e=>{const cb=e.target.closest('[data-eod]');if(!cb)return;await run(()=>api.setRestaurantEodItem($('rbEodDate').value,cb.dataset.eod,cb.checked),'چک‌لیست به‌روز شد.')});
  $('rbEodClose').onclick=()=>run(()=>api.closeRestaurantDay($('rbEodDate').value),'روز کاری بسته شد.');
@@ -112,6 +114,8 @@ function render(){
  for(const sel of $('rbComboComps').querySelectorAll('.rbc-good'))setOptions(sel,menu.map(m=>({id:m.goodsId,name:m.name+' · '+f(m.price)})),'انتخاب');
  $('rbComboList').innerHTML=combos.length?combos.map(x=>'<div class="rb-item"><div><b>'+esc(x.name)+'</b> <span class="rb-badge '+(x.active===false?'warn':'ok')+'">'+(x.active===false?'غیرفعال':x.available?'فعال':'ناموجود')+'</span><small>'+esc(x.components.map(cp=>cp.name+' × '+cp.quantity).join('، '))+'</small><small>قیمت ست '+esc(f(x.price))+' · جمع مستقل '+esc(f(x.standaloneTotal))+' · صرفه مشتری '+esc(f(x.saving))+' تومان'+(x.unavailableReason?' · '+esc(x.unavailableReason):'')+'</small></div><div class="actions"><button type="button" class="smallbtn" data-combo="'+esc(x.id)+'" data-on="'+(x.active===false?'1':'0')+'">'+(x.active===false?'فعال‌سازی':'غیرفعال')+'</button></div></div>').join(''):'<div class="empty">منوی ستی تعریف نشده است.</div>';
  setOptions($('rbComboOrderCombo'),combos.filter(x=>x.active!==false).map(x=>({id:x.id,name:x.name+' · '+f(x.price)})),'انتخاب ست');
+ const terminalAccounts=(ctx.cashAccounts||[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
+ setOptions($('rbTerminalAccount'),terminalAccounts,'انتخاب حساب پایانه');
  const openOrders=snap.orders.filter(o=>['open','sent_to_kitchen','preparing','ready','served','exception'].includes(o.status)&&!o.invoiceId);
  setOptions($('rbComboOrderTarget'),[{id:'new',name:'سفارش بیرون‌بر جدید'},...openOrders.map(o=>({id:o.id,name:o.number+' · '+(o.tableName||o.customerName||'')}))]);
  $('rbSchList').innerHTML=menu.filter(m=>Array.isArray(m.schedule)&&m.schedule.length).map(m=>'<div class="rb-item"><div><b>'+esc(m.name)+'</b><small>'+esc(safe(()=>window.HesabyarRestaurantBackoffice.scheduleText(m.schedule),''))+'</small></div></div>').join('')||'<div class="empty">همه اقلام منو همیشه موجودند.</div>';
@@ -146,6 +150,34 @@ function renderDash(d){
  const hours=[];for(let h=6;h<24;h++)hours.push(h);
  const heat='<div class="rb-wrap"><table class="rb-heat" aria-label="نقشه حرارتی فروش روز و ساعت"><thead><tr><th>روز / ساعت</th>'+hours.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+HEAT_DAYS.map(day=>'<tr><th>'+esc(window.HesabyarRestaurantBackoffice.DAY_LABELS[day])+'</th>'+hours.map(h=>{const c=d.heat[day][h];const a=c.net?Math.max(0.12,Math.min(0.55,c.net/max*0.55)):0;return '<td style="background:'+(a?'rgba(214,158,46,'+a.toFixed(2)+')':'var(--panel2)')+'" title="'+esc(c.count+' سفارش · '+f(c.net))+'">'+(c.count||'')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
  $('rbDashOut').innerHTML='<div class="rb-kpis">'+kpi('سفارش تسویه‌شده',f(d.orderCount))+kpi('فروش کل',f(d.total))+kpi('میانگین صورت‌حساب',f(d.avgTicket))+kpi('نفرات (ثبت‌شده)',d.covers?f(d.covers)+' · '+f(d.perCover)+'/نفر':'—')+'</div>'+(d.peak?'<p class="hint">اوج فروش: '+esc(d.peak.dayLabel)+' ساعت '+esc(d.peak.hour)+' ('+esc(f(d.peak.net))+' تومان)</p>':'')+heat+'<h4>پرفروش‌ها</h4>'+table(['قلم','تعداد','فروش خالص'],d.topItems.map(i=>[i.name,i.quantity,f(i.net)]));
+}
+function renderTerminalReconciliation(){
+ const {api,fmt:f}=ctx,host=$('rbTerminalOut');
+ try{
+  const account=$('rbTerminalAccount').value,from=$('rbTerminalFrom').value,to=$('rbTerminalTo').value;
+  const snapshot=api.restaurantSnapshot(),engine=window.HesabyarRestaurantTerminalReconciliation;
+  if(!engine)throw Error('موتور گزارش کارت‌خوان بارگذاری نشده است.');
+  const rows=engine.summarize(snapshot.orders||[],account,{from,to});
+  const accounts=(ctx.cashAccounts||[]).map(x=>({id:String(x.accountCode||x.code||x.id||''),name:String(x.name||x.label||x.accountCode||x.code||'')})).filter(x=>x.id);
+  if(!accounts.some(x=>x.id===account))throw Error('حساب پایانه فروش معتبر نیست.');
+  if(!rows.length){host.innerHTML='<div class="rb-item">در بازه انتخابی فروش تسویه‌شده‌ای با این حساب ثبت نشده است.</div>';return}
+  host.innerHTML=table(['تاریخ کاری','تعداد سفارش','تعداد پرداخت','فروش ناخالص (تومان)','واریزی خالص (تومان)','اختلاف (تومان)'],rows.map((r,i)=>[
+   r.date,f(r.orderCount),f(r.transactionCount),f(r.gross),
+   '<input type="number" min="0" step="1" inputmode="numeric" data-terminal-net="'+i+'" aria-label="واریزی خالص '+r.date+'" placeholder="مبلغ واریزی بانک">',
+   '<output data-terminal-diff="'+i+'">—</output>'
+  ]).map(row=>row.map((v)=>v).join('|')));
+  // Render the editable cells as trusted controls; values are never used as HTML.
+  [...host.querySelectorAll('tbody tr')].forEach((tr,i)=>{
+   const cells=tr.querySelectorAll('td');if(cells.length!==6)return;
+   cells[4].innerHTML='<input type="number" min="0" step="1" inputmode="numeric" data-terminal-net="'+i+'" aria-label="واریزی خالص '+esc(rows[i].date)+'" placeholder="مبلغ واریزی بانک">';
+   cells[5].innerHTML='<output data-terminal-diff="'+i+'">—</output>';
+  });
+  host.querySelectorAll('[data-terminal-net]').forEach(input=>input.addEventListener('input',()=>{
+   const out=host.querySelector('[data-terminal-diff="'+input.dataset.terminalNet+'"]');if(!out)return;
+   if(input.value===''){out.textContent='—';return}
+   try{const diff=engine.compareDeposit(rows[Number(input.dataset.terminalNet)].gross,input.value);out.textContent=(diff.difference>0?'اختلاف/کسری: ':diff.difference<0?'واریزی بیشتر: ':'بدون اختلاف: ')+f(Math.abs(diff.difference))+' تومان'}catch(err){out.textContent=err.message}
+  }));
+ }catch(err){host.innerHTML='<div class="rb-item" role="alert">'+esc(err.message||'محاسبه تطبیق کارت‌خوان ناموفق بود.')+'</div>'}
 }
 function renderEod(){const {api,notify}=ctx;try{const st=api.restaurantEodStatus({date:$('rbEodDate').value});$('rbEodOut').innerHTML='<p class="hint">'+esc(st.done)+' از '+esc(st.total)+' مورد انجام شده'+(st.closedAt?' · روز بسته شده است':'')+'</p>'+st.items.map(i=>'<div class="rb-check '+(i.ok?'ok':'no')+'"><span class="st" aria-hidden="true">'+(i.ok?'✓':'!')+'</span><div style="flex:1;min-width:0"><b>'+esc(i.label)+'</b>'+(i.detail?'<small style="display:block;color:var(--muted)">'+esc(i.detail)+'</small>':'')+'</div>'+(i.auto?'<span class="rb-badge ok">خودکار</span>':'<label class="rest-chip"><input type="checkbox" data-eod="'+esc(i.id)+'" '+(i.manual?'checked':'')+'> انجام شد</label>')+'</div>').join('')}catch(err){notify(err.message,true)}}
 
