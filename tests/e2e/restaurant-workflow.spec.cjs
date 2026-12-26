@@ -46,6 +46,8 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.locator('.rest-recipe-line select').first().selectOption({ label: 'مواد اولیه آزمون' });
   await page.locator('.rest-recipe-line input').first().fill('2');
   await page.locator('#restRecipeForm button[type="submit"]').click();
+  await linkMenuGood(page, 'غذای آزمون', 'رسپی غذای آزمون');
+  await linkMenuGood(page, 'نوشیدنی آزمون');
   await expect(page.locator('#restMenuCost')).toContainText('رسپی غذای آزمون');
   await page.locator('#restProductionRecipe').selectOption({ label: 'رسپی غذای آزمون · غذای آزمون' });
   await page.locator('#restProductionWarehouse').selectOption({ label: 'انبار آزمون رستوران' });
@@ -150,6 +152,13 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
 
+async function linkMenuGood(page, name, recipe = '') {
+  await page.locator('#restLinkGood').selectOption({ label: name });
+  if (recipe) await page.locator('#restLinkRecipe').selectOption({ label: recipe });
+  await page.locator('#restLinkForm button[type="submit"]').click();
+  await expect(page.locator('#restMenuList')).toContainText(name);
+}
+
 async function addGood(page, { name, price, cost, tax = '0', opening, unit = 'عدد', warehouse }) {
   await page.locator('#bizGoodName').fill(name);
   await page.locator('#bizGoodKind').selectOption('goods');
@@ -211,6 +220,7 @@ test('café flow: recipe menu, rounds, void/comp, discount and service charge, s
   await page.locator('#restMenuForm button[type="submit"]').click();
   await expect(page.locator('#restMenuList')).toContainText('لاته آزمون');
   await expect(page.locator('#restMenuList')).toContainText('شیر آزمون');
+  await linkMenuGood(page, 'کیک آزمون');
 
   await page.locator('#restTableName').fill('میز کافه');
   await page.locator('#restTableForm button[type="submit"]').click();
@@ -331,6 +341,7 @@ test('delivery flow: customer, phone, address, courier and delivery fee without 
   await setupBusiness(page, 'انبار ارسال آزمون', 'مشتری ارسال آزمون');
   await addGood(page, { name: 'پیتزا آزمون', price: 20000, cost: 8000, opening: 5, warehouse: 'انبار ارسال آزمون' });
   await openRestaurantWorkspace(page);
+  await linkMenuGood(page, 'پیتزا آزمون');
   await page.locator('#restService').selectOption('delivery');
   await expect(page.locator('#restTable')).toBeDisabled();
   await expect(page.locator('#restDeliveryFields')).toBeVisible();
