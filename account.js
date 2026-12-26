@@ -340,10 +340,10 @@
    const rows=await request('/rest/v1/profiles?select=display_name&id=eq.'+encodeURIComponent(s.user.id),{token:s.access_token});
    $('accountEmail').textContent=s.user.email||'—';$('profileName').value=rows[0]?.display_name||s.user.user_metadata?.display_name||'';
    const workspaces=await request('/rest/v1/workspaces?select=id,name,industry_key,created_at&order=created_at.asc',{token:s.access_token});
-   const activeWorkspaceRow=workspaces.find(w=>w.id===activeWorkspace());
-   if(activeWorkspaceRow?.industry_key)sessionStorage.setItem('hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key);else sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');
    $('workspaceList').replaceChildren();
    if(!workspaces.some(w=>w.id===activeWorkspace())&&workspaces[0])sessionStorage.setItem(activeWorkspaceKey,workspaces[0].id);
+   const activeWorkspaceRow=workspaces.find(w=>w.id===activeWorkspace());
+   if(activeWorkspaceRow?.industry_key)sessionStorage.setItem('hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key);else sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');
    const role=workspaces.length?await activeRole(activeWorkspace()):null;
    $('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';
    $('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
