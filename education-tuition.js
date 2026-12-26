@@ -38,7 +38,7 @@ function enroll(state,d){
   return {enrollments:[...enrollments,row],enrollment:row};
 }
 // پرداخت به قدیمی‌ترین قسط‌های باز تخصیص می‌یابد؛ پرداخت بیش از مانده رد می‌شود.
-function recordPayment(enrollments,id,amount){
+function recordPayment(enrollments,id,amount,paidOn){
   const e=enrollments.find(x=>x.id===id);
   if(!e||e.status!=='active')throw Error('ثبت‌نام فعال پیدا نشد.');
   if(!Number.isSafeInteger(amount)||amount<=0)throw Error('مبلغ پرداخت معتبر نیست.');
@@ -46,7 +46,9 @@ function recordPayment(enrollments,id,amount){
   if(amount>balance)throw Error('مبلغ از مانده‌ی شهریه بیشتر است؛ مانده '+balance+'.');
   let left=amount;
   const installments=e.installments.map(i=>{const take=Math.min(left,i.amount-i.paid);left-=take;return take?{...i,paid:i.paid+take}:i});
+  if(paidOn!==undefined&&!/^\d{4}-\d{2}-\d{2}$/.test(String(paidOn)))throw Error('تاریخ پرداخت معتبر نیست.');
   const next={...e,installments};
+  if(paidOn)next.payments=[...(e.payments||[]),{amount,date:paidOn}];
   return {enrollments:enrollments.map(x=>x.id===id?next:x),enrollment:next};
 }
 function cancelEnrollment(enrollments,id){
