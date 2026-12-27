@@ -9,6 +9,7 @@
 'use strict';
 const doc=root.document;if(!doc)return;
 const K=root.HesabyarCafeKdsCore;if(!K)return;
+const CC=root.HesabyarCafeCore;
 const ICONS=root.HesabyarCafeIcons||null;
 
 const CSS=`
@@ -186,19 +187,27 @@ function mount(ctx){
 
  /* ---------- اقدام‌ها ---------- */
  function setStatus(text){status.textContent=text||''}
- async function bump(ids,target,label){
-  if(busy||!ids.length)return;busy=true;
+ // قفل ارسال مشترک (همان قرارداد #237/#239): هر نوشتن آشپزخانه (آماده/تحویل، بازگردانی، زمان هشدار) تا پایان ذخیره کلیک دوم را نادیده می‌گیرد
+ // و دکمه زده‌شده غیرفعال و aria-busy می‌شود.
+ const writeLock=CC.createSubmitLock();
+ async function bump(ids,target,label,button){
+  if(busy||writeLock.isPending()||!ids.length)return;
+  await writeLock.run([button,undoBtn],async()=>{busy=true;
   try{
    const fn=()=>api.bumpRestaurantKitchenTickets(ids,target);
    const result=ctx.run?await ctx.run(fn):fn();
    if(result&&result.operationId&&Array.isArray(result.changes)&&result.changes.length){undo=K.undoEntry(result,label);setStatus(label+' ثبت شد.')}
-  }catch(e){notify(e.message,true)}finally{busy=false;refresh(true)}
+  }catch(e){notify(e.message,true)}finally{busy=false}});
+  refresh(true);
  }
  async function doUndo(){
-  if(busy||!K.canUndo(undo)){undo=null;paintUndo();return}
-  busy=true;const entry=undo;
+  if(busy||writeLock.isPending())return;
+  if(!K.canUndo(undo)){undo=null;paintUndo();return}
+  const entry=undo;
+  await writeLock.run(undoBtn,async()=>{busy=true;
   try{const fn=()=>api.undoRestaurantKitchenBump({operationId:entry.operationId,changes:entry.changes});const r=ctx.run?await ctx.run(fn):fn();if(r&&r.undone===true){undo=null;setStatus('«'+entry.label+'» برگشت خورد.')}}
-  catch(e){notify(e.message,true)}finally{busy=false;refresh(true)}
+  catch(e){notify(e.message,true)}finally{busy=false}});
+  refresh(true);
  }
  function reprint(card){
   const round=Math.max(1,...card.tickets.map(t=>t.round||1));
@@ -217,10 +226,11 @@ function mount(ctx){
  setBtn.addEventListener('click',()=>{const open=pop.hidden;pop.hidden=!open;setBtn.setAttribute('aria-expanded',String(open));if(open){const t=thresholds();warnIn.value=fa(t.warnMinutes);lateIn.value=fa(t.lateMinutes);soundBox.checked=settings.sound}});
  soundBox.addEventListener('change',()=>{settings=K.writeSettings(storage,{sound:soundBox.checked});if(settings.sound){try{const AC=root.AudioContext||root.webkitAudioContext;if(AC){audio=audio||new AC();audio.resume&&audio.resume().catch(()=>{})}}catch{}}setStatus(settings.sound?'صدای سفارش تازه روشن شد.':'صدای سفارش تازه خاموش شد.')});
  saveTh.addEventListener('click',async()=>{
+  if(writeLock.isPending())return;
   let t;try{t=K.parseThresholds(warnIn.value,lateIn.value)}catch(e){notify(e.message,true);setStatus(e.message);return}
   if(typeof api.setRestaurantKdsSla!=='function')return;
   const fn=()=>api.setRestaurantKdsSla(t.warnMinutes,t.lateMinutes);
-  const r=ctx.run?await ctx.run(fn):fn();
+  const r=await writeLock.run(saveTh,async()=>ctx.run?await ctx.run(fn):fn());
   if(r!==undefined){setStatus('زمان‌های هشدار ذخیره شد: هشدار از '+fa(t.warnMinutes)+' و دیرکرد از '+fa(t.lateMinutes)+' دقیقه.');refresh(true)}
  });
 
@@ -239,7 +249,7 @@ function mount(ctx){
    make('span',{class:'cafe-kds-qty',text:K.formatNumber(t.quantity)+'×'}),
    make('span',{},[make('span',{class:'cafe-kds-name',text:t.itemName}),mods?make('span',{class:'cafe-kds-mods',text:mods}):null,t.round>1?make('span',{class:'cafe-kds-meta',text:'دور '+fa(t.round)}):null]),
    make('span',{class:'cafe-kds-mark',text:STATUS_MARK[t.status]||''})]);
-  if(act)b.addEventListener('click',()=>bump(act.ticketIds,act.target,t.itemName+' آماده'));
+  if(act)b.addEventListener('click',()=>bump(act.ticketIds,act.target,t.itemName+' آماده',b));
   return make('li',{},[b]);
  }
  function cardNode(card){
@@ -251,7 +261,7 @@ function mount(ctx){
   el.append(make('ul',{class:'cafe-kds-items'},card.tickets.map(t=>itemNode(card,t))));
   if(card.notes)el.append(make('div',{class:'cafe-kds-note',text:card.notes}));
   const acts=make('div',{class:'cafe-kds-actions'});
-  if(action&&action.ticketIds.length){const go=make('button',{type:'button',class:'primary cafe-kds-go','data-action':action.target,aria:action.label+'، سفارش '+fa(card.number)},[make('span',{text:action.label})]);go.addEventListener('click',()=>bump(action.ticketIds,action.target,action.label+' سفارش '+fa(card.number)));acts.append(go)}
+  if(action&&action.ticketIds.length){const go=make('button',{type:'button',class:'primary cafe-kds-go','data-action':action.target,aria:action.label+'، سفارش '+fa(card.number)},[make('span',{text:action.label})]);go.addEventListener('click',()=>bump(action.ticketIds,action.target,action.label+' سفارش '+fa(card.number),go));acts.append(go)}
   else acts.append(make('span'));
   const pr=make('button',{type:'button',class:'secondary cafe-kds-print',aria:'چاپ دوباره سفارش '+fa(card.number),title:'چاپ دوباره فیش این سفارش'},[ico('print',22)||make('span',{text:'چاپ'})]);
   pr.addEventListener('click',()=>reprint(card));acts.append(pr);
