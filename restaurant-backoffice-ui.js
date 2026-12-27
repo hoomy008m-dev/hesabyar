@@ -164,7 +164,8 @@ function renderPool(r,done){const f=ctx.fmt;$('rbPoolOut').innerHTML='<p class="
 function renderDash(d){
  const f=ctx.fmt,max=d.maxCellNet||1;
  const kpi=(l,v)=>'<div class="rb-kpi"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>';
- const hours=[];for(let h=6;h<24;h++)hours.push(h);
+ // Default service hours 06–23; after-midnight hours (00–05) appear, after 23, only when they hold sales, so late-night orders are never hidden.
+ const hours=[];for(let h=6;h<24;h++)hours.push(h);for(let h=0;h<6;h++)if(HEAT_DAYS.some(day=>d.heat[day][h].count))hours.push(h);
  const heat='<div class="rb-wrap"><table class="rb-heat" aria-label="نقشه حرارتی فروش روز و ساعت"><thead><tr><th>روز / ساعت</th>'+hours.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+HEAT_DAYS.map(day=>'<tr><th>'+esc(window.HesabyarRestaurantBackoffice.DAY_LABELS[day])+'</th>'+hours.map(h=>{const c=d.heat[day][h];const a=c.net?Math.max(0.12,Math.min(0.55,c.net/max*0.55)):0;return '<td style="background:'+(a?'rgba(214,158,46,'+a.toFixed(2)+')':'var(--panel2)')+'" title="'+esc(c.count+' سفارش · '+f(c.net))+'">'+(c.count||'')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
  $('rbDashOut').innerHTML='<div class="rb-kpis">'+kpi('سفارش تسویه‌شده',f(d.orderCount))+kpi('فروش کل',f(d.total))+kpi('میانگین صورت‌حساب',f(d.avgTicket))+kpi('نفرات (ثبت‌شده)',d.covers?f(d.covers)+' · '+f(d.perCover)+'/نفر':'—')+'</div>'+(d.peak?'<p class="hint">اوج فروش: '+esc(d.peak.dayLabel)+' ساعت '+esc(d.peak.hour)+' ('+esc(f(d.peak.net))+' تومان)</p>':'')+heat+'<h4>پرفروش‌ها</h4>'+table(['قلم','تعداد','فروش خالص'],d.topItems.map(i=>[i.name,i.quantity,f(i.net)]));
 }
