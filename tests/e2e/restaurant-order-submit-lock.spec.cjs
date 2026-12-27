@@ -28,14 +28,17 @@ test('rapid repeated restaurant order submissions create only one order', async 
   await page.evaluate(() => {
     const api = window.HesabyarBusiness;
     const originalOpen = api.openRestaurantOrder.bind(api);
+    const originalFlush = window.HesabyarVault.flush.bind(window.HesabyarVault);
     let release;
-    window.__restaurantOrderGate = new Promise(resolve => { release = resolve; });
-    window.__releaseRestaurantOrder = release;
+    window.__restaurantPersistenceGate = new Promise(resolve => { release = resolve; });
+    window.__releaseRestaurantPersistence = release;
     window.__restaurantOrderCalls = 0;
     api.openRestaurantOrder = (...args) => {
       window.__restaurantOrderCalls++;
-      return window.__restaurantOrderGate.then(() => originalOpen(...args));
+      return originalOpen(...args);
     };
+    window.HesabyarVault.flush = (...args) =>
+      window.__restaurantPersistenceGate.then(() => originalFlush(...args));
   });
 
   await page.evaluate(() => document.querySelector('#restOrderForm').requestSubmit());
@@ -47,7 +50,7 @@ test('rapid repeated restaurant order submissions create only one order', async 
   await page.evaluate(() => document.querySelector('#restOrderForm').requestSubmit());
   await expect.poll(() => page.evaluate(() => window.__restaurantOrderCalls)).toBe(1);
 
-  await page.evaluate(() => window.__releaseRestaurantOrder());
+  await page.evaluate(() => window.__releaseRestaurantPersistence());
   await expect.poll(() => page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().orders.length)).toBe(1);
   await expect(submit).toBeEnabled();
   await expect(submit).not.toHaveAttribute('aria-busy', 'true');
