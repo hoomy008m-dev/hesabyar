@@ -906,6 +906,17 @@ const assertWritable=()=>{if(restaurantStateAhead)throw Error('داده‌های
 const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
 const clean=(v,n)=>String(v??'').trim().slice(0,n);
 const nowIso=()=>new Date().toISOString();
+const restaurantPosStable=value=>{if(Array.isArray(value))return value.map(restaurantPosStable);if(value&&typeof value==='object'){const out={};for(const key of Object.keys(value).sort())if(value[key]!==undefined&&typeof value[key]!=='function')out[key]=restaurantPosStable(value[key]);return out}return value};
+const restaurantPosFingerprint=value=>JSON.stringify(restaurantPosStable(value));
+function restaurantPosRequestId(value){if(value===undefined||value===null||value==='')return '';const id=String(value).trim();if(!id||id.length>128)throw Error('شناسه ارسال صندوق باید بین ۱ تا ۱۲۸ نویسه باشد.');return id}
+function restaurantPosPrior(order,requestId,kind,fingerprint){
+ if(!requestId)return null;
+ const rows=Array.isArray(order.posRequests)?order.posRequests:[];
+ const prior=rows.find(x=>x&&x.id===requestId);
+ if(!prior)return null;
+ if(prior.kind!==kind||prior.fingerprint!==fingerprint)throw Error('شناسه ارسال صندوق قبلاً با اطلاعات متفاوت استفاده شده است؛ درخواست جدید رد شد.');
+ return prior;
+}
 const snapshotState=()=>JSON.parse(JSON.stringify(state));
 const persist=(next)=>{assertWritable();const before=Object.fromEntries(Object.values(KEY).map(k=>[k,localStorage.getItem(k)])),memory=snapshotState();try{for(const n of NAMES)if(next[n])state[n]=next[n];for(const n of NAMES)write(KEY[n],state[n]);const flush=window.HesabyarVault?.flush;if(typeof flush==='function')Promise.resolve(flush()).catch(()=>{})}catch(e){for(const k of Object.values(KEY)){const v=before[k];if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}Object.assign(state,memory);throw e}};
 let restaurantDurableQueue=Promise.resolve();
@@ -991,6 +1002,8 @@ function validWaiter(waiterId){if(!waiterId)return null;const e=employees.find(x
 /* ---------- سفارش، دور، آشپزخانه ---------- */
 function openRestaurantOrder(d){
  d={...d,lines:Array.isArray(d.lines)?expandComboInputs(d.lines):d.lines};
+ const requestId=restaurantPosRequestId(d.requestId),requestFingerprint=restaurantPosFingerprint({serviceType:d.serviceType,tableId:d.tableId,warehouseId:d.warehouseId,partyId:d.partyId,customerName:d.customerName,waiterId:d.waiterId,reservationId:d.reservationId,covers:d.covers,notes:d.notes,delivery:d.delivery,deliveryFee:d.deliveryFee,discount:d.discount,serviceChargePercent:d.serviceChargePercent,lines:d.lines});
+ if(requestId){for(const priorOrder of state.orders){const prior=restaurantPosPrior(priorOrder,requestId,'open',requestFingerprint);if(prior)return copy(priorOrder)}}
  const C=RC(),api=window.HesabyarBusiness,serviceType=d.serviceType,warehouseId=String(d.warehouseId||'');
  if(!['dine_in','takeaway','delivery','counter'].includes(serviceType))throw Error('نوع سرویس سفارش معتبر نیست.');
  if(serviceType!=='dine_in'&&d.tableId)throw Error('سفارش بیرون‌بر یا ارسالی میز ندارد؛ میز را خالی بگذار.');
@@ -1007,7 +1020,7 @@ function openRestaurantOrder(d){
  const waiter=validWaiter(d.waiterId);
  const customerName=clean(d.customerName,120);let delivery=null;
  if(serviceType==='delivery'){if(customerName.length<2)throw Error('نام گیرنده سفارش ارسالی را وارد کن.');delivery=C.normalizeDelivery(d.delivery||d)}
- const row={id:id(),number:'R-'+String(state.orders.length+1).padStart(6,'0'),tableId:table?.id||null,tableName:table?.name||null,serviceType,warehouseId,partyId,customerName,waiterId:waiter?.id||null,waiterName:waiter?.name||'',reservationId:d.reservationId?String(d.reservationId):null,covers:coversOf(d.covers),notes:clean(d.notes,500),delivery,deliveryFee:serviceType==='delivery'?C.toMoney(d.deliveryFee||0,'هزینه ارسال'):0,discount:C.normalizeDiscount(d.discount),serviceChargePercent:C.percentToBasisPoints(d.serviceChargePercent||0,'درصد حق سرویس')/100,lines,round:1,status:'open',invoiceId:null,createdAt:nowIso(),updatedAt:nowIso()};
+ const row={id:id(),number:'R-'+String(state.orders.length+1).padStart(6,'0'),tableId:table?.id||null,tableName:table?.name||null,serviceType,warehouseId,partyId,customerName,waiterId:waiter?.id||null,waiterName:waiter?.name||'',reservationId:d.reservationId?String(d.reservationId):null,covers:coversOf(d.covers),notes:clean(d.notes,500),delivery,deliveryFee:serviceType==='delivery'?C.toMoney(d.deliveryFee||0,'هزینه ارسال'):0,discount:C.normalizeDiscount(d.discount),serviceChargePercent:C.percentToBasisPoints(d.serviceChargePercent||0,'درصد حق سرویس')/100,lines,round:1,status:'open',invoiceId:null,posRequests:requestId?[{id:requestId,kind:'open',fingerprint:requestFingerprint,lineIndexes:lines.map((_,i)=>i),round:1,sentTicketIds:[],createdAt:nowIso()}]:[],createdAt:nowIso(),updatedAt:nowIso()};
  if(PLUS().QUEUE_TYPES.includes(serviceType)){row.queueDate=businessDateIso(d.date);row.queueNumber=PLUS().nextQueueNumber(state.orders,row.queueDate)}
  C.computeBill(row,billRates());
  const next={orders:[...state.orders,row],tables:table?state.tables.map(x=>x.id===table.id?{...x,status:'occupied'}:x):state.tables,audit:[...state.audit,event('order.opened',row.id,{number:row.number,serviceType,tableId:row.tableId,waiterId:row.waiterId,reservationId:row.reservationId,queueNumber:row.queueNumber||null}),...pricingAudit.map(e=>({...e,entityId:row.id}))]};
@@ -1015,13 +1028,15 @@ function openRestaurantOrder(d){
  persist(next);
  return copy(row);
 }
-function sendRestaurantOrderToKitchen(orderId){
- const C=RC(),order=findOrder(orderId);
+function sendRestaurantOrderToKitchen(orderId,requestIdValue){
+ const C=RC(),order=findOrder(orderId),requestId=restaurantPosRequestId(requestIdValue);
+ let request=null;
+ if(requestId){request=restaurantPosPrior(order,requestId,(order.posRequests||[]).find(x=>x&&x.id===requestId)?.kind,(order.posRequests||[]).find(x=>x&&x.id===requestId)?.fingerprint);if(!request)throw Error('شناسه ارسال صندوق برای این سفارش ثبت نشده است.');if(request.sentTicketIds?.length){const priorTickets=state.tickets.filter(t=>request.sentTicketIds.includes(t.id));if(priorTickets.length!==request.sentTicketIds.length)throw Error('سوابق تیکت ارسال‌شده ناقص است؛ سفارش را دستی بررسی کن.');return copy(priorTickets)}}
  if(order.invoiceId||!['open','sent_to_kitchen','preparing','ready','served','exception'].includes(order.status))throw Error('فقط سفارش باز به آشپزخانه ارسال می‌شود.');
- if(!C.unsentLineIndexes(order,state.tickets).length)throw Error('فقط سفارش باز یا اقلام ارسال‌نشده به آشپزخانه ارسال می‌شود؛ همه اقلام این سفارش قبلاً ارسال شده‌اند.');
- const now=nowIso(),created=C.ticketsForUnsent(order,state.tickets,id,now,{stationOf:stationOfLine}),nextTickets=[...state.tickets,...created],sent=new Set(created.map(t=>t.lineIndex));
- const updated={...order,lines:order.lines.map((x,i)=>sent.has(i)?{...x,status:'queued',sentAt:now}:x),updatedAt:now};updated.status=C.deriveOrderStatus(updated,nextTickets);
- persist({orders:replaceOrder(updated),tickets:nextTickets,audit:[...state.audit,event('order.sent_to_kitchen',orderId,{ticketCount:created.length,round:created[0].round})]});
+ const scopedOrder=request?{...order,lines:order.lines.map((line,index)=>request.lineIndexes.includes(index)?line:{...line,hold:true})}:order;
+ const now=nowIso(),created=C.ticketsForUnsent(scopedOrder,state.tickets,id,now,{stationOf:stationOfLine}),nextTickets=[...state.tickets,...created],sent=new Set(created.map(t=>t.lineIndex));
+ const updated={...order,lines:order.lines.map((x,i)=>sent.has(i)?{...x,status:'queued',sentAt:now}:x),posRequests:request?order.posRequests.map(x=>x.id===requestId?{...x,sentTicketIds:created.map(t=>t.id),sentAt:now}:x):order.posRequests,updatedAt:now};updated.status=C.deriveOrderStatus(updated,nextTickets);
+ persist({orders:replaceOrder(updated),tickets:nextTickets,audit:[...state.audit,event('order.sent_to_kitchen',orderId,{ticketCount:created.length,round:created[0].round,requestId:requestId||null})]});
  return copy(created);
 }
 function updateKitchenTicket(ticketId,status){
@@ -1052,11 +1067,14 @@ function requeueKitchenTicket(ticketId){
 function recordRestaurantPrint(kind,ref){if(!['order','invoice','kot','bill'].includes(kind))throw Error('نوع چاپ معتبر نیست.');const entry=event('print.'+kind,String(ref||''),{printedAt:nowIso()});persist({audit:[...state.audit,entry]});return copy(entry)}
 function addRestaurantOrderItems(orderId,lines,opts={}){
  const C=RC(),order=findOrder(orderId);
- const inputs=expandComboInputs(Array.isArray(lines)?lines:[]),at=atOf(inputs[0]&&inputs[0].at),pricingAudit=[];
+ const inputs=expandComboInputs(Array.isArray(lines)?lines:[]),requestId=restaurantPosRequestId(opts.requestId),requestFingerprint=restaurantPosFingerprint({orderId:String(orderId),lines:inputs});
+ const prior=restaurantPosPrior(order,requestId,'add',requestFingerprint);if(prior)return copy(order);
+ const at=atOf(inputs[0]&&inputs[0].at),pricingAudit=[];
  const updated={...C.addRound(order,inputs.map(resolveOrderLineInput),menuGood,id),updatedAt:nowIso()};
  updated.lines=updated.lines.map((l,i)=>i<order.lines.length?l:decorateNewLine(l,inputs[i-order.lines.length]||{},at,pricingAudit,orderId));
  updated.status=C.deriveOrderStatus(updated,state.tickets);C.computeBill(updated,billRates());
- const next={orders:replaceOrder(updated),audit:[...state.audit,event('order.round.added',orderId,{round:updated.round,lineCount:inputs.length}),...pricingAudit]};
+ const firstIndex=order.lines.length,requestRecord=requestId?{id:requestId,kind:'add',fingerprint:requestFingerprint,lineIndexes:updated.lines.map((_,i)=>i).filter(i=>i>=firstIndex),round:updated.round,sentTicketIds:[],createdAt:nowIso()}:null;
+ const next={orders:replaceOrder(requestRecord?{...updated,posRequests:[...(Array.isArray(updated.posRequests)?updated.posRequests:[]),requestRecord]}:updated),audit:[...state.audit,event('order.round.added',orderId,{round:updated.round,lineCount:inputs.length,requestId:requestId||null}),...pricingAudit]};
  if(typeof opts._beforePersist==='function')opts._beforePersist(next,updated);
  persist(next);
  return copy(updated);
