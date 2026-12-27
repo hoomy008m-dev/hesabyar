@@ -2233,6 +2233,7 @@ function mountRestaurantUI(section){
  // top-level workspace cards. Observe later UI insertions too: back-office
  // modules and live order cards can create nested panels after startup.
  const usedPageIds=new Set();
+ const annotatedPanels=new WeakMap();
  let generatedPanelSequence=0;
  const annotateRestaurantPanels=(rootNode)=>{
   const candidates=[];
@@ -2242,6 +2243,12 @@ function mountRestaurantUI(section){
    const page=panel.closest('[data-workspace-page]');
    if(!page)continue;
    const groupId=page.dataset.workspacePage||'other';
+   const previous=annotatedPanels.get(panel);
+   if(previous){
+    // A panel may be moved or re-observed; keep its stable ID and refresh only its group.
+    panel.dataset.restaurantGroup=groupId;
+    continue;
+   }
    let pageId=panel.dataset.restaurantPage||panel.id||'';
    if(!pageId||usedPageIds.has(pageId)){
     do{pageId='restaurant-'+groupId+'-panel-'+(++generatedPanelSequence)}while(usedPageIds.has(pageId));
@@ -2249,13 +2256,22 @@ function mountRestaurantUI(section){
    usedPageIds.add(pageId);
    panel.dataset.restaurantPage=pageId;
    panel.dataset.restaurantGroup=groupId;
+   annotatedPanels.set(panel,{pageId});
   }
  };
  annotateRestaurantPanels(section);
  const panelObserver=new MutationObserver(records=>{
-  for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)annotateRestaurantPanels(node);
+  for(const record of records){
+   if(record.type==='childList'){
+    for(const node of record.addedNodes)if(node.nodeType===1)annotateRestaurantPanels(node);
+   }else if(record.type==='attributes'&&record.target?.nodeType===1){
+    annotateRestaurantPanels(record.target);
+   }
+  }
  });
- panelObserver.observe(section,{childList:true,subtree:true});
+ // Some legacy renderers add a node first and apply its .panel class afterward.
+ // Observe class changes as well as inserted nodes so every routed panel is annotated.
+ panelObserver.observe(section,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-workspace-page']});
  };
  buildRestaurantWorkspace();
  const el=x=>document.getElementById(x);
