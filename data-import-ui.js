@@ -14,7 +14,7 @@ function panelsHtml(){
  const I=root.HesabyarDataImport;if(!I)return '';
  const options=Object.entries(I.ENTITIES).map(([k,v])=>'<option value="'+k+'">'+esc(v.label)+'</option>').join('');
  return '<style id="diStyle">'+STYLE+'</style>'+
- '<div class="panel di-panel" style="margin-top:12px" id="diPanel"><div class="heading"><h3>ورود از اکسل</h3><span class="hint">منو، کالا، مشتری، تأمین‌کننده و موجودی اول دوره را یکجا از فایل CSV یا اکسل (XLSX) وارد کن؛ پیش از ثبت، هر ردیف بررسی و تکراری‌ها مشخص می‌شوند.</span></div>'+
+ '<div class="panel di-panel" style="margin-top:12px" id="diPanel" data-restaurant-page="rest-setup-import" data-restaurant-group="setup"><div class="heading"><h3>ورود از اکسل</h3><span class="hint">منو، کالا، مشتری، تأمین‌کننده و موجودی اول دوره را یکجا از فایل CSV یا اکسل (XLSX) وارد کن؛ پیش از ثبت، هر ردیف بررسی و تکراری‌ها مشخص می‌شوند.</span></div>'+
  '<div class="di-row"><div class="field"><label for="diEntity">چه چیزی وارد می‌شود؟</label><select id="diEntity">'+options+'</select></div>'+
  '<div class="field"><label for="diMode">ردیف‌های تکراری</label><select id="diMode"><option value="skip">رد شوند (داده فعلی دست نمی‌خورد)</option><option value="update">به‌روزرسانی شوند</option></select></div>'+
  '<div class="field" id="diDateField" hidden><label for="diDate">تاریخ سند افتتاحیه</label><input id="diDate" maxlength="10" inputmode="numeric" placeholder="۱۴۰۵/۰۱/۰۱"></div></div>'+
@@ -87,18 +87,26 @@ function downloadTemplate(){
  ctx.notify('قالب «'+I.ENTITIES[entity].label+'» دریافت شد؛ ستون‌های ستاره‌دار اجباری‌اند.');
 }
 
+/* قفل ثبت هم‌سو با قفل فرم‌های رستوران (#237/#238/#239): کلیک دوباره تا پایان ثبت پایدار نادیده گرفته می‌شود،
+ * دکمه غیرفعال و aria-busy است و در finally حتماً آزاد می‌شود. requestId هم ارسال تکراری همان دسته را بی‌اثر می‌کند. */
 async function commit(){
  if(!current||busy)return;
- const entity=current.entity,mode=$('diMode').value;if(!requestId)requestId=newRequestId();
- busy=true;$('diCommit').disabled=true;
- const result=await ctx.run(()=>ctx.api.importData(entity,current.records,{requestId,duplicates:mode,date:entity==='opening'?$('diDate').value:''}),r=>'ورود اطلاعات ثبت شد: '+faNum(r.created)+' جدید، '+faNum(r.updated)+' به‌روزرسانی، '+faNum(r.skipped)+' رد شده.');
- busy=false;
- if(result){
-  const label=root.HesabyarDataImport.ENTITIES[entity].label;
-  $('diResult').textContent=label+': '+faNum(result.created)+' ردیف جدید، '+faNum(result.updated)+' به‌روزرسانی، '+faNum(result.skipped)+' رد شده'+(result.value?' · ارزش موجودی اول دوره '+faNum(result.value)+' تومان در یک سند افتتاحیه':'')+(result.replayed?' (این دسته قبلاً ثبت شده بود)':'')+'.';
-  current=null;requestId=null;$('diFile').value='';
+ busy=true;
+ const button=$('diCommit'),panel=$('diPanel');
+ button.disabled=true;button.setAttribute('aria-busy','true');panel?.setAttribute('aria-busy','true');
+ let result;
+ try{
+  const entity=current.entity,mode=$('diMode').value;if(!requestId)requestId=newRequestId();
+  result=await ctx.run(()=>ctx.api.importData(entity,current.records,{requestId,duplicates:mode,date:entity==='opening'?$('diDate').value:''}),r=>'ورود اطلاعات ثبت شد: '+faNum(r.created)+' جدید، '+faNum(r.updated)+' به‌روزرسانی، '+faNum(r.skipped)+' رد شده.');
+  if(result){
+   const label=root.HesabyarDataImport.ENTITIES[entity].label;
+   $('diResult').textContent=label+': '+faNum(result.created)+' ردیف جدید، '+faNum(result.updated)+' به‌روزرسانی، '+faNum(result.skipped)+' رد شده'+(result.value?' · ارزش موجودی اول دوره '+faNum(result.value)+' تومان در یک سند افتتاحیه':'')+(result.replayed?' (این دسته قبلاً ثبت شده بود)':'')+'.';
+   current=null;requestId=null;$('diFile').value='';
+  }
+ }finally{
+  busy=false;button.removeAttribute('aria-busy');panel?.removeAttribute('aria-busy');
+  render();
  }
- render();
 }
 
 function mount(c){
