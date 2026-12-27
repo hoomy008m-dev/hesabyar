@@ -61,7 +61,11 @@ test('every guild opens on a home page with industry KPIs computed from module d
   const svc = W.kpis('services', { crm: { summary: { openCount: 3, weightedValue: 900 }, overdue: [{}] }, workOrders: [{ status: 'open' }, { status: 'done' }, { status: 'in_progress' }], contracts: [{}] });
   assert.deepEqual(svc.map(x => x.value), [3, 900, 1, 2, 1]);
   const retail = W.kpis('retail', { stock: { goods: [{}, {}], stockLevels: [{ reorderNeeded: true }, { reorderNeeded: false }], supplierBalances: [{ payable: 10 }, { payable: 5 }] } });
-  assert.deepEqual(retail.map(x => x.value), [1, 2, 15]);
+  assert.deepEqual(retail.map(x => x.value), [0, 0, 0, 0, 1, 2, 15]);
+  const r2 = W.kpis('retail', { biz: { salesToday: 50, salesMonth: 700, invoicesToday: 2, receivable: 9 } });
+  assert.deepEqual(r2.slice(0, 4).map(x => x.value), [50, 700, 2, 9]);
+  const m = W.kpis('manufacturing', { biz: { production: { scheduled: 4, late: 1, unscheduled: 2 }, receivable: 5 } });
+  assert.deepEqual(m.slice(0, 4).map(x => x.value), [4, 1, 2, 5]);
   assert.deepEqual(W.kpis('clinic', undefined).map(x => x.value), [0, 0, 0, 0]);
   assert.deepEqual(W.kpis('restaurant', {}), []);
 });

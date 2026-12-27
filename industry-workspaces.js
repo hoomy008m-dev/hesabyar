@@ -93,6 +93,10 @@
    add('سفارش‌کار باز',arr(d.workOrders).filter(o=>o.status==='open'||o.status==='in_progress').length);
    add('قراردادها',arr(d.contracts).length);
   }else if(industry==='retail'||industry==='manufacturing'){
+   const biz=d.biz||{};
+   if(industry==='retail'){add('فروش امروز',biz.salesToday,'money');add('فروش این ماه',biz.salesMonth,'money');add('فاکتورهای فروش امروز',biz.invoicesToday)}
+   else if(biz.production){add('سفارش‌های تولید برنامه‌ریزی‌شده',biz.production.scheduled);add('سفارش‌های دیرکرد',biz.production.late);add('سفارش‌های بدون زمان‌بندی',biz.production.unscheduled)}
+   add('مطالبات از مشتریان',biz.receivable,'money');
    add('کالاهای زیر نقطه‌ی سفارش',arr(stock.stockLevels).filter(x=>x.reorderNeeded).length);
    add('تعداد کالا',arr(stock.goods).length);
    add('بدهی به تأمین‌کنندگان',arr(stock.supplierBalances).reduce((n,x)=>n+num(x.payable),0),'money');
@@ -132,7 +136,7 @@
   return {today:new Date().toISOString().slice(0,10),
    clinic:t(()=>b.clinicOverview&&b.clinicOverview()),edu:t(()=>b.eduOverview&&b.eduOverview()),crm:t(()=>b.crmOverview&&b.crmOverview()),
    workOrders:t(()=>b.workOrdersOverview&&b.workOrdersOverview()),contracts:t(()=>b.contractsOverview&&b.contractsOverview()),
-   stock:t(()=>b.restaurantProcurementSnapshot&&b.restaurantProcurementSnapshot())};
+   stock:t(()=>b.restaurantProcurementSnapshot&&b.restaurantProcurementSnapshot()),biz:t(()=>b.businessKpiSnapshot&&b.businessKpiSnapshot())};
  }
  const fa=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'٬').replace(/\d/g,x=>'۰۱۲۳۴۵۶۷۸۹'[x]);
  function renderHome(sec,kind){
