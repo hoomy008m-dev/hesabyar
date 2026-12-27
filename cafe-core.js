@@ -162,12 +162,31 @@ function customerRows(parties,orders,loyaltyBalance){
  return rows.sort((a,b)=>String(b.lastVisit).localeCompare(String(a.lastVisit))||b.spend-a.spend||String(a.name).localeCompare(String(b.name),'fa'));
 }
 
+/* ---------- قفل ارسال ---------- */
+/** همان قفل فرم‌های اصلی رستوران (#237/#238/#239) برای دکمه‌های کافه: تا پایان ذخیره کلیک دوباره نادیده گرفته می‌شود،
+ * دکمه‌ها غیرفعال و aria-busy می‌شوند و در پایان (موفق یا ناموفق) به حالت قبل برمی‌گردند. خود قفل DOM نمی‌سازد. */
+function createSubmitLock(){
+ let pending=false;
+ return Object.freeze({
+  isPending(){return pending},
+  async run(targets,fn){
+   if(pending)return undefined;
+   pending=true;
+   const els=(Array.isArray(targets)?targets:[targets]).filter(Boolean);
+   const prev=els.map(el=>({el,disabled:!!el.disabled,busy:typeof el.getAttribute==='function'?el.getAttribute('aria-busy'):null}));
+   for(const p of prev){p.el.disabled=true;if(typeof p.el.setAttribute==='function')p.el.setAttribute('aria-busy','true')}
+   try{return await fn()}
+   finally{pending=false;for(const p of prev){p.el.disabled=p.disabled;if(p.busy===null||p.busy===undefined){if(typeof p.el.removeAttribute==='function')p.el.removeAttribute('aria-busy')}else if(typeof p.el.setAttribute==='function')p.el.setAttribute('aria-busy',p.busy)}}
+  }
+ });
+}
+
 /* ---------- کنتراست WCAG ---------- */
 function luminance(hex){const h=String(hex).replace('#','');const full=h.length===3?h.split('').map(c=>c+c).join(''):h;const rgb=[0,2,4].map(i=>parseInt(full.slice(i,i+2),16)/255).map(c=>c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4));return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2]}
 function contrastRatio(a,b){const la=luminance(a),lb=luminance(b);const hi=Math.max(la,lb),lo=Math.min(la,lb);return Math.round((hi+0.05)/(lo+0.05)*100)/100}
 
 const api=Object.freeze({faDigits,latinDigits,formatNumber,formatMoney,formatJalali,formatJalaliLong,formatTime,SEPARATOR,STATUS_LABELS,statusLabel,statusTone,
- DESTINATIONS,MANAGE_PAGES,destinationForPage,ROLE_PAGES,ROLE_HOME,allowedPages,canSeePage,homePageFor,visibleDestinations,todaySummary,realProfitToday,customerRows,luminance,contrastRatio});
+ DESTINATIONS,MANAGE_PAGES,destinationForPage,ROLE_PAGES,ROLE_HOME,allowedPages,canSeePage,homePageFor,visibleDestinations,todaySummary,realProfitToday,customerRows,luminance,contrastRatio,createSubmitLock});
 root.HesabyarCafeCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

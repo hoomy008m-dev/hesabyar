@@ -91,7 +91,7 @@
    card.append(title,hint,form,actions);dlg.append(card);doc.body.append(dlg);
    close.addEventListener('click',()=>dlg.close());
    out.addEventListener('click',()=>{safe(()=>api().restaurantSignOut());dlg.close();afterOperatorChange(true);toast('کاربر خارج شد.')});
-   form.addEventListener('submit',async e=>{e.preventDefault();try{const r=await api().restaurantSignIn(staff.value,pin.value);pin.value='';dlg.close();afterOperatorChange(true);toast('خوش آمدی '+r.name+' ('+r.roleLabel+').')}catch(err){hint.textContent=err&&err.message||'ورود انجام نشد.';hint.setAttribute('role','alert')}});
+   const signLock=CC.createSubmitLock();form.addEventListener('submit',e=>{e.preventDefault();signLock.run([...form.querySelectorAll('button[type="submit"]')],async()=>{try{const r=await api().restaurantSignIn(staff.value,pin.value);pin.value='';dlg.close();afterOperatorChange(true);toast('خوش آمدی '+r.name+' ('+r.roleLabel+').')}catch(err){hint.textContent=err&&err.message||'ورود انجام نشد.';hint.setAttribute('role','alert')}})});
   }
   const staffSel=doc.getElementById('cafeSignInStaff');staffSel.replaceChildren();
   for(const s of safe(()=>api().restaurantStaff(),[]))staffSel.append(make('option',{value:s.id,text:s.name+' | '+s.roleLabel+(s.hasPin?' 🔒':'')}));
