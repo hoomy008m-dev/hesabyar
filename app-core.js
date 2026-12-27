@@ -49,7 +49,7 @@ function appPromptNow(message,defaultValue='',options={}){
   let dialog=document.getElementById('hesabyarInputDialog');
   if(!dialog){
    dialog=document.createElement('dialog');dialog.id='hesabyarInputDialog';dialog.className='app-confirm-dialog app-input-dialog';
-   dialog.innerHTML='<form class="app-confirm-card app-input-card"><div class="app-confirm-mark" aria-hidden="true">✎</div><h3 class="app-confirm-title">ورود اطلاعات</h3><label class="app-input-label"></label><input class="app-input-control" type="text" autocomplete="off"><div class="app-confirm-actions"><button type="button" class="secondary app-input-cancel">انصراف</button><button type="submit" class="primary app-input-accept">ثبت اطلاعات</button></div></form>';
+   dialog.innerHTML='<form class="app-confirm-card app-input-card"><div class="app-confirm-mark" aria-hidden="true">✎</div><h3 class="app-confirm-title">ورود اطلاعات</h3><label class="app-input-label" for="hesabyarInputControl"></label><input id="hesabyarInputControl" class="app-input-control" type="text" autocomplete="off"><div class="app-confirm-actions"><button type="button" class="secondary app-input-cancel">انصراف</button><button type="submit" class="primary app-input-accept">ثبت اطلاعات</button></div></form>';
    document.body.appendChild(dialog);
   }
   const form=dialog.querySelector('form'),label=dialog.querySelector('.app-input-label'),input=dialog.querySelector('.app-input-control'),yes=dialog.querySelector('.app-input-accept'),no=dialog.querySelector('.app-input-cancel');
