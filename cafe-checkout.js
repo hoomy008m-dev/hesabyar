@@ -9,6 +9,7 @@
 'use strict';
 const doc=root.document;if(!doc)return;
 const K=root.HesabyarCafeCheckoutCore;if(!K)return;
+const CC=root.HesabyarCafeCore;
 
 const CSS=`
 #cafeCheckout{position:fixed;inset:0;z-index:60;display:flex;justify-content:flex-end;background:rgba(0,0,0,.45)}
@@ -91,7 +92,13 @@ function mount(ctx){
  function close(){if(!host)return;host.remove();host=null;const o=current;current=null;reset();if(opener&&opener.isConnected)opener.focus();else{const b=doc.querySelector('[data-checkout-order="'+o+'"]');b?.focus()}}
  doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&host){e.preventDefault();if(S.pin){S.pin=null;render()}else close()}});
 
- async function act(fn,ok){const r=await run(fn,ok);if(host)render();return r}
+ // قفل ارسال مشترک (همان قرارداد #237/#239): تا پایان ذخیره، دکمه‌های برگه غیرفعال و aria-busy‌اند و کلیک دوباره نوشتن دوم نمی‌سازد.
+ const writeLock=CC.createSubmitLock();
+ async function act(fn,ok){
+  if(writeLock.isPending())return undefined;
+  const r=await writeLock.run(host?[...host.querySelectorAll('button')]:[],()=>run(fn,ok));
+  if(host)render();return r;
+ }
 
  function render(){
   if(!host)return;
