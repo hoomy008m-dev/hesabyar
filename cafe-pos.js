@@ -7,6 +7,7 @@
 'use strict';
 const doc=root.document;if(!doc)return;
 const K=root.HesabyarCafePosCore;if(!K)return;
+const CC=root.HesabyarCafeCore;
 const ICONS=root.HesabyarCafeIcons||null;
 
 const CSS=`
@@ -120,6 +121,7 @@ function mount(ctx){
  if(page){const title=page.querySelector('.rest-workspace-title');if(title)title.after(panel);else page.prepend(panel)}
  else if(legacy)legacy.before(panel);else section.append(panel);
 
+ const sendLock=CC.createSubmitLock();
  let cart=K.emptyCart('dine_in'),category='',query='',lastKey='',lastCleared=null,busy=false,modState=null;
 
  /* ---------- ساختار ---------- */
@@ -307,12 +309,16 @@ function mount(ctx){
   if(busy)return;if(!cart.lines.length){setStatus('سبد خالی است.');return}
   const sending=cart;let plan,pending;
   try{plan=K.orderRequest(sending,{warehouseId:warehouseId(),tables:activeTables(),orders:snap().orders||[]});pending=pendingPosSubmission(sending)}catch(e){notify(e.message,true);if(sending.serviceType==='dine_in'&&!sending.tableId){openSheetIfMobile();tableSel.focus()}return}
-  busy=true;renderCart();
   const auto=settings().autoPrintKot===true;
   let result;
+  // قفل ارسال مشترک (همان قرارداد #237): کلیک دوباره روی «ارسال» یا دکمه نوار پایین تا پایان ذخیره نادیده گرفته می‌شود.
+  if(sendLock.isPending())return;
+  await sendLock.run([sendBtn,barSend],async()=>{
+  busy=true;renderCart();
   try{
    result=await ctx.run(()=>{let order=api.findRestaurantPosOrder(pending.requestId);if(!order){if(plan.mode==='add')order=api.addRestaurantOrderItems(plan.orderId,plan.lines,{requestId:pending.requestId});else order=api.openRestaurantOrder({...plan.request,requestId:pending.requestId})}const tickets=api.sendRestaurantOrderToKitchen(order.id,pending.requestId);return {order,tickets,mode:plan.mode}},r=>(r.mode==='add'?'دور جدید سفارش ':'سفارش ')+K.faDigits(r.order.number)+' به آشپزخانه ارسال شد.');
   }finally{busy=false}
+  });
   if(!result){renderCart();return}
   clearPendingPosSubmission(pending.fingerprint);
   cart=K.emptyCart(sending.serviceType);lastCleared=null;closeSheet();renderTables();update(cart);
@@ -345,7 +351,8 @@ function mount(ctx){
  function targetKind(){
   const ae=doc.activeElement;
   if(!ae||ae===doc.body||ae===doc.documentElement||ae===panel)return 'none';
-  if(!panel.contains(ae))return 'foreign';
+  // main (#231) moves focus to the workspace page heading on navigation; that heading belongs to the POS page, so shortcuts still apply.
+ if(!panel.contains(ae)){const pg=panel.closest('[data-workspace-page]');return pg&&pg.contains(ae)&&ae.matches('.rest-workspace-title h3')?'none':'foreign'}
   if(ae.matches('input[type="checkbox"],input[type="radio"]'))return 'control';
   if(ae.matches('input,textarea,select,[contenteditable="true"]'))return 'text';
   return 'control';
