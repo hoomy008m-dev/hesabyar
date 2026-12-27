@@ -48,8 +48,8 @@ function appPromptNow(message,defaultValue='',options={}){
  return new Promise(resolve=>{
   let dialog=document.getElementById('hesabyarInputDialog');
   if(!dialog){
-   dialog=document.createElement('dialog');dialog.id='hesabyarInputDialog';dialog.className='app-confirm-dialog app-input-dialog';
-   dialog.innerHTML='<form class="app-confirm-card app-input-card"><div class="app-confirm-mark" aria-hidden="true">✎</div><h3 class="app-confirm-title">ورود اطلاعات</h3><label class="app-input-label"></label><input class="app-input-control" type="text" autocomplete="off"><div class="app-confirm-actions"><button type="button" class="secondary app-input-cancel">انصراف</button><button type="submit" class="primary app-input-accept">ثبت اطلاعات</button></div></form>';
+   dialog=document.createElement('dialog');dialog.id='hesabyarInputDialog';dialog.className='app-confirm-dialog app-input-dialog';dialog.setAttribute('aria-labelledby','hesabyarInputDialogTitle');
+   dialog.innerHTML='<form class="app-confirm-card app-input-card"><div class="app-confirm-mark" aria-hidden="true">✎</div><h3 id="hesabyarInputDialogTitle" class="app-confirm-title">ورود اطلاعات</h3><label class="app-input-label" for="hesabyarInputControl"></label><input id="hesabyarInputControl" class="app-input-control" type="text" autocomplete="off"><div class="app-confirm-actions"><button type="button" class="secondary app-input-cancel">انصراف</button><button type="submit" class="primary app-input-accept">ثبت اطلاعات</button></div></form>';
    document.body.appendChild(dialog);
   }
   const form=dialog.querySelector('form'),label=dialog.querySelector('.app-input-label'),input=dialog.querySelector('.app-input-control'),yes=dialog.querySelector('.app-input-accept'),no=dialog.querySelector('.app-input-cancel');
@@ -67,8 +67,8 @@ function appConfirmNow(message,options={}){
  return new Promise(resolve=>{
   let dialog=document.getElementById('hesabyarConfirmDialog');
   if(!dialog){
-   dialog=document.createElement('dialog');dialog.id='hesabyarConfirmDialog';dialog.className='app-confirm-dialog';
-   dialog.innerHTML='<form method="dialog" class="app-confirm-card"><div class="app-confirm-mark" aria-hidden="true">؟</div><h3 class="app-confirm-title">تأیید عملیات</h3><p class="app-confirm-message"></p><div class="app-confirm-actions"><button type="button" class="secondary app-confirm-cancel">انصراف</button><button type="button" class="primary app-confirm-accept">تأیید و ادامه</button></div></form>';
+   dialog=document.createElement('dialog');dialog.id='hesabyarConfirmDialog';dialog.className='app-confirm-dialog';dialog.setAttribute('aria-labelledby','hesabyarConfirmDialogTitle');dialog.setAttribute('aria-describedby','hesabyarConfirmDialogMessage');
+   dialog.innerHTML='<form method="dialog" class="app-confirm-card"><div class="app-confirm-mark" aria-hidden="true">؟</div><h3 id="hesabyarConfirmDialogTitle" class="app-confirm-title">تأیید عملیات</h3><p id="hesabyarConfirmDialogMessage" class="app-confirm-message"></p><div class="app-confirm-actions"><button type="button" class="secondary app-confirm-cancel">انصراف</button><button type="button" class="primary app-confirm-accept">تأیید و ادامه</button></div></form>';
    document.body.appendChild(dialog);
   }
   const msg=dialog.querySelector('.app-confirm-message'),title=dialog.querySelector('.app-confirm-title'),yes=dialog.querySelector('.app-confirm-accept'),no=dialog.querySelector('.app-confirm-cancel');
