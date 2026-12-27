@@ -51,6 +51,7 @@ test('wiring: loaded after business-operations, precached, syntax-checked', () =
   assert.ok(vb.indexOf("loadScript('./industry-mode.js')") < vb.indexOf("loadScript('./industry-workspaces.js')"));
   assert.ok(sw.includes("'./industry-workspaces.js'"));
   assert.ok(pkg.includes('node --check industry-workspaces.js'));
+  assert.match(fs.readFileSync(path.join(root, 'industry-workspaces.js'), 'utf8'), /businessKpiSnapshot\s*&&\s*b\.businessKpiSnapshot\(today\)/);
 });
 
 test('every guild opens on a home page with industry KPIs computed from module data', () => {
