@@ -1031,7 +1031,7 @@ function openRestaurantOrder(d){
 function sendRestaurantOrderToKitchen(orderId,requestIdValue){
  const C=RC(),order=findOrder(orderId),requestId=restaurantPosRequestId(requestIdValue);
  let request=null;
- if(requestId){request=restaurantPosPrior(order,requestId,(order.posRequests||[]).find(x=>x&&x.id===requestId)?.kind,(order.posRequests||[]).find(x=>x&&x.id===requestId)?.fingerprint);if(!request)throw Error('شناسه ارسال صندوق برای این سفارش ثبت نشده است.');if(request.sentTicketIds?.length){const priorTickets=state.tickets.filter(t=>request.sentTicketIds.includes(t.id));if(priorTickets.length!==request.sentTicketIds.length)throw Error('سوابق تیکت ارسال‌شده ناقص است؛ سفارش را دستی بررسی کن.');return copy(priorTickets)}}
+ if(requestId){const stored=(order.posRequests||[]).find(x=>x&&x.id===requestId);if(!stored)throw Error('شناسه ارسال صندوق برای این سفارش ثبت نشده است.');request=restaurantPosPrior(order,requestId,stored.kind,stored.fingerprint);if(request.sentTicketIds?.length){const priorTickets=state.tickets.filter(t=>request.sentTicketIds.includes(t.id));if(priorTickets.length!==request.sentTicketIds.length)throw Error('سوابق تیکت ارسال‌شده ناقص است؛ سفارش را دستی بررسی کن.');return copy(priorTickets)}}
  if(order.invoiceId||!['open','sent_to_kitchen','preparing','ready','served','exception'].includes(order.status))throw Error('فقط سفارش باز به آشپزخانه ارسال می‌شود.');
  const scopedOrder=request?{...order,lines:order.lines.map((line,index)=>request.lineIndexes.includes(index)?line:{...line,hold:true})}:order;
  const now=nowIso(),created=C.ticketsForUnsent(scopedOrder,state.tickets,id,now,{stationOf:stationOfLine}),nextTickets=[...state.tickets,...created],sent=new Set(created.map(t=>t.lineIndex));
@@ -1068,6 +1068,7 @@ function recordRestaurantPrint(kind,ref){if(!['order','invoice','kot','bill'].in
 function addRestaurantOrderItems(orderId,lines,opts={}){
  const C=RC(),order=findOrder(orderId);
  const inputs=expandComboInputs(Array.isArray(lines)?lines:[]),requestId=restaurantPosRequestId(opts.requestId),requestFingerprint=restaurantPosFingerprint({orderId:String(orderId),lines:inputs});
+ if(requestId){for(const owner of state.orders){const used=(owner.posRequests||[]).find(x=>x&&x.id===requestId);if(used&&owner.id!==order.id)throw Error('شناسه ارسال صندوق قبلاً برای سفارش دیگری استفاده شده است.');}}
  const prior=restaurantPosPrior(order,requestId,'add',requestFingerprint);if(prior)return copy(order);
  const at=atOf(inputs[0]&&inputs[0].at),pricingAudit=[];
  const updated={...C.addRound(order,inputs.map(resolveOrderLineInput),menuGood,id),updatedAt:nowIso()};
