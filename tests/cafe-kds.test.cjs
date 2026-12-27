@@ -189,6 +189,17 @@ test('backend undo: requires the exact latest audited operation, rejects forged/
  assert.ok(served.changes.length>=1);
 });;
 
+test('backend undo enforces the two-minute window even when the client still offers the undo button', ()=>{
+ const {order,tickets}=newOrder(),bump=api.bumpRestaurantKitchenTickets(tickets.map(t=>t.id),'ready');
+ const key='hesabyar_restaurant_audit_v1',audit=JSON.parse(global.localStorage.getItem(key)||'[]');
+ const row=audit.find(e=>e.action==='kitchen.tickets.bump'&&e.details?.operationId===bump.operationId);
+ assert.ok(row,'the server-side bump audit is present');
+ row.createdAt=new Date(Date.now()-120001).toISOString();
+ global.localStorage.setItem(key,JSON.stringify(audit));api.reloadRestaurantState();
+ assert.throws(()=>api.undoRestaurantKitchenBump(bump),/مهلت دو دقیقه/);
+ assert.equal(orderStatus(order.id),'ready','expired undo leaves the kitchen tickets unchanged');
+});
+
 test('the existing single-ticket API is unchanged next to the batch API', ()=>{
  const {order,tickets}=newOrder();
  api.updateKitchenTicket(tickets[0].id,'preparing');
