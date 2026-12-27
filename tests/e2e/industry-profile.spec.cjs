@@ -82,6 +82,8 @@ test('first-run industry choice activates a focused restaurant workspace and can
 
   await expect(page.locator('#appDrawer > .drawer-group-label:visible')).toHaveCount(0);
   await expect(page.locator('#hesabyar-restaurant-drawer-group > .drawer-group-label:visible')).toHaveCount(1);
+  await expect(page.locator('#appDrawer > .drawer-group-label:visible')).toHaveCount(0);
+  await expect(page.locator('#hesabyar-restaurant-drawer-group > .drawer-group-label:visible')).toHaveCount(1);
   const drawerTargets = page.locator('#hesabyar-restaurant-drawer-group button[data-workspace-target]');
   await expect(drawerTargets).toHaveCount(await buttons.count());
   const visibleDrawerLinks = page.locator('#appDrawer .nav-link:visible');
