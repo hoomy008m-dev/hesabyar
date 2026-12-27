@@ -1,0 +1,53 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+global.window = { HesabyarVault: { flush: async () => {} }, alert: () => {} };
+const storage = new Map();
+global.localStorage = { getItem(k) { return storage.has(k) ? storage.get(k) : null }, setItem(k, v) { storage.set(k, String(v)) }, removeItem(k) { storage.delete(k) } };
+global.document = { readyState: 'loading', addEventListener() {} };
+global.chartAccounts = [{ code: '1001', name: 'صندوق', type: 'asset' }, { code: '1002', name: 'بانک', type: 'asset' }, { code: '1101', name: 'دریافتنی', type: 'asset' }, { code: '2002', name: 'پرداختنی', type: 'liability' }, { code: '3001', name: 'سرمایه', type: 'equity' }, { code: '4001', name: 'فروش', type: 'revenue' }, { code: '5001', name: 'هزینه', type: 'expense' }];
+global.journalEntries = [];
+global.syncAccountingSources = () => true;
+global.todayJalali = () => '1405/09/24';
+global.jalaliToIso = s => String(s).startsWith('1405') ? '2026-12-15' : null;
+global.todayIso = () => '2026-12-15';
+global.fmt = n => String(n);
+for (const m of ['education-tuition', 'sales-commission', 'module-vouchers']) require('../' + m + '.js');
+global.window.HesabyarMoney = require('../domain/money.js');
+require('../backup-validation.js');
+require('../business-operations.js');
+global.window.HesabyarLedgerState = { getChartAccounts: () => global.chartAccounts, getJournalEntries: () => global.journalEntries };
+require('../financial-posting.js');
+const api = global.window.HesabyarBusiness;
+const bal = code => global.journalEntries.flatMap(v => v.lines).filter(l => String(l.accountCode) === code).reduce((n, l) => n + (l.debit || 0) - (l.credit || 0), 0);
+
+test('tuition payments are posted on their own payment dates', async () => {
+  const s = api.createParty({ name: 'هنرجو', type: 'customer' });
+  const c = api.addCourse({ name: 'دوره', fee: '1000000', capacity: '5' });
+  const e = api.enrollStudent({ studentId: s.id, courseId: c.id, installmentCount: '2', firstDue: '2026-12-30' });
+  api.payTuition(e.id, '300000', '2026-12-10');
+  api.payTuition(e.id, '200000', '2026-12-20');
+  assert.throws(() => api.payTuition(e.id, '1', '2026/12/20'), /تاریخ/);
+  await api.syncModuleVouchers();
+  const pays = global.journalEntries.filter(v => v.posting && String(v.posting.operationId).startsWith('pay:'));
+  assert.deepEqual(pays.map(v => v.date).sort(), ['2026-12-10', '2026-12-20']);
+  assert.deepEqual(pays.map(v => v.lines.find(l => l.debit).debit).sort(), [200000, 300000]);
+  const again = await api.syncModuleVouchers();
+  assert.equal(again.posted, 0);
+});
+
+test('sales commission posts one idempotent expense/payable voucher per salesperson and period', async () => {
+  const emp = api.createEmployee({ name: 'ویزیتور', baseSalary: 1000 });
+  const c = api.createParty({ name: 'مشتری', type: 'customer' }), w = api.createWarehouse({ name: 'انبار' });
+  const g = api.createGood({ name: 'کالا', kind: 'goods', unit: 'عدد', price: 1000, cost: 100, taxRate: 0, initialQty: 50, warehouseId: w.id });
+  api.postInvoice({ type: 'sale', date: '1405/09/24', partyId: c.id, warehouseId: w.id, paid: 2000, cashCode: '1001', salespersonId: emp.id, lines: [{ goodsId: g.id, quantity: 2, unitPrice: 1000, discount: 0 }] });
+  const rules = { [emp.id]: { rate: 10 } }, range = { from: '2026-12-01', to: '2026-12-31' };
+  const before = bal('2002');
+  const r1 = await api.postSalesCommission(rules, range);
+  assert.equal(r1.posted, 1);
+  assert.equal(bal('2002') - before, -200);
+  const r2 = await api.postSalesCommission(rules, range);
+  assert.equal(r2.posted, 0);
+  assert.equal(r2.alreadyPosted, 1);
+  await assert.rejects(api.postSalesCommission(rules, {}), /بازه/);
+});
