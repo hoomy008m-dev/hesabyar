@@ -105,6 +105,25 @@ function holdCart(storage,cart,{tables=[],now=new Date(),idFn}={}){
  storage.setItem(HELD_KEY,JSON.stringify([...rows,row]));return row;
 }
 function takeHeld(storage,id){const rows=listHeld(storage),row=rows.find(r=>r.id===String(id));if(!row)throw Error('سفارش نگه‌داشته پیدا نشد.');storage.setItem(HELD_KEY,JSON.stringify(rows.filter(r=>r.id!==row.id)));return row}
+/** ازسرگیری اتمیک: حذف سفارش انتخابی و پارک سبد جاری در یک نوشتن واحد. اگر setItem شکست بخورد، هیچ‌کدام تغییر نمی‌کنند. */
+function swapHeld(storage,id,cart,{tables=[],now=new Date(),idFn}={}){
+ const rows=listHeld(storage),row=rows.find(r=>r.id===String(id));
+ if(!row)throw Error('سفارش نگه‌داشته پیدا نشد.');
+ const current=normalizeCart(cart),remaining=rows.filter(r=>r.id!==row.id);
+ let parked=null;
+ if(current.lines.length){
+  const nextId=()=>idFn?idFn():'H'+now.getTime().toString(36)+Math.random().toString(36).slice(2,6);
+  let candidate=String(nextId()),attempts=0;
+  while(remaining.some(r=>r.id===candidate)||candidate===row.id){
+   if(++attempts>20)throw Error('شناسهٔ یکتای سفارش موقت ساخته نشد.');
+   candidate=String(nextId());
+  }
+  parked={id:candidate,at:now.toISOString(),label:heldLabel(current,tables),cart:current};
+  remaining.push(parked);
+ }
+ storage.setItem(HELD_KEY,JSON.stringify(remaining));
+ return {row,parked};
+}
 function dropHeld(storage,id){const rows=listHeld(storage);storage.setItem(HELD_KEY,JSON.stringify(rows.filter(r=>r.id!==String(id))));return rows.length!==listHeld(storage).length}
 
 /* ---------- تنظیمات ---------- */
@@ -150,7 +169,7 @@ function resolveKey(e,target='none'){
 
 const api=Object.freeze({SERVICE_TYPES,SERVICE_LABELS,HELD_KEY,SETTINGS_KEY,MAX_HELD,DEFAULT_SETTINGS,SHORTCUTS,
  latin,faDigits,formatNumber,normalizeSearch,posItems,categoriesOf,filterItems,emptyCart,normalizeCart,lineKey,addItem,setQuantity,step,removeLine,editLine,lineTotal,totals,setService,nextService,
- orderRequest,listHeld,holdCart,takeHeld,dropHeld,heldLabel,readSettings,writeSettings,resolveKey});
+ orderRequest,listHeld,holdCart,takeHeld,swapHeld,dropHeld,heldLabel,readSettings,writeSettings,resolveKey});
 root.HesabyarCafePosCore=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
