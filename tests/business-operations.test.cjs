@@ -603,6 +603,27 @@ test('restaurant terminal reconciliation rejects foreign, wrong-date and non-dep
  assert.equal(api.bankReconciliationAuditLog(bank.accountCode,null,{action:'bank-statement.restaurant-terminal-linked'}).length,0);
 });
 
+test('restaurant terminal linking refuses a bank row already matched to an accounting voucher',()=>{
+ const api=global.window.HesabyarBusiness;
+ const bank=api.createBankAccount({name:'بانک ردیف تطبیق‌شده',kind:'bank',accountCode:'8888888888'});
+ const [row]=api.importBankStatement(bank.accountCode,[{date:'2026-12-15',amount:50000,reference:'POS-ALREADY-BOOKED'}]);
+ global.journalEntries.push({
+  voucherId:'POS-ALREADY-BOOKED-VOUCHER',date:'2026-12-15',status:'posted',
+  sourceKey:'test:restaurant-terminal-already-booked',
+  lines:[{accountCode:bank.accountCode,debit:50000},{accountCode:'4001',credit:50000}]
+ });
+ const candidate=api.bankReconciliationCandidates(row.id)[0];
+ assert.ok(candidate);
+ api.matchBankStatementRow(row.id,candidate.sourceKey);
+ assert.throws(()=>api.linkRestaurantTerminalBankRows({
+  accountCode:bank.accountCode,businessDate:'2026-12-15',gross:50000,rowIds:[row.id]
+ }),/قبلاً با سند حسابداری تطبیق داده شده است/);
+ const [persisted]=api.restaurantTerminalBankRows(bank.accountCode,'2026-12-15','2026-12-15');
+ assert.equal(persisted.status,'matched');
+ assert.equal(persisted.matchedSourceKey,candidate.sourceKey);
+ assert.equal(persisted.terminalMatch,null);
+});
+
 test('cash flow report totals cash and active bank ledger movements by date',()=>{
  const api=global.window.HesabyarBusiness;
  const originalDateConverter=global.jalaliToIso;
