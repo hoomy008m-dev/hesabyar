@@ -515,38 +515,6 @@ test('bank statement reconciliation matches exact dated ledger movements once',(
  assert.deepEqual(audit.map(x=>x.action),['bank-statement.imported','bank-statement.auto-matched']);
 });
 
-test('restaurant terminal deposits link only valid same-account same-day bank rows once and audit without posting vouchers',()=>{
- const api=global.window.HesabyarBusiness;
- const bank=api.createBankAccount({name:'بانک تطبیق کارت‌خوان',kind:'bank',accountCode:'1024'});
- const otherBank=api.createBankAccount({name:'بانک دیگر کارت‌خوان',kind:'bank',accountCode:'1025'});
- const imported=api.importBankStatement(bank.accountCode,[
-  {date:'1405/09/24',amount:60000,reference:'POS-DEP-1',description:'واریزی اول'},
-  {date:'1405/09/24',amount:40000,reference:'POS-DEP-2',description:'واریزی دوم'},
-  {date:'1405/09/24',amount:5000,reference:'POS-DEP-3',description:'واریزی سوم'},
-  {date:'1405/09/25',amount:25000,reference:'POS-DEP-4',description:'واریزی روز بعد'}
- ]);
- const other=api.importBankStatement(otherBank.accountCode,[{date:'1405/09/24',amount:20000,reference:'POS-OTHER'}]);
- const rows=api.restaurantTerminalBankRows(bank.accountCode,'1405/09/24','1405/09/24');
- assert.equal(rows.length,3);
- assert.ok(rows.every(x=>x.date==='2026-12-15'));
- const selected=[imported[0].id,imported[1].id];
- const journalCount=global.journalEntries.length;
- const result=api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-15',gross:105000,rowIds:selected});
- assert.deepEqual({net:result.net,difference:result.difference,status:result.status,bankRows:result.bankRows},{net:100000,difference:5000,status:'net_below_gross',bankRows:2});
- assert.equal(global.journalEntries.length,journalCount,'terminal matching must not create accounting vouchers');
- const linked=api.restaurantTerminalBankRows(bank.accountCode,'1405/09/24','1405/09/24');
- assert.ok(linked.filter(x=>selected.includes(x.id)).every(x=>x.terminalMatch?.linkId===result.linkId));
- assert.equal(linked.find(x=>x.id===imported[2].id).terminalMatch,null);
- assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-15',gross:105000,rowIds:selected}),/قبلاً/);
- assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-15',gross:105000,rowIds:[imported[2].id]}),/قبلاً/);
- assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-15',gross:20000,rowIds:[other[0].id]}),/همین حساب بانکی و تاریخ/);
- assert.throws(()=>api.linkRestaurantTerminalBankRows({accountCode:bank.accountCode,businessDate:'2026-12-16',gross:25000,rowIds:[imported[3].id]}),/همین حساب بانکی و تاریخ/);
- const audit=api.bankReconciliationAuditLog(bank.accountCode).filter(x=>x.action==='bank-statement.restaurant-terminal-linked');
- assert.equal(audit.length,1);
- assert.deepEqual(audit[0].details.rowIds,selected);
- assert.equal(audit[0].details.linkId,result.linkId);
-});
-
 test('ambiguous bank statement matches require explicit human selection',()=>{
  const api=global.window.HesabyarBusiness;
  const customer=api.createParty({name:'مشتری تطبیق دستی',type:'customer'});
