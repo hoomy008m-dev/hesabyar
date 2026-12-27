@@ -23,7 +23,10 @@
  /* Free features stay usable for expired workspaces: viewing and exporting data is never locked. */
  const ALWAYS=new Set(['view','export','backup']);
  function canUse(state,feature){return !state||!state.locked||ALWAYS.has(feature)}
- const api={describe,canUse,ALWAYS:[...ALWAYS]};
+ /* Plans that can be bought online (free/trial plans are not purchasable). */
+ function purchasable(rows){return (Array.isArray(rows)?rows:[]).filter(p=>p&&p.active!==false&&(p.period==='monthly'||p.period==='yearly')&&Number(p.price_toman)>0).sort((a,b)=>Number(a.price_toman)-Number(b.price_toman))}
+ const PERIOD_FA={monthly:'ماهانه',yearly:'سالانه'};
+ const api={describe,canUse,purchasable,ALWAYS:[...ALWAYS]};
  root.HesabyarSubscription=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 
@@ -39,16 +42,48 @@
   if(!r.ok)return null;
   const rows=await r.json();return Array.isArray(rows)&&rows[0]?rows[0]:{};
  }
+ const fa=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'٬').replace(/\d/g,x=>'۰۱۲۳۴۵۶۷۸۹'[x]);
+ function ctx(){
+  let session=null,ws='';
+  try{session=JSON.parse(root.sessionStorage.getItem('hesabyar_cloud_session_v1')||'null');ws=root.sessionStorage.getItem('hesabyar_active_workspace_v1')||''}catch{return null}
+  return ok()&&session&&session.access_token&&ws?{token:session.access_token,ws}:null;
+ }
+ async function plans(c){
+  const r=await root.fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/rest/v1/plans?select=code,name,period,price_toman,active&order=price_toman.asc',{headers:{apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+c.token}});
+  return r.ok?purchasable(await r.json()):[];
+ }
+ async function checkout(planCode){
+  const c=ctx();if(!c)throw Error('ابتدا وارد حساب ابری شوید.');
+  const r=await root.fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/functions/v1/payment-start',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+c.token,'Content-Type':'application/json'},body:JSON.stringify({workspaceId:c.ws,planCode})});
+  const body=await r.json().catch(()=>({}));
+  if(!r.ok||!/^https:\/\/payment\.zarinpal\.com\//.test(body.url||''))throw Error(r.status===403?'فقط مالک یا مدیر فضا می‌تواند اشتراک بخرد.':r.status===503?'پرداخت آنلاین هنوز فعال نشده است.':'شروع پرداخت ناموفق بود.');
+  root.location.assign(body.url);
+ }
+ async function offer(b){
+  if(b.querySelector('[data-plans]'))return;
+  const c=ctx(),box=doc.createElement('span');box.dataset.plans='1';box.style.marginInlineStart='12px';b.append(box);
+  try{const list=c?await plans(c):[];
+   if(!list.length){box.textContent='پلن قابل خرید تعریف نشده است.';return}
+   for(const p of list){const x=doc.createElement('button');x.type='button';x.textContent=(PERIOD_FA[p.period]||p.name)+' · '+fa(p.price_toman)+' تومان';x.style.cssText='margin:0 4px;padding:4px 10px;cursor:pointer';x.addEventListener('click',async()=>{x.disabled=true;try{await checkout(p.code)}catch(e){box.textContent=e.message}});box.append(x)}
+  }catch{box.textContent='دریافت پلن‌ها ناموفق بود.'}
+ }
  function banner(state){
   let b=doc.getElementById('hesabyar-subscription-banner');
   if(state.state==='none'||state.state==='active'&&state.daysLeft>7){b?.remove();return}
   if(!b){b=doc.createElement('div');b.id='hesabyar-subscription-banner';b.setAttribute('role','status');b.style.cssText='margin:0;padding:10px 16px;text-align:center;font-size:13px;background:#fff4d6;color:#5a4300;border-bottom:1px solid #e6cf8a';doc.body.insertBefore(b,doc.body.firstChild)}
   if(state.locked){b.style.background='#fde8e8';b.style.color='#7a1f1f';b.style.borderColor='#e7b4b4'}
   b.textContent=state.label;
+  if(state.state==='expired'||state.state==='grace'||state.state==='trial'||state.state==='active'){const renew=doc.createElement('button');renew.type='button';renew.textContent='تمدید اشتراک';renew.style.cssText='margin-inline-start:12px;padding:4px 12px;cursor:pointer';renew.addEventListener('click',()=>{renew.remove();offer(b)});b.append(renew)}
  }
  async function refresh(){
   try{const ent=await load();if(ent===null)return;const s=describe(ent,Date.now());doc.documentElement.dataset.hesabyarSubscription=s.state;banner(s);api.current=s}catch{}
  }
- api.refresh=refresh;
+ api.refresh=refresh;api.checkout=checkout;
+ function returned(){
+  try{const v=new URL(root.location.href).searchParams.get('payment');if(!v)return;
+   const m={success:'پرداخت انجام شد و اشتراک شما فعال شد.',failed:'پرداخت ناموفق یا لغو شد.',pending_review:'پرداخت در حال بررسی است؛ اگر مبلغ کسر شده، چند دقیقه بعد دوباره صفحه را باز کنید.'}[v];
+   if(!m)return;const n=doc.createElement('div');n.setAttribute('role','status');n.textContent=m;n.style.cssText='padding:10px 16px;text-align:center;background:'+(v==='success'?'#e3f6e8':'#fff4d6');doc.body.insertBefore(n,doc.body.firstChild)}catch{}
+ }
+ returned();
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',refresh,{once:true});else refresh();
 })(typeof window!=='undefined'?window:globalThis);

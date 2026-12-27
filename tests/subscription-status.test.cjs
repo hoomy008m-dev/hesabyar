@@ -37,3 +37,16 @@ test('wiring: loaded by the bootstrap, precached and syntax-checked; never write
   assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /subscription-status\.js/);
   assert.match(fs.readFileSync(path.join(root, 'package.json'), 'utf8'), /node --check subscription-status\.js/);
 });
+
+test('only paid monthly/yearly active plans are offered for purchase, cheapest first', () => {
+  const rows = [{ code: 'trial', period: 'trial', price_toman: 0, active: true }, { code: 'y', period: 'yearly', price_toman: 1500, active: true }, { code: 'm', period: 'monthly', price_toman: 150, active: true }, { code: 'off', period: 'monthly', price_toman: 9, active: false }, { code: 'free', period: 'monthly', price_toman: 0, active: true }];
+  assert.deepEqual(S.purchasable(rows).map(p => p.code), ['m', 'y']);
+  assert.deepEqual(S.purchasable(null), []);
+});
+
+test('checkout only starts through the server function and only follows a ZarinPal https URL', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'subscription-status.js'), 'utf8');
+  assert.match(src, /functions\/v1\/payment-start/);
+  assert.match(src, /\^https:\\\/\\\/payment\\\.zarinpal\\\.com\\\//);
+  assert.doesNotMatch(src, /amount/i);
+});
