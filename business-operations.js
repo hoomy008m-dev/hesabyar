@@ -2939,11 +2939,11 @@ function restaurantWalletBalance(partyId){if(!partyId)return 0;return walletVouc
 function restaurantWalletHistory(partyId){return walletVouchers(partyId).map(v=>{const k=walletKeyParts(v.sourceKey),w=v.lines.find(x=>x.accountCode==='2308')||{},other=v.lines.find(x=>x.accountCode!=='2308');return {id:k.eid,kind:k.kind,amount:Number(w.credit||0)-Number(w.debit||0),cashCode:other?other.accountCode:null,date:v.date,description:v.description,createdAt:v.createdAt}}).reverse()}
 const walletParty=pid=>{const p=parties.find(x=>x.id===String(pid||'')&&['customer','both'].includes(x.type)&&x.active!==false);if(!p)throw Error('برای کیف پول ابتدا یک مشتری ثبت‌شده انتخاب کن.');return p};
 const walletFingerprint=payload=>stableFinancialValue({version:1,...payload});
-function walletReplay(sourceKey,fingerprint){
- const prior=journalEntries.find(v=>v&&v.sourceKey===sourceKey);
+function walletReplay(sourceKey,fingerprint,requestId,operation){
+ const prior=journalEntries.find(v=>v&&(v.sourceKey===sourceKey||(v.walletRequest?.requestId===requestId&&v.walletRequest?.operation===operation)));
  if(!prior)return null;
  const meta=prior.walletRequest;
- if(!meta||meta.version!==1||meta.fingerprint!==fingerprint)throw Error('شناسه درخواست کیف پول قبلاً با اطلاعات متفاوت یا بدون اثرانگشت معتبر ثبت شده است؛ درخواست جدید رد شد.');
+ if(prior.sourceKey!==sourceKey||!meta||meta.version!==1||meta.operation!==operation||meta.requestId!==requestId||meta.fingerprint!==fingerprint)throw Error('شناسه درخواست کیف پول قبلاً با اطلاعات متفاوت استفاده شده است؛ درخواست جدید رد شد.');
  return prior;
 }
 async function withRestaurantWalletLock(work){
@@ -2972,7 +2972,7 @@ async function topUpRestaurantWallet(d={}){
   const party=walletParty(partyId),cashCode=p5Cash(d.cashCode),sourceKey=WALLET_PREFIX+'topup:'+party.id+':'+eid;
   const fingerprint=walletFingerprint({operation:'topup',partyId:party.id,amount,cashCode,date:isoDate});
   const result=await runDurableBusinessTransaction(()=>{
-   if(walletReplay(sourceKey,fingerprint))return {replay:true};
+   if(walletReplay(sourceKey,fingerprint,eid,'topup'))return {replay:true};
    const chart=stagedRestaurantChart(['wallet']),voucher=makeVoucher({voucherId:'biz-restwallet-'+eid,date:isoDate,description:('شارژ کیف پول · '+party.name).slice(0,240),lines:[{accountCode:cashCode,debit:amount},{accountCode:'2308',credit:amount}],sourceKey});
    voucher.walletRequest={version:1,operation:'topup',fingerprint,requestId:eid,partyId:party.id,amount};
    const next={voucher};if(chart)next.chartAccounts=chart;atomicPersist(next);return {replay:false};
@@ -2989,7 +2989,7 @@ async function payRestaurantInvoiceFromWallet(d={}){
   const sourceKey=WALLET_PREFIX+'redeem:'+inv.partyId+':'+eid,fingerprint=walletFingerprint({operation:'redeem',partyId:inv.partyId,invoiceId:inv.id,amount:hasAmount?requestedAmount:'auto',date:isoDate});
   const result=await runDurableBusinessTransaction(()=>{
    const fresh=restaurantInvoice(invoiceId);if(fresh.partyId!==inv.partyId)throw Error('مشتری فاکتور در زمان پرداخت تغییر کرده است؛ عملیات متوقف شد.');
-   const prior=walletReplay(sourceKey,fingerprint);if(prior)return {replay:true,amount:Number(prior.walletRequest.amount||0)};
+   const prior=walletReplay(sourceKey,fingerprint,eid,'redeem');if(prior)return {replay:true,amount:Number(prior.walletRequest.amount||0)};
    const balance=restaurantWalletBalance(fresh.partyId),amount=hasAmount?requestedAmount:Math.min(balance,fresh.due);
    if(!(amount>0))throw Error('مبلغی برای پرداخت از کیف پول نیست.');
    if(amount>balance)throw Error('موجودی کیف پول ('+balance+') کمتر از مبلغ ('+amount+') است.');
@@ -3011,7 +3011,7 @@ async function refundRestaurantWallet(d={}){
   const party=walletParty(partyId);assertRestaurantPermission('refund',party.id,{action:'wallet-refund'});const cashCode=p5Cash(d.cashCode),sourceKey=WALLET_PREFIX+'cashout:'+party.id+':'+eid;
   const fingerprint=walletFingerprint({operation:'cashout',partyId:party.id,amount:hasAmount?requestedAmount:'auto',cashCode,date:isoDate});
   const result=await runDurableBusinessTransaction(()=>{
-   const prior=walletReplay(sourceKey,fingerprint);if(prior)return {replay:true,amount:Number(prior.walletRequest.amount||0)};
+   const prior=walletReplay(sourceKey,fingerprint,eid,'cashout');if(prior)return {replay:true,amount:Number(prior.walletRequest.amount||0)};
    const balance=restaurantWalletBalance(party.id),amount=hasAmount?requestedAmount:balance;
    if(!(amount>0))throw Error('موجودی‌ای برای بازپرداخت نیست.');if(amount>balance)throw Error('مبلغ بازپرداخت بیشتر از موجودی کیف پول است.');
    const chart=stagedRestaurantChart(['wallet']),voucher=makeVoucher({voucherId:'biz-restwalletout-'+eid,date:isoDate,description:('بازپرداخت کیف پول · '+party.name).slice(0,240),lines:[{accountCode:'2308',debit:amount},{accountCode:cashCode,credit:amount}],sourceKey});
