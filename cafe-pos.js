@@ -291,32 +291,33 @@ function mount(ctx){
  function resumeHeld(id){
   try{const result=K.swapHeld(storage,id,cart,{tables:activeTables()});const row=result.row,parked=result.parked;update(row.cart);toggle(held,heldBtn,false);setStatus('سفارش «'+row.label+'» از سر گرفته شد'+(parked?'؛ سبد قبلی با نام «'+parked.label+'» نگه‌داشته شد.':'.'));focusPos()}catch(e){notify(e.message,true)}
  }
- function pendingPosSubmission(sending){
+ function pendingPosSubmission(sending,makePlan){
   const key='hesabyar_cafe_pos_pending_submissions_v1',fingerprint=JSON.stringify(K.normalizeCart(sending));
   let rows;
   try{rows=JSON.parse(root.sessionStorage.getItem(key)||'[]');if(!Array.isArray(rows))throw Error('ساختار درخواست‌های معلق صندوق معتبر نیست.')}catch(e){throw Error('بازیابی وضعیت ارسال قبلی ممکن نیست؛ برای جلوگیری از ثبت تکراری، عملیات متوقف شد.')}
   const prior=rows.find(x=>x&&x.fingerprint===fingerprint&&typeof x.requestId==='string');
-  if(prior)return prior;
-  const requestId=typeof root.crypto?.randomUUID==='function'?root.crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,14);
-  const row={fingerprint,requestId,createdAt:Date.now()};
-  rows.push(row);root.sessionStorage.setItem(key,JSON.stringify(rows.slice(-40)));return row;
+  if(prior&&prior.plan)return prior;
+  const requestId=prior?prior.requestId:(typeof root.crypto?.randomUUID==='function'?root.crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,14));
+  const plan=JSON.parse(JSON.stringify(makePlan()));if(plan.mode==='open')plan.request={...plan.request,requestId};
+  const row={fingerprint,requestId,plan,createdAt:prior?.createdAt||Date.now()};
+  if(prior)rows=rows.map(x=>x===prior?row:x);else rows.push(row);
+  root.sessionStorage.setItem(key,JSON.stringify(rows.slice(-40)));return row;
  }
  function clearPendingPosSubmission(fingerprint){
   const key='hesabyar_cafe_pos_pending_submissions_v1';
   try{const rows=JSON.parse(root.sessionStorage.getItem(key)||'[]');if(Array.isArray(rows))root.sessionStorage.setItem(key,JSON.stringify(rows.filter(x=>x&&x.fingerprint!==fingerprint)))}catch{}
  }
  async function send(){
-  if(busy)return;if(!cart.lines.length){setStatus('سبد خالی است.');return}
+  if(busy||sendLock.isPending())return;if(!cart.lines.length){setStatus('سبد خالی است.');return}
   const sending=cart;let plan,pending;
-  try{plan=K.orderRequest(sending,{warehouseId:warehouseId(),tables:activeTables(),orders:snap().orders||[]});pending=pendingPosSubmission(sending)}catch(e){notify(e.message,true);if(sending.serviceType==='dine_in'&&!sending.tableId){openSheetIfMobile();tableSel.focus()}return}
+  try{pending=pendingPosSubmission(sending,()=>K.orderRequest(sending,{warehouseId:warehouseId(),tables:activeTables(),orders:snap().orders||[]}));plan=pending.plan}catch(e){notify(e.message,true);if(sending.serviceType==='dine_in'&&!sending.tableId){openSheetIfMobile();tableSel.focus()}return}
   const auto=settings().autoPrintKot===true;
   let result;
   // قفل ارسال مشترک (همان قرارداد #237): کلیک دوباره روی «ارسال» یا دکمه نوار پایین تا پایان ذخیره نادیده گرفته می‌شود.
-  if(sendLock.isPending())return;
   await sendLock.run([sendBtn,barSend],async()=>{
   busy=true;renderCart();
   try{
-   result=await ctx.run(()=>{let order=api.findRestaurantPosOrder(pending.requestId);if(!order){if(plan.mode==='add')order=api.addRestaurantOrderItems(plan.orderId,plan.lines,{requestId:pending.requestId});else order=api.openRestaurantOrder({...plan.request,requestId:pending.requestId})}const tickets=api.sendRestaurantOrderToKitchen(order.id,pending.requestId);return {order,tickets,mode:plan.mode}},r=>(r.mode==='add'?'دور جدید سفارش ':'سفارش ')+K.faDigits(r.order.number)+' به آشپزخانه ارسال شد.');
+   result=await ctx.run(()=>{let order;if(plan.mode==='add')order=api.addRestaurantOrderItems(plan.orderId,plan.lines,{requestId:pending.requestId});else order=api.openRestaurantOrder(plan.request);const tickets=api.sendRestaurantOrderToKitchen(order.id,pending.requestId);return {order,tickets,mode:plan.mode}},r=>(r.mode==='add'?'دور جدید سفارش ':'سفارش ')+K.faDigits(r.order.number)+' به آشپزخانه ارسال شد.');
   }finally{busy=false}
   });
   if(!result){renderCart();return}
