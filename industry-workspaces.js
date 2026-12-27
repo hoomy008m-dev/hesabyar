@@ -137,7 +137,7 @@
   return {today,
    clinic:t(()=>b.clinicOverview&&b.clinicOverview()),edu:t(()=>b.eduOverview&&b.eduOverview()),crm:t(()=>b.crmOverview&&b.crmOverview()),
    workOrders:t(()=>b.workOrdersOverview&&b.workOrdersOverview()),contracts:t(()=>b.contractsOverview&&b.contractsOverview()),
-   stock:t(()=>b.restaurantProcurementSnapshot&&b.restaurantProcurementSnapshot()),biz:t(()=>b.businessKpiSnapshot&&b.businessKpiSnapshot())};
+   stock:t(()=>b.restaurantProcurementSnapshot&&b.restaurantProcurementSnapshot()),biz:t(()=>b.businessKpiSnapshot&&b.businessKpiSnapshot(today))};
  }
  const fa=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'٬').replace(/\d/g,x=>'۰۱۲۳۴۵۶۷۸۹'[x]);
  function renderHome(sec,kind){
