@@ -52,6 +52,9 @@ const CSS=`
 #cafeKds .cafe-kds-card[data-level="warn"] .cafe-kds-timer{background:var(--gold);color:var(--bg);border-color:var(--gold)}
 #cafeKds .cafe-kds-card[data-level="late"] .cafe-kds-timer{background:var(--red);color:var(--bg);border-color:var(--red)}
 #cafeKds .cafe-kds-card[data-level="done"] .cafe-kds-timer{color:var(--green)}
+#cafeKds .cafe-kds-timer svg{display:none;margin-inline-end:4px}
+#cafeKds .cafe-kds-card[data-level="late"] .cafe-kds-timer svg{display:inline-block}
+#cafeKds .cafe-kds-card[data-level="late"] .cafe-kds-num{color:var(--red)}
 #cafeKds .cafe-kds-items{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 #cafeKds .cafe-kds-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);text-align:start;cursor:pointer}
 #cafeKds .cafe-kds-item:disabled{cursor:default}
@@ -95,6 +98,7 @@ function ico(name,size){if(ICONS&&ICONS.has&&ICONS.has(name)){const s=ICONS.elem
 function make(tag,props={},children=[]){const n=doc.createElement(tag);for(const [k,v] of Object.entries(props)){if(v===undefined||v===null||v===false)continue;if(k==='text')n.textContent=v;else if(k==='class')n.className=v;else if(k==='aria')n.setAttribute('aria-label',v);else if(k in n&&!k.startsWith('data-')&&!k.startsWith('aria-')&&k!=='role'&&k!=='for')n[k]=v;else n.setAttribute(k,v===true?'':v)}for(const c of children)if(c!==null&&c!==undefined&&c!==false)n.append(c);return n}
 const fa=K.faDigits;
 const STATUS_MARK={queued:'در صف',preparing:'در حال پخت',ready:'آماده'};
+const TAB_LABELS={queued:'در صف',preparing:'در حال پخت',ready:'آماده'};
 
 function mount(ctx){
  const {api,section}=ctx||{};if(!api||!section||typeof api.restaurantKdsBoard!=='function')return null;
@@ -124,8 +128,8 @@ function mount(ctx){
   make('h4',{text:'تنظیمات نمایشگر'}),
   make('label',{for:'cafeKdsSound'},[make('span',{text:'صدای سفارش تازه'}),soundBox]),
   make('small',{text:'با رسیدن تیکت تازه یک بوق کوتاه پخش می‌شود. پیش‌فرض خاموش است و فقط روی همین دستگاه ذخیره می‌شود.'}),
-  make('label',{for:'cafeKdsWarn'},[make('span',{text:'هشدار (زرد) پس از چند دقیقه'}),warnIn]),
-  make('label',{for:'cafeKdsLateIn'},[make('span',{text:'دیرکرد (قرمز) پس از چند دقیقه'}),lateIn]),
+  make('label',{for:'cafeKdsWarn'},[make('span',{text:'رنگ هشدار پس از چند دقیقه'}),warnIn]),
+  make('label',{for:'cafeKdsLateIn'},[make('span',{text:'رنگ دیرکرد پس از چند دقیقه'}),lateIn]),
   saveTh
  ]);
  const tools=make('div',{class:'cafe-kds-tools'},[undoBtn,boardBtn,fullBtn,setBtn,pop]);
@@ -217,7 +221,7 @@ function mount(ctx){
   if(typeof api.setRestaurantKdsSla!=='function')return;
   const fn=()=>api.setRestaurantKdsSla(t.warnMinutes,t.lateMinutes);
   const r=ctx.run?await ctx.run(fn):fn();
-  if(r!==undefined){setStatus('زمان‌های هشدار ذخیره شد: زرد از '+fa(t.warnMinutes)+' و قرمز از '+fa(t.lateMinutes)+' دقیقه.');refresh(true)}
+  if(r!==undefined){setStatus('زمان‌های هشدار ذخیره شد: هشدار از '+fa(t.warnMinutes)+' و دیرکرد از '+fa(t.lateMinutes)+' دقیقه.');refresh(true)}
  });
 
  /* ---------- نمایش ---------- */
@@ -243,7 +247,7 @@ function mount(ctx){
   const el=make('article',{class:'cafe-kds-card',role:'listitem','data-order':card.orderId,'data-stage':card.stage,'data-level':card.level,'data-oldest':card.oldest||'',aria:'سفارش '+fa(card.number)+(card.place?'، '+card.place:'')});
   el.append(make('div',{class:'cafe-kds-cardhead'},[
    make('div',{},[make('div',{class:'cafe-kds-num',text:fa(card.number)}),make('span',{class:'cafe-kds-place',text:[card.place,card.waiterName].filter(Boolean).join('، ')})]),
-   make('span',{class:'cafe-kds-timer','data-timer':'',aria:'زمان سپری‌شده',text:K.formatElapsed(card.elapsedSeconds)})]));
+   make('span',{class:'cafe-kds-timer',aria:'زمان سپری‌شده'},[ico('alert',16),make('span',{'data-timer':'',text:K.formatElapsed(card.elapsedSeconds)})])]));
   el.append(make('ul',{class:'cafe-kds-items'},card.tickets.map(t=>itemNode(card,t))));
   if(card.notes)el.append(make('div',{class:'cafe-kds-note',text:card.notes}));
   const acts=make('div',{class:'cafe-kds-actions'});
@@ -258,7 +262,7 @@ function mount(ctx){
   const c=K.counts(cols);
   for(const st of K.STAGES){
    countEls[st].textContent=fa(c[st]);
-   tabEls[st].textContent=K.STAGE_LABELS[st]+' '+fa(c[st]);
+   tabEls[st].textContent=TAB_LABELS[st]+' '+fa(c[st]);tabEls[st].setAttribute('aria-label',K.STAGE_LABELS[st]+'، '+fa(c[st])+' سفارش');
    listEls[st].replaceChildren(...(cols[st].length?cols[st].map(cardNode):[make('div',{class:'cafe-kds-empty',text:st==='queued'?'سفارشی در صف نیست.':st==='preparing'?'چیزی در حال آماده‌سازی نیست.':'هنوز سفارشی آماده تحویل نیست.'})]));
   }
   const ad=K.allDay(cols);allday.hidden=!ad.length;
