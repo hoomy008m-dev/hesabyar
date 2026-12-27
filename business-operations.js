@@ -2771,6 +2771,7 @@ function mountRestaurantUI(section){
  {const POS=window.HesabyarCafePos;if(POS)POS.mount({api,section,notify,run,printDoc,warehouseId:()=>{const v=el('restWarehouse')?.value;if(v&&warehouses.some(w=>w.id===v&&w.active!==false))return v;return warehouses.find(w=>w.active!==false)?.id||''}})}
  {const CO=window.HesabyarCafeCheckout;if(CO)section.__cafeCheckout=CO.mount({api,section,notify,run,printDoc,dateNow,isCashBox,accounts:()=>accounts(),billOf:orderId=>{const o=api.restaurantSnapshot().orders.find(x=>x.id===orderId);if(!o)throw Error('سفارش پیدا نشد.');return RC().computeBill(o,billRates())}})}
  {const KDS=window.HesabyarCafeKds;if(KDS)KDS.mount({api,section,notify,run,printDoc})}
+ {const KI=window.HesabyarCafeKiosk;if(KI)section.__cafeKiosk=KI.mount({api,section,notify,run})}
  addLine();syncService();render();
  let wasOpen=section.classList.contains('menu-page-open');
  if(typeof MutationObserver==='function')new MutationObserver(()=>{const open=section.classList.contains('menu-page-open');if(open&&!wasOpen){if(pendingExternal)refreshExternal(false);else render()}wasOpen=open}).observe(section,{attributes:true,attributeFilter:['class']});
