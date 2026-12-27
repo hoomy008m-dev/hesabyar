@@ -1101,13 +1101,12 @@ function undoRestaurantKitchenBump(input){
  const bumpEvents=state.audit.filter(e=>e&&e.action==='kitchen.tickets.bump'&&e.details?.operationId===operationId);
  if(!bumpEvents.length)throw Error('آخرین اقدام واقعی آشپزخانه برای بازگردانی پیدا نشد.');
  if(state.audit.some(e=>e&&e.action==='kitchen.tickets.undo'&&e.details?.undoOf===operationId))throw Error('این اقدام آشپزخانه قبلاً بازگردانی شده است.');
- const now=Date.now(),expected=new Map(),eventByOrder=new Map();
+ const now=Date.now(),expected=new Map();
  for(const entry of bumpEvents){
   const at=Date.parse(entry.createdAt);if(!Number.isFinite(at)||now-at>120000||at>now+5000)throw Error('مهلت دو دقیقه‌ای بازگردانی این اقدام به پایان رسیده است.');
   const orderId=String(entry.entityId||''),latest=state.audit.slice().reverse().find(e=>e&&e.entityId===orderId&&String(e.action||'').startsWith('kitchen.'));
   if(!orderId||!latest||latest.id!==entry.id)throw Error('وضعیت این تیکت پس از آن اقدام تغییر کرده است؛ بازگردانی ممکن نیست.');
   const rows=entry.details?.changes;if(!Array.isArray(rows)||!rows.length)throw Error('سوابق اقدام آشپزخانه معتبر نیست.');
-  eventByOrder.set(orderId,entry);
   for(const row of rows){const ticketId=String(row.ticketId||'');if(!ticketId||expected.has(ticketId))throw Error('سوابق تیکت‌های اقدام تکراری یا نامعتبر است.');expected.set(ticketId,{id:ticketId,from:String(row.from||''),to:String(row.to||''),orderId})}
  }
  if(list.length!==expected.size)throw Error('بازگردانی باید دقیقاً همه تیکت‌های آخرین اقدام را شامل شود.');
