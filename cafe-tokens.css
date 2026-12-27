@@ -79,6 +79,7 @@ html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard{margin
 html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard :is(.rest-live-head,.rest-live-shortcuts){display:none!important}
 html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard .rest-live-kpis{margin:0!important}
 html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard[data-cafe-no-money] .rest-live-kpi:nth-child(-n+2){display:none!important}
+html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard .rest-live-tasks-head span{font-size:max(12px,.8125rem)!important}
 html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-title{margin:0 0 var(--s3)!important}
 html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-title h3{font-size:var(--t-lg)!important;font-weight:800!important}
 html[data-hesabyar-industry="restaurant"] #restaurantSection .panel{overflow:visible!important}
