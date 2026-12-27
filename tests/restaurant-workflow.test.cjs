@@ -290,6 +290,7 @@ test('café POS request IDs make order creation and kitchen-send retries idempot
  const first=api.openRestaurantOrder({...payload,requestId});
  const replay=api.openRestaurantOrder({...payload,requestId});
  assert.equal(replay.id,first.id,'retry returns the already-created order');
+ assert.equal(api.findRestaurantPosOrder(requestId).id,first.id,'pending request lookup finds the durable order without storing its payload in session storage');
  assert.throws(()=>api.openRestaurantOrder({...payload,lines:[{goodsId:item.good.id,quantity:2}],requestId}),/اطلاعات متفاوت/);
  const tickets=api.sendRestaurantOrderToKitchen(first.id,requestId);
  const resent=api.sendRestaurantOrderToKitchen(first.id,requestId);
@@ -305,6 +306,7 @@ test('café POS add-round request IDs prevent duplicate lines and duplicate KOT 
  const first=api.addRestaurantOrderItems(order.id,lines,{requestId});
  const replay=api.addRestaurantOrderItems(order.id,lines,{requestId});
  assert.equal(replay.lines.length,first.lines.length,'retry does not append the same round again');
+ assert.equal(api.findRestaurantPosOrder(requestId).id,order.id);
  assert.equal(replay.round,first.round);
  assert.throws(()=>api.addRestaurantOrderItems(order.id,[{goodsId:item.good.id,quantity:3,note:'دور دوم'}],{requestId}),/اطلاعات متفاوت/);
  const tickets=api.sendRestaurantOrderToKitchen(order.id,requestId);
