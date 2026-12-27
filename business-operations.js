@@ -387,7 +387,7 @@ function restaurantTerminalBankRows(accountCode,from='',to=''){
  if(!bank)throw Error('حساب بانکی فعال برای اتصال واریزی انتخاب نشده است.');
  const start=from?toIso(from):'',end=to?toIso(to):'';
  if(from&&!validDate(start)||to&&!validDate(end)||start&&end&&start>end)throw Error('بازه تاریخ صورت‌حساب معتبر نیست.');
- return copy(reconciliations.filter(x=>x.accountCode===code&&(!start||x.date>=start)&&(!end||x.date<=end)).map(x=>({id:x.id,batchId:x.batchId,date:x.date,amount:x.amount,reference:x.reference,description:x.description,status:x.status,terminalMatch:x.terminalMatch||null})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)));
+ return copy(reconciliations.filter(x=>x.accountCode===code&&(!start||x.date>=start)&&(!end||x.date<=end)).map(x=>({id:x.id,batchId:x.batchId,date:x.date,amount:x.amount,reference:x.reference,description:x.description,status:x.status,matchedSourceKey:x.matchedSourceKey||null,terminalMatch:x.terminalMatch||null})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)));
 }
 function linkRestaurantTerminalBankRows(d={}){
  const code=String(d.accountCode||'').trim(),bank=banks.find(x=>x.accountCode===code&&x.active);
@@ -397,6 +397,7 @@ function linkRestaurantTerminalBankRows(d={}){
  if(!rowIds.length||rowIds.length>100)throw Error('برای اتصال، یک تا ۱۰۰ ردیف واریزی انتخاب کن.');
  const selected=reconciliations.filter(x=>rowIds.includes(x.id));
  if(selected.length!==rowIds.length||selected.some(x=>x.accountCode!==code||x.date!==date))throw Error('همه ردیف‌های انتخابی باید متعلق به همین حساب بانکی و تاریخ کاری باشند.');
+ if(selected.some(x=>x.status==='matched'||x.matchedSourceKey))throw Error('حداقل یکی از ردیف‌های بانکی قبلاً با سند حسابداری تطبیق داده شده است.');
  if(selected.some(x=>x.terminalMatch))throw Error('حداقل یکی از ردیف‌های بانکی قبلاً به فروش کارت‌خوان متصل شده است.');
  if(reconciliations.some(x=>x.accountCode===code&&x.date===date&&x.terminalMatch))throw Error('برای این حساب و تاریخ، فروش کارت‌خوان قبلاً به واریزی بانکی متصل شده است.');
  const net=selected.reduce((sum,x)=>{const n=sum+x.amount;if(!Number.isSafeInteger(n))throw Error('جمع واریزی‌ها از محدوده عدد امن خارج شد.');return n},0);
