@@ -1095,7 +1095,8 @@ function bumpRestaurantKitchenTickets(ticketIds,target){
  return applyKitchenTicketChanges(changes,'kitchen.tickets.bump',{operationId:id()});
 }
 function undoRestaurantKitchenBump(input){
- const list=Array.isArray(input?.changes)?input.changes:[],operationId=String(input?.operationId||'').trim();
+ // A bare array is the pre-audit payload shape: it carries changes but no operation identity, so it is refused as invalid, not as empty.
+ const list=Array.isArray(input?.changes)?input.changes:(Array.isArray(input)?input:[]),operationId=Array.isArray(input)?'':String(input?.operationId||'').trim();
  if(!list.length)throw Error('اقدامی برای بازگردانی نیست.');
  if(!operationId||operationId.length>128)throw Error('شناسه بازگردانی معتبر نیست.');
  const bumpEvents=state.audit.filter(e=>e&&e.action==='kitchen.tickets.bump'&&e.details?.operationId===operationId);

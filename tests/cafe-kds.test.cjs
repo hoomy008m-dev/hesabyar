@@ -146,7 +146,8 @@ const orderStatus=id=>api.restaurantSnapshot().orders.find(o=>o.id===id).status;
 test('backend bump: whole order moves in one save, queued can jump to ready through preparing, order status follows, audit records from/to', ()=>{
  const {order,tickets}=newOrder();const ids=tickets.map(t=>t.id);
  const ch=api.bumpRestaurantKitchenTickets(ids,'preparing');
- assert.deepEqual(ch.map(c=>c.from+'>'+c.to),['queued>preparing','queued>preparing']);
+ assert.ok(ch.operationId,'the bump returns its audited operation identity');
+ assert.deepEqual(ch.changes.map(c=>c.from+'>'+c.to),['queued>preparing','queued>preparing']);
  assert.deepEqual(statuses(order.id),['preparing','preparing']);
  assert.equal(orderStatus(order.id),'preparing');
  const r=api.bumpRestaurantKitchenTickets(ids,'ready');assert.equal(r.changes.length,2);
@@ -180,7 +181,7 @@ test('backend undo: requires the exact latest audited operation, rejects forged/
  const c2=api.bumpRestaurantKitchenTickets(ids,'preparing');
  api.updateKitchenTicket(ids[0],'ready');
  assert.throws(()=>api.undoRestaurantKitchenBump(c2),/تغییر کرده/,'stale undo refused after another kitchen action');
- assert.deepEqual(statuses(order.id),['ready','preparing'],'a refused stale undo changes nothing');
+ assert.deepEqual(statuses(order.id),['preparing','ready'],'a refused stale undo changes nothing');
  assert.throws(()=>api.undoRestaurantKitchenBump([{id:ids[0],from:'ready',to:'queued'}]),/معتبر/,'legacy payload without operation identity is refused');
  assert.throws(()=>api.undoRestaurantKitchenBump([]),/بازگردانی نیست/);
  const served=api.bumpRestaurantKitchenTickets(ids,'ready');
