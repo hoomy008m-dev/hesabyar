@@ -3,8 +3,6 @@ const { startFinancialApp, openRestaurantWorkspace } = require('./financial-work
 
 test('rapid repeated restaurant order submissions create only one order', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
-  await openRestaurantWorkspace(page);
-
   await page.evaluate(async () => {
     const api = window.HesabyarBusiness;
     const warehouse = api.createWarehouse({ name: 'انبار جلوگیری از تکرار' });
@@ -19,6 +17,7 @@ test('rapid repeated restaurant order submissions create only one order', async 
     api.linkRestaurantMenuItem({ goodsId: good.id, category: 'آزمون', taxRate: 0 });
     await window.HesabyarVault.flush();
   });
+  await openRestaurantWorkspace(page);
 
   await page.locator('#restService').selectOption('takeaway');
   await page.locator('#restWarehouse').selectOption({ label: 'انبار جلوگیری از تکرار' });
