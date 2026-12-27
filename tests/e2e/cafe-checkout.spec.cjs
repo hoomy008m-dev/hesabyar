@@ -97,10 +97,10 @@ test('café checkout: mixed split by amount (cash + card POS + card-to-card with
   await sheet.getByLabel('مبلغ ردیف ۱').fill('100000');
   await sheet.getByLabel('مبلغ ردیف ۲').fill('200000');
   await expect(sheet.getByText('مانده تقسیم‌نشده: ۶۰٬۰۰۰ تومان', { exact: false })).toBeVisible();
-  await sheet.getByRole('button', { name: '＋ ردیف پرداخت' }).click();
+  await sheet.getByRole('button', { name: 'افزودن ردیف پرداخت' }).click();
   await sheet.getByLabel('روش ردیف ۳').selectOption('card2card');
   await sheet.getByRole('button', { name: 'باقی مبلغ در ردیف ۳' }).click();
-  await expect(sheet.getByLabel('مبلغ ردیف ۳')).toHaveValue('60000');
+  await expect(sheet.getByLabel('مبلغ ردیف ۳')).toHaveValue('۶۰۰۰۰');
   await sheet.getByLabel('پیگیری ردیف ۳').fill('778899');
   await expect(sheet.getByText('همه مبلغ تقسیم شد.')).toBeVisible();
   await sheet.locator('.co-pay').click();
@@ -127,6 +127,7 @@ test('café checkout: customer tier badge, wallet top-up on liability 2308 and p
     await window.HesabyarVault.flush();
   }, ids);
   const sheet = await openCheckout(page, ids.number);
+  await expect(sheet.locator('.co-cust')).toContainText('مشتری کیف پول');
   await expect(sheet.locator('.co-badge')).toHaveText('سطح برنزی');
   await expect(sheet.locator('.co-cust')).toContainText('کیف پول: ۰ تومان');
   await expect(sheet.getByRole('radio', { name: 'کیف پول' })).toHaveCount(0);

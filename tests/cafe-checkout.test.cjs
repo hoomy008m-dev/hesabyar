@@ -198,6 +198,7 @@ test('wiring: checkout modules load before business-operations, are precached, c
  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(css),'no hex colours');assert.ok(!/font-family|@font-face|prefers-color-scheme/i.test(css),'no fonts or theme toggle');
  for(const m of css.matchAll(/font-size:(\d+)px/g))assert.ok(Number(m[1])>=12,m[0]);
  for(const m of css.matchAll(/min-(?:height|width):(\d+)px/g))assert.ok(Number(m[1])>=44,m[0]);
+ assert.ok(!ui.includes('·'),'no middle dot next to amounts in the checkout sheet');
  // Playwright role names match by substring: no checkout button name may contain a legacy E2E button locator.
  const legacy=['ارسال به آشپزخانه','ثبت پرداخت و صدور فاکتور','تقسیم صورت‌حساب','تسویه مهمان','چاپ صورت‌حساب','چاپ KOT','اعمال تخفیف و سرویس','＋ پرداخت ترکیبی','آماده شد','چاپ مجدد','لغو تقسیم','ثبت برگشت','افزودن به سفارش'];
  const names=[...ui.matchAll(/text:'([^']+)'/g),...ui.matchAll(/aria:'([^']+)'/g)].map(m=>m[1]);

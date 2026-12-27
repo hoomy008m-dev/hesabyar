@@ -34,7 +34,7 @@ const CSS=`
 #cafeCheckout .co-chip[aria-pressed="true"],#cafeCheckout .co-chip[aria-checked="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold-bright,var(--gold))}
 #cafeCheckout .co-chip[disabled]{opacity:.5;cursor:not-allowed}
 #cafeCheckout .co-methods{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
-#cafeCheckout .co-methods .co-chip{min-height:56px}
+#cafeCheckout .co-methods .co-chip{min-height:56px;padding:0 6px}
 #cafeCheckout .co-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 #cafeCheckout .co-row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1;min-width:140px}
 #cafeCheckout input,#cafeCheckout select{min-height:44px;font-size:15px}
@@ -74,6 +74,7 @@ function mount(ctx){
  const perm=()=>{try{return api.restaurantPermissionState()}catch{return {enforced:false}}};
  const managers=()=>{try{return api.restaurantStaff().filter(s=>s.role==='manager'&&s.hasPin)}catch{return []}};
  const walletOf=o=>{if(!o||!o.partyId||typeof api.restaurantWalletBalance!=='function')return 0;try{return api.restaurantWalletBalance(o.partyId)}catch{return 0}};
+ const customerName=o=>{if(o.customerName)return o.customerName;try{return api.restaurantCustomerProfile(o.partyId).name||'مشتری'}catch{return 'مشتری'}};
  const tierOf=o=>{if(!o||!o.partyId||typeof api.restaurantCustomerTier!=='function')return null;try{return api.restaurantCustomerTier(o.partyId)}catch{return null}};
 
  function openerFor(order){
@@ -116,7 +117,7 @@ function mount(ctx){
  function printButton(order,label){return h('button',{type:'button',className:'secondary',text:label,onclick:()=>{ctx.printDoc('bill',order.id).catch(e=>notify(e.message,true))}})}
  function customerCard(order){
   const tier=tierOf(order),wallet=walletOf(order);
-  const box=h('div',{className:'co-card co-cust'},[h('span',{},[h('b',{text:order.customerName||'مشتری'}),tier?h('span',{text:' '}):null,tier?h('span',{className:'co-badge',title:'سطح بر اساس خرید ۱۲ ماه اخیر: '+T(tier.spend),text:'سطح '+tier.label}):null]),h('span',{className:'co-note',text:'کیف پول: '+T(wallet)})]);
+  const box=h('div',{className:'co-card co-cust'},[h('span',{},[h('b',{text:customerName(order)}),tier?h('span',{text:' '}):null,tier?h('span',{className:'co-badge',title:'سطح بر اساس خرید ۱۲ ماه اخیر: '+T(tier.spend),text:'سطح '+tier.label}):null]),h('span',{className:'co-note',text:'کیف پول: '+T(wallet)})]);
   if(tier&&tier.next)box.append(h('small',{className:'co-note',style:'flex-basis:100%',text:K.fmt(tier.next.remaining)+' تومان تا سطح '+tier.next.label}));
   if(typeof api.topUpRestaurantWallet==='function'){
    const det=h('details',{className:'co-wallet',style:'flex-basis:100%'});if(S.walletOpen)det.open=true;det.addEventListener('toggle',()=>{S.walletOpen=det.open});
@@ -200,7 +201,7 @@ function mount(ctx){
    row.append(ms,h('div',{className:'co-row'},[h('label',{},['حساب',acc])]),tips);
    if(m==='card'&&!banks().length)row.append(h('p',{className:'co-warn',text:'ابتدا یک حساب بانکی برای کارتخوان تعریف کن.'}));
    const tip=K.tipFor(g.total,tp);
-   row.append(h('button',{type:'button',className:'primary',style:'min-height:48px',text:'دریافت سهم مهمان '+K.faDigits(g.guest)+' · '+T(g.total+tip),onclick:()=>{if(!acc.value){notify('حساب دریافت را انتخاب کن.',true);return}act(async()=>{const r=await api.settleRestaurantGuest(order.id,g.guest,{date:ctx.dateNow(),payments:[{amount:g.total,cashCode:acc.value}],tip:tip?{amount:tip,cashCode:acc.value}:null});if(r.allSettled)S.done={title:'تسویه سفارش '+K.faDigits(order.number),where:'همه مهمانان پرداخت کردند',orderId:order.id,change:0,split:true};api.refresh?.();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.'))}}));
+   row.append(h('button',{type:'button',className:'primary',style:'min-height:48px',text:'دریافت سهم مهمان '+K.faDigits(g.guest)+': '+T(g.total+tip),onclick:()=>{if(!acc.value){notify('حساب دریافت را انتخاب کن.',true);return}act(async()=>{const r=await api.settleRestaurantGuest(order.id,g.guest,{date:ctx.dateNow(),payments:[{amount:g.total,cashCode:acc.value}],tip:tip?{amount:tip,cashCode:acc.value}:null});if(r.allSettled)S.done={title:'تسویه سفارش '+K.faDigits(order.number),where:'همه مهمانان پرداخت کردند',orderId:order.id,change:0,split:true};api.refresh?.();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.'))}}));
    box.append(row);
   }
   if(!s.guests.some(g=>g.invoiceId))box.append(h('div',{className:'co-row'},[h('button',{type:'button',className:'secondary',style:'min-height:44px',text:'برداشتن تقسیم',onclick:()=>act(()=>api.cancelRestaurantSplit(order.id),'تقسیم لغو شد.')})]));
@@ -232,7 +233,7 @@ function mount(ctx){
    else{const ref=h('input',{type:'text',inputMode:'numeric',maxLength:40,value:S.ref,aria:'شماره پیگیری یا ۴ رقم آخر کارت مبدأ',placeholder:'شماره پیگیری / ۴ رقم آخر کارت'});ref.addEventListener('input',()=>{S.ref=ref.value});
     box.append(h('div',{className:'co-row'},[h('label',{},['واریز به حساب',sel('حساب بانکی مقصد کارت‌به‌کارت',banks(),S.c2cCode,v=>{S.c2cCode=v})]),h('label',{},['پیگیری',ref])]))}
   }else if(S.method==='wallet'){
-   box.append(h('p',{className:'co-note',text:'موجودی کیف پول: '+T(wallet)+(wallet<bill.total?' · کمتر از مبلغ صورت‌حساب است؛ از «ترکیبی» استفاده کن.':'')}));
+   box.append(h('p',{className:'co-note',text:'موجودی کیف پول: '+T(wallet)+(wallet<bill.total?'؛ کمتر از مبلغ صورت‌حساب است و از «ترکیبی» استفاده کن.':'')}));
    if(tip)box.append(h('p',{className:'co-note',text:'انعام از کیف پول برداشت نمی‌شود و نقد به صندوق ثبت می‌شود.'}));
   }else if(S.method==='mixed'){
    box.append(mixedRows(order,bill,wallet));
@@ -246,7 +247,7 @@ function mount(ctx){
   const draw=()=>{const c=K.changeFor(S.tendered,cashDue);out.dataset.short=String(!!(c.valid&&c.short));out.replaceChildren(h('span',{text:!c.valid?'مبلغ دریافتی معتبر نیست':c.short?'کم است':'باقی پول'}),h('b',{className:'co-change-amount',text:!c.valid?'—':T(c.short||c.change)}))};
   inp.addEventListener('input',()=>{S.tendered=inp.value;draw()});
   const chips=h('div',{className:'co-chips',role:'group',aria:'مبلغ‌های پیشنهادی نقد'});
-  for(const v of K.cashSuggestions(cashDue))chips.append(h('button',{type:'button',className:'co-chip',text:K.fmt(v),aria:'دریافت '+K.fmt(v)+' تومان نقد',onclick:()=>{S.tendered=String(v);inp.value=S.tendered;draw()}}));
+  for(const v of K.cashSuggestions(cashDue))chips.append(h('button',{type:'button',className:'co-chip',text:K.fmt(v),aria:'دریافت '+K.fmt(v)+' تومان نقد',onclick:()=>{S.tendered=K.faDigits(v);inp.value=S.tendered;draw()}}));
   draw();wrap.append(h('div',{className:'co-row'},[h('label',{},['دریافتی',inp])]),chips,out);
   return wrap;
  }
@@ -261,7 +262,7 @@ function mount(ctx){
    a.addEventListener('input',()=>{r.amount=a.value;drawRest()});ms.addEventListener('change',()=>{r.method=ms.value;render()});
    const kids=[h('label',{},['روش',ms]),h('label',{},['مبلغ',a])];
    if(r.method==='card2card'){const ref=h('input',{type:'text',maxLength:40,value:r.ref||'',aria:'پیگیری ردیف '+K.faDigits(i+1),placeholder:'پیگیری'});ref.addEventListener('input',()=>{r.ref=ref.value});kids.push(h('label',{},['پیگیری',ref]))}
-   kids.push(h('button',{type:'button',className:'co-chip',aria:'باقی مبلغ در ردیف '+K.faDigits(i+1),text:'باقی',onclick:()=>{const others=S.rows.filter(x=>x!==r);r.amount=String(K.mixedRemaining(bill.total,others));render()}}));
+   kids.push(h('button',{type:'button',className:'co-chip',aria:'باقی مبلغ در ردیف '+K.faDigits(i+1),text:'باقی',onclick:()=>{const others=S.rows.filter(x=>x!==r);r.amount=K.faDigits(K.mixedRemaining(bill.total,others));render()}}));
    if(S.rows.length>2)kids.push(h('button',{type:'button',className:'co-chip',aria:'حذف ردیف '+K.faDigits(i+1),text:'✕',onclick:()=>{S.rows.splice(i,1);render()}}));
    wrap.append(h('div',{className:'co-row',dataset:{mixedRow:String(i)}},kids));
   });
@@ -271,7 +272,7 @@ function mount(ctx){
   if(S.rows.some(r=>r.method==='cash'))accRow.append(h('label',{},['صندوق نقد',sel('صندوق ردیف نقد',cb,S.cashCode,v=>{S.cashCode=v})]));
   if(S.rows.some(r=>r.method==='card')&&b.length)accRow.append(h('label',{},['حساب کارتخوان',sel('حساب کارتخوان ردیف‌ها',b,S.cardCode,v=>{S.cardCode=v})]));
   if(S.rows.some(r=>r.method==='card2card')&&b.length)accRow.append(h('label',{},['حساب کارت‌به‌کارت',sel('حساب کارت‌به‌کارت ردیف‌ها',b,S.c2cCode,v=>{S.c2cCode=v})]));
-  wrap.append(accRow,h('div',{className:'co-row'},[h('button',{type:'button',className:'co-chip',text:'＋ ردیف پرداخت',onclick:()=>{S.rows.push({method:'cash',amount:'',ref:''});render()}})]),rest);
+  wrap.append(accRow,h('div',{className:'co-row'},[h('button',{type:'button',className:'co-chip',text:'افزودن ردیف پرداخت',onclick:()=>{S.rows.push({method:'cash',amount:'',ref:''});render()}})]),rest);
   drawRest();return wrap;
  }
  /* ---------- انعام ---------- */
@@ -314,7 +315,7 @@ function mount(ctx){
  function doneView(){
   const d=S.done;
   const box=h('div',{className:'co-card co-done',role:'status'},[h('b',{text:d.split?'همه سهم‌ها پرداخت شد':'پرداخت ثبت شد'})]);
-  if(d.invoiceNumber)box.append(h('span',{text:'فاکتور '+d.invoiceNumber+' · '+T(d.total)}));
+  if(d.invoiceNumber)box.append(h('span',{text:'فاکتور '+d.invoiceNumber}),h('span',{text:'مبلغ: '+T(d.total)}));
   if(d.tip)box.append(h('span',{text:'انعام: '+T(d.tip)}));
   if(d.due)box.append(h('span',{className:'co-warn',text:'مانده نسیه: '+T(d.due)}));
   if(d.change)box.append(h('div',{className:'co-change',style:'width:100%'},[h('span',{text:'باقی پول مشتری'}),h('b',{className:'co-change-amount',text:T(d.change)})]));
