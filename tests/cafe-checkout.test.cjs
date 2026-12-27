@@ -171,9 +171,12 @@ test('store-credit wallet (2308): top-up, pay a checkout from wallet, idempotent
 });
 
 test('wallet refuses to take over account 2308 when the chart already uses it for something else',async()=>{
- const {cust}=setup();const saved=global.chartAccounts;
+ const {cust}=setup();const saved=global.chartAccounts,savedRaw=localStorage.getItem('hesabyar_chart_accounts_v1'),before=api.restaurantWalletBalance(cust.id);
+ // The wallet lock re-reads the chart from storage (cross-tab freshness), so the clashing chart must be the persisted one, as in the app.
  global.chartAccounts=saved.map(a=>a.code==='2308'?{...a,name:'وام کوتاه‌مدت دیگر',sourceKey:'manual'}:a);
- try{await assert.rejects(api.topUpRestaurantWallet({partyId:cust.id,amount:1000,cashCode:'1001',requestId:'clash'}),/2308/)}finally{global.chartAccounts=saved}
+ localStorage.setItem('hesabyar_chart_accounts_v1',JSON.stringify(global.chartAccounts));
+ try{await assert.rejects(api.topUpRestaurantWallet({partyId:cust.id,amount:1000,cashCode:'1001',requestId:'clash'}),/2308/)}finally{global.chartAccounts=saved;if(savedRaw===null)localStorage.removeItem('hesabyar_chart_accounts_v1');else localStorage.setItem('hesabyar_chart_accounts_v1',savedRaw)}
+ assert.equal(api.restaurantWalletBalance(cust.id),before,'refused top-up leaves the wallet unchanged');
  balanced();
 });
 

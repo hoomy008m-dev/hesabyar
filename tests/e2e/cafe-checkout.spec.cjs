@@ -141,7 +141,8 @@ test('café checkout: customer tier badge, wallet top-up on liability 2308 and p
   await expect(sheet.locator('.co-done')).toContainText('پرداخت ثبت شد');
   const r = await page.evaluate(({ orderId, partyId }) => { const b = window.HesabyarBusiness; return { s: b.restaurantSnapshot().orders.find(o => o.id === orderId).settlement, balance: b.restaurantWalletBalance(partyId), chart: chartAccounts.find(a => a.code === '2308') }; }, ids);
   expect(r.s.due).toBe(0);
-  expect(r.s.payments).toEqual([{ cashCode: '2308', amount: 240000 }]);
+  // The wallet credit carries its idempotency source key (owner's atomic wallet posting) so a replay never adds it twice.
+  expect(r.s.payments).toEqual([{ cashCode: '2308', amount: 240000, sourceKey: expect.stringMatching(/^business:restaurant-wallet-redeem:/) }]);
   expect(r.balance).toBe(260000);
   expect(r.chart && r.chart.type).toBe('liability');
   const l = await ledger(page);
