@@ -1066,6 +1066,46 @@ function requeueKitchenTicket(ticketId){
  persist({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.requeued',order.id,{ticketId})]});
  return copy(next.find(x=>x.id===ticketId));
 }
+/** نمایشگر آشپزخانه (بازطراحی فاز ۴): جابه‌جایی گروهی تیکت‌ها در یک ذخیره و بازگردانی آخرین اقدام.
+ * ترتیب مجاز همان updateKitchenTicket است (در صف → در حال آماده‌سازی → آماده → تحویل‌شده) و پرش رو به جلو از مسیر همان مراحل می‌گذرد؛
+ * تیکت لغوشده یا سفارش بسته جابه‌جا نمی‌شود. بازگردانی فقط یک قدم برعکسِ همان تغییرها را می‌پذیرد و فقط وقتی تیکت هنوز در وضعیت ثبت‌شده باشد. */
+const KITCHEN_FLOW=['queued','preparing','ready','served'];
+function applyKitchenTicketChanges(changes,action){
+ const C=RC(),now=nowIso();let next=state.tickets.slice();const touched=new Set();
+ for(const ch of changes){const i=next.findIndex(x=>x.id===ch.id);next[i]={...next[i],status:ch.to,updatedAt:now};touched.add(next[i].orderId)}
+ let orders=state.orders.slice();
+ for(const orderId of touched){const order=findOrder(orderId);const updated={...order,lines:order.lines.map((line,index)=>({...line,status:next.find(t=>t.orderId===order.id&&t.lineIndex===index)?.status||line.status})),updatedAt:now};const derived=C.deriveOrderStatus(updated,next);updated.status=derived;orders=orders.map(o=>o.id===updated.id?updated:o)}
+ persist({tickets:next,orders,audit:[...state.audit,...[...touched].map(orderId=>event(action,orderId,{changes:changes.filter(ch=>next.find(t=>t.id===ch.id).orderId===orderId).map(ch=>({ticketId:ch.id,from:ch.from,to:ch.to}))}))]});
+ return copy(changes);
+}
+function bumpRestaurantKitchenTickets(ticketIds,target){
+ if(!['preparing','ready','served'].includes(target))throw Error('وضعیت مقصد آشپزخانه معتبر نیست.');
+ const ids=[...new Set((Array.isArray(ticketIds)?ticketIds:[ticketIds]).map(String))];if(!ids.length)throw Error('تیکتی برای جابه‌جایی انتخاب نشده است.');
+ const to=KITCHEN_FLOW.indexOf(target),changes=[];
+ for(const id of ids){
+  const ticket=state.tickets.find(x=>x.id===id);if(!ticket)throw Error('تیکت آشپزخانه پیدا نشد.');
+  const order=findOrder(ticket.orderId);if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش این تیکت بسته شده است.');
+  const from=KITCHEN_FLOW.indexOf(ticket.status);if(from<0)throw Error('تیکت لغوشده را نمی‌توان جابه‌جا کرد.');
+  if(from>=to)continue;
+  if(target==='served'&&ticket.status!=='ready')throw Error('فقط تیکت آماده تحویل داده می‌شود.');
+  changes.push({id,from:ticket.status,to:target});
+ }
+ if(!changes.length)return [];
+ return applyKitchenTicketChanges(changes,'kitchen.tickets.bump');
+}
+function undoRestaurantKitchenBump(changes){
+ const list=Array.isArray(changes)?changes:[];if(!list.length)throw Error('اقدامی برای بازگردانی نیست.');
+ const back=[];
+ for(const ch of list){
+  const id=String(ch&&ch.id||''),from=String(ch&&ch.from||''),to=String(ch&&ch.to||'');
+  if(KITCHEN_FLOW.indexOf(from)<0||KITCHEN_FLOW.indexOf(to)<=KITCHEN_FLOW.indexOf(from))throw Error('بازگردانی آشپزخانه معتبر نیست.');
+  const ticket=state.tickets.find(x=>x.id===id);if(!ticket)throw Error('تیکت آشپزخانه پیدا نشد.');
+  if(ticket.status!==to)throw Error('وضعیت این تیکت پس از آن اقدام تغییر کرده است؛ بازگردانی ممکن نیست.');
+  const order=findOrder(ticket.orderId);if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش این تیکت بسته شده است.');
+  back.push({id,from:to,to:from});
+ }
+ return applyKitchenTicketChanges(back,'kitchen.tickets.undo');
+}
 function recordRestaurantPrint(kind,ref){if(!['order','invoice','kot','bill'].includes(kind))throw Error('نوع چاپ معتبر نیست.');const entry=event('print.'+kind,String(ref||''),{printedAt:nowIso()});persist({audit:[...state.audit,entry]});return copy(entry)}
 function addRestaurantOrderItems(orderId,lines,opts={}){
  const C=RC(),order=findOrder(orderId);
@@ -2564,6 +2604,7 @@ function mountRestaurantUI(section){
   const snap=restaurantSnapshot();
   try{section.__cafePos?.refresh()}catch{}
   try{section.__cafeCheckout?.refresh()}catch{}
+  try{section.__cafeKds?.refresh()}catch{}
   fill(el('restTable'),snap.tables.filter(x=>x.active!==false&&x.status==='available').map(x=>({id:x.id,name:x.name+' · '+x.area})),'انتخاب میز آزاد');
   fill(el('restWarehouse'),warehouses.map(x=>({id:x.id,name:x.name})),'انتخاب انبار');
 
@@ -2656,6 +2697,7 @@ function mountRestaurantUI(section){
  {const BX=window.HesabyarRestaurantBackofficeUI;if(BX)BX.mount({api,el,make,button,fill,run,notify,printHtml,fmt,qtyFmt,dateNow,section,cashAccounts:accounts,menuGoods:()=>restaurantMenu().map(m=>({id:m.goodsId,name:m.name,price:m.price})),stockGoods:()=>goods.filter(g=>g.kind==='goods'&&g.active!==false),warehouses:()=>warehouses.filter(w=>w.active!==false),employees:()=>employeesActive(),goPage:id=>section.querySelector('[data-workspace-target="'+id+'"]')?.click()})}
  {const POS=window.HesabyarCafePos;if(POS)POS.mount({api,section,notify,run,printDoc,warehouseId:()=>{const v=el('restWarehouse')?.value;if(v&&warehouses.some(w=>w.id===v&&w.active!==false))return v;return warehouses.find(w=>w.active!==false)?.id||''}})}
  {const CO=window.HesabyarCafeCheckout;if(CO)section.__cafeCheckout=CO.mount({api,section,notify,run,printDoc,dateNow,isCashBox,accounts:()=>accounts(),billOf:orderId=>{const o=api.restaurantSnapshot().orders.find(x=>x.id===orderId);if(!o)throw Error('سفارش پیدا نشد.');return RC().computeBill(o,billRates())}})}
+ {const KDS=window.HesabyarCafeKds;if(KDS)KDS.mount({api,section,notify,run,printDoc})}
  addLine();syncService();render();
  let wasOpen=section.classList.contains('menu-page-open');
  if(typeof MutationObserver==='function')new MutationObserver(()=>{const open=section.classList.contains('menu-page-open');if(open&&!wasOpen){if(pendingExternal)refreshExternal(false);else render()}wasOpen=open}).observe(section,{attributes:true,attributeFilter:['class']});
@@ -3060,7 +3102,7 @@ function closeRestaurantDay(date){const st=restaurantEodStatus({date});if(!st.co
 function restaurantTaxExportCsv(d={}){const from=d.from?isoOrJalali(d.from):'',to=d.to?isoOrJalali(d.to):'';return PLUS().toCsv(BOF().taxExportRows(invoices.filter(x=>/^REST-/.test(String(x.number))||invoices.some(o=>o.id===x.originalInvoiceId&&/^REST-/.test(String(o.number)))),{from,to}))}
 
 const api=window.HesabyarBusiness;
-if(api){Object.assign(api,{createDiningTable,openRestaurantOrder,findRestaurantPosOrder,sendRestaurantOrderToKitchen,updateKitchenTicket,requeueKitchenTicket,recordRestaurantPrint,settleRestaurantOrder,cancelRestaurantOrder,restaurantSnapshot,addRestaurantOrderItems,voidRestaurantOrderLine,setRestaurantBillAdjustments,setRestaurantDeliveryInfo,transferRestaurantOrder,mergeRestaurantOrders,restaurantBill,restaurantStockCheck,restaurantReport,restaurantBillHtml,restaurantKotHtml,createRestaurantMenuItem,linkRestaurantMenuItem,restaurantMenu,mountRestaurantUI,reloadRestaurantState:reloadState,refreshRestaurantInBackground,
+if(api){Object.assign(api,{createDiningTable,openRestaurantOrder,findRestaurantPosOrder,sendRestaurantOrderToKitchen,updateKitchenTicket,requeueKitchenTicket,bumpRestaurantKitchenTickets,undoRestaurantKitchenBump,recordRestaurantPrint,settleRestaurantOrder,cancelRestaurantOrder,restaurantSnapshot,addRestaurantOrderItems,voidRestaurantOrderLine,setRestaurantBillAdjustments,setRestaurantDeliveryInfo,transferRestaurantOrder,mergeRestaurantOrders,restaurantBill,restaurantStockCheck,restaurantReport,restaurantBillHtml,restaurantKotHtml,createRestaurantMenuItem,linkRestaurantMenuItem,restaurantMenu,mountRestaurantUI,reloadRestaurantState:reloadState,refreshRestaurantInBackground,
   setRestaurantMenuAvailability,setRestaurantMenuModifiers,setRestaurantOrderWaiter,recordRestaurantLineWaste,recordRestaurantManualWaste,payoutRestaurantTips,restaurantTipBalances,setRestaurantLoyaltyRules,restaurantLoyaltyOverview,awardRestaurantLoyalty,awardRestaurantLoyaltyDurable,createRestaurantSplit,cancelRestaurantSplit,settleRestaurantGuest,refundRestaurantOrder,createRestaurantReservation,updateRestaurantReservation,setRestaurantReservationStatus,seatRestaurantReservation,restaurantKdsBoard,restaurantEscPosLayout,
   restaurantStaff,saveRestaurantStaff,removeRestaurantStaff,restaurantSignIn,restaurantSignOut,restaurantOperator,restaurantPermissionState,setRestaurantPinSession,touchRestaurantSession,restaurantLockIfIdle,expireRestaurantLoyalty,restaurantDeliveryOrders,assignRestaurantCourier,advanceRestaurantDispatch,restaurantDispatches,restaurantCourierReport,restaurantZones,createRestaurantZone,ensureRestaurantZones,renameRestaurantZone,removeRestaurantZone,updateDiningTable,removeDiningTable,requestRestaurantBill,restaurantTableMap,restaurantPickupBoard,markRestaurantPickedUp,restaurantStations,ensureRestaurantStations,saveRestaurantStation,removeRestaurantStation,fireRestaurantHeldItems,restaurantPricing,saveRestaurantPriceRule,saveRestaurantPromo,setRestaurantPricingActive,setRestaurantLineDiscount,applyRestaurantPromo,removeRestaurantPromo,setRestaurantLoyaltyConfig,restaurantLoyaltyConfig:loyaltyRules,findRestaurantCustomerByPhone,restaurantCustomerProfile,attachRestaurantCustomer,redeemRestaurantPoints,restaurantSalesAnalysis,restaurantSalesCsv,restaurantZReport,restaurantZReportHtml,restaurantZReportCsv,restaurantParLevels,setRestaurantParLevel,removeRestaurantParLevel,restaurantLowStock,restaurantPurchaseSuggestion,createRestaurantPurchaseDraft,restaurantPurchaseDrafts,restaurantDigitalMenuHtml,restaurantMenuUnitCost:menuUnitCost});
  Object.assign(api,{saveRestaurantCombo,setRestaurantComboActive,restaurantCombos,setRestaurantMenuSchedule,restaurantSelfOrderCatalog,restaurantSelfOrderHtml,submitRestaurantSelfOrder,restaurantSelfOrders,acceptRestaurantSelfOrder,rejectRestaurantSelfOrder,startRestaurantStockCount,saveRestaurantCountLines,cancelRestaurantStockCount,postRestaurantStockCount,restaurantStockCounts,restaurantPriceHistory,restaurantMenuCostReview,approveRestaurantMenuCosts,createRestaurantPrepItem,restaurantPrepItems,batchRestaurantPrep,restaurantUnpaidInvoices,setRestaurantGiftSettings,issueRestaurantGiftCard,restaurantGiftCards,restaurantGiftCard,redeemRestaurantGiftCard,expireRestaurantGiftCards,refundRestaurantGiftCard,takeRestaurantDeposit,restaurantDeposits,applyRestaurantDeposit,closeRestaurantDeposit,restaurantTipPoolPreview,createRestaurantTipPool,setRestaurantKdsSla,restaurantKdsSla,restaurantSalesDashboard,restaurantEodStatus,setRestaurantEodItem,closeRestaurantDay,restaurantTaxExportCsv,restaurantBackofficeSettings:()=>({...kdsSlaMinutes(),giftBreakagePercent:Number(p5Settings().giftBreakageBp||0)/100,giftExpiryMonths:Number(p5Settings().giftExpiryMonths||0)})});
