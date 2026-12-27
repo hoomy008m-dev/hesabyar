@@ -87,8 +87,8 @@ function newQueuedTickets(prevIds,cols){
  const seen=new Set(prevIds);return {ids:now,fresh:now.filter(id=>!seen.has(id))};
 }
 const UNDO_WINDOW_MS=120000;
-function undoEntry(changes,label,at){return changes&&changes.length?{changes:changes.map(c=>({id:String(c.id),from:c.from,to:c.to})),label:String(label||''),at:typeof at==='number'?at:Date.now()}:null}
-function canUndo(entry,now){return !!(entry&&entry.changes&&entry.changes.length&&(typeof now==='number'?now:Date.now())-entry.at<=UNDO_WINDOW_MS)}
+function undoEntry(operation,label,at){const changes=operation&&operation.changes;return operation&&operation.operationId&&Array.isArray(changes)&&changes.length?{operationId:String(operation.operationId),changes:changes.map(c=>({id:String(c.id),from:c.from,to:c.to})),label:String(label||''),at:typeof at==='number'?at:Date.now()}:null}
+function canUndo(entry,now){return !!(entry&&entry.operationId&&entry.changes&&entry.changes.length&&(typeof now==='number'?now:Date.now())-entry.at<=UNDO_WINDOW_MS)}
 
 function readJson(storage,key,fallback){try{const v=storage&&storage.getItem(key);return v?JSON.parse(v):fallback}catch{return fallback}}
 function readSettings(storage){const s=readJson(storage,SETTINGS_KEY,{})||{};return {sound:s.sound===true,station:typeof s.station==='string'?s.station.slice(0,80):''}}
