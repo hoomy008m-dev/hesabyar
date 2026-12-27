@@ -1070,13 +1070,14 @@ function requeueKitchenTicket(ticketId){
  * ترتیب مجاز همان updateKitchenTicket است (در صف → در حال آماده‌سازی → آماده → تحویل‌شده) و پرش رو به جلو از مسیر همان مراحل می‌گذرد؛
  * تیکت لغوشده یا سفارش بسته جابه‌جا نمی‌شود. بازگردانی فقط یک قدم برعکسِ همان تغییرها را می‌پذیرد و فقط وقتی تیکت هنوز در وضعیت ثبت‌شده باشد. */
 const KITCHEN_FLOW=['queued','preparing','ready','served'];
-function applyKitchenTicketChanges(changes,action){
- const C=RC(),now=nowIso();let next=state.tickets.slice();const touched=new Set();
- for(const ch of changes){const i=next.findIndex(x=>x.id===ch.id);next[i]={...next[i],status:ch.to,updatedAt:now};touched.add(next[i].orderId)}
+function applyKitchenTicketChanges(changes,action,meta={}){
+ const C=RC(),now=nowIso(),operationId=String(meta.operationId||id()),undoOf=meta.undoOf?String(meta.undoOf):null;let next=state.tickets.slice();const touched=new Set();
+ for(const ch of changes){const i=next.findIndex(x=>x.id===ch.id);if(i<0)throw Error('تیکت آشپزخانه پیدا نشد.');next[i]={...next[i],status:ch.to,updatedAt:now};touched.add(next[i].orderId)}
  let orders=state.orders.slice();
  for(const orderId of touched){const order=findOrder(orderId);const updated={...order,lines:order.lines.map((line,index)=>({...line,status:next.find(t=>t.orderId===order.id&&t.lineIndex===index)?.status||line.status})),updatedAt:now};const derived=C.deriveOrderStatus(updated,next);updated.status=derived;orders=orders.map(o=>o.id===updated.id?updated:o)}
- persist({tickets:next,orders,audit:[...state.audit,...[...touched].map(orderId=>event(action,orderId,{changes:changes.filter(ch=>next.find(t=>t.id===ch.id).orderId===orderId).map(ch=>({ticketId:ch.id,from:ch.from,to:ch.to}))}))]});
- return copy(changes);
+ const audit=[...state.audit,...[...touched].map(orderId=>event(action,orderId,{operationId,undoOf,changes:changes.filter(ch=>next.find(t=>t.id===ch.id).orderId===orderId).map(ch=>({ticketId:ch.id,from:ch.from,to:ch.to}))}))];
+ persist({tickets:next,orders,audit});
+ return {operationId,changes:copy(changes),action,undoOf};
 }
 function bumpRestaurantKitchenTickets(ticketIds,target){
  if(!['preparing','ready','served'].includes(target))throw Error('وضعیت مقصد آشپزخانه معتبر نیست.');
@@ -1090,21 +1091,38 @@ function bumpRestaurantKitchenTickets(ticketIds,target){
   if(target==='served'&&ticket.status!=='ready')throw Error('فقط تیکت آماده تحویل داده می‌شود.');
   changes.push({id,from:ticket.status,to:target});
  }
- if(!changes.length)return [];
- return applyKitchenTicketChanges(changes,'kitchen.tickets.bump');
+ if(!changes.length)return {operationId:null,changes:[],action:'kitchen.tickets.bump'};
+ return applyKitchenTicketChanges(changes,'kitchen.tickets.bump',{operationId:id()});
 }
-function undoRestaurantKitchenBump(changes){
- const list=Array.isArray(changes)?changes:[];if(!list.length)throw Error('اقدامی برای بازگردانی نیست.');
- const back=[];
- for(const ch of list){
-  const id=String(ch&&ch.id||''),from=String(ch&&ch.from||''),to=String(ch&&ch.to||'');
-  if(KITCHEN_FLOW.indexOf(from)<0||KITCHEN_FLOW.indexOf(to)<=KITCHEN_FLOW.indexOf(from))throw Error('بازگردانی آشپزخانه معتبر نیست.');
-  const ticket=state.tickets.find(x=>x.id===id);if(!ticket)throw Error('تیکت آشپزخانه پیدا نشد.');
-  if(ticket.status!==to)throw Error('وضعیت این تیکت پس از آن اقدام تغییر کرده است؛ بازگردانی ممکن نیست.');
-  const order=findOrder(ticket.orderId);if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش این تیکت بسته شده است.');
-  back.push({id,from:to,to:from});
+function undoRestaurantKitchenBump(input){
+ const list=Array.isArray(input?.changes)?input.changes:[],operationId=String(input?.operationId||'').trim();
+ if(!list.length)throw Error('اقدامی برای بازگردانی نیست.');
+ if(!operationId||operationId.length>128)throw Error('شناسه بازگردانی معتبر نیست.');
+ const bumpEvents=state.audit.filter(e=>e&&e.action==='kitchen.tickets.bump'&&e.details?.operationId===operationId);
+ if(!bumpEvents.length)throw Error('آخرین اقدام واقعی آشپزخانه برای بازگردانی پیدا نشد.');
+ if(state.audit.some(e=>e&&e.action==='kitchen.tickets.undo'&&e.details?.undoOf===operationId))throw Error('این اقدام آشپزخانه قبلاً بازگردانی شده است.');
+ const now=Date.now(),expected=new Map(),eventByOrder=new Map();
+ for(const entry of bumpEvents){
+  const at=Date.parse(entry.createdAt);if(!Number.isFinite(at)||now-at>120000||at>now+5000)throw Error('مهلت دو دقیقه‌ای بازگردانی این اقدام به پایان رسیده است.');
+  const orderId=String(entry.entityId||''),latest=state.audit.slice().reverse().find(e=>e&&e.entityId===orderId&&String(e.action||'').startsWith('kitchen.'));
+  if(!orderId||!latest||latest.id!==entry.id)throw Error('وضعیت این تیکت پس از آن اقدام تغییر کرده است؛ بازگردانی ممکن نیست.');
+  const rows=entry.details?.changes;if(!Array.isArray(rows)||!rows.length)throw Error('سوابق اقدام آشپزخانه معتبر نیست.');
+  eventByOrder.set(orderId,entry);
+  for(const row of rows){const ticketId=String(row.ticketId||'');if(!ticketId||expected.has(ticketId))throw Error('سوابق تیکت‌های اقدام تکراری یا نامعتبر است.');expected.set(ticketId,{id:ticketId,from:String(row.from||''),to:String(row.to||''),orderId})}
  }
- return applyKitchenTicketChanges(back,'kitchen.tickets.undo');
+ if(list.length!==expected.size)throw Error('بازگردانی باید دقیقاً همه تیکت‌های آخرین اقدام را شامل شود.');
+ const seen=new Set(),back=[];
+ for(const ch of list){
+  const ticketId=String(ch&&ch.id||''),from=String(ch&&ch.from||''),to=String(ch&&ch.to||''),record=expected.get(ticketId);
+  if(!record||seen.has(ticketId)||record.from!==from||record.to!==to||KITCHEN_FLOW.indexOf(from)<0||KITCHEN_FLOW.indexOf(to)<=KITCHEN_FLOW.indexOf(from))throw Error('اطلاعات بازگردانی با آخرین اقدام ثبت‌شده همخوانی ندارد.');
+  seen.add(ticketId);
+  const ticket=state.tickets.find(x=>x.id===ticketId);if(!ticket)throw Error('تیکت آشپزخانه پیدا نشد.');
+  if(ticket.orderId!==record.orderId||ticket.status!==to)throw Error('وضعیت این تیکت پس از آن اقدام تغییر کرده است؛ بازگردانی ممکن نیست.');
+  const order=findOrder(ticket.orderId);if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش این تیکت بسته شده است.');
+  back.push({id:ticketId,from:to,to:from});
+ }
+ const result=applyKitchenTicketChanges(back,'kitchen.tickets.undo',{operationId:id(),undoOf:operationId});
+ return {...result,undoOf:operationId,undone:true};
 }
 function recordRestaurantPrint(kind,ref){if(!['order','invoice','kot','bill'].includes(kind))throw Error('نوع چاپ معتبر نیست.');const entry=event('print.'+kind,String(ref||''),{printedAt:nowIso()});persist({audit:[...state.audit,entry]});return copy(entry)}
 function addRestaurantOrderItems(orderId,lines,opts={}){
