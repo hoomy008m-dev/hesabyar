@@ -18,7 +18,7 @@ const CSS=`
 #cafeKds .cafe-kds-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #cafeKds .cafe-kds-title h3{margin:0;font-size:20px}
 #cafeKds .cafe-kds-clock{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted)}
-#cafeKds .cafe-kds-latechip{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:var(--red);color:var(--bg);font-size:13px;font-weight:800}
+#cafeKds .cafe-kds-latechip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:var(--red);color:var(--bg);font-size:13px;font-weight:800}
 #cafeKds .cafe-kds-latechip[hidden]{display:none}
 #cafeKds .cafe-kds-tools{display:flex;gap:8px;flex-wrap:wrap;position:relative}
 #cafeKds .cafe-kds-tool{display:inline-flex;align-items:center;gap:6px;min-height:48px;min-width:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:14px;font-weight:700;cursor:pointer}
@@ -31,7 +31,7 @@ const CSS=`
 #cafeKds .cafe-kds-allday{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:thin}
 #cafeKds .cafe-kds-allday[hidden]{display:none}
 #cafeKds .cafe-kds-allday>span{flex:none;font-size:13px;color:var(--muted)}
-#cafeKds .cafe-kds-allday b{flex:none;display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:14px;white-space:nowrap}
+#cafeKds .cafe-kds-allday b{flex:none;display:inline-flex;gap:6px;align-items:center;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:14px;white-space:nowrap}
 #cafeKds .cafe-kds-tabs{display:none;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:10px;border-radius:14px;border:1px solid var(--line);background:var(--panel2)}
 #cafeKds .cafe-kds-tabs button{min-height:48px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:14px;font-weight:800;cursor:pointer}
 #cafeKds .cafe-kds-tabs button[aria-selected="true"]{background:var(--panel);color:var(--text);border-color:var(--gold)}
@@ -40,6 +40,7 @@ const CSS=`
 #cafeKds .cafe-kds-colhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px}
 #cafeKds .cafe-kds-colhead h4{margin:0;font-size:17px}
 #cafeKds .cafe-kds-colcount{min-width:32px;height:32px;padding:0 8px;display:grid;place-items:center;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:15px;font-weight:800}
+#cafeKds .cafe-kds-list{display:flex;flex-direction:column;gap:10px}
 #cafeKds .cafe-kds-empty{padding:18px 12px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:14px;text-align:center}
 #cafeKds .cafe-kds-card{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
 #cafeKds .cafe-kds-card[data-level="warn"]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
@@ -47,7 +48,7 @@ const CSS=`
 #cafeKds .cafe-kds-cardhead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 #cafeKds .cafe-kds-num{font-size:28px;font-weight:900;line-height:1.1}
 #cafeKds .cafe-kds-place{display:block;margin-top:2px;font-size:15px;font-weight:700;color:var(--muted)}
-#cafeKds .cafe-kds-timer{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;direction:ltr}
+#cafeKds .cafe-kds-timer{flex:none;display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;direction:ltr}
 #cafeKds .cafe-kds-card[data-level="warn"] .cafe-kds-timer{background:var(--gold);color:var(--bg);border-color:var(--gold)}
 #cafeKds .cafe-kds-card[data-level="late"] .cafe-kds-timer{background:var(--red);color:var(--bg);border-color:var(--red)}
 #cafeKds .cafe-kds-card[data-level="done"] .cafe-kds-timer{color:var(--green)}
@@ -75,7 +76,7 @@ const CSS=`
 #cafeKds .cafe-kds-pop input[type="text"]{width:90px;min-height:48px;font-size:16px;text-align:center}
 #cafeKds .cafe-kds-pop small{font-size:12px;color:var(--muted)}
 #cafeKds .cafe-kds-pop button{min-height:48px}
-#cafeKds .cafe-kds-status{min-height:20px;font-size:13px;color:var(--muted)}
+#cafeKds .cafe-kds-status{font-size:13px;line-height:20px;color:var(--muted)}
 #cafeKds.cafe-kds--full{position:fixed;inset:0;z-index:2100;margin:0;border-radius:0;overflow:auto;padding:16px}
 #cafeKds:fullscreen{overflow:auto;padding:16px}
 #cafeKds.cafe-kds--full .cafe-kds-name{font-size:20px}

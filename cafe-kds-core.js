@@ -112,7 +112,7 @@ function normalizeSnapshot(s){
  const at=Number(s.at);return {v:1,preparing,ready,at:Number.isFinite(at)?at:0,theme:normalizeTheme(s.theme)};
 }
 function snapshotSignature(s){return s?JSON.stringify([s.preparing,s.ready]):''}
-/** شماره‌هایی که از دور قبل تازه آماده شده‌اند (برای چشمک و صدای تابلو). */
+/** شماره‌های تازه در ستون آماده نسبت به دور قبل (برای چشمک و صدای تابلو). */
 function newlyReady(prev,next){if(!next)return [];const before=new Set(prev?prev.ready:[]);return prev?next.ready.filter(n=>!before.has(n)):[]}
 const STALE_MS=30000;
 function isStale(snapshot,now){return !snapshot||(typeof now==='number'?now:Date.now())-snapshot.at>STALE_MS}
