@@ -6,6 +6,9 @@ cd "$(dirname "$0")/../.."
 DB=${RLS_DB:-hesabyar_rls_test}
 dropdb --if-exists "$DB"; createdb "$DB"
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/tests/00_supabase_stub.sql
-for f in supabase/migrations/*.sql; do echo "migrate $f"; psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$f" 2>&1 | grep -v NOTICE || true; done
+for f in supabase/migrations/*.sql; do
+  echo "migrate $f"
+  psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$f"
+done
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/tests/10_tenant_isolation.sql
 dropdb "$DB"
