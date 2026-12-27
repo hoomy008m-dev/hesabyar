@@ -2818,11 +2818,14 @@ function applyInvoiceCreditInTransaction(p){
  if(journalEntries.some(v=>v.sourceKey===p.sourceKey))throw Error('این تسویه قبلاً ثبت شده است.');
  const payment={id:makeId(),invoiceId:inv.id,amount:p.amount,cashCode:p.liabilityCode,method:p.method,date:p.date,sourceKey:p.sourceKey,createdAt:nowIso()};
  let remaining=p.amount;const nextInstallments=installments.map(item=>{if(item.invoiceId!==inv.id||item.status==='cancelled'||remaining<=0)return item;const due=Math.max(0,item.amount-item.paid),allocated=Math.min(due,remaining);if(!allocated)return item;remaining-=allocated;const paid=item.paid+allocated;return {...item,paid,status:paid>=item.amount?'paid':'partial',paidAt:p.date}});
- const next={invoices:invoices.map(x=>x.id===inv.id?{...inv,paid:inv.paid+p.amount,due:inv.due-p.amount}:x),payments:[...payments,payment],installments:nextInstallments,voucher:makeVoucher({voucherId:'biz-rcredit-'+p.sourceKey.split(':').slice(2).join('-'),date:p.date,description:p.description+' · '+inv.number,lines:[{accountCode:p.liabilityCode,debit:p.amount},{accountCode:'1101',credit:p.amount},...(p.extraLines||[])],sourceKey:p.sourceKey,branchId:inv.branchId||null})};
+ const voucher=makeVoucher({voucherId:'biz-rcredit-'+p.sourceKey.split(':').slice(2).join('-'),date:p.date,description:p.description+' · '+inv.number,lines:[{accountCode:p.liabilityCode,debit:p.amount},{accountCode:'1101',credit:p.amount},...(p.extraLines||[])],sourceKey:p.sourceKey,branchId:inv.branchId||null});if(p.walletRequest)voucher.walletRequest=copy(p.walletRequest);
+ const next={invoices:invoices.map(x=>x.id===inv.id?{...inv,paid:inv.paid+p.amount,due:inv.due-p.amount}:x),payments:[...payments,payment],installments:nextInstallments,voucher};
  if(p.chart)next.chartAccounts=p.chart;atomicPersist(next);return inv;
 }
+}
+}
 /** پس از اعمال اعتبار، خلاصه تسویه سفارش (برای گزارش Z و تحلیل فروش) هم به‌روز می‌شود. */
-function noteOrderCredit(invoiceId,amount,code){const o=state.orders.find(x=>x.invoiceId===invoiceId&&x.settlement);if(!o)return state.orders;const s=o.settlement;return state.orders.map(x=>x.id===o.id?{...x,settlement:{...s,payments:[...(s.payments||[]),{cashCode:code,amount}],paid:Number(s.paid||0)+amount,due:Math.max(0,Number(s.due||0)-amount)}}:x)}
+function noteOrderCredit(invoiceId,amount,code,sourceKey){const o=state.orders.find(x=>x.invoiceId===invoiceId&&x.settlement);if(!o)return state.orders;const s=o.settlement,payments=s.payments||[];if(sourceKey&&payments.some(p=>p&&p.sourceKey===sourceKey))return state.orders;return state.orders.map(x=>x.id===o.id?{...x,settlement:{...s,payments:[...payments,{cashCode:code,amount,sourceKey:sourceKey||null}],paid:Number(s.paid||0)+amount,due:Math.max(0,Number(s.due||0)-amount)}}:x)}
 const restaurantInvoice=invoiceId=>{const inv=invoices.find(x=>x.id===String(invoiceId||'')&&x.type==='sale'&&x.status==='posted');if(!inv||!/^REST-/.test(String(inv.number)))throw Error('فاکتور فروش رستوران پیدا نشد.');return inv};
 function restaurantUnpaidInvoices(){return copy(invoices.filter(x=>x.type==='sale'&&x.status==='posted'&&/^REST-/.test(String(x.number))&&x.due>0).map(x=>({id:x.id,number:x.number,partyName:x.partyName,total:x.total,due:x.due,date:x.date})))}
 const giftByCode=code=>{const c=BOF().normalizeGiftCode(code);return state.giftCards.find(g=>g.code===c)||null};
@@ -2937,39 +2940,95 @@ function walletVouchers(partyId){return journalEntries.filter(v=>{const k=wallet
 function restaurantWalletBalance(partyId){if(!partyId)return 0;return walletVouchers(partyId).reduce((n,v)=>n+v.lines.filter(x=>x.accountCode==='2308').reduce((m,x)=>m+Number(x.credit||0)-Number(x.debit||0),0),0)}
 function restaurantWalletHistory(partyId){return walletVouchers(partyId).map(v=>{const k=walletKeyParts(v.sourceKey),w=v.lines.find(x=>x.accountCode==='2308')||{},other=v.lines.find(x=>x.accountCode!=='2308');return {id:k.eid,kind:k.kind,amount:Number(w.credit||0)-Number(w.debit||0),cashCode:other?other.accountCode:null,date:v.date,description:v.description,createdAt:v.createdAt}}).reverse()}
 const walletParty=pid=>{const p=parties.find(x=>x.id===String(pid||'')&&['customer','both'].includes(x.type)&&x.active!==false);if(!p)throw Error('برای کیف پول ابتدا یک مشتری ثبت‌شده انتخاب کن.');return p};
+const walletFingerprint=payload=>stableFinancialValue({version:1,...payload});
+function walletReplay(sourceKey,fingerprint){
+ const prior=journalEntries.find(v=>v&&v.sourceKey===sourceKey);
+ if(!prior)return null;
+ const meta=prior.walletRequest;
+ if(!meta||meta.version!==1||meta.fingerprint!==fingerprint)throw Error('شناسه درخواست کیف پول قبلاً با اطلاعات متفاوت یا بدون اثرانگشت معتبر ثبت شده است؛ درخواست جدید رد شد.');
+ return prior;
+}
+async function withRestaurantWalletLock(work){
+ const locks=globalThis.navigator?.locks;
+ if(!locks||typeof locks.request!=='function')throw Error('این مرورگر قفل امن عملیات کیف پول را پشتیبانی نمی‌کند؛ عملیات مالی انجام نشد.');
+ const vault=window.HesabyarVault;
+ if(typeof vault?.assertCurrent!=='function')throw Error('بررسی تازگی مخزن امن برای کیف پول در دسترس نیست.');
+ const lockName='hesabyar-business-operation:'+selectedWorkspaceIdForBusinessDraft()+':shared-operations';
+ return locks.request(lockName,{mode:'exclusive'},async()=>{
+  try{await vault.assertCurrent()}catch(error){
+   if(!String(error?.message||error).includes('عقب'))throw error;
+   if(typeof vault.refreshLatest!=='function')throw Error('تازه‌خوانی مخزن امن برای عملیات کیف پول در دسترس نیست.');
+   await vault.refreshLatest.call(vault);await vault.assertCurrent();
+  }
+  const readArray=(key,current)=>{const raw=localStorage.getItem(key);if(raw===null)return current;let value;try{value=JSON.parse(raw)}catch(error){throw Error('داده کیف پول/دفتر کل آسیب‌دیده است؛ عملیات مالی متوقف شد.')}if(!Array.isArray(value))throw Error('ساختار داده '+key+' معتبر نیست؛ عملیات کیف پول متوقف شد.');return value};
+  parties=readArray(K.parties,parties);invoices=readArray(K.invoices,invoices);payments=readArray(K.payments,payments);installments=readArray(K.installments,installments);banks=readArray(K.banks,banks);
+  chartAccounts=readArray('hesabyar_chart_accounts_v1',chartAccounts);journalEntries=readArray('hesabyar_journal_entries_v1',journalEntries);reloadState();assertWritable();
+  return await work();
+ });
+}
 /** شارژ کیف پول: بدهکار صندوق/بانک، بستانکار کیف پول مشتریان (۲۳۰۸)؛ درآمد نیست. با requestId تکراری دوباره ثبت نمی‌شود. */
 async function topUpRestaurantWallet(d={}){
- assertWritable();const party=walletParty(d.partyId),amount=BOF().toMoney(d.amount,'مبلغ شارژ کیف پول');if(!amount)throw Error('مبلغ شارژ کیف پول باید بیشتر از صفر باشد.');
- const cashCode=p5Cash(d.cashCode),eid=p5Rid('wt',d.requestId),sourceKey=WALLET_PREFIX+'topup:'+party.id+':'+eid,isoDate=p5Date(d.date);
- if(journalEntries.some(v=>v.sourceKey===sourceKey))return {balance:restaurantWalletBalance(party.id),replay:true};
- await runDurableBusinessTransaction(()=>{const chart=stagedRestaurantChart(['wallet']);const next={voucher:makeVoucher({voucherId:'biz-restwallet-'+eid,date:isoDate,description:('شارژ کیف پول · '+party.name).slice(0,240),lines:[{accountCode:cashCode,debit:amount},{accountCode:'2308',credit:amount}],sourceKey})};if(chart)next.chartAccounts=chart;atomicPersist(next)});
- await persistDurable({audit:[...state.audit,event('wallet.topup',party.id,{amount,cashCode})]});
- return {balance:restaurantWalletBalance(party.id),replay:false};
+ const partyId=String(d.partyId||''),amount=BOF().toMoney(d.amount,'مبلغ شارژ کیف پول');if(!amount)throw Error('مبلغ شارژ کیف پول باید بیشتر از صفر باشد.');
+ const eid=p5Rid('wt',d.requestId),isoDate=p5Date(d.date);
+ return withRestaurantWalletLock(async()=>{
+  const party=walletParty(partyId),cashCode=p5Cash(d.cashCode),sourceKey=WALLET_PREFIX+'topup:'+party.id+':'+eid;
+  const fingerprint=walletFingerprint({operation:'topup',partyId:party.id,amount,cashCode,date:isoDate});
+  const result=await runDurableBusinessTransaction(()=>{
+   if(walletReplay(sourceKey,fingerprint))return {replay:true};
+   const chart=stagedRestaurantChart(['wallet']),voucher=makeVoucher({voucherId:'biz-restwallet-'+eid,date:isoDate,description:('شارژ کیف پول · '+party.name).slice(0,240),lines:[{accountCode:cashCode,debit:amount},{accountCode:'2308',credit:amount}],sourceKey});
+   voucher.walletRequest={version:1,operation:'topup',fingerprint,requestId:eid,partyId:party.id,amount};
+   const next={voucher};if(chart)next.chartAccounts=chart;atomicPersist(next);return {replay:false};
+  });
+  if(!state.audit.some(e=>e.action==='wallet.topup'&&e.entityId===party.id&&e.details?.requestId===eid))await persistDurable({audit:[...state.audit,event('wallet.topup',party.id,{amount,cashCode,requestId:eid})]});
+  return {balance:restaurantWalletBalance(party.id),replay:result.replay};
+ });
+}
+}
 }
 /** پرداخت مانده فاکتور رستوران از کیف پول همان مشتری (مثل مسیر کارت هدیه): بدهکار ۲۳۰۸، بستانکار دریافتنی ۱۱۰۱. */
 async function payRestaurantInvoiceFromWallet(d={}){
- assertWritable();const inv=restaurantInvoice(d.invoiceId);if(!inv.partyId)throw Error('فاکتور مشتری ندارد.');
- const balance=restaurantWalletBalance(inv.partyId),amount=d.amount===undefined||d.amount===''?Math.min(balance,inv.due):BOF().toMoney(d.amount,'مبلغ پرداخت از کیف پول');
- const eid=p5Rid('wr',d.requestId),sourceKey=WALLET_PREFIX+'redeem:'+inv.partyId+':'+eid;
- if(journalEntries.some(v=>v.sourceKey===sourceKey))return {balance,invoice:copy(inv),replay:true};
- if(!(amount>0))throw Error('مبلغی برای پرداخت از کیف پول نیست.');
- if(amount>balance)throw Error('موجودی کیف پول ('+balance+') کمتر از مبلغ ('+amount+') است.');
- const isoDate=p5Date(d.date);
- await runDurableBusinessTransaction(()=>{applyInvoiceCreditInTransaction({invoiceId:inv.id,amount,liabilityCode:'2308',sourceKey,date:isoDate,description:'پرداخت از کیف پول مشتری',method:'wallet',chart:stagedRestaurantChart(['wallet'])})});
- await persistDurable({orders:noteOrderCredit(inv.id,amount,'2308'),audit:[...state.audit,event('wallet.redeemed',inv.partyId,{invoiceNumber:inv.number,amount})]});
- const fresh=invoices.find(x=>x.id===inv.id);if(fresh&&fresh.due===0)await window.HesabyarBusiness?.awardRestaurantLoyaltyDurable?.(fresh);
- return {balance:restaurantWalletBalance(inv.partyId),invoice:copy(fresh),replay:false};
+ const invoiceId=String(d.invoiceId||''),eid=p5Rid('wr',d.requestId),isoDate=p5Date(d.date),hasAmount=d.amount!==undefined&&d.amount!=='',requestedAmount=hasAmount?BOF().toMoney(d.amount,'مبلغ پرداخت از کیف پول'):null;
+ return withRestaurantWalletLock(async()=>{
+  const inv=restaurantInvoice(invoiceId);if(!inv.partyId)throw Error('فاکتور مشتری ندارد.');
+  const sourceKey=WALLET_PREFIX+'redeem:'+inv.partyId+':'+eid,fingerprint=walletFingerprint({operation:'redeem',partyId:inv.partyId,invoiceId:inv.id,amount:hasAmount?requestedAmount:'auto',date:isoDate});
+  const result=await runDurableBusinessTransaction(()=>{
+   const fresh=restaurantInvoice(invoiceId);if(fresh.partyId!==inv.partyId)throw Error('مشتری فاکتور در زمان پرداخت تغییر کرده است؛ عملیات متوقف شد.');
+   const prior=walletReplay(sourceKey,fingerprint);if(prior)return {replay:true,amount:Number(prior.walletRequest.amount||0)};
+   const balance=restaurantWalletBalance(fresh.partyId),amount=hasAmount?requestedAmount:Math.min(balance,fresh.due);
+   if(!(amount>0))throw Error('مبلغی برای پرداخت از کیف پول نیست.');
+   if(amount>balance)throw Error('موجودی کیف پول ('+balance+') کمتر از مبلغ ('+amount+') است.');
+   if(amount>fresh.due)throw Error('مبلغ پرداخت از کیف پول بیشتر از مانده فاکتور است.');
+   const walletRequest={version:1,operation:'redeem',fingerprint,requestId:eid,partyId:fresh.partyId,invoiceId:fresh.id,amount};
+   applyInvoiceCreditInTransaction({invoiceId:fresh.id,amount,liabilityCode:'2308',sourceKey,date:isoDate,description:'پرداخت از کیف پول مشتری',method:'wallet',chart:stagedRestaurantChart(['wallet']),walletRequest});
+   return {replay:false,amount};
+  });
+  const fresh=invoices.find(x=>x.id===invoiceId),orders=noteOrderCredit(invoiceId,result.amount,'2308',sourceKey),auditExists=state.audit.some(e=>e.action==='wallet.redeemed'&&e.entityId===inv.partyId&&e.details?.requestId===eid);
+  if(orders!==state.orders||!auditExists)await persistDurable({orders,audit:auditExists?state.audit:[...state.audit,event('wallet.redeemed',inv.partyId,{invoiceNumber:inv.number,amount:result.amount,requestId:eid})]});
+  const current=invoices.find(x=>x.id===invoiceId);if(current&&current.due===0)await window.HesabyarBusiness?.awardRestaurantLoyaltyDurable?.(current);
+  return {balance:restaurantWalletBalance(inv.partyId),invoice:copy(current||fresh),replay:result.replay};
+ });
+}
+}
 }
 /** بازپرداخت موجودی کیف پول به مشتری (نقد/بانک): فقط با دسترسی «برگشت/استرداد». */
 async function refundRestaurantWallet(d={}){
- assertWritable();const party=walletParty(d.partyId);assertRestaurantPermission('refund',party.id,{action:'wallet-refund'});
- const balance=restaurantWalletBalance(party.id),amount=d.amount===undefined||d.amount===''?balance:BOF().toMoney(d.amount,'مبلغ بازپرداخت کیف پول');
- if(!(amount>0))throw Error('موجودی‌ای برای بازپرداخت نیست.');if(amount>balance)throw Error('مبلغ بازپرداخت بیشتر از موجودی کیف پول است.');
- const cashCode=p5Cash(d.cashCode),eid=p5Rid('wc',d.requestId),sourceKey=WALLET_PREFIX+'cashout:'+party.id+':'+eid,isoDate=p5Date(d.date);
- if(journalEntries.some(v=>v.sourceKey===sourceKey))return {balance,replay:true};
- await runDurableBusinessTransaction(()=>{const chart=stagedRestaurantChart(['wallet']);const next={voucher:makeVoucher({voucherId:'biz-restwalletout-'+eid,date:isoDate,description:('بازپرداخت کیف پول · '+party.name).slice(0,240),lines:[{accountCode:'2308',debit:amount},{accountCode:cashCode,credit:amount}],sourceKey})};if(chart)next.chartAccounts=chart;atomicPersist(next)});
- await persistDurable({audit:[...state.audit,event('wallet.refunded',party.id,{amount,cashCode})]});
- return {balance:restaurantWalletBalance(party.id),replay:false};
+ const partyId=String(d.partyId||''),eid=p5Rid('wc',d.requestId),isoDate=p5Date(d.date),hasAmount=d.amount!==undefined&&d.amount!=='',requestedAmount=hasAmount?BOF().toMoney(d.amount,'مبلغ بازپرداخت کیف پول'):null;
+ return withRestaurantWalletLock(async()=>{
+  const party=walletParty(partyId);assertRestaurantPermission('refund',party.id,{action:'wallet-refund'});const cashCode=p5Cash(d.cashCode),sourceKey=WALLET_PREFIX+'cashout:'+party.id+':'+eid;
+  const fingerprint=walletFingerprint({operation:'cashout',partyId:party.id,amount:hasAmount?requestedAmount:'auto',cashCode,date:isoDate});
+  const result=await runDurableBusinessTransaction(()=>{
+   const prior=walletReplay(sourceKey,fingerprint);if(prior)return {replay:true,amount:Number(prior.walletRequest.amount||0)};
+   const balance=restaurantWalletBalance(party.id),amount=hasAmount?requestedAmount:balance;
+   if(!(amount>0))throw Error('موجودی‌ای برای بازپرداخت نیست.');if(amount>balance)throw Error('مبلغ بازپرداخت بیشتر از موجودی کیف پول است.');
+   const chart=stagedRestaurantChart(['wallet']),voucher=makeVoucher({voucherId:'biz-restwalletout-'+eid,date:isoDate,description:('بازپرداخت کیف پول · '+party.name).slice(0,240),lines:[{accountCode:'2308',debit:amount},{accountCode:cashCode,credit:amount}],sourceKey});
+   voucher.walletRequest={version:1,operation:'cashout',fingerprint,requestId:eid,partyId:party.id,amount};
+   const next={voucher};if(chart)next.chartAccounts=chart;atomicPersist(next);return {replay:false,amount};
+  });
+  if(!state.audit.some(e=>e.action==='wallet.refunded'&&e.entityId===party.id&&e.details?.requestId===eid))await persistDurable({audit:[...state.audit,event('wallet.refunded',party.id,{amount:result.amount,cashCode,requestId:eid})]});
+  return {balance:restaurantWalletBalance(party.id),replay:result.replay};
+ });
+}
+}
 }
 function walletCashMovements(){const out=[];for(const v of walletVouchers()){const k=walletKeyParts(v.sourceKey);if(k.kind!=='topup'&&k.kind!=='cashout')continue;const other=v.lines.find(x=>x.accountCode!=='2308');if(!other)continue;out.push({cashCode:other.accountCode,amount:Number(other.debit||0)-Number(other.credit||0),createdAt:v.createdAt,kind:'restaurant-wallet'})}return out}
 /** سطح مشتری (برنزی/نقره‌ای/طلایی) فقط‌خواندنی از جمع فروش‌های تسویه‌شده ۱۲ ماه اخیر؛ امتیاز و حساب‌ها تغییری نمی‌کنند. */
