@@ -287,7 +287,7 @@ function mount(ctx){
   try{const row=K.holdCart(storage,cart,{tables:activeTables()});lastCleared=null;update(K.emptyCart(cart.serviceType));setStatus('سفارش «'+row.label+'» نگه‌داشته شد؛ از «نگه‌داشته‌ها» (F8) ادامه بده.');if(!held.hidden)renderHeld()}catch(e){notify(e.message,true)}
  }
  function resumeHeld(id){
-  try{const row=K.takeHeld(storage,id);let parked=null;if(cart.lines.length)parked=K.holdCart(storage,cart,{tables:activeTables()});update(row.cart);toggle(held,heldBtn,false);setStatus('سفارش «'+row.label+'» از سر گرفته شد'+(parked?'؛ سبد قبلی با نام «'+parked.label+'» نگه‌داشته شد.':'.'));focusPos()}catch(e){notify(e.message,true)}
+  try{const result=K.swapHeld(storage,id,cart,{tables:activeTables()});const row=result.row,parked=result.parked;update(row.cart);toggle(held,heldBtn,false);setStatus('سفارش «'+row.label+'» از سر گرفته شد'+(parked?'؛ سبد قبلی با نام «'+parked.label+'» نگه‌داشته شد.':'.'));focusPos()}catch(e){notify(e.message,true)}
  }
  async function send(){
   if(busy)return;if(!cart.lines.length){setStatus('سبد خالی است.');return}
