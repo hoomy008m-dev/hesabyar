@@ -50,3 +50,18 @@ test('wiring: loaded after business-operations, precached, syntax-checked', () =
   assert.ok(sw.includes("'./industry-workspaces.js'"));
   assert.ok(pkg.includes('node --check industry-workspaces.js'));
 });
+
+test('every guild opens on a home page with industry KPIs computed from module data', () => {
+  for (const k of W.KEYS) assert.equal(W.pagesFor(k)[0].id, 'home', k);
+  const today = '2026-12-28';
+  const clinic = W.kpis('clinic', { today, clinic: { providers: [{}, {}], appointments: [{ date: today, status: 'booked' }, { date: today, status: 'cancelled' }, { date: '2026-12-30', status: 'booked' }] } });
+  assert.deepEqual(clinic.map(x => x.value), [1, 1, 2, 2]);
+  const edu = W.kpis('education', { edu: { status: { outstanding: 500, overdue: 200 }, courses: [{}], enrollments: [{ status: 'active' }, { status: 'cancelled' }] } });
+  assert.deepEqual(edu.map(x => x.value), [1, 1, 500, 200]);
+  const svc = W.kpis('services', { crm: { summary: { openCount: 3, weightedValue: 900 }, overdue: [{}] }, workOrders: [{ status: 'open' }, { status: 'done' }, { status: 'in_progress' }], contracts: [{}] });
+  assert.deepEqual(svc.map(x => x.value), [3, 900, 1, 2, 1]);
+  const retail = W.kpis('retail', { stock: { goods: [{}, {}], stockLevels: [{ reorderNeeded: true }, { reorderNeeded: false }], supplierBalances: [{ payable: 10 }, { payable: 5 }] } });
+  assert.deepEqual(retail.map(x => x.value), [1, 2, 15]);
+  assert.deepEqual(W.kpis('clinic', undefined).map(x => x.value), [0, 0, 0, 0]);
+  assert.deepEqual(W.kpis('restaurant', {}), []);
+});
