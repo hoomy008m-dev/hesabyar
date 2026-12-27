@@ -26,29 +26,28 @@ test('rapid repeated restaurant order submissions create only one order', async 
   await page.locator('#restLines .rest-line-qty').first().fill('1');
 
   await page.evaluate(() => {
-    const vault = window.HesabyarVault;
-    const originalFlush = vault.flush.bind(vault);
+    const api = window.HesabyarBusiness;
+    const originalOpen = api.openRestaurantOrder.bind(api);
     let release;
-    window.__restaurantOrderFlushGate = new Promise(resolve => { release = resolve; });
-    window.__releaseRestaurantOrderFlush = release;
-    window.__restaurantOrderFlushCalls = 0;
-    vault.flush = async (...args) => {
-      window.__restaurantOrderFlushCalls++;
-      await window.__restaurantOrderFlushGate;
-      return originalFlush(...args);
+    window.__restaurantOrderGate = new Promise(resolve => { release = resolve; });
+    window.__releaseRestaurantOrder = release;
+    window.__restaurantOrderCalls = 0;
+    api.openRestaurantOrder = (...args) => {
+      window.__restaurantOrderCalls++;
+      return window.__restaurantOrderGate.then(() => originalOpen(...args));
     };
   });
 
   await page.evaluate(() => document.querySelector('#restOrderForm').requestSubmit());
-  await expect.poll(() => page.evaluate(() => window.__restaurantOrderFlushCalls)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__restaurantOrderCalls)).toBe(1);
   const submit = page.locator('#restOrderForm button[type="submit"]');
   await expect(submit).toBeDisabled();
   await expect(submit).toHaveAttribute('aria-busy', 'true');
 
   await page.evaluate(() => document.querySelector('#restOrderForm').requestSubmit());
-  await expect.poll(() => page.evaluate(() => window.__restaurantOrderFlushCalls)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__restaurantOrderCalls)).toBe(1);
 
-  await page.evaluate(() => window.__releaseRestaurantOrderFlush());
+  await page.evaluate(() => window.__releaseRestaurantOrder());
   await expect.poll(() => page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().orders.length)).toBe(1);
   await expect(submit).toBeEnabled();
   await expect(submit).not.toHaveAttribute('aria-busy', 'true');
