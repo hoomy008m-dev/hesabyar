@@ -107,7 +107,7 @@ test('settings: sound is off by default, only true turns it on; station filter i
 });
 
 test('undo window: an entry can be undone for two minutes only', ()=>{
- const e=K.undoEntry([{id:'t1',from:'queued',to:'preparing'}],'شروع پخت',NOW);
+ const e=K.undoEntry({operationId:'op-1',changes:[{id:'t1',from:'queued',to:'preparing'}]},'شروع پخت',NOW);
  assert.ok(K.canUndo(e,NOW+1000));
  assert.ok(!K.canUndo(e,NOW+K.UNDO_WINDOW_MS+1));
  assert.equal(K.undoEntry([],'x'),null);
@@ -149,9 +149,9 @@ test('backend bump: whole order moves in one save, queued can jump to ready thro
  assert.deepEqual(ch.map(c=>c.from+'>'+c.to),['queued>preparing','queued>preparing']);
  assert.deepEqual(statuses(order.id),['preparing','preparing']);
  assert.equal(orderStatus(order.id),'preparing');
- const r=api.bumpRestaurantKitchenTickets(ids,'ready');assert.equal(r.length,2);
+ const r=api.bumpRestaurantKitchenTickets(ids,'ready');assert.equal(r.changes.length,2);
  assert.equal(orderStatus(order.id),'ready');
- assert.deepEqual(api.bumpRestaurantKitchenTickets(ids,'ready'),[],'already there: nothing to do');
+ assert.equal(api.bumpRestaurantKitchenTickets(ids,'ready').changes.length,0,'already there: nothing to do');
  const ev=api.restaurantSnapshot().audit.filter(e=>e.action==='kitchen.tickets.bump'&&e.entityId===order.id);
  assert.equal(ev.length,2);assert.deepEqual(ev[1].details.changes.map(c=>c.to),['ready','ready']);
  const {order:o2,tickets:t2}=newOrder();
@@ -163,25 +163,31 @@ test('backend bump: whole order moves in one save, queued can jump to ready thro
  assert.throws(()=>api.bumpRestaurantKitchenTickets([],'ready'),/انتخاب نشده/);
 });
 
-test('backend undo: reverses the last bump one step, refuses when the ticket changed since, and never touches closed orders', ()=>{
+test('backend undo: requires the exact latest audited operation, rejects forged/replayed payloads, and reverses only its recorded changes', ()=>{
  const {order,tickets}=newOrder();const ids=tickets.map(t=>t.id);
  const ch=api.bumpRestaurantKitchenTickets(ids,'ready');
  assert.equal(orderStatus(order.id),'ready');
- api.undoRestaurantKitchenBump(ch);
+ const forged={operationId:ch.operationId,changes:ch.changes.map(x=>({...x,from:'queued',to:'served'}))};
+ assert.throws(()=>api.undoRestaurantKitchenBump(forged),/همخوانی/,'a forged from/to payload cannot jump stages');
+ assert.equal(orderStatus(order.id),'ready','a refused forged undo changes nothing');
+ assert.throws(()=>api.undoRestaurantKitchenBump({operationId:ch.operationId,changes:ch.changes.slice(0,1)}),/دقیقاً همه/,'partial undo of a batch is refused');
+ const undone=api.undoRestaurantKitchenBump(ch);
+ assert.equal(undone.undone,true);
  assert.deepEqual(statuses(order.id),['queued','queued']);
  assert.equal(orderStatus(order.id),'sent_to_kitchen');
- assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='kitchen.tickets.undo'&&e.entityId===order.id));
+ assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='kitchen.tickets.undo'&&e.details.undoOf===ch.operationId));
+ assert.throws(()=>api.undoRestaurantKitchenBump(ch),/قبلاً بازگردانی/,'the same operation can be undone only once');
  const c2=api.bumpRestaurantKitchenTickets(ids,'preparing');
  api.updateKitchenTicket(ids[0],'ready');
- assert.throws(()=>api.undoRestaurantKitchenBump(c2),/تغییر کرده/,'stale undo refused');
- assert.deepEqual(statuses(order.id),['preparing','ready'],'a refused undo changes nothing');
- assert.throws(()=>api.undoRestaurantKitchenBump([{id:ids[0],from:'ready',to:'queued'}]),/معتبر نیست/,'undo only goes backwards');
+ assert.throws(()=>api.undoRestaurantKitchenBump(c2),/تغییر کرده/,'stale undo refused after another kitchen action');
+ assert.deepEqual(statuses(order.id),['ready','preparing'],'a refused stale undo changes nothing');
+ assert.throws(()=>api.undoRestaurantKitchenBump([{id:ids[0],from:'ready',to:'queued'}]),/معتبر/,'legacy payload without operation identity is refused');
  assert.throws(()=>api.undoRestaurantKitchenBump([]),/بازگردانی نیست/);
  const served=api.bumpRestaurantKitchenTickets(ids,'ready');
  const hand=api.bumpRestaurantKitchenTickets(ids,'served');assert.equal(orderStatus(order.id),'served');
  api.undoRestaurantKitchenBump(hand);assert.equal(orderStatus(order.id),'ready','hand-over can be undone while the bill is open');
- assert.ok(served.length>=1);
-});
+ assert.ok(served.changes.length>=1);
+});;
 
 test('the existing single-ticket API is unchanged next to the batch API', ()=>{
  const {order,tickets}=newOrder();
@@ -206,7 +212,7 @@ test('wiring: modules load before business-operations, are precached with the re
  assert.ok(ops.includes("printDoc('kot',ticket.orderId"),'legacy KOT reprint kept');
  const ui=read('cafe-kds.js');
  assert.ok(ui.includes("ctx.printDoc('kot',card.orderId"),'reprint uses the existing printDoc');
- assert.ok(ui.includes('api.bumpRestaurantKitchenTickets(ids,target)')&&ui.includes('api.undoRestaurantKitchenBump(entry.changes)')&&ui.includes('api.setRestaurantKdsSla('),'uses the restaurant API');
+ assert.ok(ui.includes('api.bumpRestaurantKitchenTickets(ids,target)')&&ui.includes('api.undoRestaurantKitchenBump({operationId:entry.operationId,changes:entry.changes})')&&ui.includes('api.setRestaurantKdsSla('),'uses the restaurant API');
  assert.ok(ui.includes("root.open('./ready-board.html'"),'ready board opens on the same origin with window.open');
  assert.ok(/new root\.BroadcastChannel\(K\.READY_CHANNEL\)/.test(ui),'board sync uses BroadcastChannel');
  assert.ok(!/<audio|\.mp3|\.wav|\.ogg/i.test(ui),'sound cue uses WebAudio, no files');
