@@ -133,7 +133,8 @@
 
  function snapshot(){
   const b=root.HesabyarBusiness||{},t=d=>{try{return d()}catch{return undefined}};
-  return {today:new Date().toISOString().slice(0,10),
+  const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  return {today,
    clinic:t(()=>b.clinicOverview&&b.clinicOverview()),edu:t(()=>b.eduOverview&&b.eduOverview()),crm:t(()=>b.crmOverview&&b.crmOverview()),
    workOrders:t(()=>b.workOrdersOverview&&b.workOrdersOverview()),contracts:t(()=>b.contractsOverview&&b.contractsOverview()),
    stock:t(()=>b.restaurantProcurementSnapshot&&b.restaurantProcurementSnapshot()),biz:t(()=>b.businessKpiSnapshot&&b.businessKpiSnapshot())};
