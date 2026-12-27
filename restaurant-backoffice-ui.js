@@ -186,7 +186,7 @@ function renderTerminalReconciliation(){
   const bankRows=api.restaurantTerminalBankRows(bankCode,from,to),groups=new Map();
   bankRows.forEach(row=>{if(!groups.has(row.date))groups.set(row.date,[]);groups.get(row.date).push(row)});
   bankHost.innerHTML='<h4>اتصال به ردیف‌های صورت‌حساب بانکی</h4>'+rows.map(day=>{
-   const items=groups.get(day.date)||[],linked=items.filter(x=>x.terminalMatch),available=items.filter(x=>!x.terminalMatch);
+   const items=groups.get(day.date)||[],linked=items.filter(x=>x.terminalMatch),available=items.filter(x=>!x.terminalMatch&&x.status!=='matched'&&!x.matchedSourceKey);
    return '<section class="rb-item"><b>'+esc(day.date)+' · فروش ناخالص '+esc(f(day.gross))+' تومان</b>'+
     (linked.length?'<p class="hint">این تاریخ قبلاً به واریزی بانکی متصل شده است.</p>':'')+
     (available.length?'<div class="rb-terminal-bank-rows">'+available.map(x=>'<label class="rest-chip"><input type="checkbox" data-terminal-bank-row="'+esc(x.id)+'"> '+esc(x.description||x.reference||'ردیف بانکی')+' · '+esc(f(x.amount))+' تومان</label>').join('')+'</div><button type="button" class="smallbtn" data-terminal-link="'+esc(day.date)+'" data-terminal-gross="'+esc(day.gross)+'">اتصال ردیف‌های انتخابی به این روز</button>':'<p class="hint">ردیف واریزی واردشده و قابل اتصال برای این تاریخ وجود ندارد.</p>')+
