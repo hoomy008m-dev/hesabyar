@@ -32,6 +32,17 @@ test('first-run industry choice activates a focused restaurant workspace and can
     await expect(workspacePage).toBeAttached();
     for (const heading of headings) await expect(workspacePage).toContainText(heading);
   }
+  const moreToggle = restaurantNav.locator('[data-workspace-more-toggle]');
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+  await moreToggle.click();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(restaurantNav.locator('.rest-workspace-more')).toBeVisible();
+  await restaurantNav.locator('[data-workspace-target="reports"]').click();
+  await expect(page.locator('[data-workspace-page="reports"]')).toBeVisible();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+  await restaurantNav.locator('[data-workspace-target="orders"]').click();
+  await expect(page.locator('[data-workspace-page="orders"]')).toBeVisible();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#restaurantSection [data-workspace-page="other"]')).toHaveCount(0);
   // Every restaurant panel must declare stable routing metadata; titles are presentation only.
   const allRestaurantPanels = page.locator('#restaurantSection .rest-workspace-page .panel');
@@ -60,6 +71,10 @@ test('first-run industry choice activates a focused restaurant workspace and can
   for (const button of await buttons.all()) {
     const target = await button.getAttribute('data-workspace-target');
     expect(target).toBeTruthy();
+    if (!(await button.isVisible())) {
+      await moreToggle.click();
+      await expect(button).toBeVisible();
+    }
     await button.click();
     await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
     await expect(button).toHaveAttribute('aria-current', 'page');
