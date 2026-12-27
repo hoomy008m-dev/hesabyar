@@ -190,14 +190,14 @@ function mount(ctx){
   if(busy||!ids.length)return;busy=true;
   try{
    const fn=()=>api.bumpRestaurantKitchenTickets(ids,target);
-   const changes=ctx.run?await ctx.run(fn):fn();
-   if(Array.isArray(changes)&&changes.length){undo=K.undoEntry(changes,label);setStatus(label+' ثبت شد.')}
+   const result=ctx.run?await ctx.run(fn):fn();
+   if(result&&result.operationId&&Array.isArray(result.changes)&&result.changes.length){undo=K.undoEntry(result,label);setStatus(label+' ثبت شد.')}
   }catch(e){notify(e.message,true)}finally{busy=false;refresh(true)}
  }
  async function doUndo(){
   if(busy||!K.canUndo(undo)){undo=null;paintUndo();return}
   busy=true;const entry=undo;
-  try{const fn=()=>api.undoRestaurantKitchenBump(entry.changes);const r=ctx.run?await ctx.run(fn):fn();if(Array.isArray(r)){undo=null;setStatus('«'+entry.label+'» برگشت خورد.')}}
+  try{const fn=()=>api.undoRestaurantKitchenBump({operationId:entry.operationId,changes:entry.changes});const r=ctx.run?await ctx.run(fn):fn();if(r&&r.undone===true){undo=null;setStatus('«'+entry.label+'» برگشت خورد.')}}
   catch(e){notify(e.message,true)}finally{busy=false;refresh(true)}
  }
  function reprint(card){
