@@ -365,6 +365,7 @@ test('reservation deposit applied to the seated order and forfeited on a no-show
   expect(balances.reduce((n, b) => n + b.balance, 0)).toBe(-t0);
   expect(await ledgerIsBalanced(page)).toBe(true);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
 
 test('back-office QR intake ignores a second submit while the first write is pending and restores the form', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
