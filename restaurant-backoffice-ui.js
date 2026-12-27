@@ -101,6 +101,27 @@ function mount(c){
  $('rbQrInbox').addEventListener('click',async e=>{const b=e.target.closest('[data-qr]');if(!b)return;const row=b.closest('.rb-item');if(b.dataset.act==='accept')await run(()=>api.acceptRestaurantSelfOrder(b.dataset.qr,{warehouseId:c.warehouses()[0]?.id}),r=>'سفارش QR در سفارش '+r.order.number+' ثبت شد.');else await run(()=>api.rejectRestaurantSelfOrder(b.dataset.qr,row.querySelector('.rb-reason').value),'سفارش QR رد شد.')});
  $('rbPrepList').addEventListener('click',async e=>{const b=e.target.closest('[data-prep]');if(!b)return;const row=b.closest('.rb-item');await run(()=>api.batchRestaurantPrep({recipeId:b.dataset.prep,warehouseId:row.querySelector('.rb-prep-wh').value,batches:row.querySelector('.rb-prep-n').value,date:c.dateNow()}),'پخت دسته‌ای ثبت شد.')});
  $('rbCountOpen').addEventListener('click',async e=>{const b=e.target.closest('[data-count]');if(!b)return;const host=$('rbCountOpen'),entries=[...host.querySelectorAll('[data-cline]')].map(i=>({goodsId:i.dataset.cline,countedQty:i.value}));const id=b.dataset.count;if(b.dataset.act==='cancel')return run(()=>api.cancelRestaurantStockCount(id),'شمارش لغو شد.');await run(async()=>{api.saveRestaurantCountLines(id,entries);if(b.dataset.act==='post'){const r=await api.postRestaurantStockCount(id,{date:c.dateNow()});return r}return null},r=>r?'انبارگردانی ثبت شد؛ کسری '+f(r.count.shortageValue)+' و اضافی '+f(r.count.surplusValue)+' تومان.':'مقادیر شمارش ذخیره شد.')});
+
+ // Prevent duplicate writes in back-office forms while persistence is pending.
+ // Read-only reports and downloads are intentionally excluded.
+ const guardSubmit=id=>{
+  const form=$(id);if(!form||typeof form.onsubmit!=='function')return;
+  const original=form.onsubmit;let pending=false;
+  form.onsubmit=async function(e){
+   if(pending){e.preventDefault();e.stopImmediatePropagation?.();return false}
+   pending=true;
+   const buttons=[...form.querySelectorAll('button[type="submit"],input[type="submit"]')];
+   const disabled=buttons.map(b=>b.disabled);
+   form.setAttribute('aria-busy','true');
+   buttons.forEach(b=>{b.disabled=true});
+   try{return await original.call(this,e)}
+   finally{pending=false;form.removeAttribute('aria-busy');buttons.forEach((b,i)=>{b.disabled=disabled[i]})}
+  };
+ };
+ ['rbComboForm','rbComboOrderForm','rbSchForm','rbPrepForm','rbCountStart',
+  'rbQrForm','rbGiftSettings','rbGiftIssue','rbGiftRedeem','rbDepForm',
+  'rbPoolForm','rbSlaForm'].forEach(guardSubmit);
+
  render();
 }
 async function startScan(){const v=$('rbQrVideo');try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=stream;v.hidden=false;await v.play();const det=new window.BarcodeDetector({formats:['qr_code']});const stop=()=>{clearInterval(scanTimer);scanTimer=null;stream.getTracks().forEach(t=>t.stop());v.hidden=true};scanTimer=setInterval(async()=>{try{const r=await det.detect(v);if(r&&r[0]&&/^HY1;/.test(r[0].rawValue)){stop();$('rbQrCode').value=r[0].rawValue;$('rbQrForm').requestSubmit()}}catch{}},400);setTimeout(()=>{if(scanTimer)stop()},60000)}catch(err){ctx.notify('دوربین در دسترس نیست؛ کد را دستی وارد کن.',true)}}
