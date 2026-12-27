@@ -225,6 +225,8 @@ test('wallet operations serialize concurrent requests, recheck balances in-trans
  const replay=await api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:150000,requestId:winnerId,date:DATE});
  assert.equal(replay.replay,true);
  await assert.rejects(api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:140000,requestId:winnerId,date:DATE}),/اطلاعات متفاوت/);
+ const secondOrder=readyOrder(1),secondInvoice=await api.settleRestaurantOrder(secondOrder.id,{date:DATE,payments:[]});
+ await assert.rejects(api.payRestaurantInvoiceFromWallet({invoiceId:secondInvoice.invoice.id,amount:150000,requestId:winnerId,date:DATE}),/اطلاعات متفاوت/,'same request ID cannot be replayed against another invoice');
  assert.equal(api.restaurantUnpaidInvoices().find(x=>x.id===settled.invoice.id).due,210000,'invoice due is updated once');
 
  const refundIds=['wallet-concurrent-refund-a','wallet-concurrent-refund-b'];
