@@ -108,7 +108,7 @@ function mount(ctx){
  if(!doc.getElementById('cafeKdsStyle')){const st=make('style',{id:'cafeKdsStyle'});st.textContent=CSS;doc.head.append(st)}
  const page=section.querySelector('[data-workspace-page="kitchen"]');
  const legacy=doc.getElementById('restKitchen')?.closest('.panel');
- const panel=make('div',{class:'panel cafe-kds',id:'cafeKds',role:'region',aria:'نمایشگر آشپزخانه'});
+ const panel=make('div',{class:'panel cafe-kds',id:'cafeKds','data-restaurant-page':'cafe-kds','data-restaurant-group':'kitchen',role:'region',aria:'نمایشگر آشپزخانه'});
  if(page){const title=page.querySelector('.rest-workspace-title');if(title)title.after(panel);else page.prepend(panel)}
  else if(legacy)legacy.before(panel);else section.append(panel);
 
