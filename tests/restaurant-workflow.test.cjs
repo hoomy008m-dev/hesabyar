@@ -286,7 +286,7 @@ test('kitchen exception: a cancelled (non-void) ticket can be requeued once, dup
 test('café POS request IDs make order creation and kitchen-send retries idempotent',async()=>{
  const c=cafe(' · شناسه ارسال'),item=await latte(c,6200);
  const requestId='pos-open-retry-'+c.warehouse.id;
- const payload={serviceType:'takeaway',warehouseId:c.warehouse.id,lines:[{goodsId:item.good.id,quantity:1}],notes:'آزمون ارسال مجدد'};
+ const payload={serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:1}],notes:'آزمون ارسال مجدد'};
  const first=api.openRestaurantOrder({...payload,requestId});
  const replay=api.openRestaurantOrder({...payload,requestId});
  assert.equal(replay.id,first.id,'retry returns the already-created order');
@@ -299,7 +299,7 @@ test('café POS request IDs make order creation and kitchen-send retries idempot
 
 test('café POS add-round request IDs prevent duplicate lines and duplicate KOT tickets',async()=>{
  const c=cafe(' · دور تکراری'),item=await latte(c,7100);
- const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,lines:[{goodsId:item.good.id,quantity:1}]});
+ const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:1}]});
  api.sendRestaurantOrderToKitchen(order.id);
  const requestId='pos-add-retry-'+c.warehouse.id,lines=[{goodsId:item.good.id,quantity:2,note:'دور دوم'}];
  const first=api.addRestaurantOrderItems(order.id,lines,{requestId});
