@@ -2912,11 +2912,75 @@ function setRestaurantEodItem(date,itemId,checked){const iso=date?isoOrJalali(da
 function closeRestaurantDay(date){const st=restaurantEodStatus({date});if(!st.complete)throw Error('چک‌لیست پایان روز کامل نیست: '+st.items.filter(i=>!i.ok).map(i=>i.label).join('، '));const row=state.eod.find(x=>x.date===st.date)||{id:'eod-'+st.date,date:st.date,manual:{}};const next={...row,closedAt:nowIso(),closedBy:currentActor()?.name||''};persist({eod:[...state.eod.filter(x=>x.date!==st.date),next],audit:[...state.audit,event('eod.closed',next.id,{date:st.date})]});return {...st,closedAt:next.closedAt}}
 function restaurantTaxExportCsv(d={}){const from=d.from?isoOrJalali(d.from):'',to=d.to?isoOrJalali(d.to):'';return PLUS().toCsv(BOF().taxExportRows(invoices.filter(x=>/^REST-/.test(String(x.number))||invoices.some(o=>o.id===x.originalInvoiceId&&/^REST-/.test(String(o.number)))),{from,to}))}
 
+/* ---------- ورود از اکسل/CSV (اقلام منو، کالا، مشتری، تأمین‌کننده، موجودی اول دوره) ----------
+ * فایل در رابط خوانده و پیش‌نمایش می‌شود؛ اینجا داده دوباره با داده روز اعتبارسنجی و همه ردیف‌ها در یک تراکنش پایدار
+ * (atomicPersist + flush مخزن) ثبت می‌شوند. requestId تکرار کلیک یا ارسال دوباره همان دسته را بی‌اثر می‌کند. */
+const IMP=()=>{let c=window.HesabyarDataImport;if(!c&&typeof module!=='undefined'&&module.exports&&typeof require==='function'){try{c=require('./data-import.js')}catch{}}if(!c)throw Error('ماژول ورود اطلاعات (data-import.js) بارگذاری نشده است.');return c};
+function dataImportContext(){return {goods,parties,warehouses:warehouses.filter(w=>w&&w.active!==false),stock,menu:state.menu.map(m=>({goodsId:m.goodsId})),stations:state.stations.filter(s=>s.active!==false)}}
+function dataImportTemplate(entity){return IMP().templateCsv(entity)}
+function previewDataImport(entity,rows){return IMP().previewFromTable(entity,rows,dataImportContext())}
+function validateDataImport(entity,records){return IMP().validateRecords(entity,records,dataImportContext())}
+const importGoodRow=(v,overrides={})=>{const kind=v.kind==='service'?'service':'goods',role=kind==='service'?'service':(v.role==='finished'?'finished':'raw'),unit=String(v.unit||'عدد').trim().slice(0,20)||'عدد',price=Number(v.price||0);return {id:makeId(),name:v.name,code:v.code||'',unit,units:normalizeGoodUnits(unit),kind,role,prices:{consumer:price,retail:0,wholesale:0,agent:0},priceTiers:[],trackSerials:false,category:String(v.category||'سایر').trim().slice(0,80)||'سایر',stockAccount:kind==='service'?'5001':(role==='finished'?'1302':'1301'),price,cost:Number(v.cost||0),taxRate:Number(v.taxRate||0),minStock:Number(v.minStock||0),active:true,createdAt:new Date().toISOString(),...overrides}};
+const updateGoodRow=(g,v)=>{const next={...g,name:v.name||g.name};if(v.price!==null&&v.price!==undefined){next.price=v.price;next.prices={...(g.prices||{}),consumer:v.price}}if(v.cost!==null&&v.cost!==undefined)next.cost=v.cost;if(v.taxRate!==null&&v.taxRate!==undefined)next.taxRate=v.taxRate;if(v.minStock!==null&&v.minStock!==undefined)next.minStock=v.minStock;if(v.category)next.category=String(v.category).slice(0,80);if(v.code&&!g.code)next.code=v.code;return next};
+async function importData(entity,records,opts={}){
+ assertWritable();
+ const I=IMP();I.ENTITIES[entity]||(()=>{throw Error('نوع داده ورودی معتبر نیست.')})();
+ const requestId=String(opts.requestId||'').trim();if(!requestId||requestId.length>128)throw Error('شناسه درخواست ورود اطلاعات لازم است (۱ تا ۱۲۸ نویسه).');
+ if(!Array.isArray(records)||!records.length)throw Error('ردیفی برای ثبت وجود ندارد.');
+ if(records.length>I.MAX_ROWS)throw Error('تعداد ردیف‌ها بیش از سقف '+I.MAX_ROWS+' ردیف است؛ فایل را به چند بخش تقسیم کن.');
+ const mode=opts.duplicates==='update'?'update':'skip';
+ const cleanRecords=records.map(r=>{const o={};for(const c of I.ENTITIES[entity].columns)o[c.key]=String(r&&r[c.key]!==undefined&&r[c.key]!==null?r[c.key]:'');return o});
+ const payload={entity,mode,date:entity==='opening'?String(opts.date||''):'',records:cleanRecords};
+ const prior=findBusinessReplay(auditEvents,'data-import',requestId,payload);if(prior)return {...copy(prior.details.summary),replayed:true};
+ assertRestaurantPermission('data_import','import:'+entity,{entity,rows:cleanRecords.length});
+ const restKeys=[KEY.menu,KEY.stations,KEY.audit],restBefore=restKeys.map(k=>localStorage.getItem(k)),restMemory={menu:copy(state.menu),stations:copy(state.stations),audit:copy(state.audit)};
+ const restoreRestaurant=()=>{state.menu=restMemory.menu;state.stations=restMemory.stations;state.audit=restMemory.audit;restKeys.forEach((k,i)=>{try{if(restBefore[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,restBefore[i])}catch(e){console.error('Import rollback failed for '+k,e)}})};
+ let restaurantTouched=false;
+ try{
+  return await runDurableBusinessTransaction(()=>{
+   const replay=findBusinessReplay(auditEvents,'data-import',requestId,payload);if(replay)return {...copy(replay.details.summary),replayed:true};
+   const preview=I.validateRecords(entity,cleanRecords,dataImportContext()),bad=preview.rows.filter(r=>r.status==='error');
+   if(bad.length)throw Error('ورود اطلاعات انجام نشد؛ '+bad.length+' ردیف خطا دارد (نخستین: ردیف '+(bad[0].index+2)+' — '+bad[0].errors[0]+').');
+   const plan=I.planImport(preview,mode),batchId=makeId(),now=new Date().toISOString();
+   const summary={entity,batchId,created:plan.create.length,updated:plan.update.length,skipped:plan.skip.length,total:cleanRecords.length,voucherId:null,value:0};
+   const next={};let voucher=null;
+   if(entity==='goods'||entity==='menu'){
+    let nextGoods=goods.slice();const createdIds=[];
+    for(const r of plan.create){const v=r.values,row=importGoodRow(entity==='menu'?{...v,kind:'goods',role:'finished',cost:0}:v);nextGoods.push(row);createdIds.push([r,row.id])}
+    for(const r of plan.update){nextGoods=nextGoods.map(g=>g.id===r.matchId?updateGoodRow(g,r.values):g)}
+    next.goods=nextGoods;
+    if(entity==='menu'){
+     let menu=state.menu.slice(),stations=state.stations.slice();const touched=[...createdIds.map(([r,gid])=>[r,gid]),...plan.update.map(r=>[r,r.matchId])];
+     for(const [r,gid] of touched){const v=r.values,existing=menu.find(m=>m.goodsId===gid);if(existing){if(v.category)menu=menu.map(m=>m.id===existing.id?{...m,category:String(v.category).slice(0,60),updatedAt:now}:m)}else menu.push({id:id(),goodsId:gid,recipeId:null,category:String(v.category||'').slice(0,60)||'منو',active:true,available:true,modifiers:[],createdAt:now,updatedAt:now});
+      if(v.stationId){stations=stations.map(s=>{const ids=(s.goodsIds||[]).filter(x=>x!==gid);if(s.id===v.stationId)ids.push(gid);return ids.length===(s.goodsIds||[]).length&&s.id!==v.stationId?s:{...s,goodsIds:ids,updatedAt:now}});const st=stations.find(s=>s.id===v.stationId);if((st.goodsIds||[]).length>500)throw Error('ایستگاه «'+st.name+'» بیش از ۵۰۰ قلم اختصاصی می‌شود.')}}
+     state.menu=menu;state.stations=stations;state.audit=[...state.audit,event('menu.items.imported',batchId,{created:summary.created,updated:summary.updated,skipped:summary.skipped})];restaurantTouched=true;
+    }
+   }else if(entity==='customers'||entity==='suppliers'){
+    const type=entity==='customers'?'customer':'supplier';let nextParties=parties.slice();
+    for(const r of plan.create){const v=r.values;nextParties.push({id:makeId(),name:v.name,type,priceGroup:'consumer',phone:v.phone||'',nationalId:v.nationalId||'',address:v.address||'',createdAt:now})}
+    for(const r of plan.update){const v=r.values;nextParties=nextParties.map(p=>p.id!==r.matchId?p:{...p,name:v.name||p.name,type:p.type===type||p.type==='both'?p.type:'both',nationalId:v.nationalId||p.nationalId||'',address:v.address||p.address||''})}
+    next.parties=nextParties;
+   }else if(entity==='opening'){
+    const date=opts.date?toIso(opts.date):todayIsoSafe();if(!validDate(date))throw Error('تاریخ سند افتتاحیه معتبر نیست.');
+    const rows=[],byAccount={};let total=0;const branchIds=new Set();
+    for(const r of plan.create){const v=r.values,value=Math.round(v.quantity*v.unitCost);rows.push({id:makeId(),goodsId:v.goodsId,warehouseId:v.warehouseId,quantity:v.quantity,unitCost:v.unitCost,type:'opening',date,reference:'OPEN-IMPORT',note:'موجودی اول دوره (ورود از اکسل)',importBatchId:batchId});if(value>0){byAccount[v.stockAccount]=(byAccount[v.stockAccount]||0)+value;total+=value}branchIds.add(warehouses.find(w=>w.id===v.warehouseId)?.branchId||null)}
+    next.stock=[...stock,...rows];summary.value=total;
+    if(total>0){ensureChart();const lines=[...Object.entries(byAccount).sort().map(([accountCode,debit])=>({accountCode,debit})),{accountCode:'3001',credit:total}];voucher=makeVoucher({voucherId:'biz-opening-import-'+batchId,date,description:'موجودی اول دوره · ورود از اکسل ('+rows.length+' ردیف)',lines,sourceKey:'business:opening-import:'+batchId,branchId:branchIds.size===1?[...branchIds][0]:null});summary.voucherId=voucher.id||voucher.voucherId||('biz-opening-import-'+batchId)}
+   }
+   const audit={...createAuditEvent('data-import.committed',{entity,mode,summary}),requestKey:'data-import:'+requestId,requestHash:businessPayloadFingerprint(payload)};
+   atomicPersist({...next,auditEvents:[...auditEvents,audit],voucher});
+   if(restaurantTouched){write(KEY.menu,state.menu);write(KEY.stations,state.stations);write(KEY.audit,state.audit)}
+   return copy(summary);
+  });
+ }catch(error){if(restaurantTouched)restoreRestaurant();throw error}
+}
+
 const api=window.HesabyarBusiness;
 if(api){Object.assign(api,{createDiningTable,openRestaurantOrder,sendRestaurantOrderToKitchen,updateKitchenTicket,requeueKitchenTicket,recordRestaurantPrint,settleRestaurantOrder,cancelRestaurantOrder,restaurantSnapshot,addRestaurantOrderItems,voidRestaurantOrderLine,setRestaurantBillAdjustments,setRestaurantDeliveryInfo,transferRestaurantOrder,mergeRestaurantOrders,restaurantBill,restaurantStockCheck,restaurantReport,restaurantBillHtml,restaurantKotHtml,createRestaurantMenuItem,linkRestaurantMenuItem,restaurantMenu,mountRestaurantUI,reloadRestaurantState:reloadState,refreshRestaurantInBackground,
   setRestaurantMenuAvailability,setRestaurantMenuModifiers,setRestaurantOrderWaiter,recordRestaurantLineWaste,recordRestaurantManualWaste,payoutRestaurantTips,restaurantTipBalances,setRestaurantLoyaltyRules,restaurantLoyaltyOverview,awardRestaurantLoyalty,awardRestaurantLoyaltyDurable,createRestaurantSplit,cancelRestaurantSplit,settleRestaurantGuest,refundRestaurantOrder,createRestaurantReservation,updateRestaurantReservation,setRestaurantReservationStatus,seatRestaurantReservation,restaurantKdsBoard,restaurantEscPosLayout,
   restaurantStaff,saveRestaurantStaff,removeRestaurantStaff,restaurantSignIn,restaurantSignOut,restaurantOperator,restaurantPermissionState,setRestaurantPinSession,touchRestaurantSession,restaurantLockIfIdle,expireRestaurantLoyalty,restaurantDeliveryOrders,assignRestaurantCourier,advanceRestaurantDispatch,restaurantDispatches,restaurantCourierReport,restaurantZones,createRestaurantZone,ensureRestaurantZones,renameRestaurantZone,removeRestaurantZone,updateDiningTable,removeDiningTable,requestRestaurantBill,restaurantTableMap,restaurantPickupBoard,markRestaurantPickedUp,restaurantStations,ensureRestaurantStations,saveRestaurantStation,removeRestaurantStation,fireRestaurantHeldItems,restaurantPricing,saveRestaurantPriceRule,saveRestaurantPromo,setRestaurantPricingActive,setRestaurantLineDiscount,applyRestaurantPromo,removeRestaurantPromo,setRestaurantLoyaltyConfig,restaurantLoyaltyConfig:loyaltyRules,findRestaurantCustomerByPhone,restaurantCustomerProfile,attachRestaurantCustomer,redeemRestaurantPoints,restaurantSalesAnalysis,restaurantSalesCsv,restaurantZReport,restaurantZReportHtml,restaurantZReportCsv,restaurantParLevels,setRestaurantParLevel,removeRestaurantParLevel,restaurantLowStock,restaurantPurchaseSuggestion,createRestaurantPurchaseDraft,restaurantPurchaseDrafts,restaurantDigitalMenuHtml,restaurantMenuUnitCost:menuUnitCost});
  Object.assign(api,{saveRestaurantCombo,setRestaurantComboActive,restaurantCombos,setRestaurantMenuSchedule,restaurantSelfOrderCatalog,restaurantSelfOrderHtml,submitRestaurantSelfOrder,restaurantSelfOrders,acceptRestaurantSelfOrder,rejectRestaurantSelfOrder,startRestaurantStockCount,saveRestaurantCountLines,cancelRestaurantStockCount,postRestaurantStockCount,restaurantStockCounts,restaurantPriceHistory,restaurantMenuCostReview,approveRestaurantMenuCosts,createRestaurantPrepItem,restaurantPrepItems,batchRestaurantPrep,restaurantUnpaidInvoices,setRestaurantGiftSettings,issueRestaurantGiftCard,restaurantGiftCards,restaurantGiftCard,redeemRestaurantGiftCard,expireRestaurantGiftCards,refundRestaurantGiftCard,takeRestaurantDeposit,restaurantDeposits,applyRestaurantDeposit,closeRestaurantDeposit,restaurantTipPoolPreview,createRestaurantTipPool,setRestaurantKdsSla,restaurantKdsSla,restaurantSalesDashboard,restaurantEodStatus,setRestaurantEodItem,closeRestaurantDay,restaurantTaxExportCsv,restaurantBackofficeSettings:()=>({...kdsSlaMinutes(),giftBreakagePercent:Number(p5Settings().giftBreakageBp||0)/100,giftExpiryMonths:Number(p5Settings().giftExpiryMonths||0)})});
+ Object.assign(api,{dataImportTemplate,previewDataImport,validateDataImport,importData});
  api._shiftCashMovements=()=>[...OPS().tipCashMovements(state.tips),...backofficeCashMovements()];
  try{restoreOperatorSession()}catch{}
  {const baseSnapshot=api.restaurantProcurementSnapshot;if(typeof baseSnapshot==='function')api.restaurantProcurementSnapshot=()=>{const snap=baseSnapshot();snap.stockLevels=(snap.stockLevels||[]).map(x=>{const p=reorderLevelFor(x.goodsId,x.warehouseId);return {...x,minStock:p?p.par:0,par:p?p.par:0,parSource:p?p.source:null,reorderNeeded:!!p&&x.quantity<p.par}});return snap}}
