@@ -2961,7 +2961,7 @@ async function withRestaurantWalletLock(work){
    await vault.refreshLatest.call(vault);await vault.assertCurrent();
   }
   const readArray=(key,current)=>{const raw=localStorage.getItem(key);if(raw===null)return current;let value;try{value=JSON.parse(raw)}catch(error){throw Error('داده کیف پول/دفتر کل آسیب‌دیده است؛ عملیات مالی متوقف شد.')}if(!Array.isArray(value))throw Error('ساختار داده '+key+' معتبر نیست؛ عملیات کیف پول متوقف شد.');return value};
-  parties=readArray(K.parties,parties);invoices=readArray(K.invoices,invoices);payments=readArray(K.payments,payments);installments=readArray(K.installments,installments);banks=readArray(K.banks,banks);
+  parties=readArray('hesabyar_business_parties_v1',parties);invoices=readArray('hesabyar_business_invoices_v1',invoices);payments=readArray('hesabyar_business_payments_v1',payments);installments=readArray('hesabyar_business_installments_v1',installments);banks=readArray('hesabyar_business_bank_accounts_v1',banks);
   chartAccounts=readArray('hesabyar_chart_accounts_v1',chartAccounts);journalEntries=readArray('hesabyar_journal_entries_v1',journalEntries);reloadState();assertWritable();
   return await work();
  });
