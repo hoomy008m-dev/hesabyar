@@ -112,6 +112,25 @@ test('hold / resume: parked carts persist under a hesabyar_ key (sealed in the e
  st.setItem(K.HELD_KEY,'{broken');assert.deepEqual(K.listHeld(st),[],'corrupt storage reads as empty');
 });
 
+test('swapHeld is atomic: failed storage write preserves both the selected held order and current cart', ()=>{
+ const st=memStorage(),items=K.posItems(MENU);
+ let n=0;const idFn=()=>'swap'+(++n);
+ const selected=K.holdCart(st,K.addItem(K.emptyCart('takeaway'),items[0]),{idFn});
+ const untouched=K.holdCart(st,K.addItem(K.emptyCart('delivery'),items[2]),{idFn});
+ const before=st.getItem(K.HELD_KEY);
+ const current=K.addItem(K.emptyCart('dine_in'),items[1]);
+ const originalSet=st.setItem;
+ st.setItem=()=>{throw Error('quota exceeded')};
+ assert.throws(()=>K.swapHeld(st,selected.id,current,{tables:[],idFn}),/quota/);
+ assert.equal(st.getItem(K.HELD_KEY),before,'failed single write leaves storage byte-for-byte unchanged');
+ st.setItem=originalSet;
+ const result=K.swapHeld(st,selected.id,current,{idFn});
+ assert.equal(result.row.id,selected.id);
+ assert.ok(result.parked);
+ assert.deepEqual(K.listHeld(st).map(x=>x.id),[untouched.id,result.parked.id]);
+ assert.equal(result.parked.cart.lines[0].goodsId,'g2');
+ assert.equal(result.row.cart.lines[0].goodsId,'g1');
+});
 test('auto-print KOT setting is off by default and only an explicit true turns it on', ()=>{
  const st=memStorage();
  assert.deepEqual(K.readSettings(st),{autoPrintKot:false});
