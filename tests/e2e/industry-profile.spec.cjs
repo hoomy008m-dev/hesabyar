@@ -53,6 +53,20 @@ test('first-run industry choice activates a focused restaurant workspace and can
     await expect(panel.locator('xpath=ancestor::*[@data-workspace-page][1]')).toHaveAttribute('data-workspace-page', groupId);
   }
   expect(pageIds.size).toBe(panelCount);
+  // A legacy renderer can append a node and assign .panel afterward. The
+  // workspace observer must still give it stable, unique routing metadata.
+  await page.evaluate(() => {
+    const host = document.querySelector('#restaurantSection [data-workspace-page="orders"]');
+    const latePanel = document.createElement('div');
+    latePanel.dataset.testLatePanel = 'yes';
+    host.append(latePanel);
+    latePanel.className = 'panel';
+  });
+  const latePanel = page.locator('#restaurantSection [data-test-late-panel="yes"]');
+  await expect(latePanel).toHaveAttribute('data-restaurant-page', /^restaurant-orders-panel-/);
+  await expect(latePanel).toHaveAttribute('data-restaurant-group', 'orders');
+  expect(pageIds.has(await latePanel.getAttribute('data-restaurant-page'))).toBe(false);
+  await latePanel.evaluate(node => node.remove());
   await expect(page.locator('#restaurantSection [data-workspace-page="other"] .panel')).toHaveCount(0);
 
   const restaurantPanels = page.locator('#restaurantSection .rest-workspace-page .panel');
