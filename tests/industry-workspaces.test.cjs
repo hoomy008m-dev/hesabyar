@@ -46,7 +46,9 @@ test('profiles accept guild keys, everything else stays rejected', () => {
 
 test('wiring: loaded after business-operations, precached, syntax-checked', () => {
   const vb = fs.readFileSync(path.join(root, 'vault-bootstrap.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), pkg = fs.readFileSync(path.join(root, 'package.json'), 'utf8');
-  assert.ok(vb.indexOf("loadScript('./business-operations.js')") < vb.indexOf("loadScript('./industry-workspaces.js')"));
+  assert.ok(vb.indexOf("loadScript('./business-operations.js')") < vb.indexOf("loadScript('./industry-profile.js')"));
+  assert.ok(vb.indexOf("loadScript('./industry-profile.js')") < vb.indexOf("loadScript('./industry-mode.js')"));
+  assert.ok(vb.indexOf("loadScript('./industry-mode.js')") < vb.indexOf("loadScript('./industry-workspaces.js')"));
   assert.ok(sw.includes("'./industry-workspaces.js'"));
   assert.ok(pkg.includes('node --check industry-workspaces.js'));
 });
