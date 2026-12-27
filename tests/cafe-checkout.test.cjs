@@ -8,7 +8,9 @@ const storage=new Map(),session=new Map();
 global.localStorage={getItem(k){return storage.has(k)?storage.get(k):null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}};
 global.sessionStorage={getItem(k){return session.has(k)?session.get(k):null},setItem(k,v){session.set(k,String(v))},removeItem(k){session.delete(k)}};
 global.document={readyState:'loading',addEventListener(){}};
-Object.defineProperty(globalThis,'navigator',{value:{locks:{request:async(name,opts,fn)=>fn()}},configurable:true,writable:true});
+const lockQueues=new Map();
+const requestLock=(name,opts,fn)=>{const previous=lockQueues.get(name)||Promise.resolve(),pending=previous.then(()=>fn(),()=>fn());lockQueues.set(name,pending.catch(()=>{}));return pending};
+Object.defineProperty(globalThis,'navigator',{value:{locks:{request:requestLock}},configurable:true,writable:true});
 global.chartAccounts=[{code:'1001',name:'صندوق',type:'asset'},{code:'1002',name:'بانک',type:'asset'},{code:'1101',name:'دریافتنی',type:'asset'},{code:'2001',name:'پرداختنی عمومی',type:'liability'},{code:'2002',name:'پرداختنی تجاری',type:'liability'},{code:'2101',name:'تسهیلات و وام',type:'liability'},{code:'3001',name:'سرمایه',type:'equity'},{code:'4001',name:'فروش',type:'revenue'},{code:'4101',name:'سایر درآمدها',type:'revenue'},{code:'5001',name:'هزینه',type:'expense'}];
 global.journalEntries=[];
 global.syncAccountingSources=()=>true;
@@ -204,3 +206,34 @@ test('wiring: checkout modules load before business-operations, are precached, c
  const names=[...ui.matchAll(/text:'([^']+)'/g),...ui.matchAll(/aria:'([^']+)'/g)].map(m=>m[1]);
  for(const n of names)for(const l of legacy)assert.ok(!n.includes(l),'«'+n+'» contains legacy locator «'+l+'»');
 });
+
+test('wallet operations serialize concurrent requests, recheck balances in-transaction, and fingerprint request IDs',async()=>{
+ const {cust}=setup(),topup={partyId:cust.id,amount:200000,cashCode:'1001',requestId:'wallet-concurrent-topup',date:DATE};
+ const topped=await Promise.all([api.topUpRestaurantWallet(topup),api.topUpRestaurantWallet(topup)]);
+ assert.deepEqual(topped.map(x=>x.replay).sort(),[false,true]);
+ assert.equal(api.restaurantWalletBalance(cust.id),200000,'same request ID creates one top-up');
+ await assert.rejects(api.topUpRestaurantWallet({...topup,amount:210000}),/اطلاعات متفاوت/);
+ const other=api.createParty({name:'مشتری دیگر برای آزمون کیف پول',type:'customer'});
+ await assert.rejects(api.topUpRestaurantWallet({...topup,partyId:other.id}),/اطلاعات متفاوت/,'request ID cannot be reused for another customer');
+
+ const order=readyOrder(3),settled=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[]});
+ const payIds=['wallet-concurrent-pay-a','wallet-concurrent-pay-b'];
+ const pays=await Promise.allSettled(payIds.map(requestId=>api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:150000,requestId,date:DATE})));
+ assert.equal(pays.filter(x=>x.status==='fulfilled').length,1,'only one 150,000 payment can use a 200,000 balance');
+ assert.equal(api.restaurantWalletBalance(cust.id),50000);
+ const winner=pays.findIndex(x=>x.status==='fulfilled'),winnerId=payIds[winner];
+ const replay=await api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:150000,requestId:winnerId,date:DATE});
+ assert.equal(replay.replay,true);
+ await assert.rejects(api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:140000,requestId:winnerId,date:DATE}),/اطلاعات متفاوت/);
+ assert.equal(api.restaurantUnpaidInvoices().find(x=>x.id===settled.invoice.id).due,210000,'invoice due is updated once');
+
+ const refundIds=['wallet-concurrent-refund-a','wallet-concurrent-refund-b'];
+ const refunds=await Promise.allSettled(refundIds.map(requestId=>api.refundRestaurantWallet({partyId:cust.id,amount:40000,cashCode:'1001',requestId,date:DATE})));
+ assert.equal(refunds.filter(x=>x.status==='fulfilled').length,1,'only one 40,000 cash-out can use a 50,000 balance');
+ assert.equal(api.restaurantWalletBalance(cust.id),10000);
+ const refundWinner=refundIds[refunds.findIndex(x=>x.status==='fulfilled')];
+ assert.equal((await api.refundRestaurantWallet({partyId:cust.id,amount:40000,cashCode:'1001',requestId:refundWinner,date:DATE})).replay,true);
+ await assert.rejects(api.refundRestaurantWallet({partyId:cust.id,amount:30000,cashCode:'1001',requestId:refundWinner,date:DATE}),/اطلاعات متفاوت/);
+ balanced();
+});
+
