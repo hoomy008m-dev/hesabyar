@@ -32,6 +32,17 @@ test('first-run industry choice activates a focused restaurant workspace and can
     await expect(workspacePage).toBeAttached();
     for (const heading of headings) await expect(workspacePage).toContainText(heading);
   }
+  const moreToggle = restaurantNav.locator('[data-workspace-more-toggle]');
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+  await moreToggle.click();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(restaurantNav.locator('.rest-workspace-more')).toBeVisible();
+  await restaurantNav.locator('[data-workspace-target="reports"]').click();
+  await expect(page.locator('[data-workspace-page="reports"]')).toBeVisible();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+  await restaurantNav.locator('[data-workspace-target="orders"]').click();
+  await expect(page.locator('[data-workspace-page="orders"]')).toBeVisible();
+  await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#restaurantSection [data-workspace-page="other"]')).toHaveCount(0);
   // Every restaurant panel must declare stable routing metadata; titles are presentation only.
   const allRestaurantPanels = page.locator('#restaurantSection .rest-workspace-page .panel');
@@ -60,6 +71,10 @@ test('first-run industry choice activates a focused restaurant workspace and can
   for (const button of await buttons.all()) {
     const target = await button.getAttribute('data-workspace-target');
     expect(target).toBeTruthy();
+    if (!(await button.isVisible())) {
+      await moreToggle.click();
+      await expect(button).toBeVisible();
+    }
     await button.click();
     await expect(page.locator('#restaurantSection [data-workspace-page="' + target + '"]')).toBeVisible();
     await expect(button).toHaveAttribute('aria-current', 'page');
@@ -102,5 +117,31 @@ test('first-run industry choice activates a focused restaurant workspace and can
   await expect(page.locator('.nav-link[data-target="accountingSection"]')).toBeVisible();
   await expect(page.locator('#hesabyar-restaurant-drawer-group')).toBeHidden();
   await expect(page.locator('#hesabyar-restaurant-drawer-group .restaurant-drawer-link:visible')).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('restaurant operational dashboard exposes real work queues and stays within a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pageErrors = await startFinancialApp(page, { selectIndustry: false });
+  const selector = page.locator('#hesabyar-industry-profile-dialog');
+  await expect(selector).toBeVisible();
+  await selector.locator('[data-profile="restaurant"]').click();
+
+  const dashboard = page.locator('#restaurantSection .rest-live-dashboard');
+  await expect(dashboard).toBeVisible();
+  await expect(dashboard.locator('.rest-live-tasks-head')).toContainText('کارهای نیازمند رسیدگی');
+  await expect(dashboard.locator('.rest-live-task-list')).toBeVisible();
+  await expect(dashboard.locator('.rest-live-kpis .rest-live-kpi')).toHaveCount(6);
+
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    nav: document.querySelector('#restWorkspaceNav')?.scrollWidth || 0,
+    navClient: document.querySelector('#restWorkspaceNav')?.clientWidth || 0,
+  }));
+  expect(dimensions.document, 'restaurant page must not create horizontal page overflow').toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.body, 'body must not overflow horizontally').toBeLessThanOrEqual(dimensions.viewport);
+  expect(dimensions.nav, 'the workspace navigation may scroll internally on mobile').toBeGreaterThanOrEqual(dimensions.navClient);
   expect(pageErrors).toEqual([]);
 });
