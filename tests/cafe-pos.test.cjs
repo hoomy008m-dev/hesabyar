@@ -172,7 +172,7 @@ test('wiring: modules load before business-operations, are precached, mount on t
  for(const id of ['restOrderForm','restService','restTable','restLines','restAddLine','restNote','restWarehouse'])assert.ok(ops.includes('id="'+id+'"'),'legacy #'+id+' kept');
  const ui=read('cafe-pos.js');
  assert.ok(ui.includes("api.openRestaurantOrder(plan.request)")&&ui.includes('api.addRestaurantOrderItems(plan.orderId,plan.lines,{requestId:pending.requestId})')&&ui.includes('api.sendRestaurantOrderToKitchen(order.id,pending.requestId)'),'uses the existing order API with a stable retry identity');
- assert.ok(ui.includes('pendingPosSubmission(sending,plan)')&&ui.includes('hesabyar_cafe_pos_pending_submissions_v1'),'pending POS submissions persist across retry attempts');
+ assert.ok(ui.includes('pendingPosSubmission(sending,()=>K.orderRequest')&&ui.includes('hesabyar_cafe_pos_pending_submissions_v1'),'pending POS submissions persist across retry attempts');
  assert.ok(ui.includes("ctx.printDoc('kot',result.order.id)"),'auto-print goes through the existing printDoc');
  const css=/const CSS=`([\s\S]*?)`;/.exec(ui)[1];
  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(css),'no hex colours: only the main theme variables');
