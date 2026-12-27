@@ -2822,8 +2822,6 @@ function applyInvoiceCreditInTransaction(p){
  const next={invoices:invoices.map(x=>x.id===inv.id?{...inv,paid:inv.paid+p.amount,due:inv.due-p.amount}:x),payments:[...payments,payment],installments:nextInstallments,voucher};
  if(p.chart)next.chartAccounts=p.chart;atomicPersist(next);return inv;
 }
-}
-}
 /** پس از اعمال اعتبار، خلاصه تسویه سفارش (برای گزارش Z و تحلیل فروش) هم به‌روز می‌شود. */
 function noteOrderCredit(invoiceId,amount,code,sourceKey){const o=state.orders.find(x=>x.invoiceId===invoiceId&&x.settlement);if(!o)return state.orders;const s=o.settlement,payments=s.payments||[];if(sourceKey&&payments.some(p=>p&&p.sourceKey===sourceKey))return state.orders;return state.orders.map(x=>x.id===o.id?{...x,settlement:{...s,payments:[...payments,{cashCode:code,amount,sourceKey:sourceKey||null}],paid:Number(s.paid||0)+amount,due:Math.max(0,Number(s.due||0)-amount)}}:x)}
 const restaurantInvoice=invoiceId=>{const inv=invoices.find(x=>x.id===String(invoiceId||'')&&x.type==='sale'&&x.status==='posted');if(!inv||!/^REST-/.test(String(inv.number)))throw Error('فاکتور فروش رستوران پیدا نشد.');return inv};
@@ -2983,8 +2981,6 @@ async function topUpRestaurantWallet(d={}){
   return {balance:restaurantWalletBalance(party.id),replay:result.replay};
  });
 }
-}
-}
 /** پرداخت مانده فاکتور رستوران از کیف پول همان مشتری (مثل مسیر کارت هدیه): بدهکار ۲۳۰۸، بستانکار دریافتنی ۱۱۰۱. */
 async function payRestaurantInvoiceFromWallet(d={}){
  const invoiceId=String(d.invoiceId||''),eid=p5Rid('wr',d.requestId),isoDate=p5Date(d.date),hasAmount=d.amount!==undefined&&d.amount!=='',requestedAmount=hasAmount?BOF().toMoney(d.amount,'مبلغ پرداخت از کیف پول'):null;
@@ -3008,8 +3004,6 @@ async function payRestaurantInvoiceFromWallet(d={}){
   return {balance:restaurantWalletBalance(inv.partyId),invoice:copy(current||fresh),replay:result.replay};
  });
 }
-}
-}
 /** بازپرداخت موجودی کیف پول به مشتری (نقد/بانک): فقط با دسترسی «برگشت/استرداد». */
 async function refundRestaurantWallet(d={}){
  const partyId=String(d.partyId||''),eid=p5Rid('wc',d.requestId),isoDate=p5Date(d.date),hasAmount=d.amount!==undefined&&d.amount!=='',requestedAmount=hasAmount?BOF().toMoney(d.amount,'مبلغ بازپرداخت کیف پول'):null;
@@ -3027,8 +3021,6 @@ async function refundRestaurantWallet(d={}){
   if(!state.audit.some(e=>e.action==='wallet.refunded'&&e.entityId===party.id&&e.details?.requestId===eid))await persistDurable({audit:[...state.audit,event('wallet.refunded',party.id,{amount:result.amount,cashCode,requestId:eid})]});
   return {balance:restaurantWalletBalance(party.id),replay:result.replay};
  });
-}
-}
 }
 function walletCashMovements(){const out=[];for(const v of walletVouchers()){const k=walletKeyParts(v.sourceKey);if(k.kind!=='topup'&&k.kind!=='cashout')continue;const other=v.lines.find(x=>x.accountCode!=='2308');if(!other)continue;out.push({cashCode:other.accountCode,amount:Number(other.debit||0)-Number(other.credit||0),createdAt:v.createdAt,kind:'restaurant-wallet'})}return out}
 /** سطح مشتری (برنزی/نقره‌ای/طلایی) فقط‌خواندنی از جمع فروش‌های تسویه‌شده ۱۲ ماه اخیر؛ امتیاز و حساب‌ها تغییری نمی‌کنند. */
