@@ -116,7 +116,7 @@ function mount(ctx){
  if(!doc.getElementById('cafePosStyle')){const st=make('style',{id:'cafePosStyle'});st.textContent=CSS;doc.head.append(st)}
  const page=section.querySelector('[data-workspace-page="orders"]');
  const legacy=doc.getElementById('restOrderForm')?.closest('.panel');
- const panel=make('div',{class:'panel cafe-pos',id:'cafePos'});
+ const panel=make('div',{class:'panel cafe-pos',id:'cafePos','data-restaurant-page':'cafe-pos','data-restaurant-group':'orders'});
  panel.tabIndex=-1;
  if(page){const title=page.querySelector('.rest-workspace-title');if(title)title.after(panel);else page.prepend(panel)}
  else if(legacy)legacy.before(panel);else section.append(panel);
