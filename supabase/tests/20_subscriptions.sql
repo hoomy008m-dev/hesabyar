@@ -46,6 +46,11 @@ begin
   assert rls_sub.denied(format('insert into public.plans(code,name,period) values (%L,%L,%L)','free','x','monthly')), 'clients cannot create plans';
   reset role;
 
+  -- Expire the automatically provisioned trial before asserting that access is denied.
+  update public.subscriptions
+    set status='expired', period_start=now()-interval '30 days',
+        period_end=now()-interval '1 day', grace_until=null
+    where workspace_id=wb and plan_code='trial';
   perform rls_sub.as_user(b); set local role authenticated;
   select * into r from public.workspace_entitlement(wb);
   assert r.plan_code='trial' and not r.has_access, 'expired trial has no access (data stays readable)';
