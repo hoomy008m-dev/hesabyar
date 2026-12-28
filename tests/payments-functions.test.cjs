@@ -32,8 +32,12 @@ test('start: rejects anonymous callers, bad input, unconfigured gateway, non-adm
   const refused = fake([['/auth/v1/user', () => ok({ id: U })], ['start_payment_intent', () => ok([{ intent_id: 'i1', amount_toman: 5 }])], ['request.json', () => ok({ errors: { code: -9 } })], ['fail_payment_intent', () => ok(null)]]);
   assert.equal((await startPayment(post({ workspaceId: W, planCode: 'pm' }), env, refused)).status, 502);
   assert.ok(refused.calls.some(c => c.url.includes('fail_payment_intent')));
+  const unavailable = fake([['/auth/v1/user', () => ok({ id: U })], ['start_payment_intent', () => ok([{ intent_id: 'i2', amount_toman: 5 }])], ['request.json', () => { throw new Error('network down'); }], ['fail_payment_intent', () => ok(null)]]);
+  assert.equal((await startPayment(post({ workspaceId: W, planCode: 'pm' }), env, unavailable)).status, 502);
+  assert.ok(unavailable.calls.some(c => c.url.includes('fail_payment_intent')), 'network failure closes the orphaned intent');
   const preflight = await startPayment(new Request('https://f', { method: 'OPTIONS' }), env, fake([]));
   assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://app.example');
+  assert.equal(preflight.headers.get('access-control-allow-methods'), 'POST, OPTIONS');
 });
 
 const cb = q => new Request('https://f/payment-verify?' + q);
