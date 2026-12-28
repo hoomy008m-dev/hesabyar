@@ -5,7 +5,7 @@ declare n bigint; actual_state text; begin execute q; get diagnostics n = row_co
   if actual_state = expected_state then return true; end if;
   raise;
 end $$;
-create or replace function rls_pay.as_user(uid uuid) returns void language plpgsql as $$$
+create or replace function rls_pay.as_user(uid uuid) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text,''), false); end $$;
 grant execute on all functions in schema rls_pay to anon, authenticated, service_role;
 do $$
