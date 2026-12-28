@@ -60,7 +60,11 @@ test('verify: a forged Status=OK without gateway confirmation never activates', 
 test('verify: cancelled, replayed, unknown and unreachable-gateway callbacks are handled safely', async () => {
   const { verifyPayment } = await load();
   const pending = [['payment_intent_by_authority', () => ok([{ intent_id: 'i1', amount_toman: 1, status: 'pending' }])], ['fail_payment_intent', () => ok(null)]];
-  assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=NOK'), env, fake(pending))).headers.get('location'), /payment=failed$/);
+  const cancelled = fake([...pending, ['verify.json', () => ok({ data: { code: -51 } })]]);
+  assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=NOK'), env, cancelled)).headers.get('location'), /payment=failed$/);
+  assert.ok(cancelled.calls.some(c => c.url.includes('verify.json')), 'NOK redirects are checked with the gateway before failing');
+  const forgedNok = fake([['payment_intent_by_authority', () => ok([{ intent_id: 'i1', amount_toman: 1, status: 'pending' }])], ['verify.json', () => ok({ data: { code: 100, ref_id: 98766 } })], ['activate_paid_subscription', () => ok('sub-2')]]);
+  assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=NOK'), env, forgedNok)).headers.get('location'), /payment=success$/);
   const paid = fake([['payment_intent_by_authority', () => ok([{ intent_id: 'i1', amount_toman: 1, status: 'paid' }])]]);
   assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=OK'), env, paid)).headers.get('location'), /payment=success$/);
   assert.ok(!paid.calls.some(c => c.url.includes('verify.json')), 'a paid intent is never re-verified');
