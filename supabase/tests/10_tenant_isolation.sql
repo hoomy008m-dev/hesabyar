@@ -10,8 +10,10 @@ begin
   get diagnostics n = row_count;
   return n = 0;
 exception
-  when raise_exception
-    or insufficient_privilege
+  when raise_exception then
+    if sqlerrm = 'اجازه دعوت عضو را نداری' then return true; end if;
+    raise;
+  when insufficient_privilege
     or check_violation
     or foreign_key_violation
     or unique_violation
@@ -25,8 +27,10 @@ begin
   get diagnostics n = row_count;
   return n > 0;
 exception
-  when raise_exception
-    or insufficient_privilege
+  when raise_exception then
+    if sqlerrm = 'اجازه دعوت عضو را نداری' then return false; end if;
+    raise;
+  when insufficient_privilege
     or check_violation
     or foreign_key_violation
     or unique_violation
