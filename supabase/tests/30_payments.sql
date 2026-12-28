@@ -1,11 +1,11 @@
 create schema if not exists rls_pay; grant usage on schema rls_pay to anon, authenticated, service_role;
-create or replace function rls_pay.denied(q text, expected_state text default '42501') returns boolean language plpgsql as $
+create or replace function rls_pay.denied(q text, expected_state text default '42501') returns boolean language plpgsql as $$
 declare n bigint; actual_state text; begin execute q; get diagnostics n = row_count; return n = 0; exception when others then
   get stacked diagnostics actual_state = returned_sqlstate;
   if actual_state = expected_state then return true; end if;
   raise;
-end $;
-create or replace function rls_pay.as_user(uid uuid) returns void language plpgsql as $$
+end $$;
+create or replace function rls_pay.as_user(uid uuid) returns void language plpgsql as $$$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text,''), false); end $$;
 grant execute on all functions in schema rls_pay to anon, authenticated, service_role;
 do $$
