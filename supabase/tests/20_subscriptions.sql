@@ -23,7 +23,7 @@ begin
     (wb,'trial','trialing',now()-interval '20 days',now()-interval '6 days',null);
 
   perform rls_sub.as_user(a); set local role authenticated;
-  assert (select count(*) from public.subscriptions)=1, 'A sees only own subscription';
+  assert (select count(*) from public.subscriptions)=2, 'A sees both own subscriptions and no other workspace subscriptions';
   assert (select count(*) from public.plans where code='hidden')=0, 'inactive plans are hidden';
   select * into r from public.workspace_entitlement(wa);
   assert r.has_access and r.plan_code='monthly' and r.status='active', 'valid active subscription wins over later-ending canceled subscription';
