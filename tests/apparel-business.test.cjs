@@ -22,3 +22,10 @@ test('apparel variants create one good per size/color and refuse duplicates',()=
  assert.ok(api.apparelBases().length>=1);
  assert.equal(typeof api.serialItems('', '').length,'number');
 });
+
+test('apparel and serial panels define every element id their handlers use',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','business-operations.js'),'utf8');
+ const refs=new Set([...src.matchAll(/\$\('((?:bizAp|bizSr)\w*)'\)/g)].map(m=>m[1]));
+ assert.ok(refs.size>=10);
+ for(const id of refs)assert.ok(src.includes('id="'+id+'"'),id);
+});
