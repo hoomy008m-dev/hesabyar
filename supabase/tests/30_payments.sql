@@ -1,6 +1,10 @@
 create schema if not exists rls_pay; grant usage on schema rls_pay to anon, authenticated, service_role;
-create or replace function rls_pay.denied(q text) returns boolean language plpgsql as $$
-declare n bigint; begin execute q; get diagnostics n = row_count; return n = 0; exception when others then return true; end $$;
+create or replace function rls_pay.denied(q text, expected_state text default '42501') returns boolean language plpgsql as $
+declare n bigint; actual_state text; begin execute q; get diagnostics n = row_count; return n = 0; exception when others then
+  get stacked diagnostics actual_state = returned_sqlstate;
+  if actual_state = expected_state then return true; end if;
+  raise;
+end $;
 create or replace function rls_pay.as_user(uid uuid) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text,''), false); end $$;
 grant execute on all functions in schema rls_pay to anon, authenticated, service_role;
@@ -22,8 +26,8 @@ begin
   assert i1.amount_toman = 150000, 'amount comes from the plan';
   perform public.attach_payment_authority(i1.intent_id, 'A-1');
   assert (select status from public.payment_intent_by_authority('A-1')) = 'pending';
-  assert rls_pay.denied('select public.activate_paid_subscription(''A-1'','''')'), 'gateway ref is required';
-  assert rls_pay.denied('select public.activate_paid_subscription(''A-unknown'',''r'')'), 'unknown authority rejected';
+  assert rls_pay.denied('select public.activate_paid_subscription(''A-1'','''')', '22023'), 'gateway ref is required';
+  assert rls_pay.denied('select public.activate_paid_subscription(''A-unknown'',''r'')', '22023'), 'unknown authority rejected';
   s1 := public.activate_paid_subscription('A-1', 'REF-1');
   assert s1 is not null, 'subscription created';
   assert public.activate_paid_subscription('A-1', 'REF-1') = s1, 'second activation returns the same subscription';
@@ -39,7 +43,7 @@ begin
   select * into i1 from public.start_payment_intent(w, o, 'pm');
   perform public.attach_payment_authority(i1.intent_id, 'A-3');
   perform public.fail_payment_intent(i1.intent_id, 'A-3');
-  assert rls_pay.denied('select public.activate_paid_subscription(''A-3'',''REF-3'')'), 'failed payment cannot activate';
+  assert rls_pay.denied('select public.activate_paid_subscription(''A-3'',''REF-3'')', '22023'), 'failed payment cannot activate';
   select * into i1 from public.start_payment_intent(w, o, 'pm');
   perform public.attach_payment_authority(i1.intent_id, 'A-4');
   reset role;
