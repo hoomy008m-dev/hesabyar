@@ -36,8 +36,14 @@ begin
 end $$;
 
 create or replace function public.attach_payment_authority(p_intent uuid, p_authority text)
-returns void language sql security definer set search_path = ''
-as $$ update public.payment_intents set authority = p_authority where id = p_intent and status = 'pending' and authority is null $$;
+returns boolean language sql security definer set search_path = ''
+as $
+  with updated as (
+    update public.payment_intents set authority = p_authority
+    where id = p_intent and status = 'pending' and authority is null
+    returning 1
+  ) select exists (select 1 from updated)
+$;
 
 create or replace function public.payment_intent_by_authority(p_authority text)
 returns table (intent_id uuid, amount_toman bigint, status text)
