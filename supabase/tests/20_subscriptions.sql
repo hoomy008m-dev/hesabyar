@@ -34,7 +34,7 @@ begin
     values (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1');
 
   perform rls_sub.as_user(a); set local role authenticated;
-  assert (select count(*) from public.subscriptions)=1, 'A sees only own subscription';
+  assert (select count(*) from public.subscriptions)=2, 'A sees only own trial and monthly subscriptions';
   assert (select count(*) from public.plans where code='hidden')=0, 'inactive plans are hidden';
   select * into r from public.workspace_entitlement(wa);
   assert r.has_access and r.plan_code='monthly', 'active subscription grants access';
