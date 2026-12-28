@@ -1,12 +1,12 @@
 -- Subscription access tests (run after migrations and 10_tenant_isolation.sql helpers are gone, so define its own).
 create schema if not exists rls_sub; grant usage on schema rls_sub to anon, authenticated;
-create or replace function rls_sub.denied(q text, expected_state text default '42501') returns boolean language plpgsql as $
+create or replace function rls_sub.denied(q text, expected_state text default '42501') returns boolean language plpgsql as $$
 declare n bigint; actual_state text; begin execute q; get diagnostics n = row_count; return n = 0; exception when others then
   get stacked diagnostics actual_state = returned_sqlstate;
   if actual_state = expected_state then return true; end if;
   raise;
-end $;
-create or replace function rls_sub.as_user(uid uuid) returns void language plpgsql as $$
+end $$;
+create or replace function rls_sub.as_user(uid uuid) returns void language plpgsql as $$$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text,''), false); perform set_config('request.jwt.claim.role', case when uid is null then 'anon' else 'authenticated' end, false); end $$;
 grant execute on all functions in schema rls_sub to anon, authenticated;
 do $$
