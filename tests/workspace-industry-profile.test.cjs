@@ -27,7 +27,7 @@ test('workspace industry is stored per tenant with a safe legacy default', () =>
 
 test('account UI creates workspaces with explicit industry and reads each workspace industry', () => {
   assert.ok(page.includes('id="createWorkspaceIndustry"'));
-  for (const key of ['general', 'restaurant', 'retail', 'manufacturing', 'services', 'clinic', 'education']) {
+  for (const key of ['general', 'restaurant', 'retail', 'manufacturing', 'services', 'clinic', 'education', 'apparel', 'watch', 'mobile', 'supermarket', 'autoparts']) {
     assert.ok(page.includes('value="' + key + '"'));
   }
   assert.ok(account.includes('select=id,name,industry_key,created_at'));

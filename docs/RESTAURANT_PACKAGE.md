@@ -182,7 +182,7 @@
 - `restaurant-backoffice.js` (خالص): تخصیص قیمت ست، برنامه زمانی منو، بهای رسپی تودرتو، تاریخچه قیمت خرید، انبارگردانی و مصرف تئوری/واقعی، شکست کارت هدیه، تقسیم صندوق انعام، SLA آشپزخانه، داشبورد، چک‌لیست پایان روز، کد سفارش QR (آفلاین با checksum) و ردیف‌های خروجی مودیان.
 - `restaurant-backoffice-ui.js`: پنل‌ها و رندر؛ هیچ قاعده مالی در رابط نیست.
 - کلیدهای تازه داخل مخزن رمزگذاری‌شده (ثبت‌شده در `backup-validation.js` و `startup-data-guard.js`): `hesabyar_restaurant_combos_v1`، `hesabyar_restaurant_stock_counts_v1`، `hesabyar_restaurant_gift_cards_v1`، `hesabyar_restaurant_deposits_v1`، `hesabyar_restaurant_self_orders_v1`، `hesabyar_restaurant_eod_v1`.
-- نسخه کش PWA: `hesabyar-pwa-v229`.
+- نسخه کش PWA: `hesabyar-pwa-v230`.
 
 ### منو
 - **منوی ست (کمبو):** قیمت ست به نسبت قیمت مستقل اجزا بین آن‌ها تخصیص می‌یابد (IFRS 15)؛ جمع خالص ردیف‌ها دقیقاً برابر قیمت ست است، موجودی و رسپی هر جزء جداگانه مصرف می‌شود و قیمت ست نمی‌تواند از جمع اجزا بیشتر باشد. ست را می‌توان به سفارش باز افزود یا با آن سفارش بیرون‌بر جدید ساخت؛ ست غیرفعال یا دارای جزء ناموجود پذیرفته نمی‌شود.
