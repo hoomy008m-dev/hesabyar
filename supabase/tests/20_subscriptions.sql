@@ -7,7 +7,8 @@ begin
   get diagnostics n = row_count;
   return n = 0;
 exception
-  when insufficient_privilege
+  when raise_exception
+    or insufficient_privilege
     or check_violation
     or foreign_key_violation
     or unique_violation
