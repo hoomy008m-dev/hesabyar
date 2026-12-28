@@ -40,7 +40,13 @@ export async function startPayment(req, env, f = fetch) {
   catch { await rpc(env, f, 'fail_payment_intent', { p_intent: intent.intent_id, p_authority: '' }).catch(() => {}); return json(502, { error: 'gateway_unavailable' }, h); }
   const authority = res && res.data && res.data.code === 100 ? String(res.data.authority || '') : '';
   if (!authority) { await rpc(env, f, 'fail_payment_intent', { p_intent: intent.intent_id, p_authority: '' }).catch(() => {}); return json(502, { error: 'gateway_rejected' }, h); }
-  await rpc(env, f, 'attach_payment_authority', { p_intent: intent.intent_id, p_authority: authority });
+  try {
+    const attached = await rpc(env, f, 'attach_payment_authority', { p_intent: intent.intent_id, p_authority: authority });
+    if (attached !== true) throw new Error('payment authority was not attached');
+  } catch {
+    await rpc(env, f, 'fail_payment_intent', { p_intent: intent.intent_id, p_authority: '' }).catch(() => {});
+    return json(502, { error: 'payment_setup_failed' }, h);
+  }
   return json(200, { url: GATEWAY + '/pg/StartPay/' + encodeURIComponent(authority) }, h);
 }
 
@@ -57,7 +63,9 @@ export async function verifyPayment(req, env, f = fetch) {
   if (row.status !== 'pending') return back('failed');
   // Status is a browser query parameter and can be forged. Never fail an intent from it;
   // ask ZarinPal to verify the stored authority and amount even when the redirect says NOK.
-  const res = await gateway(f, 'verify.json', { merchant_id: env.ZARINPAL_MERCHANT_ID, amount: Number(row.amount_toman), authority });
+  let res;
+  try { res = await gateway(f, 'verify.json', { merchant_id: env.ZARINPAL_MERCHANT_ID, amount: Number(row.amount_toman), authority }); }
+  catch { return back('pending_review'); }
   const code = res && res.data && res.data.code, ref = res && res.data && res.data.ref_id;
   if ((code === 100 || code === 101) && ref) {
     try { await rpc(env, f, 'activate_paid_subscription', { p_authority: authority, p_ref_id: String(ref) }); return back('success'); } catch { return back('pending_review'); }
