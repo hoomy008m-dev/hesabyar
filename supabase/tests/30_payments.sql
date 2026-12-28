@@ -20,8 +20,8 @@ begin
   set local role service_role;
   assert rls_pay.denied(format('select * from public.start_payment_intent(%L,%L,%L)', w, m, 'pm')), 'viewer cannot pay';
   assert rls_pay.denied(format('select * from public.start_payment_intent(%L,%L,%L)', w, x, 'pm')), 'outsider cannot pay';
-  assert rls_pay.denied(format('select * from public.start_payment_intent(%L,%L,%L)', w, o, 'trial')), 'free plan is not purchasable';
-  assert rls_pay.denied(format('select * from public.start_payment_intent(%L,%L,%L)', w, o, 'nope')), 'unknown plan rejected';
+  assert rls_pay.denied(format('select * from public.start_payment_intent(%L,%L,%L)', w, o, 'trial'), '22023'), 'free plan is not purchasable';
+  assert rls_pay.denied(format('select * from public.start_payment_intent(%L,%L,%L)', w, o, 'nope'), '22023'), 'unknown plan rejected';
   select * into i1 from public.start_payment_intent(w, o, 'pm');
   assert i1.amount_toman = 150000, 'amount comes from the plan';
   perform public.attach_payment_authority(i1.intent_id, 'A-1');
