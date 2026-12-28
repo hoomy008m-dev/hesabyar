@@ -3,12 +3,34 @@
 create schema if not exists rls_test;
 grant usage on schema rls_test to anon, authenticated;
 -- true when the statement errors or touches/returns zero rows (i.e. it is denied by RLS or by privileges).
-create or replace function rls_test.denied(q text) returns boolean language plpgsql as $$
+create or replace function rls_test.denied(q text) returns boolean language plpgsql as $
 declare n bigint;
-begin execute q; get diagnostics n = row_count; return n = 0; exception when others then return true; end $$;
-create or replace function rls_test.allowed(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  get diagnostics n = row_count;
+  return n = 0;
+exception
+  when insufficient_privilege
+    or check_violation
+    or foreign_key_violation
+    or unique_violation
+    or invalid_parameter_value
+  then return true;
+end $;
+create or replace function rls_test.allowed(q text) returns boolean language plpgsql as $
 declare n bigint;
-begin execute q; get diagnostics n = row_count; return n > 0; exception when others then return false; end $$;
+begin
+  execute q;
+  get diagnostics n = row_count;
+  return n > 0;
+exception
+  when insufficient_privilege
+    or check_violation
+    or foreign_key_violation
+    or unique_violation
+    or invalid_parameter_value
+  then return false;
+end $;
 create or replace function rls_test.as_user(uid uuid) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text, ''), false); perform set_config('request.jwt.claim.role', case when uid is null then 'anon' else 'authenticated' end, false); end $$;
 grant execute on all functions in schema rls_test to anon, authenticated;
