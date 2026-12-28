@@ -13,13 +13,16 @@ const post = body => new Request('https://f/payment-start', { method: 'POST', he
 
 test('start: amount comes from the database, never from the browser', async () => {
   const { startPayment } = await load();
-  const f = fake([['/auth/v1/user', () => ok({ id: U })], ['start_payment_intent', () => ok([{ intent_id: 'i1', amount_toman: 150000 }])], ['request.json', () => ok({ data: { code: 100, authority: 'A00000000000000000000000000000001' } })], ['attach_payment_authority', () => ok(null)]]);
+  const f = fake([['/auth/v1/user', () => ok({ id: U })], ['start_payment_intent', () => ok([{ intent_id: 'i1', amount_toman: 150000 }])], ['request.json', () => ok({ data: { code: 100, authority: 'A00000000000000000000000000000001' } })], ['attach_payment_authority', () => ok(true)]]);
   const r = await startPayment(post({ workspaceId: W, planCode: 'pm', amount: 1 }), env, f);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).url, 'https://payment.zarinpal.com/pg/StartPay/A00000000000000000000000000000001');
   const gw = f.calls.find(c => c.url.includes('request.json')).body;
   assert.deepEqual([gw.amount, gw.currency, gw.merchant_id], [150000, 'IRT', 'm-id']);
   assert.equal(f.calls.find(c => c.url.includes('start_payment_intent')).body.p_user, U);
+  const attachFailed = fake([['/auth/v1/user', () => ok({ id: U })], ['start_payment_intent', () => ok([{ intent_id: 'i3', amount_toman: 5 }])], ['request.json', () => ok({ data: { code: 100, authority: 'A00000000000000000000000000000003' } })], ['attach_payment_authority', () => ok(false)], ['fail_payment_intent', () => ok(null)]]);
+  assert.equal((await startPayment(post({ workspaceId: W, planCode: 'pm' }), env, attachFailed)).status, 502);
+  assert.ok(attachFailed.calls.some(c => c.url.includes('fail_payment_intent')), 'unattached authority closes the intent and never returns a checkout URL');
 });
 
 test('start: rejects anonymous callers, bad input, unconfigured gateway, non-admin members and gateway refusals', async () => {
@@ -32,8 +35,12 @@ test('start: rejects anonymous callers, bad input, unconfigured gateway, non-adm
   const refused = fake([['/auth/v1/user', () => ok({ id: U })], ['start_payment_intent', () => ok([{ intent_id: 'i1', amount_toman: 5 }])], ['request.json', () => ok({ errors: { code: -9 } })], ['fail_payment_intent', () => ok(null)]]);
   assert.equal((await startPayment(post({ workspaceId: W, planCode: 'pm' }), env, refused)).status, 502);
   assert.ok(refused.calls.some(c => c.url.includes('fail_payment_intent')));
+  const unavailable = fake([['/auth/v1/user', () => ok({ id: U })], ['start_payment_intent', () => ok([{ intent_id: 'i2', amount_toman: 5 }])], ['request.json', () => { throw new Error('network down'); }], ['fail_payment_intent', () => ok(null)]]);
+  assert.equal((await startPayment(post({ workspaceId: W, planCode: 'pm' }), env, unavailable)).status, 502);
+  assert.ok(unavailable.calls.some(c => c.url.includes('fail_payment_intent')), 'network failure closes the orphaned intent');
   const preflight = await startPayment(new Request('https://f', { method: 'OPTIONS' }), env, fake([]));
   assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://app.example');
+  assert.equal(preflight.headers.get('access-control-allow-methods'), 'POST, OPTIONS');
 });
 
 const cb = q => new Request('https://f/payment-verify?' + q);
@@ -60,7 +67,11 @@ test('verify: a forged Status=OK without gateway confirmation never activates', 
 test('verify: cancelled, replayed, unknown and unreachable-gateway callbacks are handled safely', async () => {
   const { verifyPayment } = await load();
   const pending = [['payment_intent_by_authority', () => ok([{ intent_id: 'i1', amount_toman: 1, status: 'pending' }])], ['fail_payment_intent', () => ok(null)]];
-  assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=NOK'), env, fake(pending))).headers.get('location'), /payment=failed$/);
+  const cancelled = fake([...pending, ['verify.json', () => ok({ data: { code: -51 } })]]);
+  assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=NOK'), env, cancelled)).headers.get('location'), /payment=failed$/);
+  assert.ok(cancelled.calls.some(c => c.url.includes('verify.json')), 'NOK redirects are checked with the gateway before failing');
+  const forgedNok = fake([['payment_intent_by_authority', () => ok([{ intent_id: 'i1', amount_toman: 1, status: 'pending' }])], ['verify.json', () => ok({ data: { code: 100, ref_id: 98766 } })], ['activate_paid_subscription', () => ok('sub-2')]]);
+  assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=NOK'), env, forgedNok)).headers.get('location'), /payment=success$/);
   const paid = fake([['payment_intent_by_authority', () => ok([{ intent_id: 'i1', amount_toman: 1, status: 'paid' }])]]);
   assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=OK'), env, paid)).headers.get('location'), /payment=success$/);
   assert.ok(!paid.calls.some(c => c.url.includes('verify.json')), 'a paid intent is never re-verified');
@@ -68,6 +79,9 @@ test('verify: cancelled, replayed, unknown and unreachable-gateway callbacks are
   assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=OK'), env, fake([['payment_intent_by_authority', () => ok([])]]))).headers.get('location'), /payment=failed$/);
   const rejected = fake([...pending, ['verify.json', () => ok({ data: [], errors: { code: -51, message: 'failed' } })]]);
   assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=OK'), env, rejected)).headers.get('location'), /payment=failed$/);
+  const networkDown = fake([...pending, ['verify.json', () => { throw new Error('network down'); }]]);
+  assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=OK'), env, networkDown)).headers.get('location'), /payment=pending_review$/);
+  assert.ok(!networkDown.calls.some(c => c.url.includes('fail_payment_intent')));
   const down = fake([...pending, ['verify.json', () => ok({})]]);
   assert.match((await verifyPayment(cb('Authority=' + AUTH + '&Status=OK'), env, down)).headers.get('location'), /payment=pending_review$/);
   assert.ok(!down.calls.some(c => c.url.includes('fail_payment_intent')), 'an unreachable gateway keeps the intent pending');
