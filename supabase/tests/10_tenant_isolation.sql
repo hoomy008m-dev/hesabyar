@@ -11,7 +11,7 @@ begin
   return n = 0;
 exception
   when raise_exception then
-    if sqlerrm in ('اجازه دعوت عضو را نداری', 'اجازه تغییر نقش را نداری', 'اجازه حذف عضو را نداری', 'حذف مالک اصلی مجاز نیست') then return true; end if;
+    if sqlerrm in ('اجازه دعوت عضو را نداری', 'اجازه تغییر نقش را نداری', 'اجازه حذف عضو را نداری', 'حذف مالک اصلی مجاز نیست', 'authentication required') then return true; end if;
     raise;
   when insufficient_privilege
     or check_violation
