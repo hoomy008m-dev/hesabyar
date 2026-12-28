@@ -4,7 +4,7 @@ const GATEWAY = 'https://payment.zarinpal.com';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PLAN = /^[a-z][a-z0-9_]{1,40}$/;
 const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
-const cors = env => ({ 'access-control-allow-origin': env.ALLOWED_ORIGIN || '', 'access-control-allow-headers': 'authorization, content-type, apikey', 'vary': 'origin' });
+const cors = env => ({ 'access-control-allow-origin': env.ALLOWED_ORIGIN || '', 'access-control-allow-headers': 'authorization, content-type, apikey', 'access-control-allow-methods': 'POST, OPTIONS', 'vary': 'origin' });
 
 async function rpc(env, f, name, args) {
   const r = await f(env.SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY, 'content-type': 'application/json' }, body: JSON.stringify(args) });
@@ -35,7 +35,9 @@ export async function startPayment(req, env, f = fetch) {
   let intent;
   try { const rows = await rpc(env, f, 'start_payment_intent', { p_workspace: body.workspaceId, p_user: uid, p_plan: body.planCode }); intent = Array.isArray(rows) ? rows[0] : rows; }
   catch (e) { return json(e.code === '42501' ? 403 : 400, { error: 'not_allowed' }, h); }
-  const res = await gateway(f, 'request.json', { merchant_id: env.ZARINPAL_MERCHANT_ID, amount: Number(intent.amount_toman), currency: 'IRT', callback_url: env.PAYMENT_CALLBACK_URL, description: 'اشتراک حساب‌یار' });
+  let res;
+  try { res = await gateway(f, 'request.json', { merchant_id: env.ZARINPAL_MERCHANT_ID, amount: Number(intent.amount_toman), currency: 'IRT', callback_url: env.PAYMENT_CALLBACK_URL, description: 'اشتراک حساب‌یار' }); }
+  catch { await rpc(env, f, 'fail_payment_intent', { p_intent: intent.intent_id, p_authority: '' }).catch(() => {}); return json(502, { error: 'gateway_unavailable' }, h); }
   const authority = res && res.data && res.data.code === 100 ? String(res.data.authority || '') : '';
   if (!authority) { await rpc(env, f, 'fail_payment_intent', { p_intent: intent.intent_id, p_authority: '' }).catch(() => {}); return json(502, { error: 'gateway_rejected' }, h); }
   await rpc(env, f, 'attach_payment_authority', { p_intent: intent.intent_id, p_authority: authority });
