@@ -5,7 +5,7 @@ grant usage on schema rls_test to anon, authenticated;
 -- RLS may reject writes by affecting zero rows or by raising an expected authorization/
 -- constraint exception. Do not swallow syntax, missing-object, or other unexpected SQL errors:
 -- those must fail the test instead of being mistaken for a successful denial.
-create or replace function rls_test.denied(q text) returns boolean language plpgsql as $
+create or replace function rls_test.denied(q text) returns boolean language plpgsql as $$
 declare n bigint;
 begin
   execute q;
@@ -19,9 +19,9 @@ exception
     or invalid_parameter_value
     or raise_exception
   then return true;
-end $;
+end $$;
 
-create or replace function rls_test.allowed(q text) returns boolean language plpgsql as $
+create or replace function rls_test.allowed(q text) returns boolean language plpgsql as $$
 declare n bigint;
 begin
   execute q;
@@ -35,7 +35,7 @@ exception
     or invalid_parameter_value
     or raise_exception
   then return false;
-end $;
+end $$;
 create or replace function rls_test.as_user(uid uuid) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text, ''), false); perform set_config('request.jwt.claim.role', case when uid is null then 'anon' else 'authenticated' end, false); end $$;
 grant execute on all functions in schema rls_test to anon, authenticated;
