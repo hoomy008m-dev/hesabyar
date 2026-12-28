@@ -53,7 +53,8 @@ export async function verifyPayment(req, env, f = fetch) {
   if (!row) return back('failed');
   if (row.status === 'paid') return back('success');
   if (row.status !== 'pending') return back('failed');
-  if (q.get('Status') !== 'OK') { await rpc(env, f, 'fail_payment_intent', { p_intent: row.intent_id, p_authority: authority }).catch(() => {}); return back('failed'); }
+  // Status is a browser query parameter and can be forged. Never fail an intent from it;
+  // ask ZarinPal to verify the stored authority and amount even when the redirect says NOK.
   const res = await gateway(f, 'verify.json', { merchant_id: env.ZARINPAL_MERCHANT_ID, amount: Number(row.amount_toman), authority });
   const code = res && res.data && res.data.code, ref = res && res.data && res.data.ref_id;
   if ((code === 100 || code === 101) && ref) {
