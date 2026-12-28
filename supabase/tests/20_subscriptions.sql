@@ -25,9 +25,11 @@ begin
   select workspace_id into wb from public.workspace_members where user_id=b and role='owner';
   insert into public.plans(code,name,period,price_toman) values ('monthly','ماهانه','monthly',1000),('hidden','پنهان','yearly',1);
   update public.plans set active=false where code='hidden';
-  insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end,payment_ref) values
-    (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1'),
-    (wb,'trial','trialing',now()-interval '20 days',now()-interval '6 days',null);
+  -- New owner workspaces must receive their trial from the migration trigger.
+  assert (select count(*) from public.subscriptions where workspace_id=wb and plan_code='trial' and status='trialing' and period_end > period_start) = 1,
+    'new workspace automatically receives one trial subscription';
+  insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end,payment_ref)
+    values (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1');
 
   perform rls_sub.as_user(a); set local role authenticated;
   assert (select count(*) from public.subscriptions)=1, 'A sees only own subscription';
