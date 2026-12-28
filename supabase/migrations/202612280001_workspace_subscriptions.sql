@@ -58,7 +58,14 @@ as $$
   from public.subscriptions s
   where s.workspace_id = target_workspace
     and public.is_workspace_member(target_workspace)
-  order by s.period_end desc
+  order by
+    case
+      when (s.status in ('trialing','active') and now() < s.period_end)
+        or (s.status in ('active','past_due') and s.grace_until is not null and now() < s.grace_until)
+      then 0 else 1
+    end,
+    case s.status when 'active' then 0 when 'trialing' then 1 when 'past_due' then 2 when 'expired' then 3 else 4 end,
+    s.period_end desc
   limit 1
 $$;
 revoke all on function public.workspace_entitlement(uuid) from public;
