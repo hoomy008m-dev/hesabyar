@@ -192,7 +192,7 @@ function can(staff,actor,action){
  if(!permissionsEnforced(staff))return true;
  return !!actor&&Array.isArray(actor.permissions)&&actor.permissions.includes(action)&&(staff||[]).some(s=>s.id===actor.id&&s.active!==false);
 }
-function deniedMessage(action,actor){return 'دسترسی «'+ACTIONS[action]+'» برای نقش فعلی مجاز نیست'+(actor?' (کاربر فعلی: '+actor.name+')':' (ابتدا با PIN وارد شوید)')+'.'}
+function deniedMessage(action,actor){const delegated=Object.entries(ROLE_PERMISSIONS).some(([role,actions])=>role!=='manager'&&actions.includes(action));return 'دسترسی «'+ACTIONS[action]+'» '+(delegated?'برای نقش فعلی مجاز نیست':'فقط برای مدیر مجاز است')+(actor?' (کاربر فعلی: '+actor.name+')':' (ابتدا با PIN وارد شوید)')+'.'}
 function validPin(pin){const p=digits(pin);if(!/^\d{4,12}$/.test(p))throw Error('PIN باید ۴ تا ۱۲ رقم باشد.');return p}
 const webCrypto=()=>root.crypto||(typeof globalThis!=='undefined'?globalThis.crypto:null);
 function b64(bytes){if(typeof btoa==='function')return btoa(String.fromCharCode(...bytes));return Buffer.from(bytes).toString('base64')}
