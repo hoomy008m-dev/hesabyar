@@ -244,12 +244,12 @@ test('manager PIN gates a void: denied for a signed-in waiter, wrong PIN rejecte
   await expect(page.locator('#restWaiter option', { hasText: 'پیشخدمت آزمون' })).toHaveCount(1);
   await page.locator('#rpSignOut').click();
 
-  await fillOrder(page, ids, { service: 'takeaway', items: [{ name: ids.cake, qty: 2 }, { name: ids.latte, qty: 1 }] });
-  await orderCard(page, 'R-000001').getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
-
+  // The waiter owns order entry and kitchen dispatch; sign in before creating/sending the order.
   await page.locator('#rpSignInStaff').selectOption({ label: 'پیشخدمت آزمون · پیشخدمت' });
   await page.locator('#rpSignInForm button[type="submit"]').click();
   await expect(page.locator('#rpOperatorBadge')).toHaveText('پیشخدمت آزمون · پیشخدمت');
+  await fillOrder(page, ids, { service: 'takeaway', items: [{ name: ids.cake, qty: 2 }, { name: ids.latte, qty: 1 }] });
+  await orderCard(page, 'R-000001').getByRole('button', { name: 'ارسال به آشپزخانه' }).click();
   const voidLine = async () => {
     const c = orderCard(page, 'R-000001');
     await c.getByRole('textbox', { name: 'دلیل ابطال یا مهمانی' }).fill('اشتباه در ثبت');
