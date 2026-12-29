@@ -145,6 +145,11 @@
   if(!home){home=doc.createElement('div');home.id=HOME_ID;home.className='panel';home.dataset.guildPage='home';
    const bar=doc.getElementById(BAR_ID);bar?bar.after(home):sec.insertBefore(home,sec.firstChild)}
   const items=kpis(kind,snapshot());
+  /* Avoid observer feedback loops: the home panel is inside the observed business section.
+   * Rebuilding identical KPI markup on every refresh would trigger MutationObserver forever. */
+  const signature=JSON.stringify({kind,items});
+  if(home.dataset.kpiSignature===signature)return;
+  home.dataset.kpiSignature=signature;
   home.replaceChildren();
   const h=doc.createElement('h2');h.textContent='نمای کلی · '+WORKSPACES[kind].label;home.append(h);
   const grid=doc.createElement('div');grid.className='guild-kpis';
