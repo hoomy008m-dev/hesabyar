@@ -7,8 +7,8 @@ const W = require('../industry-workspaces.js');
 const root = path.join(__dirname, '..');
 const headings = [...fs.readFileSync(path.join(root, 'business-operations.js'), 'utf8').matchAll(/<h2>([^<]+)<\/h2>/g)].map(m => m[1]).filter(h => !/مدیریت سالن، سفارش و آشپزخانه/.test(h));
 
-test('five guild workspaces are defined with unique page ids and an "other" fallback', () => {
-  assert.deepEqual([...W.KEYS].sort(), ['clinic', 'education', 'manufacturing', 'retail', 'services']);
+test('ten guild workspaces are defined with unique page ids and an "other" fallback', () => {
+  assert.deepEqual([...W.KEYS].sort(), ['apparel', 'autoparts', 'clinic', 'education', 'manufacturing', 'mobile', 'retail', 'services', 'supermarket', 'watch']);
   for (const k of W.KEYS) {
     const ids = W.pagesFor(k).map(p => p.id);
     assert.equal(new Set(ids).size, ids.length, k);
@@ -84,4 +84,23 @@ test('every guild opens on a home page with industry KPIs computed from module d
   assert.deepEqual(m.slice(0, 4).map(x => x.value), [4, 1, 2, 5]);
   assert.deepEqual(W.kpis('clinic', undefined).map(x => x.value), [0, 0, 0, 0]);
   assert.deepEqual(W.kpis('restaurant', {}), []);
+});
+
+test('new guilds get their own panels (variants, serials) and share the drift guard', () => {
+  assert.equal(W.classify('apparel', 'پوشاک · تنوع کالا (سایز و رنگ)'), 'variants');
+  for (const k of ['retail', 'watch', 'mobile', 'autoparts']) assert.equal(W.classify(k, 'ردیابی سریال و سابقه کالا'), 'serial', k);
+  const fs = require('node:fs'), root = require('node:path').join(__dirname, '..');
+  const profile = fs.readFileSync(root + '/industry-profile.js', 'utf8');
+  const mode = fs.readFileSync(root + '/industry-mode.js', 'utf8');
+  const acct = fs.readFileSync(root + '/account.js', 'utf8');
+  const mig = fs.readFileSync(root + '/supabase/migrations/202612280003_more_industry_keys.sql', 'utf8');
+  for (const k of W.KEYS) {
+    assert.ok(profile.includes("'" + k + "'"), 'profile ' + k);
+    assert.ok(mode.includes('data-profile="' + k + '"'), 'mode ' + k);
+    assert.ok(acct.includes(k), 'account ' + k);
+    assert.ok(mig.includes("'" + k + "'"), 'migration ' + k);
+  }
+  const boot = fs.readFileSync(root + '/vault-bootstrap.js', 'utf8');
+  assert.ok(boot.indexOf('apparel-variants.js') < boot.indexOf('business-operations.js'));
+  assert.ok(fs.readFileSync(root + '/sw.js', 'utf8').includes('./apparel-variants.js'));
 });

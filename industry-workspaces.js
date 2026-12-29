@@ -9,12 +9,14 @@
  const REPORTS=/گزارش‌های مالی بازرگانی|نمای کلی عملیات|گزارش عملکرد مراکز هزینه|گزارش‌ساز/;
  const INVOICE=/ثبت فاکتور و سند خودکار/;
  const STOCK=/تعریف کالا و خدمات|انبارها|انتقال بین انبارها|شمارش و اصلاح موجودی|کاردکس و موجودی انبار|عملیات بازرگانی و انبارداری/;
+ const SERIAL=/ردیابی سریال/;
  const HOME={id:'home',label:'خانه',match:/^\u0000$/};
  const WORKSPACES=Object.freeze({
   retail:{label:'فروشگاه و خرده‌فروشی',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
    {id:'stock',label:'کالا و انبار',match:STOCK},
+   {id:'serial',label:'سریال و سابقه کالا',match:SERIAL},
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'distribution',label:'پخش و فروشندگان',match:/پخش · مسیر|CRM/},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
@@ -54,6 +56,50 @@
    {id:'invoice',label:'صورتحساب',match:INVOICE},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'مدرسان و کارکنان',match:PEOPLE},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+  apparel:{label:'پوشاک',pages:[
+   HOME,
+   {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
+   {id:'variants',label:'تنوع کالا (سایز و رنگ)',match:/پوشاک · تنوع کالا/},
+   {id:'stock',label:'کالا و انبار',match:STOCK},
+   {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
+   {id:'treasury',label:'خزانه و بانک',match:TREASURY},
+   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+  watch:{label:'ساعت و جواهر',pages:[
+   HOME,
+   {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
+   {id:'serial',label:'سریال و سابقه کالا',match:SERIAL},
+   {id:'stock',label:'کالا و انبار',match:STOCK},
+   {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
+   {id:'treasury',label:'خزانه و بانک',match:TREASURY},
+   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+  mobile:{label:'موبایل و لوازم دیجیتال',pages:[
+   HOME,
+   {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
+   {id:'serial',label:'سریال و سابقه کالا',match:SERIAL},
+   {id:'stock',label:'کالا و انبار',match:STOCK},
+   {id:'parties',label:'مشتریان و اقساط',match:COMMON_PARTIES},
+   {id:'treasury',label:'خزانه و بانک',match:TREASURY},
+   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+  supermarket:{label:'سوپرمارکت و خواربار',pages:[
+   HOME,
+   {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
+   {id:'stock',label:'کالا و انبار',match:STOCK},
+   {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
+   {id:'treasury',label:'خزانه و بانک',match:TREASURY},
+   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+  autoparts:{label:'لوازم یدکی و خودرو',pages:[
+   HOME,
+   {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
+   {id:'stock',label:'قطعات و انبار',match:STOCK},
+   {id:'serial',label:'سریال و سابقه کالا',match:SERIAL},
+   {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
+   {id:'treasury',label:'خزانه و بانک',match:TREASURY},
+   {id:'people',label:'کارکنان',match:PEOPLE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]}
  });
  const KEYS=Object.freeze(Object.keys(WORKSPACES));
@@ -92,11 +138,13 @@
    add('پیگیری‌های معوق',arr(d.crm&&d.crm.overdue).length);
    add('سفارش‌کار باز',arr(d.workOrders).filter(o=>o.status==='open'||o.status==='in_progress').length);
    add('قراردادها',arr(d.contracts).length);
-  }else if(industry==='retail'||industry==='manufacturing'){
+  }else if(industry==='apparel'||industry==='watch'||industry==='mobile'||industry==='supermarket'||industry==='autoparts'||industry==='retail'||industry==='manufacturing'){
    const biz=d.biz||{};
-   if(industry==='retail'){add('فروش امروز',biz.salesToday,'money');add('فروش این ماه',biz.salesMonth,'money');add('فاکتورهای فروش امروز',biz.invoicesToday)}
+   if(industry!=='manufacturing'){add('فروش امروز',biz.salesToday,'money');add('فروش این ماه',biz.salesMonth,'money');add('فاکتورهای فروش امروز',biz.invoicesToday)}
    else if(biz.production){add('سفارش‌های تولید برنامه‌ریزی‌شده',biz.production.scheduled);add('سفارش‌های دیرکرد',biz.production.late);add('سفارش‌های بدون زمان‌بندی',biz.production.unscheduled)}
    add('مطالبات از مشتریان',biz.receivable,'money');
+   if(industry==='apparel')add('کالاهای پایه‌ی پوشاک',arr(d.apparelBases).length);
+   if(industry==='watch'||industry==='mobile'||industry==='autoparts'||industry==='retail'){const sr=arr(d.serials);if(sr.length||industry==='watch'||industry==='mobile'){add('سریال‌های موجود در انبار',sr.filter(x=>x.status==='in_stock').length);add('سریال‌های فروخته‌شده',sr.filter(x=>x.status==='sold').length)}}
    add('کالاهای زیر نقطه‌ی سفارش',arr(stock.stockLevels).filter(x=>x.reorderNeeded).length);
    add('تعداد کالا',arr(stock.goods).length);
    add('بدهی به تأمین‌کنندگان',arr(stock.supplierBalances).reduce((n,x)=>n+num(x.payable),0),'money');
@@ -137,6 +185,7 @@
   return {today,
    clinic:t(()=>b.clinicOverview&&b.clinicOverview()),edu:t(()=>b.eduOverview&&b.eduOverview()),crm:t(()=>b.crmOverview&&b.crmOverview()),
    workOrders:t(()=>b.workOrdersOverview&&b.workOrdersOverview()),contracts:t(()=>b.contractsOverview&&b.contractsOverview()),
+   serials:t(()=>b.serialItems&&b.serialItems('','')),apparelBases:t(()=>b.apparelBases&&b.apparelBases()),
    stock:t(()=>b.restaurantProcurementSnapshot&&b.restaurantProcurementSnapshot()),biz:t(()=>b.businessKpiSnapshot&&b.businessKpiSnapshot(today))};
  }
  const fa=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'٬').replace(/\d/g,x=>'۰۱۲۳۴۵۶۷۸۹'[x]);

@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const KEY='hesabyar_industry_profile_v1';
- const PROFILES=['general','restaurant','retail','manufacturing','services','clinic','education'];
+ const PROFILES=['general','restaurant','retail','manufacturing','services','clinic','education','apparel','watch','mobile','supermarket','autoparts'];
  const ALLOWED=new Set(PROFILES);
  function normalize(value){
   if(!value||typeof value!=='object'||value.version!==1||!ALLOWED.has(value.profile))return null;
