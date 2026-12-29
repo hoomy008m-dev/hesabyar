@@ -2,7 +2,9 @@
 -- Every check raises an exception on failure; psql is run with ON_ERROR_STOP so CI turns red.
 create schema if not exists rls_test;
 grant usage on schema rls_test to anon, authenticated;
--- true when the statement errors or touches/returns zero rows (i.e. it is denied by RLS or by privileges).
+-- RLS may reject writes by affecting zero rows or by raising an expected authorization/
+-- constraint exception. Do not swallow syntax, missing-object, or other unexpected SQL errors:
+-- those must fail the test instead of being mistaken for a successful denial.
 create or replace function rls_test.denied(q text) returns boolean language plpgsql as $$
 declare n bigint;
 begin
