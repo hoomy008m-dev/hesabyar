@@ -154,7 +154,8 @@
  function show(sec,kind,pageId){
   if(pageId==='home')renderHome(sec,kind);
   for(const el of panels(sec)){
-   if(!el.dataset.guildPage)el.dataset.guildPage=classify(kind,headingOf(el));
+   /* Reclassify on every render: a panel may have been cached under the previous industry. */
+   el.dataset.guildPage=classify(kind,headingOf(el));
    el.classList.toggle('guild-hidden',el.dataset.guildPage!==pageId);
   }
   doc.getElementById(HOME_ID)?.classList.toggle('guild-hidden',pageId!=='home');
