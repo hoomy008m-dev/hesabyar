@@ -25,6 +25,8 @@
   }else if(options.navigateGeneral===true&&typeof root.showPage==='function')root.showPage(guild&&doc.getElementById('businessSection')?'businessSection':'dashboard');
   updateSwitchLabel();
   installRestaurantDrawerNavigation();
+  /* Profile changes do not emit a storage event in this tab; refresh the guild tabs explicitly. */
+  root.HesabyarGuildWorkspaces?.refresh?.();
  }
  function updateSwitchLabel(){
   const button=doc.getElementById(SWITCH_ID);
