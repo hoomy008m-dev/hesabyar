@@ -15,6 +15,8 @@ test('restaurant panel records supplier purchase, receives stock and posts balan
   });
   await openRestaurantWorkspace(page);
   await expect(page.locator('#restWorkspaceNav button[data-workspace-target="procurement"]')).toHaveText('خرید و تأمین');
+  await page.locator('#restWorkspaceNav [data-workspace-more-toggle]').click();
+  await expect(page.locator('#restWorkspaceNav button[data-workspace-target="procurement"]')).toBeVisible();
   await page.locator('#restWorkspaceNav button[data-workspace-target="procurement"]').click();
   const procurementPage = page.locator('#restaurantSection [data-workspace-page="procurement"]');
   await expect(procurementPage.locator('#restSupplierForm')).toBeVisible();

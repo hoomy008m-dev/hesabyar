@@ -366,3 +366,4 @@ test('reservation deposit applied to the seated order and forfeited on a no-show
   expect(await ledgerIsBalanced(page)).toBe(true);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
