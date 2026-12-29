@@ -17,13 +17,15 @@ begin
   select workspace_id into wb from public.workspace_members where user_id=b and role='owner';
   insert into public.plans(code,name,period,price_toman) values ('monthly','ماهانه','monthly',1000),('hidden','پنهان','yearly',1);
   update public.plans set active=false where code='hidden';
-  insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end,payment_ref) values
-    (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1'),
-    (wa,'monthly','canceled',now()-interval '40 days',now()+interval '90 days',null),
-    (wb,'trial','trialing',now()-interval '20 days',now()-interval '6 days',null);
+  -- New owner workspaces must receive their trial from the migration trigger.
+  assert (select count(*) from public.subscriptions where workspace_id=wb and plan_code='trial' and status='trialing' and period_end > period_start) = 1,
+    'new workspace automatically receives one trial subscription';
+  insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end,payment_ref)
+    values (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1'),
+           (wa,'monthly','canceled',now()-interval '40 days',now()+interval '90 days',null);
 
   perform rls_sub.as_user(a); set local role authenticated;
-  assert (select count(*) from public.subscriptions)=2, 'A sees both own subscriptions and no other workspace subscriptions';
+  assert (select count(*) from public.subscriptions)=3, 'A sees only own trial, active and canceled subscriptions';
   assert (select count(*) from public.plans where code='hidden')=0, 'inactive plans are hidden';
   select * into r from public.workspace_entitlement(wa);
   assert r.has_access and r.plan_code='monthly' and r.status='active', 'valid active subscription wins over later-ending canceled subscription';
@@ -35,6 +37,11 @@ begin
   assert rls_sub.denied(format('insert into public.plans(code,name,period) values (%L,%L,%L)','free','x','monthly')), 'clients cannot create plans';
   reset role;
 
+  -- Expire the automatically provisioned trial before asserting that access is denied.
+  update public.subscriptions
+    set status='expired', period_start=now()-interval '30 days',
+        period_end=now()-interval '1 day', grace_until=null
+    where workspace_id=wb and plan_code='trial';
   perform rls_sub.as_user(b); set local role authenticated;
   select * into r from public.workspace_entitlement(wb);
   assert r.plan_code='trial' and not r.has_access, 'expired trial has no access (data stays readable)';

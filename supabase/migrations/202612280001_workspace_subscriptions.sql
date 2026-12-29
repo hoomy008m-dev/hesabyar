@@ -75,3 +75,45 @@ grant execute on function public.workspace_entitlement(uuid) to authenticated;
 insert into public.plans (code, name, period, price_toman, trial_days, features)
 values ('trial', 'دوره آزمایشی', 'trial', 0, 14, '{"workspaces":1,"members":3}'::jsonb)
 on conflict (code) do nothing;
+
+-- Start the included 14-day trial automatically when a workspace is created.
+-- Existing workspaces receive the same one-time trial when this migration is applied.
+create unique index if not exists subscriptions_one_trial_per_workspace
+  on public.subscriptions (workspace_id) where plan_code = 'trial';
+
+create or replace function public.start_workspace_trial()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.role = 'owner' then
+    insert into public.subscriptions (workspace_id, plan_code, status, period_start, period_end)
+    select new.workspace_id, p.code, 'trialing', now(), now() + make_interval(days => p.trial_days)
+    from public.plans p
+    where p.code = 'trial' and p.active and p.trial_days is not null
+    on conflict (workspace_id) where plan_code = 'trial' do nothing;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.start_workspace_trial() from public;
+revoke all on function public.start_workspace_trial() from anon, authenticated;
+
+drop trigger if exists workspace_owner_starts_trial on public.workspace_members;
+create trigger workspace_owner_starts_trial
+  after insert on public.workspace_members
+  for each row when (new.role = 'owner')
+  execute function public.start_workspace_trial();
+
+insert into public.subscriptions (workspace_id, plan_code, status, period_start, period_end)
+select distinct m.workspace_id, p.code, 'trialing', now(), now() + make_interval(days => p.trial_days)
+from public.workspace_members m
+cross join public.plans p
+where m.role = 'owner' and p.code = 'trial' and p.active and p.trial_days is not null
+  and not exists (
+    select 1 from public.subscriptions s
+    where s.workspace_id = m.workspace_id and s.plan_code = 'trial'
+  )
+on conflict (workspace_id) where plan_code = 'trial' do nothing;
