@@ -15,15 +15,18 @@
  function apply(options={}){
   const current=profile.get();
   const restaurant=current?.profile==='restaurant';
-  doc.documentElement.dataset.hesabyarIndustry=restaurant?'restaurant':'general';
+  const guild=current&&!restaurant&&current.profile!=='general'?current.profile:'';
+  doc.documentElement.dataset.hesabyarIndustry=restaurant?'restaurant':(guild||'general');
   doc.body.classList.toggle('hesabyar-restaurant-workspace',restaurant);
   if(restaurant){
    const nav=doc.querySelector('.nav-link[data-target="restaurantSection"]');
    if(nav)nav.setAttribute('aria-label','پنل اختصاصی کافه و رستوران');
    if(typeof root.showPage==='function'&&doc.getElementById('restaurantSection'))root.showPage('restaurantSection');
-  }else if(options.navigateGeneral===true&&typeof root.showPage==='function')root.showPage('dashboard');
+  }else if(options.navigateGeneral===true&&typeof root.showPage==='function')root.showPage(guild&&doc.getElementById('businessSection')?'businessSection':'dashboard');
   updateSwitchLabel();
   installRestaurantDrawerNavigation();
+  /* Profile changes do not emit a storage event in this tab; refresh the guild tabs explicitly. */
+  root.HesabyarGuildWorkspaces?.refresh?.();
  }
  function updateSwitchLabel(){
   const button=doc.getElementById(SWITCH_ID);
@@ -68,7 +71,7 @@
  function buildDialog(){
   if(doc.getElementById(DIALOG_ID))return doc.getElementById(DIALOG_ID);
   const wrap=doc.createElement('div');wrap.id=DIALOG_ID;wrap.hidden=true;wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-labelledby','hesabyar-industry-title');
-  wrap.innerHTML='<div class="industry-card" dir="rtl"><h2 id="hesabyar-industry-title">نوع پنل حساب‌یار را انتخاب کن</h2><p>محیط کاری متناسب با کسب‌وکارت فعال می‌شود. اطلاعات مالی و دفتر حسابداری مشترک باقی می‌مانند و با تغییر پنل حذف نمی‌شوند.</p><div class="industry-options"><button type="button" class="industry-option" data-profile="restaurant"><strong>☕ کافه و رستوران</strong><span>پنل تخصصی سفارش، میز و سالن، آشپزخانه، منو، رسپی، موجودی، صندوق و چاپ فیش.</span></button><button type="button" class="industry-option" data-profile="general"><strong>▦ حسابداری عمومی</strong><span>محیط عمومی حساب‌یار برای مدیریت مالی و عملیات کسب‌وکار.</span></button></div><div class="industry-note">هر زمان خواستی از منوی برنامه می‌توانی نوع پنل را تغییر بدهی؛ داده‌های قبلی حفظ می‌شوند.</div></div>';
+  wrap.innerHTML='<div class="industry-card" dir="rtl"><h2 id="hesabyar-industry-title">نوع پنل حساب‌یار را انتخاب کن</h2><p>محیط کاری متناسب با کسب‌وکارت فعال می‌شود. اطلاعات مالی و دفتر حسابداری مشترک باقی می‌مانند و با تغییر پنل حذف نمی‌شوند.</p><div class="industry-options"><button type="button" class="industry-option" data-profile="restaurant"><strong>☕ کافه و رستوران</strong><span>پنل تخصصی سفارش، میز و سالن، آشپزخانه، منو، رسپی، موجودی، صندوق و چاپ فیش.</span></button><button type="button" class="industry-option" data-profile="retail"><strong>🛍 فروشگاه و خرده‌فروشی</strong><span>صندوق و فاکتور، کالا و انبار، مشتریان، پخش و گزارش فروش.</span></button><button type="button" class="industry-option" data-profile="manufacturing"><strong>🏭 تولید و صنعت</strong><span>فرمول ساخت، سفارش تولید، مواد و انبار، مراکز هزینه و گزارش.</span></button><button type="button" class="industry-option" data-profile="services"><strong>💼 شرکت و خدمات</strong><span>مشتریان و فروش، سفارش کار و پروژه، صورتحساب و تیم.</span></button><button type="button" class="industry-option" data-profile="clinic"><strong>🩺 کلینیک و درمانگاه</strong><span>نوبت‌دهی، پذیرش، صورتحساب و تسویه و گزارش عملکرد.</span></button><button type="button" class="industry-option" data-profile="education"><strong>🎓 آموزش</strong><span>دوره و شهریه، اقساط، دانش‌پذیران و گزارش.</span></button><button type="button" class="industry-option" data-profile="general"><strong>▦ حسابداری عمومی</strong><span>محیط عمومی حساب‌یار برای مدیریت مالی و عملیات کسب‌وکار.</span></button></div><div class="industry-note">هر زمان خواستی از منوی برنامه می‌توانی نوع پنل را تغییر بدهی؛ داده‌های قبلی حفظ می‌شوند.</div></div>';
   let switching=false;
   wrap.addEventListener('click',async event=>{
    const button=event.target.closest('[data-profile]');
@@ -129,7 +132,7 @@
   const observer=new MutationObserver(()=>{installSwitch();installRestaurantDrawerNavigation()});
   observer.observe(doc.body,{childList:true,subtree:true});
   const workspaceIndustry=(()=>{try{return root.sessionStorage?.getItem('hesabyar_active_workspace_industry_v1')||''}catch{return ''}})();
-  const workspaceProfile=workspaceIndustry?(workspaceIndustry==='restaurant'?'restaurant':'general'):'';
+  const workspaceProfile=workspaceIndustry?(profile.profiles.includes(workspaceIndustry)?workspaceIndustry:'general'):'';
   if(workspaceProfile&&profile.get()?.profile!==workspaceProfile){
    try{profile.set(workspaceProfile)}catch(error){console.warn('Workspace industry could not be applied to the local vault profile.',error)}
   }

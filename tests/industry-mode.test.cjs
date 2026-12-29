@@ -34,7 +34,7 @@ test('general profile can replace restaurant mode without deleting business data
 });
 test('unsupported profile is rejected and corrupt storage is treated as unset',()=>{
  const api=load();
- assert.throws(()=>api.set('clinic'),/نوع پنل/);
+ assert.throws(()=>api.set('bakery'),/نوع پنل/);
  api.set('general');
  api.clear();
  assert.equal(api.get(),null);
@@ -42,7 +42,7 @@ test('unsupported profile is rejected and corrupt storage is treated as unset',(
 
 test('general-mode startup does not reset a page already opened by the user',()=>{
  assert.match(modeSource,/function apply\(options=\{\}\)/);
- assert.match(modeSource,/else if\(options\.navigateGeneral===true&&typeof root\.showPage==='function'\)root\.showPage\('dashboard'\)/);
+ assert.match(modeSource,/else if\(options\.navigateGeneral===true&&typeof root\.showPage==='function'\)root\.showPage\(guild&&doc\.getElementById\('businessSection'\)\?'businessSection':'dashboard'\)/);
  assert.doesNotMatch(modeSource,/else if\(typeof root\.showPage==='function'\)root\.showPage\('dashboard'\)/);
  assert.match(modeSource,/apply\(\{navigateGeneral:true\}\)/);
 });
