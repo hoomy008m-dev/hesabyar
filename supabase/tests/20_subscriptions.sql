@@ -1,20 +1,10 @@
 -- Subscription access tests (run after migrations and 10_tenant_isolation.sql helpers are gone, so define its own).
 create schema if not exists rls_sub; grant usage on schema rls_sub to anon, authenticated;
-create or replace function rls_sub.denied(q text) returns boolean language plpgsql as $$
-declare n bigint;
-begin
-  execute q;
-  get diagnostics n = row_count;
-  return n = 0;
-exception
-  when raise_exception then
-    raise;
-  when insufficient_privilege
-    or check_violation
-    or foreign_key_violation
-    or unique_violation
-    or invalid_parameter_value
-  then return true;
+create or replace function rls_sub.denied(q text, expected_state text default '42501') returns boolean language plpgsql as $$
+declare n bigint; actual_state text; begin execute q; get diagnostics n = row_count; return n = 0; exception when others then
+  get stacked diagnostics actual_state = returned_sqlstate;
+  if actual_state = expected_state then return true; end if;
+  raise;
 end $$;
 create or replace function rls_sub.as_user(uid uuid) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text,''), false); perform set_config('request.jwt.claim.role', case when uid is null then 'anon' else 'authenticated' end, false); end $$;
@@ -31,13 +21,14 @@ begin
   assert (select count(*) from public.subscriptions where workspace_id=wb and plan_code='trial' and status='trialing' and period_end > period_start) = 1,
     'new workspace automatically receives one trial subscription';
   insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end,payment_ref)
-    values (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1');
+    values (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1'),
+           (wa,'monthly','canceled',now()-interval '40 days',now()+interval '90 days',null);
 
   perform rls_sub.as_user(a); set local role authenticated;
-  assert (select count(*) from public.subscriptions)=2, 'A sees only own trial and monthly subscriptions';
+  assert (select count(*) from public.subscriptions)=3, 'A sees only own trial, active and canceled subscriptions';
   assert (select count(*) from public.plans where code='hidden')=0, 'inactive plans are hidden';
   select * into r from public.workspace_entitlement(wa);
-  assert r.has_access and r.plan_code='monthly', 'active subscription grants access';
+  assert r.has_access and r.plan_code='monthly' and r.status='active', 'valid active subscription wins over later-ending canceled subscription';
   assert (select count(*) from public.workspace_entitlement(wb))=0, 'A cannot read B entitlement';
   assert rls_sub.denied(format('insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end) values (%L,%L,%L,now(),now()+interval ''30 days'')', wa,'monthly','active')), 'clients cannot create subscriptions';
   assert rls_sub.denied(format('update public.subscriptions set period_end=period_end+interval ''365 days'' where workspace_id=%L', wa)), 'clients cannot extend subscriptions';
