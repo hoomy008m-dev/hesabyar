@@ -1,7 +1,21 @@
 -- Subscription access tests (run after migrations and 10_tenant_isolation.sql helpers are gone, so define its own).
 create schema if not exists rls_sub; grant usage on schema rls_sub to anon, authenticated;
 create or replace function rls_sub.denied(q text) returns boolean language plpgsql as $$
-declare n bigint; begin execute q; get diagnostics n = row_count; return n = 0; exception when others then return true; end $$;
+declare n bigint;
+begin
+  execute q;
+  get diagnostics n = row_count;
+  return n = 0;
+exception
+  when raise_exception then
+    raise;
+  when insufficient_privilege
+    or check_violation
+    or foreign_key_violation
+    or unique_violation
+    or invalid_parameter_value
+  then return true;
+end $$;
 create or replace function rls_sub.as_user(uid uuid) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text,''), false); perform set_config('request.jwt.claim.role', case when uid is null then 'anon' else 'authenticated' end, false); end $$;
 grant execute on all functions in schema rls_sub to anon, authenticated;
@@ -13,12 +27,14 @@ begin
   select workspace_id into wb from public.workspace_members where user_id=b and role='owner';
   insert into public.plans(code,name,period,price_toman) values ('monthly','ماهانه','monthly',1000),('hidden','پنهان','yearly',1);
   update public.plans set active=false where code='hidden';
-  insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end,payment_ref) values
-    (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1'),
-    (wb,'trial','trialing',now()-interval '20 days',now()-interval '6 days',null);
+  -- New owner workspaces must receive their trial from the migration trigger.
+  assert (select count(*) from public.subscriptions where workspace_id=wb and plan_code='trial' and status='trialing' and period_end > period_start) = 1,
+    'new workspace automatically receives one trial subscription';
+  insert into public.subscriptions(workspace_id,plan_code,status,period_start,period_end,payment_ref)
+    values (wa,'monthly','active',now()-interval '10 days',now()+interval '20 days','pay-1');
 
   perform rls_sub.as_user(a); set local role authenticated;
-  assert (select count(*) from public.subscriptions)=1, 'A sees only own subscription';
+  assert (select count(*) from public.subscriptions)=2, 'A sees only own trial and monthly subscriptions';
   assert (select count(*) from public.plans where code='hidden')=0, 'inactive plans are hidden';
   select * into r from public.workspace_entitlement(wa);
   assert r.has_access and r.plan_code='monthly', 'active subscription grants access';
@@ -30,6 +46,11 @@ begin
   assert rls_sub.denied(format('insert into public.plans(code,name,period) values (%L,%L,%L)','free','x','monthly')), 'clients cannot create plans';
   reset role;
 
+  -- Expire the automatically provisioned trial before asserting that access is denied.
+  update public.subscriptions
+    set status='expired', period_start=now()-interval '30 days',
+        period_end=now()-interval '1 day', grace_until=null
+    where workspace_id=wb and plan_code='trial';
   perform rls_sub.as_user(b); set local role authenticated;
   select * into r from public.workspace_entitlement(wb);
   assert r.plan_code='trial' and not r.has_access, 'expired trial has no access (data stays readable)';

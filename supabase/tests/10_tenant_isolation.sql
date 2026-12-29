@@ -2,13 +2,43 @@
 -- Every check raises an exception on failure; psql is run with ON_ERROR_STOP so CI turns red.
 create schema if not exists rls_test;
 grant usage on schema rls_test to anon, authenticated;
--- true when the statement errors or touches/returns zero rows (i.e. it is denied by RLS or by privileges).
+-- RLS may reject writes by affecting zero rows or by raising an expected authorization/
+-- constraint exception. Do not swallow syntax, missing-object, or other unexpected SQL errors:
+-- those must fail the test instead of being mistaken for a successful denial.
 create or replace function rls_test.denied(q text) returns boolean language plpgsql as $$
 declare n bigint;
-begin execute q; get diagnostics n = row_count; return n = 0; exception when others then return true; end $$;
+begin
+  execute q;
+  get diagnostics n = row_count;
+  return n = 0;
+exception
+  when raise_exception then
+    if sqlerrm in ('اجازه دعوت عضو را نداری', 'اجازه تغییر نقش را نداری', 'اجازه حذف عضو را نداری', 'حذف مالک اصلی مجاز نیست', 'authentication required') then return true; end if;
+    raise;
+  when insufficient_privilege
+    or check_violation
+    or foreign_key_violation
+    or unique_violation
+    or invalid_parameter_value
+  then return true;
+end $$;
 create or replace function rls_test.allowed(q text) returns boolean language plpgsql as $$
 declare n bigint;
-begin execute q; get diagnostics n = row_count; return n > 0; exception when others then return false; end $$;
+begin
+  execute q;
+  get diagnostics n = row_count;
+  return n > 0;
+exception
+  when raise_exception then
+    if sqlerrm in ('اجازه دعوت عضو را نداری', 'اجازه تغییر نقش را نداری', 'اجازه حذف عضو را نداری', 'حذف مالک اصلی مجاز نیست') then return false; end if;
+    raise;
+  when insufficient_privilege
+    or check_violation
+    or foreign_key_violation
+    or unique_violation
+    or invalid_parameter_value
+  then return false;
+end $$;
 create or replace function rls_test.as_user(uid uuid) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid::text, ''), false); perform set_config('request.jwt.claim.role', case when uid is null then 'anon' else 'authenticated' end, false); end $$;
 grant execute on all functions in schema rls_test to anon, authenticated;
