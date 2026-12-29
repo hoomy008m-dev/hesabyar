@@ -30,6 +30,7 @@ test('encrypted backup round-trip restores the exact stored data after local cha
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__hesabyarAppReady === true), { timeout: 45000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__hesabyarAppReady === true), { timeout: 45000 }).toBe(true);
 
   const originalCategories = ['خوراک', 'حمل‌ونقل', 'E2E نسخه پشتیبان'];
   await page.evaluate(async (categories) => {
