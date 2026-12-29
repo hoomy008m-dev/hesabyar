@@ -26,6 +26,19 @@ test('each industry puts its own module panel on a dedicated page', () => {
   assert.equal(W.classify('retail', 'شیفت صندوق و گزارش Z'), 'sale');
 });
 
+
+test('switching industries reclassifies the same panel instead of retaining a stale page assignment', () => {
+  const heading = 'CRM و پیگیری مشتریان';
+  assert.equal(W.classify('retail', heading), 'distribution');
+  assert.equal(W.classify('services', heading), 'crm');
+  const source = fs.readFileSync(path.join(root, 'industry-workspaces.js'), 'utf8');
+  assert.match(source, /el\.dataset\.guildPage\s*=\s*classify\(kind,headingOf\(el\)\)/);
+  const mode = fs.readFileSync(path.join(root, 'industry-mode.js'), 'utf8');
+  assert.match(mode, /HesabyarGuildWorkspaces\?\.refresh\?\.\(\)/);
+  // Home KPI rendering must be idempotent under the subtree MutationObserver.
+  assert.match(source, /home\.dataset\.kpiSignature===signature/);
+});
+
 test('every real business panel heading is claimed by a page in every industry (no silent drift)', () => {
   assert.ok(headings.length >= 20);
   for (const k of W.KEYS) {
