@@ -990,6 +990,7 @@ function validWaiter(waiterId){if(!waiterId)return null;const e=employees.find(x
 
 /* ---------- سفارش، دور، آشپزخانه ---------- */
 function openRestaurantOrder(d){
+ assertRestaurantPermission('order_create','new-order');
  d={...d,lines:Array.isArray(d.lines)?expandComboInputs(d.lines):d.lines};
  const C=RC(),api=window.HesabyarBusiness,serviceType=d.serviceType,warehouseId=String(d.warehouseId||'');
  if(!['dine_in','takeaway','delivery','counter'].includes(serviceType))throw Error('نوع سرویس سفارش معتبر نیست.');
@@ -1016,6 +1017,7 @@ function openRestaurantOrder(d){
  return copy(row);
 }
 function sendRestaurantOrderToKitchen(orderId){
+ assertRestaurantPermission('order_send',orderId);
  const C=RC(),order=findOrder(orderId);
  if(order.invoiceId||!['open','sent_to_kitchen','preparing','ready','served','exception'].includes(order.status))throw Error('فقط سفارش باز به آشپزخانه ارسال می‌شود.');
  if(!C.unsentLineIndexes(order,state.tickets).length)throw Error('فقط سفارش باز یا اقلام ارسال‌نشده به آشپزخانه ارسال می‌شود؛ همه اقلام این سفارش قبلاً ارسال شده‌اند.');
@@ -1025,6 +1027,7 @@ function sendRestaurantOrderToKitchen(orderId){
  return copy(created);
 }
 function updateKitchenTicket(ticketId,status){
+ assertRestaurantPermission('kitchen_update',ticketId,{status});
  const C=RC();
  if(!['preparing','ready','served','cancelled'].includes(status))throw Error('وضعیت تیکت آشپزخانه معتبر نیست.');
  const ticket=state.tickets.find(x=>x.id===ticketId);if(!ticket)throw Error('تیکت آشپزخانه پیدا نشد.');
@@ -1038,6 +1041,7 @@ function updateKitchenTicket(ticketId,status){
 }
 /** تیکت لغوشده (غیر ابطالی) پس از تعیین‌تکلیف دوباره به صف آشپزخانه برمی‌گردد. */
 function requeueKitchenTicket(ticketId){
+ assertRestaurantPermission('kitchen_update',ticketId,{action:'requeue'});
  const C=RC(),ticket=state.tickets.find(x=>x.id===ticketId);
  if(!ticket||ticket.status!=='cancelled'||ticket.voided)throw Error('فقط تیکت لغوشده قابل بازگردانی است.');
  const order=findOrder(ticket.orderId);
@@ -1051,6 +1055,7 @@ function requeueKitchenTicket(ticketId){
 }
 function recordRestaurantPrint(kind,ref){if(!['order','invoice','kot','bill'].includes(kind))throw Error('نوع چاپ معتبر نیست.');const entry=event('print.'+kind,String(ref||''),{printedAt:nowIso()});persist({audit:[...state.audit,entry]});return copy(entry)}
 function addRestaurantOrderItems(orderId,lines,opts={}){
+ assertRestaurantPermission('order_edit',orderId);
  const C=RC(),order=findOrder(orderId);
  const inputs=expandComboInputs(Array.isArray(lines)?lines:[]),at=atOf(inputs[0]&&inputs[0].at),pricingAudit=[];
  const updated={...C.addRound(order,inputs.map(resolveOrderLineInput),menuGood,id),updatedAt:nowIso()};
@@ -1073,6 +1078,7 @@ function voidRestaurantOrderLine(orderId,lineIndex,d={}){
  return copy(updated);
 }
 function setRestaurantBillAdjustments(orderId,d={}){
+ assertRestaurantPermission('bill_adjust',orderId);
  const C=RC(),order=findOrder(orderId);if(order.invoiceId||!['open','sent_to_kitchen','preparing','ready','served','exception'].includes(order.status))throw Error('صورت‌حساب این سفارش بسته شده است.');
  const discount=C.normalizeDiscount({type:d.discountType||'none',value:d.discountValue});
  const keepPromo=order.promo&&order.discount&&discount.type===order.discount.type&&Number(discount.value)===Number(order.discount.value);
@@ -1084,30 +1090,34 @@ function setRestaurantBillAdjustments(orderId,d={}){
  return bill;
 }
 function setRestaurantDeliveryInfo(orderId,d={}){
+ assertRestaurantPermission('delivery_manage',orderId);
  const C=RC(),order=findOrder(orderId);if(order.serviceType!=='delivery')throw Error('این سفارش ارسالی نیست.');if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش بسته شده است.');
  const delivery=C.normalizeDelivery({phone:d.phone??order.delivery?.phone,address:d.address??order.delivery?.address,courier:d.courier??order.delivery?.courier});const customerName=d.customerName!==undefined?clean(d.customerName,120):order.customerName;if(customerName.length<2)throw Error('نام گیرنده سفارش ارسالی را وارد کن.');
  const updated={...order,customerName,delivery,updatedAt:nowIso()};
  persist({orders:replaceOrder(updated),audit:[...state.audit,event('order.delivery.updated',orderId,{courier:delivery.courier})]});return copy(updated);
 }
 function transferRestaurantOrder(orderId,toTableId){
+ assertRestaurantPermission('order_transfer',orderId,{toTableId});
  const C=RC(),order=findOrder(orderId),target=state.tables.find(x=>x.id===toTableId);C.transferCheck(order,target);
  const now=nowIso(),updated={...order,tableId:target.id,tableName:target.name,updatedAt:now};
  persist({orders:replaceOrder(updated),tables:state.tables.map(x=>x.id===order.tableId?{...x,status:'available'}:x.id===target.id?{...x,status:'occupied'}:x),tickets:state.tickets.map(t=>t.orderId===orderId?{...t,tableName:target.name}:t),audit:[...state.audit,event('order.table.transferred',orderId,{from:order.tableId,to:target.id})]});
  return copy(updated);
 }
 function mergeRestaurantOrders(targetOrderId,sourceOrderId){
+ assertRestaurantPermission('order_transfer',targetOrderId,{sourceOrderId});
  const C=RC(),target=findOrder(targetOrderId),source=findOrder(sourceOrderId),now=nowIso(),r=C.mergeOrders(target,source,state.tickets,now);
  persist({orders:state.orders.map(x=>x.id===target.id?r.target:x.id===source.id?r.source:x),tickets:r.tickets,tables:state.tables.map(x=>x.id===source.tableId?{...x,status:'available'}:x),audit:[...state.audit,event('order.merged',target.id,{sourceOrderId:source.id,sourceNumber:source.number,movedLines:source.lines.length})]});
  return copy(r.target);
 }
 function cancelRestaurantOrder(orderId,reason){
+ assertRestaurantPermission('order_cancel',orderId);
  const order=findOrder(orderId),sent=state.tickets.some(t=>t.orderId===orderId),allVoid=order.lines.every(x=>x.state==='void');
  if(order.invoiceId||!(order.status==='open'&&!sent||allVoid&&['open','sent_to_kitchen','preparing','ready','served','exception'].includes(order.status)))throw Error('پس از ارسال به آشپزخانه، حذف سفارش مجاز نیست؛ گردش ابطال و برگشت باید جداگانه ثبت شود.');
  const updated={...order,status:'cancelled',cancelReason:clean(reason,240),updatedAt:nowIso()};
  persist({orders:replaceOrder(updated),tables:order.tableId?state.tables.map(x=>x.id===order.tableId?{...x,status:'available'}:x):state.tables,audit:[...state.audit,event('order.cancelled',orderId,{reason:updated.cancelReason})]});
  return copy(updated);
 }
-function createDiningTable(d){const name=clean(d.name,40),area=clean(d.area||'سالن',60),seats=Number(d.seats||2);if(name.length<1||!Number.isSafeInteger(seats)||seats<1||seats>100)throw Error('نام یا ظرفیت میز معتبر نیست.');if(state.tables.some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase()&&x.area===area))throw Error('این میز در این بخش قبلاً تعریف شده است.');const row={id:id(),name,area,seats,status:'available',active:true,createdAt:nowIso()};persist({tables:[...state.tables,row],audit:[...state.audit,event('table.created',row.id,{name,area,seats})]});return {...row}}
+function createDiningTable(d){assertRestaurantPermission('table_manage','new-table');const name=clean(d.name,40),area=clean(d.area||'سالن',60),seats=Number(d.seats||2);if(name.length<1||!Number.isSafeInteger(seats)||seats<1||seats>100)throw Error('نام یا ظرفیت میز معتبر نیست.');if(state.tables.some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase()&&x.area===area))throw Error('این میز در این بخش قبلاً تعریف شده است.');const row={id:id(),name,area,seats,status:'available',active:true,createdAt:nowIso()};persist({tables:[...state.tables,row],audit:[...state.audit,event('table.created',row.id,{name,area,seats})]});return {...row}}
 
 /* ---------- موجودی، مصرف مواد اولیه و تسویه ---------- */
 function restaurantStockCheck(orderId){
@@ -1230,6 +1240,7 @@ function closeOrderState(order,invoice,bill,extra,action){
  return persistDurable({loyalty:entries.length?mergeLoyalty(entries):state.loyalty,orders:replaceOrder(updated),tables:order.tableId?state.tables.map(x=>x.id===order.tableId?{...x,status:'available'}:x):state.tables,tickets:state.tickets.map(x=>x.orderId===order.id&&x.status==='ready'?{...x,status:'served',updatedAt:settledAt}:x),tips:tipRow&&!state.tips.some(t=>t.id===tipRow.id)?[...state.tips,tipRow]:state.tips,reservations:closeReservationFor(order),audit:[...state.audit,event(action,order.id,{invoiceId:invoice.id,invoiceNumber:invoice.number,total:bill.total,paid:invoice.paid,due:invoice.due,foodCost:extra.foodCost,tip:settlement.tip,waiterId:settlement.waiterId}),...loyaltyAudit(entries)]}).then(()=>updated);
 }
 async function settleRestaurantOrder(orderId,d={}){
+ assertRestaurantPermission('bill_settle',orderId);
  assertWritable();
  const C=RC(),api=window.HesabyarBusiness,order=state.orders.find(x=>x.id===orderId);
  if(!order)throw Error('سفارش پیدا نشد.');
@@ -1367,6 +1378,7 @@ async function recordRestaurantManualWaste(d={}){
 
 /* ---------- پیشخدمت و انعام ---------- */
 function setRestaurantOrderWaiter(orderId,waiterId){
+ assertRestaurantPermission('waiter_assign',orderId,{waiterId});
  const order=findOrder(orderId);if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش بسته شده است.');
  const w=validWaiter(waiterId),updated={...order,waiterId:w?.id||null,waiterName:w?.name||'',updatedAt:nowIso()};
  persist({orders:replaceOrder(updated),audit:[...state.audit,event('order.waiter.assigned',orderId,{waiterId:updated.waiterId})]});return copy(updated);
@@ -1423,12 +1435,14 @@ function splitSpecOf(order){
  return sp.mode==='items'?{mode:'items',guests:sp.guestCount,assignments:sp.guests.flatMap(g=>g.lines.map(l=>({lineIndex:l.lineIndex,guest:g.guest,quantity:l.quantity})))}:{mode:'equal',guests:sp.guestCount};
 }
 function cancelRestaurantSplit(orderId){
+ assertRestaurantPermission('order_edit',orderId,{action:'cancel_split'});
  const order=findOrder(orderId);if(!order.split)throw Error('این سفارش تقسیم نشده است.');
  if(order.split.guests.some(g=>g.invoiceId))throw Error('بخشی از این تقسیم تسویه شده و قابل لغو نیست.');
  const updated={...order,updatedAt:nowIso()};delete updated.split;
  persist({orders:replaceOrder(updated),audit:[...state.audit,event('order.split.cancelled',orderId,{})]});return copy(updated);
 }
 async function settleRestaurantGuest(orderId,guestNo,d={}){
+ assertRestaurantPermission('bill_settle',orderId,{guestNo});
  assertWritable();
  const C=RC(),O=OPS(),api=window.HesabyarBusiness,order=state.orders.find(x=>x.id===orderId);
  if(!order)throw Error('سفارش پیدا نشد.');
@@ -1770,6 +1784,7 @@ function ensureRestaurantZones(){if(state.zones.length)return restaurantZones();
 function renameRestaurantZone(zoneId,name){const z=state.zones.find(x=>x.id===zoneId&&x.active!==false);if(!z)throw Error('بخش پیدا نشد.');const n=PLUS().normalizeZoneName(name,state.zones,zoneId);persist({zones:state.zones.map(x=>x.id===zoneId?{...x,name:n,updatedAt:nowIso()}:x),tables:state.tables.map(t=>t.area===z.name?{...t,area:n}:t),audit:[...state.audit,event('zone.renamed',zoneId,{from:z.name,to:n})]});return true}
 function removeRestaurantZone(zoneId){const z=state.zones.find(x=>x.id===zoneId&&x.active!==false);if(!z)throw Error('بخش پیدا نشد.');if(state.tables.some(t=>t.active!==false&&t.area===z.name))throw Error('بخش «'+z.name+'» میز فعال دارد؛ ابتدا میزها را منتقل یا حذف کن.');persist({zones:state.zones.map(x=>x.id===zoneId?{...x,active:false,updatedAt:nowIso()}:x),audit:[...state.audit,event('zone.removed',zoneId,{name:z.name})]});return true}
 function updateDiningTable(tableId,d={}){
+ assertRestaurantPermission('table_manage',tableId);
  const t=state.tables.find(x=>x.id===tableId&&x.active!==false);if(!t)throw Error('میز پیدا نشد.');
  const name=d.name===undefined?t.name:clean(d.name,40),area=d.area===undefined?t.area:clean(d.area,60)||'سالن',seats=d.seats===undefined?Number(t.seats):Number(digits(String(d.seats)));
  if(!name||!Number.isSafeInteger(seats)||seats<1||seats>100)throw Error('نام یا ظرفیت میز معتبر نیست.');
@@ -1779,17 +1794,19 @@ function updateDiningTable(tableId,d={}){
  return copy(row);
 }
 function removeDiningTable(tableId){
+ assertRestaurantPermission('table_manage',tableId);
  const t=state.tables.find(x=>x.id===tableId&&x.active!==false);if(!t)throw Error('میز پیدا نشد.');
  if(t.status!=='available'||state.orders.some(o=>o.tableId===tableId&&ACTIVE_STATUSES.includes(o.status)))throw Error('میز «'+t.name+'» اشغال است؛ پس از تسویه یا انتقال سفارش حذف کن.');
  if(state.reservations.some(r=>r.tableId===tableId&&['booked','confirmed','seated'].includes(r.status)))throw Error('میز «'+t.name+'» رزرو فعال دارد.');
  persist({tables:state.tables.map(x=>x.id===tableId?{...x,active:false,status:'available',removedAt:nowIso()}:x),audit:[...state.audit,event('table.removed',tableId,{name:t.name})]});return true;
 }
-function requestRestaurantBill(orderId,on=true){const order=findOrder(orderId);if(order.invoiceId||!ACTIVE_STATUSES.includes(order.status))throw Error('سفارش بسته شده است.');const updated={...order,billRequestedAt:on?nowIso():null,updatedAt:nowIso()};persist({orders:replaceOrder(updated),audit:[...state.audit,event(on?'order.bill.requested':'order.bill.request_cleared',orderId,{})]});return copy(updated)}
+function requestRestaurantBill(orderId,on=true){assertRestaurantPermission('bill_request',orderId,{on:on!==false});const order=findOrder(orderId);if(order.invoiceId||!ACTIVE_STATUSES.includes(order.status))throw Error('سفارش بسته شده است.');const updated={...order,billRequestedAt:on?nowIso():null,updatedAt:nowIso()};persist({orders:replaceOrder(updated),audit:[...state.audit,event(on?'order.bill.requested':'order.bill.request_cleared',orderId,{})]});return copy(updated)}
 function restaurantTableMap(opts={}){const now=opts.now?Date.parse(opts.now):Date.now(),d=new Date(now);return PLUS().tableMap({tables:state.tables,orders:state.orders,reservations:state.reservations,zones:state.zones},{now,dateIso:opts.date?businessDateIso(opts.date):businessDateIso(),nowMinutes:d.getHours()*60+d.getMinutes(),billTotal:o=>RC().computeBill(o,billRates()).total})}
 
 /* ---------- صف و تحویل ---------- */
 function restaurantPickupBoard(date){return PLUS().pickupBoard(state.orders,state.tickets,businessDateIso(date))}
 function markRestaurantPickedUp(orderId){
+ assertRestaurantPermission('order_edit',orderId,{action:'picked_up'});
  const order=findOrder(orderId);if(!PLUS().QUEUE_TYPES.includes(order.serviceType)||!order.queueNumber)throw Error('این سفارش شماره صف ندارد.');if(order.pickedUpAt)throw Error('این سفارش قبلاً تحویل شده است.');
  const own=state.tickets.filter(t=>t.orderId===orderId&&t.status!=='cancelled');if(!own.length||!own.every(t=>['ready','served'].includes(t.status)))throw Error('سفارش هنوز آماده تحویل نیست.');
  const now=nowIso(),closed=order.status==='settled';
@@ -1817,6 +1834,7 @@ const stationOfLine=line=>PLUS().stationFor(line.goodsId,menuCategory(line.goods
 const stationName=sid=>state.stations.find(s=>s.id===sid)?.name||'';
 /** ارسال اقلام نگه‌داشته («ارسال بعدی»/کورس بعدی) به آشپزخانه. */
 function fireRestaurantHeldItems(orderId,lineIndexes){
+ assertRestaurantPermission('order_send',orderId,{action:'fire_held'});
  const order=findOrder(orderId);if(order.invoiceId||!ACTIVE_STATUSES.includes(order.status))throw Error('سفارش بسته شده است.');
  const pick=Array.isArray(lineIndexes)&&lineIndexes.length?new Set(lineIndexes.map(Number)):null;
  const held=order.lines.map((l,i)=>i).filter(i=>order.lines[i].hold&&RC().lineState(order.lines[i])!=='void'&&(!pick||pick.has(i)));
@@ -1863,6 +1881,7 @@ function setRestaurantLineDiscount(orderId,lineIndex,d={}){
  return bill;
 }
 function applyRestaurantPromo(orderId,code){
+ assertRestaurantPermission('discount',orderId,{action:'apply_promo'});
  const C=RC(),P=PLUS(),order=findOrder(orderId);
  if(order.invoiceId||!ACTIVE_STATUSES.includes(order.status))throw Error('صورت‌حساب این سفارش بسته شده است.');
  if(order.split&&order.split.guests&&order.split.guests.length)throw Error('صورت‌حساب این سفارش تقسیم شده است؛ ابتدا تقسیم را لغو کن.');
@@ -1875,7 +1894,7 @@ function applyRestaurantPromo(orderId,code){
  persist({orders:replaceOrder(updated),audit:[...state.audit,event('promo.applied',orderId,{promoId:promo.id,code:promo.code,discount:bill.promoDiscount,total:bill.total})]});
  return bill;
 }
-function removeRestaurantPromo(orderId){const order=findOrder(orderId);if(!order.promo)throw Error('کد تخفیفی روی این سفارش نیست.');if(order.invoiceId)throw Error('سفارش تسویه شده است.');const updated={...order,discount:{type:'none',value:0},promo:null,discountReason:'',updatedAt:nowIso()};persist({orders:replaceOrder(updated),audit:[...state.audit,event('promo.removed',orderId,{code:order.promo.code})]});return RC().computeBill(updated,billRates())}
+function removeRestaurantPromo(orderId){assertRestaurantPermission('discount',orderId,{action:'remove_promo'});const order=findOrder(orderId);if(!order.promo)throw Error('کد تخفیفی روی این سفارش نیست.');if(order.invoiceId)throw Error('سفارش تسویه شده است.');const updated={...order,discount:{type:'none',value:0},promo:null,discountReason:'',updatedAt:nowIso()};persist({orders:replaceOrder(updated),audit:[...state.audit,event('promo.removed',orderId,{code:order.promo.code})]});return RC().computeBill(updated,billRates())}
 function assertPromoStillValid(order){
  if(!order.promo)return;const promo=state.promos.find(p=>p.id===order.promo.id);
  const bill=RC().computeBill({...order,discount:{type:'none',value:0},loyaltyDiscount:0},billRates());
