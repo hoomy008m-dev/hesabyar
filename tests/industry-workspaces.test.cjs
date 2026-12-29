@@ -35,6 +35,8 @@ test('switching industries reclassifies the same panel instead of retaining a st
   assert.match(source, /el\.dataset\.guildPage\s*=\s*classify\(kind,headingOf\(el\)\)/);
   const mode = fs.readFileSync(path.join(root, 'industry-mode.js'), 'utf8');
   assert.match(mode, /HesabyarGuildWorkspaces\?\.refresh\?\.\(\)/);
+  // Home KPI rendering must be idempotent under the subtree MutationObserver.
+  assert.match(source, /home\.dataset\.kpiSignature===signature/);
 });
 
 test('every real business panel heading is claimed by a page in every industry (no silent drift)', () => {
