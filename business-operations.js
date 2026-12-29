@@ -1078,11 +1078,11 @@ function voidRestaurantOrderLine(orderId,lineIndex,d={}){
  return copy(updated);
 }
 function setRestaurantBillAdjustments(orderId,d={}){
- assertRestaurantPermission('bill_adjust',orderId);
  const C=RC(),order=findOrder(orderId);if(order.invoiceId||!['open','sent_to_kitchen','preparing','ready','served','exception'].includes(order.status))throw Error('صورت‌حساب این سفارش بسته شده است.');
  const discount=C.normalizeDiscount({type:d.discountType||'none',value:d.discountValue});
  const keepPromo=order.promo&&order.discount&&discount.type===order.discount.type&&Number(discount.value)===Number(order.discount.value);
- if(discount.type!=='none'&&!keepPromo&&!(order.discount&&discount.type===order.discount.type&&Number(discount.value)===Number(order.discount.value)))assertRestaurantPermission('discount',orderId,{discount});
+ if(discount.type!==order.discount?.type||Number(discount.value)!==Number(order.discount?.value))assertRestaurantPermission('discount',orderId,{discount});
+ if((d.serviceChargePercent!==undefined&&Number(d.serviceChargePercent)!==Number(order.serviceChargePercent||0))||(d.deliveryFee!==undefined&&Number(d.deliveryFee)!==Number(order.deliveryFee||0)))assertRestaurantPermission('bill_adjust',orderId,{serviceChargePercent:d.serviceChargePercent,deliveryFee:d.deliveryFee});
  const updated={...order,promo:keepPromo?order.promo:null,discount,serviceChargePercent:C.percentToBasisPoints(d.serviceChargePercent||0,'درصد حق سرویس')/100,deliveryFee:order.serviceType==='delivery'?C.toMoney(d.deliveryFee===undefined?order.deliveryFee||0:d.deliveryFee,'هزینه ارسال'):0,discountReason:clean(d.reason,240),updatedAt:nowIso()};
  if(order.serviceType!=='delivery'&&d.deliveryFee&&Number(d.deliveryFee)>0)throw Error('هزینه ارسال فقط برای سفارش ارسالی مجاز است.');
  const bill=C.computeBill(updated,billRates());
