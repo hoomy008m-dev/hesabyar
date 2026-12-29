@@ -12,15 +12,16 @@ begin
   get diagnostics n = row_count;
   return n = 0;
 exception
+  when raise_exception then
+    if sqlerrm in ('اجازه دعوت عضو را نداری', 'اجازه تغییر نقش را نداری', 'اجازه حذف عضو را نداری', 'حذف مالک اصلی مجاز نیست', 'authentication required') then return true; end if;
+    raise;
   when insufficient_privilege
     or check_violation
     or foreign_key_violation
     or unique_violation
     or invalid_parameter_value
-    or raise_exception
   then return true;
 end $$;
-
 create or replace function rls_test.allowed(q text) returns boolean language plpgsql as $$
 declare n bigint;
 begin
@@ -28,12 +29,14 @@ begin
   get diagnostics n = row_count;
   return n > 0;
 exception
+  when raise_exception then
+    if sqlerrm in ('اجازه دعوت عضو را نداری', 'اجازه تغییر نقش را نداری', 'اجازه حذف عضو را نداری', 'حذف مالک اصلی مجاز نیست') then return false; end if;
+    raise;
   when insufficient_privilege
     or check_violation
     or foreign_key_violation
     or unique_violation
     or invalid_parameter_value
-    or raise_exception
   then return false;
 end $$;
 create or replace function rls_test.as_user(uid uuid) returns void language plpgsql as $$
