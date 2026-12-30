@@ -112,3 +112,12 @@ test('each guild gets its own hamburger drawer group instead of a top tab bar', 
   assert.ok(src.includes("installDrawer(sec,kind,pages,current)"));
   assert.ok(src.includes("dropDrawer()"));
 });
+
+test('guild modes hide unrelated drawer entries, the restaurant group and the personal dashboard shortcuts', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'industry-workspaces.js'), 'utf8');
+  assert.ok(src.includes("const GP='html:is('"));
+  assert.ok(src.includes('.restaurant-drawer-group'));
+  assert.ok(src.includes('#mobileNav'));
+  assert.ok(src.includes("showPage('businessSection')"));
+  for (const k of ['accountingSection', 'reportsSection', 'backupSection']) assert.ok(src.includes('[data-target="' + k + '"]'), k);
+});

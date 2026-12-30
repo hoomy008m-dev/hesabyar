@@ -159,7 +159,8 @@
  const doc=root.document;
  if(!doc||!root.HesabyarIndustryProfile)return;
  const DRAWER_ID='hesabyar-guild-drawer-group',HOME_ID='hesabyar-guild-home',STYLE_ID='hesabyar-guild-style',BAR_ID='hesabyar-guild-tabs',SKEY='hesabyar_guild_page_v1';
- let busy=false;
+ let busy=false,landed=false;
+ const GP='html:is('+KEYS.map(k=>'[data-hesabyar-industry="'+k+'"]').join(',')+')';
  function ensureStyle(){
   if(doc.getElementById(STYLE_ID))return;
   const s=doc.createElement('style');s.id=STYLE_ID;
@@ -170,6 +171,8 @@
    +'#'+HOME_ID+' .guild-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}#'+HOME_ID+' .guild-kpi{border:1px solid var(--line,#dce4ef);border-radius:14px;padding:14px;background:var(--panel2,#f5f7fb)}#'+HOME_ID+' .guild-kpi small{display:block;color:var(--muted,#718096);margin-bottom:6px}#'+HOME_ID+' .guild-kpi strong{font-size:22px}'
    +'#businessSection .guild-hidden{display:none!important}'
    +'html[data-hesabyar-guild] #'+BAR_ID+'{display:none!important}'
+   +GP+' .nav-link:not([data-target="accountingSection"]):not([data-target="reportsSection"]):not([data-target="backupSection"]):not(.guild-drawer-link):not([href]):not(#hesabyar-industry-profile-switch){display:none!important}'
+   +GP+' #appDrawer > .drawer-group-label,'+GP+' .restaurant-drawer-group,'+GP+' #mobileNav,'+GP+' #dashboardPeriodInsight{display:none!important}'
    +'#'+DRAWER_ID+'{display:block;margin:6px 0 10px;padding-bottom:8px;border-bottom:1px solid #2b3b50}'
    +'#'+DRAWER_ID+' .drawer-group-label{display:block;padding:6px 12px;font-size:12px;color:var(--muted,#8fa3bd)}'
    +'#'+DRAWER_ID+' .nav-link[aria-current="page"]{background:var(--gold,#1769d2);color:#fff}';
@@ -254,6 +257,7 @@
    }
    const want=saved(kind),current=pages.some(p=>p.id===want)?want:pages[0].id;
    installDrawer(sec,kind,pages,current);
+   if(!landed){landed=true;try{if(typeof root.showPage==='function')root.showPage('businessSection')}catch{}}
    show(sec,kind,current);
   }finally{busy=false}
  }

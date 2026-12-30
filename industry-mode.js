@@ -43,15 +43,15 @@
    html[data-hesabyar-industry="restaurant"] #appDrawer > .drawer-group-label{display:none!important}
    html[data-hesabyar-industry="restaurant"] #hesabyar-restaurant-drawer-group .drawer-group-label{display:block!important}
    html[data-hesabyar-industry="restaurant"] .restaurant-drawer-link{display:flex!important}
-   html[data-hesabyar-industry="general"] .restaurant-drawer-group,html[data-hesabyar-industry="general"] .restaurant-drawer-link{display:none!important}
+   html:not([data-hesabyar-industry="restaurant"]) .restaurant-drawer-group,html:not([data-hesabyar-industry="restaurant"]) .restaurant-drawer-link{display:none!important}
    .restaurant-drawer-link .rest-nav-icon{width:22px;height:22px;display:grid;place-items:center;flex:none}
    html[data-hesabyar-industry="restaurant"] .section:not(#restaurantSection){display:none!important}
    html[data-hesabyar-industry="restaurant"] #dashboard,
    html[data-hesabyar-industry="restaurant"] #homePanel,
    html[data-hesabyar-industry="restaurant"] #mobileNav{display:none!important}
    html[data-hesabyar-industry="restaurant"] #restaurantSection{display:block!important}
-   html[data-hesabyar-industry="general"] .nav-link[data-target="restaurantSection"],
-   html[data-hesabyar-industry="general"] #restaurantSection{display:none!important}
+   html:not([data-hesabyar-industry="restaurant"]) .nav-link[data-target="restaurantSection"],
+   html:not([data-hesabyar-industry="restaurant"]) #restaurantSection{display:none!important}
    #${DIALOG_ID}[hidden]{display:none!important}
    #${DIALOG_ID}{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:18px;background:rgba(13,25,42,.62);backdrop-filter:blur(7px)}
    #${DIALOG_ID} .industry-card{width:min(100%,560px);max-height:min(90vh,760px);overflow:auto;background:var(--panel,#fff);color:var(--text,#17243a);border:1px solid var(--line,#dce4ef);border-radius:22px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.28)}
