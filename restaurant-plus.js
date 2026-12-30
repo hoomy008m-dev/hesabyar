@@ -182,8 +182,8 @@ function customerProfile(orders,partyId,points){
 
 /* ---------- نقش‌ها و مجوزها ---------- */
 const ROLES=Object.freeze({waiter:'پیشخدمت',cashier:'صندوقدار',barista:'باریستا',cook:'آشپز',manager:'مدیر'});
-const ACTIONS=Object.freeze({void:'ابطال قلم',comp:'مهمانی (رایگان)',discount:'تخفیف',refund:'برگشت/استرداد',price_override:'تغییر قیمت',z_report:'گزارش Z',promo_manage:'مدیریت قیمت و کد تخفیف',staff_manage:'مدیریت کارکنان و دسترسی',stock_count:'انبارگردانی و اصلاح موجودی',gift_card:'کارت هدیه، بیعانه و استرداد آن‌ها'});
-const ROLE_PERMISSIONS=Object.freeze({manager:Object.freeze(Object.keys(ACTIONS)),cashier:Object.freeze([]),waiter:Object.freeze([]),barista:Object.freeze([]),cook:Object.freeze([])});
+const ACTIONS=Object.freeze({void:'ابطال قلم',comp:'مهمانی (رایگان)',discount:'تخفیف',refund:'برگشت/استرداد',price_override:'تغییر قیمت',z_report:'گزارش Z',promo_manage:'مدیریت قیمت و کد تخفیف',staff_manage:'مدیریت کارکنان و دسترسی',stock_count:'انبارگردانی و اصلاح موجودی',gift_card:'کارت هدیه، بیعانه و استرداد آن‌ها',order_create:'ثبت سفارش',order_edit:'ویرایش سفارش',order_send:'ارسال سفارش به آشپزخانه',order_transfer:'انتقال و ادغام سفارش',order_cancel:'لغو سفارش',table_manage:'مدیریت میزها',kitchen_update:'به‌روزرسانی تیکت آشپزخانه',bill_settle:'تسویه سفارش',bill_request:'درخواست صورت‌حساب',delivery_manage:'مدیریت ارسال',waiter_assign:'تخصیص پیشخدمت',bill_adjust:'تغییر مبالغ و هزینه‌های صورت‌حساب'});
+const ROLE_PERMISSIONS=Object.freeze({manager:Object.freeze(Object.keys(ACTIONS)),cashier:Object.freeze(['bill_settle','bill_request']),waiter:Object.freeze(['order_create','order_edit','order_send','order_transfer','bill_request','delivery_manage']),barista:Object.freeze(['kitchen_update']),cook:Object.freeze(['kitchen_update'])});
 /** کنترل دسترسی به سبک موتور گردش‌کار (actor با roles و permissions). اگر هیچ مدیری با PIN تعریف نشده باشد، حالت تک‌کاربره است و همه‌چیز مجاز است. */
 function permissionsEnforced(staff){return (staff||[]).some(s=>s.active!==false&&s.role==='manager'&&s.pinHash)}
 function actorFor(member){return member?{id:member.id,name:member.name,roles:[member.role],permissions:[...(ROLE_PERMISSIONS[member.role]||[])]}:null}
@@ -192,7 +192,7 @@ function can(staff,actor,action){
  if(!permissionsEnforced(staff))return true;
  return !!actor&&Array.isArray(actor.permissions)&&actor.permissions.includes(action)&&(staff||[]).some(s=>s.id===actor.id&&s.active!==false);
 }
-function deniedMessage(action,actor){return 'دسترسی «'+ACTIONS[action]+'» فقط برای مدیر مجاز است'+(actor?' (کاربر فعلی: '+actor.name+')':' (ابتدا با PIN وارد شوید)')+'.'}
+function deniedMessage(action,actor){const delegated=Object.entries(ROLE_PERMISSIONS).some(([role,actions])=>role!=='manager'&&actions.includes(action));return 'دسترسی «'+ACTIONS[action]+'» '+(delegated?'برای نقش فعلی مجاز نیست':'فقط برای مدیر مجاز است')+(actor?' (کاربر فعلی: '+actor.name+')':' (ابتدا با PIN وارد شوید)')+'.'}
 function validPin(pin){const p=digits(pin);if(!/^\d{4,12}$/.test(p))throw Error('PIN باید ۴ تا ۱۲ رقم باشد.');return p}
 const webCrypto=()=>root.crypto||(typeof globalThis!=='undefined'?globalThis.crypto:null);
 function b64(bytes){if(typeof btoa==='function')return btoa(String.fromCharCode(...bytes));return Buffer.from(bytes).toString('base64')}
@@ -233,7 +233,7 @@ function salesBreakdown(orders,ctx={}){
   const h=hourOf(s.settledAt||o.settledAt);add(hours,h,String(h).padStart(2,'0')+':00');
   add(types,o.serviceType,SERVICE_LABELS[o.serviceType]||o.serviceType);
   const w=s.waiterId||o.waiterId||'';add(waiters,w,w?wn(w):'بدون پیشخدمت');
-  for(const p of s.payments||[])bump(pays,p.cashCode,()=>({key:p.cashCode,label:pl(p.cashCode),count:0,amount:0}),r=>{r.count++;r.amount=Money.add(r.amount,Number(p.amount||0))});
+  for(const p of s.payments||[]){const c2c=p.method==='card2card',key=c2c?p.cashCode+'|c2c':p.cashCode;bump(pays,key,()=>({key,label:c2c?'کارت‌به‌کارت · '+pl(p.cashCode):pl(p.cashCode),count:0,amount:0}),r=>{r.count++;r.amount=Money.add(r.amount,Number(p.amount||0))})}
   if(Number(s.due||0)>0)bump(pays,'credit',()=>({key:'credit',label:'نسیه (حساب دریافتنی)',count:0,amount:0}),r=>{r.count++;r.amount=Money.add(r.amount,Number(s.due))});
  }
  for(const it of items.values())bump(cats,it.category,()=>({key:it.category,label:it.category,quantity:0,net:0,items:0}),r=>{r.quantity=round3(r.quantity+it.quantity);r.net=Money.add(r.net,it.net);r.items++});

@@ -397,6 +397,7 @@ test('manager-only actions: void, comp, discount, refund, price override and Z-r
  await api.restaurantSignIn(mgr.id,'4826');
  const waiter=await api.saveRestaurantStaff({name:'پیشخدمت بدون PIN',role:'waiter'});
  const cashier=await api.saveRestaurantStaff({name:'صندوقدار',role:'cashier',pin:'1111'});
+ const cook=await api.saveRestaurantStaff({name:'آشپز شیفت',role:'cook'});
  api.restaurantSignOut();
  // one staff model: the role lives on the shared employee record; the restaurant key only stores PIN credentials
  const emps=JSON.parse(storage.get('hesabyar_business_employees_v1'));
@@ -417,8 +418,13 @@ test('manager-only actions: void, comp, discount, refund, price override and Z-r
  assert.throws(()=>api.saveRestaurantPromo({code:'NOPE'+n,type:'amount',value:100}),/مدیریت قیمت/);
  assert.doesNotThrow(()=>api.setRestaurantBillAdjustments(o.id,{discountType:'none',serviceChargePercent:10}),'service charge without a discount needs no manager');
  await assert.rejects(api.restaurantSignIn(cashier.id,'9999'),/PIN/);
+ await api.restaurantSignIn(waiter.id);
+ api.sendRestaurantOrderToKitchen(o.id);
+ api.restaurantSignOut();
+ await api.restaurantSignIn(cook.id);
+ readyAll(o.id);
+ api.restaurantSignOut();
  await api.restaurantSignIn(cashier.id,'1111');
- api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:26400}]});
  await assert.rejects(api.refundRestaurantOrder(o.id,{full:true,restock:true,reason:'برگشت تست',payments:[],requestId:'perm-'+n,date:DATE}),/برگشت/);
  await assert.rejects(api.restaurantSignIn(mgr.id,'0000'),/PIN/);
@@ -443,7 +449,7 @@ test('manager-only actions: void, comp, discount, refund, price override and Z-r
  api.restaurantSignOut();
  assert.equal(api.restaurantOperator(),null);
  assert.ok(r.invoice);
- assert.deepEqual(P.ROLE_PERMISSIONS.waiter,[]);
+ assert.deepEqual(P.ROLE_PERMISSIONS.waiter,['order_create','order_edit','order_send','order_transfer','bill_request','delivery_manage']);
  assert.equal(P.can([{id:'m',role:'manager',pinHash:'x'}],P.actorFor({id:'m',name:'m',role:'manager'}),'z_report'),true);
  assert.equal(P.can([{id:'m',role:'manager',pinHash:'x'}],null,'void'),false);
  assert.equal(P.can([],null,'void'),true);

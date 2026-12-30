@@ -35,7 +35,10 @@ test('mobile layout: general and restaurant workspaces stay inside a 375px viewp
   const selector = page.locator('#hesabyar-industry-profile-dialog');
   await expect(selector).toBeVisible();
   await selector.locator('[data-profile="restaurant"]').click();
-  await expect(page.locator('#restWorkspaceNav')).toBeVisible();
+  // With the café shell (#212) phones navigate the restaurant workspace with the five-destination bottom bar;
+  // main's section rail stays in the DOM (desktop rail) but is hidden under 900px.
+  await expect(page.locator('#restWorkspaceNav')).toBeAttached();
+  await expect(page.locator('#cafeBottomNav')).toBeVisible();
 
   const restaurantOverflow = await collectHorizontalOverflow(page);
   expect(restaurantOverflow, 'restaurant workspace elements must not overflow the mobile viewport').toEqual([]);
