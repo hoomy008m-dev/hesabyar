@@ -231,7 +231,7 @@ function renderStationBoard(){
  const {api,make,button}=ctx,host=$('rpStationBoard');if(!host)return;host.replaceChildren();const sid=$('rpStationView').value||undefined;
  const board=api.restaurantKdsBoard(undefined,{stationId:sid});
  if(!board.length){host.append(make('p',{className:'empty',text:'تیکت بازی برای این ایستگاه نیست.'}));return}
- for(const g of board){const row=make('div',{className:'tx'});row.dataset.stationOrder=g.orderNumber;row.append(make('div',{},[make('strong',{text:g.orderNumber+' · '+(g.tableName||'')+' · '+g.elapsed}),make('div',{className:'tx-meta',text:g.tickets.map(t=>ctx.qtyFmt(t.quantity)+'× '+t.itemName+' ('+(ctx.statusFa[t.status]||t.status)+')').join('، ')})]));if(sid)row.append(button('چاپ KOT ایستگاه',()=>{try{ctx.printHtml(api.restaurantKotHtml(g.orderId,{stationId:sid}),'kot',g.orderId)}catch(e){ctx.notify(e.message,true)}},'smallbtn'));host.append(row)}
+ for(const g of board){const row=make('div',{className:'tx'});row.dataset.stationOrder=g.orderNumber;row.append(make('div',{},[make('strong',{text:g.orderNumber+' · '+(g.tableName||'')+' · '+g.elapsed}),make('div',{className:'tx-meta',text:g.tickets.map(t=>ctx.qtyFmt(t.quantity)+'× '+t.itemName+' ('+(ctx.statusFa[t.status]||t.status)+')').join('، ')})]));if(sid)row.append(button('چاپ KOT ایستگاه',()=>{try{const station=api.restaurantStations().find(x=>x.id===sid);if(station?.printer==='escpos'){ctx.printDoc('kot',g.orderId,{stationId:sid})}else{ctx.printHtml(api.restaurantKotHtml(g.orderId,{stationId:sid}),'kot',g.orderId)}}catch(e){ctx.notify(e.message,true)}},'smallbtn'));host.append(row)}
 }
 function renderPricing(){
  const {api,make,button,run,fmt}=ctx,p=api.restaurantPricing(),host=$('rpPricingList');host.replaceChildren();

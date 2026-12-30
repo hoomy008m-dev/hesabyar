@@ -345,6 +345,7 @@
    const activeWorkspaceRow=workspaces.find(w=>w.id===activeWorkspace());
    if(activeWorkspaceRow?.industry_key)sessionStorage.setItem('hesabyar_active_workspace_industry_v1',activeWorkspaceRow.industry_key);else sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');
    const role=workspaces.length?await activeRole(activeWorkspace()):null;
+   try{if(role)localStorage.setItem('hesabyar_active_workspace_role_v1',role);else localStorage.removeItem('hesabyar_active_workspace_role_v1')}catch{}
    $('activeRole').textContent=role?('سطح دسترسی: '+(roleLabels[role]||role)):'فضای مالی در دسترس نیست';
    $('cloudUpload').disabled=role==='viewer';$('cloudUpload').title=role==='viewer'?'نقش فقط مشاهده اجازه ارسال نسخه ابری را ندارد':'';
    const adminInviteOption=$('inviteRole').querySelector('option[value="admin"]');
@@ -355,14 +356,14 @@
    workspaces.forEach(w=>{
     const active=w.id===activeWorkspace(),el=document.createElement('div');el.className='workspace'+(active?' selected':'');
     const title=document.createElement('strong');title.textContent=w.name;
-    const industryLabels={general:'عمومی',restaurant:'کافه و رستوران',retail:'فروشگاه و خرده‌فروشی',manufacturing:'تولید و صنعت',services:'شرکت و خدمات',clinic:'کلینیک و درمانگاه',education:'آموزش'};
+    const industryLabels={general:'عمومی',restaurant:'کافه و رستوران',retail:'فروشگاه و خرده‌فروشی',manufacturing:'تولید و صنعت',services:'شرکت و خدمات',clinic:'کلینیک و درمانگاه',education:'آموزش',apparel:'پوشاک',watch:'ساعت و جواهر',mobile:'موبایل و لوازم دیجیتال',supermarket:'سوپرمارکت و خواربار',autoparts:'لوازم یدکی و خودرو'};
     const meta=document.createElement('small');meta.textContent=(industryLabels[w.industry_key]||'نوع کسب‌وکار نامشخص')+(active?' · فضای فعال':' · فضای مستقل');
     const choose=document.createElement('button');choose.type='button';choose.className='secondary';choose.textContent=active?'فعال':'انتخاب این فضا';choose.disabled=active;
     choose.addEventListener('click',()=>{sessionStorage.setItem(activeWorkspaceKey,w.id);loadAccount().then(()=>message('فضای مالی فعال تغییر کرد.'))});
     el.append(title,meta,choose);
     if(active&&(role==='owner'||role==='admin')){
      const industrySelect=document.createElement('select');industrySelect.setAttribute('aria-label','نوع کسب‌وکار این فضا');
-     industrySelect.innerHTML='<option value="">انتخاب نوع کسب‌وکار</option><option value="general">عمومی و سایر کسب‌وکارها</option><option value="restaurant">کافه و رستوران</option><option value="retail">فروشگاه و خرده‌فروشی</option><option value="manufacturing">تولید و صنعت</option><option value="services">شرکت و خدمات</option><option value="clinic">کلینیک و درمانگاه</option><option value="education">آموزش</option>';
+     industrySelect.innerHTML='<option value="">انتخاب نوع کسب‌وکار</option><option value="general">عمومی و سایر کسب‌وکارها</option><option value="restaurant">کافه و رستوران</option><option value="retail">فروشگاه و خرده‌فروشی</option><option value="manufacturing">تولید و صنعت</option><option value="services">شرکت و خدمات</option><option value="clinic">کلینیک و درمانگاه</option><option value="education">آموزش</option><option value="apparel">پوشاک</option><option value="watch">ساعت و جواهر</option><option value="mobile">موبایل و لوازم دیجیتال</option><option value="supermarket">سوپرمارکت و خواربار</option><option value="autoparts">لوازم یدکی و خودرو</option>';
      industrySelect.value=w.industry_key||'';
      const saveIndustry=document.createElement('button');saveIndustry.type='button';saveIndustry.className='secondary';saveIndustry.textContent='ذخیره نوع کسب‌وکار';saveIndustry.disabled=!industrySelect.value||industrySelect.value===w.industry_key;
      industrySelect.addEventListener('change',()=>{saveIndustry.disabled=!industrySelect.value||industrySelect.value===w.industry_key});
@@ -395,7 +396,7 @@
    return true;
   }catch(err){if(err.status===401){saveSession(null);renderSignedOut();message('نشست حساب منقضی شده است؛ دوباره وارد شو.',true);return false}$('accountEmail').textContent=s.user.email||'—';$('authPanel').hidden=true;$('profilePanel').hidden=false;message('اطلاعات حساب بارگذاری نشد؛ نشستت حفظ شده است. '+err.message,true);return false}
  }
- function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');$('authPanel').hidden=false;$('profilePanel').hidden=true}
+ function renderSignedOut(){stopAutomaticSync();sessionStorage.removeItem(accountUserKey);sessionStorage.removeItem(activeWorkspaceKey);sessionStorage.removeItem('hesabyar_active_workspace_industry_v1');try{localStorage.removeItem('hesabyar_active_workspace_role_v1')}catch{}$('authPanel').hidden=false;$('profilePanel').hidden=true}
  async function handleAuthRedirect(){
   const params=new URLSearchParams(window.location.hash.slice(1));
   const query=new URLSearchParams(window.location.search);

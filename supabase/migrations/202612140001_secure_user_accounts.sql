@@ -4,6 +4,15 @@
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
+-- PostgreSQL has no built-in key-count function for jsonb; count top-level keys with this immutable helper instead.
+create or replace function public.jsonb_key_count(value jsonb)
+returns integer
+language sql
+immutable
+strict
+set search_path = ''
+as $$ select count(*)::integer from pg_catalog.jsonb_object_keys(value) $$;
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default '',
@@ -38,7 +47,7 @@ create table if not exists public.encrypted_vaults (
   constraint encrypted_vault_envelope_format check (
     (
       jsonb_typeof(envelope) = 'object'
-      and case when jsonb_typeof(envelope) = 'object' then jsonb_object_length(envelope) = 8 else false end
+      and case when jsonb_typeof(envelope) = 'object' then public.jsonb_key_count(envelope) = 8 else false end
       and envelope->>'format' = 'hesabyar-vault'
       and envelope->>'version' = '1'
       and envelope->>'algorithm' = 'AES-256-GCM'
