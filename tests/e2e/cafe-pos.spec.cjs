@@ -260,3 +260,36 @@ test('mobile layout: café POS uses large tiles and a bottom-sheet cart above th
   expect(list[0].lines.map(l => [l.goodsId, l.quantity])).toEqual([[ids.espresso, 2], [ids.cake, 1]]);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
+
+
+test('café POS rolls back order and KOT when durable vault flush fails, keeps cart, and retries exactly once', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  const ids = await seed(page);
+  await openPos(page);
+  await tile(page, 'اسپرسو صندوق').click();
+  await page.locator('#cafePosTable').selectOption(ids.tableId);
+  await page.evaluate(() => {
+    const vault = window.HesabyarVault;
+    const original = vault.flush.bind(vault);
+    let failOnce = true;
+    vault.flush = async () => {
+      if (failOnce) { failOnce = false; throw new Error('simulated durable flush failure'); }
+      return original();
+    };
+  });
+  await page.locator('#cafePosSend').click();
+  await expect.poll(async () => (await orders(page)).length).toBe(0);
+  await expect(page.locator('#cafePosLines .cafe-pos-line')).toHaveCount(1);
+  await expect(page.locator('#cafePosSend')).toBeEnabled();
+
+  // The stable pending request ID is reused; a successful retry creates one order and its KOTs.
+  await page.locator('#cafePosSend').click();
+  await expect(page.locator('#cafePosLines .cafe-pos-line')).toHaveCount(0);
+  await expect(page.locator('#cafePosStatus')).toContainText('ارسال شد');
+  const saved = await orders(page);
+  expect(saved).toHaveLength(1);
+  const ticketCount = await page.evaluate(id => window.HesabyarBusiness.restaurantSnapshot().tickets.filter(t => t.orderId === id).length, saved[0].id);
+  expect(ticketCount).toBeGreaterThan(0);
+  expect(pageErrors, 'browser runtime errors').toEqual([]);
+});
+
