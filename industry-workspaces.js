@@ -158,8 +158,9 @@
  /* ---- browser installer ---- */
  const doc=root.document;
  if(!doc||!root.HesabyarIndustryProfile)return;
- const HOME_ID='hesabyar-guild-home',STYLE_ID='hesabyar-guild-style',BAR_ID='hesabyar-guild-tabs',SKEY='hesabyar_guild_page_v1';
- let busy=false;
+ const DRAWER_ID='hesabyar-guild-drawer-group',HOME_ID='hesabyar-guild-home',STYLE_ID='hesabyar-guild-style',BAR_ID='hesabyar-guild-tabs',SKEY='hesabyar_guild_page_v1';
+ let busy=false,landed=false;
+ const GP='html:is('+KEYS.map(k=>'[data-hesabyar-industry="'+k+'"]').join(',')+')';
  function ensureStyle(){
   if(doc.getElementById(STYLE_ID))return;
   const s=doc.createElement('style');s.id=STYLE_ID;
@@ -168,7 +169,13 @@
    +'#'+BAR_ID+' button[aria-selected="true"]{background:var(--gold,#1769d2);color:#fff;border-color:transparent}'
    +'#'+BAR_ID+' button:focus-visible{outline:3px solid var(--gold,#1769d2);outline-offset:2px}'
    +'#'+HOME_ID+' .guild-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}#'+HOME_ID+' .guild-kpi{border:1px solid var(--line,#dce4ef);border-radius:14px;padding:14px;background:var(--panel2,#f5f7fb)}#'+HOME_ID+' .guild-kpi small{display:block;color:var(--muted,#718096);margin-bottom:6px}#'+HOME_ID+' .guild-kpi strong{font-size:22px}'
-   +'#businessSection .guild-hidden{display:none!important}';
+   +'#businessSection .guild-hidden{display:none!important}'
+   +'html[data-hesabyar-guild] #'+BAR_ID+'{display:none!important}'
+   +GP+' .nav-link:not([data-target="accountingSection"]):not([data-target="reportsSection"]):not([data-target="backupSection"]):not(.guild-drawer-link):not([href]):not(#hesabyar-industry-profile-switch){display:none!important}'
+   +GP+' #appDrawer > .drawer-group-label,'+GP+' .restaurant-drawer-group,'+GP+' #mobileNav,'+GP+' #dashboardPeriodInsight{display:none!important}'
+   +'#'+DRAWER_ID+'{display:block;margin:6px 0 10px;padding-bottom:8px;border-bottom:1px solid #2b3b50}'
+   +'#'+DRAWER_ID+' .drawer-group-label{display:block;padding:6px 12px;font-size:12px;color:var(--muted,#8fa3bd)}'
+   +'#'+DRAWER_ID+' .nav-link[aria-current="page"]{background:var(--gold,#1769d2);color:#fff}';
   doc.head.appendChild(s);
  }
  const section=()=>doc.getElementById('businessSection');
@@ -205,6 +212,20 @@
   for(const k of items){const c=doc.createElement('div');c.className='guild-kpi';const l=doc.createElement('small');l.textContent=k.label;const v=doc.createElement('strong');v.textContent=fa(k.value)+(k.kind==='money'?' تومان':'');c.append(l,v);grid.append(c)}
   home.append(grid);
  }
+ const dropDrawer=()=>{doc.getElementById(DRAWER_ID)?.remove();doc.documentElement.removeAttribute('data-hesabyar-guild')};
+ function installDrawer(sec,kind,pages,current){
+  const drawer=doc.getElementById('appDrawer');if(!drawer)return;
+  doc.documentElement.setAttribute('data-hesabyar-guild',kind);
+  let g=doc.getElementById(DRAWER_ID);const sig=kind+'|'+pages.map(p=>p.id+':'+p.label).join(',');
+  if(!g||g.dataset.sig!==sig){
+   g?.remove();g=doc.createElement('div');g.id=DRAWER_ID;g.dataset.sig=sig;
+   const h=doc.createElement('div');h.className='drawer-group-label';h.textContent='بخش‌های '+WORKSPACES[kind].label;g.append(h);
+   for(const p of pages){const b=doc.createElement('button');b.type='button';b.className='nav-link guild-drawer-link';b.dataset.page=p.id;const l=doc.createElement('span');l.textContent=p.label;b.append(l);
+    b.addEventListener('click',()=>{const nav=doc.querySelector('.nav-link[data-target="businessSection"]');if(nav)nav.click();remember(kind,p.id);show(sec,kind,p.id);doc.getElementById('drawerClose')?.click();try{root.scrollTo({top:0})}catch{}});g.append(b)}
+   const head=drawer.querySelector('.drawer-head');if(head)head.after(g);else drawer.insertBefore(g,drawer.firstChild);
+  }
+  for(const b of g.querySelectorAll('button'))b.toggleAttribute('aria-current',false),b.dataset.page===current&&b.setAttribute('aria-current','page');
+ }
  function show(sec,kind,pageId){
   if(pageId==='home')renderHome(sec,kind);
   for(const el of panels(sec)){
@@ -215,13 +236,14 @@
   doc.getElementById(HOME_ID)?.classList.toggle('guild-hidden',pageId!=='home');
   const bar=doc.getElementById(BAR_ID);
   if(bar)for(const b of bar.querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.page===pageId));
+  doc.getElementById(DRAWER_ID)?.querySelectorAll('button').forEach(b=>{b.removeAttribute('aria-current');if(b.dataset.page===pageId)b.setAttribute('aria-current','page')});
  }
  function refresh(){
   if(busy)return;busy=true;
   try{
    const sec=section();if(!sec)return;
    const kind=industry();
-   if(!kind){if(doc.getElementById(BAR_ID)||sec.querySelector('.guild-hidden'))clear(sec);return}
+   if(!kind){dropDrawer();if(doc.getElementById(BAR_ID)||sec.querySelector('.guild-hidden'))clear(sec);return}
    ensureStyle();
    const present=new Set(panels(sec).map(el=>classify(kind,headingOf(el))));
    const pages=pagesFor(kind).filter(p=>p.id==='home'||present.has(p.id));
@@ -234,6 +256,8 @@
     sec.insertBefore(bar,sec.firstChild);
    }
    const want=saved(kind),current=pages.some(p=>p.id===want)?want:pages[0].id;
+   installDrawer(sec,kind,pages,current);
+   if(!landed){landed=true;try{if(typeof root.showPage==='function')root.showPage('businessSection')}catch{}}
    show(sec,kind,current);
   }finally{busy=false}
  }
