@@ -246,7 +246,8 @@
    if(!kind){dropDrawer();if(doc.getElementById(BAR_ID)||sec.querySelector('.guild-hidden'))clear(sec);return}
    ensureStyle();
    const present=new Set(panels(sec).map(el=>classify(kind,headingOf(el))));
-   const pages=pagesFor(kind).filter(p=>p.id==='home'||present.has(p.id));
+   const ra=root.HesabyarRoleAccess,role=ra?ra.get():null;
+   const pages=pagesFor(kind).filter(p=>p.id==='home'||present.has(p.id)).filter(p=>!ra||ra.canPage(role,p.id));
    if(!pages.length)return;
    let bar=doc.getElementById(BAR_ID);
    const sig=kind+'|'+pages.map(p=>p.id).join(',');
