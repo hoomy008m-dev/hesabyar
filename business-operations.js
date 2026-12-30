@@ -2629,7 +2629,7 @@ function mountRestaurantUI(section){
  el('restRefresh').onclick=render;
  el('restReportForm').onsubmit=e=>{e.preventDefault();try{renderReport(restaurantReport({from:el('restReportFrom').value,to:el('restReportTo').value}))}catch(err){notify(err.message,true)}};
  el('restReportFrom').value=dateNow();el('restReportTo').value=dateNow();
- {const PX=window.HesabyarRestaurantPlusUI;if(PX)PX.mount({api,el,make,button,fill,run,notify,printHtml,fmt,qtyFmt,dateNow,statusFa,section,
+ {const PX=window.HesabyarRestaurantPlusUI;if(PX)PX.mount({api,el,make,button,fill,run,notify,printHtml,printDoc,fmt,qtyFmt,dateNow,statusFa,section,
   menuGoods:()=>restaurantMenu().map(m=>({id:m.goodsId,name:m.name})),stockGoods:()=>goods.filter(g=>g.kind==='goods'&&g.active!==false),warehouses:()=>warehouses.filter(w=>w.active!==false),
   suppliers:()=>parties.filter(p=>['supplier','both'].includes(p.type)),parties:()=>parties,employees:()=>employeesActive(),refreshStaff:renderStaffAndShifts,
   goPage:id=>section.querySelector('[data-workspace-target="'+id+'"]')?.click(),
