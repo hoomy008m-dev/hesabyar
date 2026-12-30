@@ -1,6 +1,8 @@
 # HesabYar Next.js application foundation
 
-This isolated App Router application is the first executable boundary for the approved migration to Next.js, React, TypeScript, and Tailwind CSS.
+This is the new application foundation for the **entire HesabYar product** migration to Next.js, React, TypeScript, and Tailwind CSS—not a separate product and not the final scope. The migration covers the complete accounting core, every existing business module and industry panel, authentication, workspaces and roles, subscriptions and payments, tenant-safe PostgreSQL data, encrypted storage and sync, backups and restore, reports, printing, and PWA/offline behavior. The café/restaurant panel is the first delivery priority; it is not the product boundary.
+
+This app is currently only the first isolated foundation. The legacy root application remains operational until feature parity, data integrity, security, and end-to-end tests prove each migration stage.
 
 ## Run
 
