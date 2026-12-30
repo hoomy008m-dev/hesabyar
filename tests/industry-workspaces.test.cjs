@@ -104,3 +104,11 @@ test('new guilds get their own panels (variants, serials) and share the drift gu
   assert.ok(boot.indexOf('apparel-variants.js') < boot.indexOf('business-operations.js'));
   assert.ok(fs.readFileSync(root + '/sw.js', 'utf8').includes('./apparel-variants.js'));
 });
+
+test('each guild gets its own hamburger drawer group instead of a top tab bar', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'industry-workspaces.js'), 'utf8');
+  assert.ok(src.includes("DRAWER_ID='hesabyar-guild-drawer-group'"));
+  assert.ok(src.includes("'html[data-hesabyar-guild] #'+BAR_ID+'{display:none!important}'"));
+  assert.ok(src.includes("installDrawer(sec,kind,pages,current)"));
+  assert.ok(src.includes("dropDrawer()"));
+});
