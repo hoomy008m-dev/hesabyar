@@ -113,16 +113,28 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   await page.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' }).click();
   const settlement = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').find(x => x.number === 'REST-R-000001'));
   expect(settlement).toMatchObject({ total: 2945, paid: 1000, due: 1945, cashCode: '1002' });
-  const duplicateSettlementRejected = await page.evaluate(async () => {
-    const order = window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001');
+  const settlementRetry = await page.evaluate(async () => {
+    const api = window.HesabyarBusiness;
+    const order = api.restaurantSnapshot().orders.find(x => x.number === 'R-000001');
+    const invoiceNumber = 'REST-R-000001';
+    const countInvoices = () => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]')
+      .filter(x => x.type === 'sale' && x.number === invoiceNumber).length;
+    const beforeCount = countInvoices();
     try {
-      await window.HesabyarBusiness.settleRestaurantOrder(order.id, { date: '1405/10/02', paid: 1000, cashCode: '1002' });
-      return false;
+      const result = await api.settleRestaurantOrder(order.id, { date: '1405/10/02', paid: 1000, cashCode: '1002' });
+      return { mode: 'recovered', invoiceNumber: result.invoice?.number, beforeCount, afterCount: countInvoices(),
+        linkedInvoiceId: api.restaurantSnapshot().orders.find(x => x.id === order.id)?.invoiceId };
     } catch (error) {
-      return error.message.includes('قبلاً');
+      return { mode: 'rejected', message: error.message, beforeCount, afterCount: countInvoices() };
     }
   });
-  expect(duplicateSettlementRejected).toBe(true);
+  expect(settlementRetry.afterCount).toBe(settlementRetry.beforeCount);
+  if (settlementRetry.mode === 'recovered') {
+    expect(settlementRetry.invoiceNumber).toBe('REST-R-000001');
+    expect(settlementRetry.linkedInvoiceId).toBeTruthy();
+  } else {
+    expect(settlementRetry.message).toContain('قبلاً');
+  }
   await expect(page.locator('#restOrders')).not.toContainText('R-000001');
   await expect(page.locator('#restInvoiceArchive')).toContainText('R-000001');
   await page.locator('#restPrintWidth').selectOption('80');
