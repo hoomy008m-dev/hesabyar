@@ -1,0 +1,181 @@
+/* حساب‌یار کافه — پوسته کافه (بازطراحی فاز ۰ و ۱) روی تم فعلی برنامه.
+   فقط در حالت کافه و رستوران (html[data-hesabyar-industry="restaurant"]) اعمال می‌شود.
+   رنگ، فونت، سطح‌ها و ظاهر نوار کناری همان تم اصلی برنامه است (متغیرهای :root در index.html، بلوک hesabyar-finosa-visual):
+   این فایل هیچ رنگ یا فونت تازه‌ای روی ظاهر برنامه نمی‌گذارد. توکن‌های رنگی کافه فقط نام مستعار متغیرهای تم اصلی‌اند؛
+   تنها جایی که تم اصلی معادلی ندارد (وضعیت «هشدار»، «رزرو» و پس‌زمینه کم‌رنگ برچسب‌ها) رنگ کافه با همان پالت تیره تعریف شده است.
+   این فایل فقط ساختار پوسته (پنج مقصد، صفحه امروز، کارت سود واقعی، نقش‌ها) و اصلاحات اندازه و دسترس‌پذیری را اضافه می‌کند.
+   آیکن‌ها: Tabler Icons outline (MIT) در cafe-icons.js. */
+
+html[data-hesabyar-industry="restaurant"]{
+ --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s8:32px;--s10:40px;
+ --t-xs:12px;--t-sm:13px;--t-base:15px;--t-md:17px;--t-lg:20px;--t-xl:24px;--t-2xl:30px;--t-amount:22px;--t-amount-lg:32px;
+ --r-sm:8px;--r-md:10px;--r-tile:12px;--r-lg:16px;--r-xl:20px;--r-pill:999px;
+ --tap:48px;--tap-min:44px;--tap-lg:56px;--tile:40px;--rail:232px;
+ --surface:var(--panel);--surface-2:var(--panel2);--text-2:var(--muted);--text-3:var(--muted);
+ --brand:var(--gold);--brand-strong:var(--gold-bright);--brand-soft:#254c75;
+ --primary:var(--gold);--on-primary:#102b50;--primary-fill:linear-gradient(135deg,#f2c4dc,#e8a9ca);
+ --icon:var(--gold);--icon-active:var(--gold-bright);--icon-tile:#123b68;
+ --navy:#08264a;--navy-text:#dceaff;--navy-icon:var(--gold);--navy-section:var(--muted);--navy-active:rgba(234,180,209,.12);
+ --hero:linear-gradient(145deg,rgba(13,49,91,.97),rgba(8,35,69,.98));--hero-label:var(--muted);--hero-amount:#f0bfd8;--mint:var(--green);
+ --ok:var(--green);--ok-soft:#12463f;--danger:var(--red);--danger-soft:#4a2338;--info:#dceaff;--info-soft:#123b68;
+ --warn:#f0b44c;--warn-soft:#3a2c12;--st-res:#c4b5fd;--st-res-soft:#2a2140;
+ --e1:0 12px 30px rgba(0,10,28,.2),inset 0 1px rgba(255,255,255,.035);
+}
+
+/* ---------- پایه ---------- */
+html[data-hesabyar-industry="restaurant"] .brand-intro,
+html[data-hesabyar-industry="restaurant"] .dashboard-custom-tools,
+html[data-hesabyar-industry="restaurant"] #dashboardPeriodInsight,
+html[data-hesabyar-industry="restaurant"] #homeBack{display:none!important}
+html[data-hesabyar-industry="restaurant"] .wrap{max-width:none!important;padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+
+/* نوار بالا: ظاهر همان تم اصلی است؛ فقط اندازه لمسی دکمه‌ها */
+html[data-hesabyar-industry="restaurant"] .menu-toggle{min-width:var(--tap-min);min-height:var(--tap-min)}
+html[data-hesabyar-industry="restaurant"] #updateApp{min-height:var(--tap-min);font-size:var(--t-sm)!important}
+.cafe-topinfo{display:none}
+html[data-hesabyar-industry="restaurant"] .cafe-topinfo{display:flex;align-items:center;gap:var(--s2);flex:1;min-width:0;justify-content:flex-end}
+.cafe-crumb{display:none;font-size:var(--t-sm);color:var(--text-3);font-weight:600;margin-inline-end:auto;white-space:nowrap}
+.cafe-crumb b{color:var(--text);font-weight:800}
+.cafe-datepill{display:none;font-size:var(--t-xs);font-weight:600;color:var(--text-2);background:var(--surface-2);padding:4px 12px;border-radius:var(--r-pill);white-space:nowrap}
+.cafe-chip{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap-min);padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:inherit;font-size:var(--t-sm);font-weight:700;cursor:pointer;white-space:nowrap}
+.cafe-chip .hy-ico{width:18px;height:18px;color:var(--icon)}
+.cafe-chip.is-ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.cafe-icon-btn{display:inline-grid;place-items:center;width:var(--tap-min);height:var(--tap-min);border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface-2);color:var(--icon);cursor:pointer;padding:0}
+.cafe-icon-btn .hy-ico{width:20px;height:20px}
+
+/* ---------- ستون ناوبری (دسکتاپ) و نوار پایین (گوشی) با ظاهر کشوی منوی برنامه ---------- */
+html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace{display:block!important;margin-top:0!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav{display:none!important}
+html[data-hesabyar-industry="restaurant"] .rest-nav-section{font-size:var(--t-xs);font-weight:700;color:var(--navy-section);padding:14px 12px 4px}
+.cafe-bottomnav{display:none}
+html[data-hesabyar-industry="restaurant"] .cafe-bottomnav{position:fixed;bottom:0;inset-inline:0;z-index:45;display:grid;grid-template-columns:repeat(var(--cafe-nav-count,5),1fr);height:calc(72px + env(safe-area-inset-bottom));padding:6px 6px calc(8px + env(safe-area-inset-bottom));background:rgba(8,38,74,.97);border-top:1px solid var(--line)}
+.cafe-bottomnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:var(--tap);border:1px solid transparent;background:transparent;color:var(--text-2);font:inherit;font-size:var(--t-xs);font-weight:600;border-radius:var(--r-tile);cursor:pointer;padding:0}
+.cafe-bottomnav button .hy-ico{width:24px;height:24px;padding:3px 0;box-sizing:content-box;color:var(--text-3)}
+.cafe-bottomnav button[aria-current="page"]{color:var(--gold-bright);font-weight:800;background:var(--navy-active);border-color:rgba(234,180,209,.25)}
+.cafe-bottomnav button[aria-current="page"] .hy-ico{color:var(--icon-active)}
+.cafe-bottomnav button[hidden]{display:none!important}
+@media(min-width:900px){
+ html[data-hesabyar-industry="restaurant"] body{padding-inline-start:var(--rail)!important}
+ html[data-hesabyar-industry="restaurant"] .cafe-bottomnav{display:none!important}
+ .cafe-crumb,.cafe-datepill{display:inline-flex}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav{display:flex!important;flex-direction:column;gap:2px;position:fixed!important;top:0;bottom:0;inset-inline-start:0;width:var(--rail);z-index:42;margin:0;padding:var(--s4) var(--s3)!important;overflow-y:auto;background:var(--navy)!important;border:0!important;border-inline-end:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav::before{content:"حساب‌یار کافه";display:block;color:var(--text);font-weight:800;font-size:var(--t-base);padding:6px 12px 14px}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav button{display:flex;align-items:center;gap:12px;min-height:44px!important;padding:0 12px!important;border:1px solid transparent!important;border-radius:var(--r-md)!important;background:transparent!important;color:var(--navy-text)!important;font-size:14px!important;font-weight:600!important;white-space:nowrap}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav button .rest-nav-icon{width:22px!important;height:22px!important;color:var(--navy-icon)!important}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav button[aria-current="page"]{background:var(--navy-active)!important;border-color:rgba(234,180,209,.3)!important;color:#f7d8e8!important;font-weight:700!important;box-shadow:inset -3px 0 var(--gold)!important}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav button[aria-current="page"] .rest-nav-icon{color:var(--gold-bright)!important}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-nav button:hover:not([aria-current="page"]){background:rgba(255,255,255,.05)!important}
+}
+html[data-hesabyar-industry="restaurant"] [data-cafe-role-hidden]{display:none!important}
+
+/* ---------- پنل‌های موجود: فقط اندازه، دسترس‌پذیری و سرریز (رنگ و سطح از تم اصلی) ---------- */
+html[data-hesabyar-industry="restaurant"] #restaurantSection>.heading,
+html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-overview>.heading{display:none}
+/* صفحه امروز کافه: کارت‌های متریک قدیمی و عنوان تکراری «امروز» فقط در پوسته کافه پنهان می‌شوند (عنصرها در DOM می‌مانند).
+   داشبورد زنده اصلی (شاخص‌های فروش امروز) داخل صفحه امروز نمایش داده می‌شود؛ سربرگ و میان‌برهای تکراری آن کنار میان‌برهای کافه پنهان است. */
+html[data-hesabyar-industry="restaurant"] #restaurantSection #restOverview{display:none!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection [data-workspace-page="home"]>.rest-workspace-title{display:none!important}
+html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard{margin:0!important}
+html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard :is(.rest-live-head,.rest-live-shortcuts){display:none!important}
+html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard .rest-live-kpis{margin:0!important}
+html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard[data-cafe-no-money] .rest-live-kpi:nth-child(-n+2){display:none!important}
+html[data-hesabyar-industry="restaurant"] #cafeToday .rest-live-dashboard .rest-live-tasks-head span{font-size:max(12px,.8125rem)!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-title{margin:0 0 var(--s3)!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-title h3{font-size:var(--t-lg)!important;font-weight:800!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .panel{overflow:visible!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .panel h3{font-size:var(--t-md)!important;font-weight:800}
+html[data-hesabyar-industry="restaurant"] #restaurantSection :is(.hint,.tx-meta,.sub,small,.summary-caption){font-size:max(12px,.8125rem)!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection :is(label,.field>label){font-size:var(--t-sm)!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection :is(td,th){font-size:max(12px,.8125rem)}
+html[data-hesabyar-industry="restaurant"] #restaurantSection :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){min-height:var(--tap-min)!important;font-size:var(--t-base)!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection input:is([type=checkbox],[type=radio]){width:22px;height:22px}
+html[data-hesabyar-industry="restaurant"] #restaurantSection label:has(>input:is([type=checkbox],[type=radio])){min-height:var(--tap-min);display:inline-flex!important;align-items:center;gap:8px}
+html[data-hesabyar-industry="restaurant"] #restaurantSection button{min-height:var(--tap-min)!important;font-size:max(13px,.875rem)!important;font-family:inherit}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .danger{color:var(--danger)!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-chip{font-size:var(--t-xs)!important;min-height:28px;display:inline-flex;align-items:center}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .menu-page .actions button,
+html[data-hesabyar-industry="restaurant"] #restaurantSection .actions button{font-size:max(13px,.875rem)!important}
+/* سرریز افقی: جدول‌ها و فرم‌های چندستونه در ۳۹۰ داخل کادر خودشان پیمایش می‌شوند و صفحه افقی جابه‌جا نمی‌شود */
+html[data-hesabyar-industry="restaurant"] #restaurantSection{min-width:0;max-width:100%;overflow-x:clip;transform:none!important;animation:none!important;filter:none!important}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-main,html[data-hesabyar-industry="restaurant"] #restaurantSection .rest-workspace-page{min-width:0;max-width:100%}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .panel{min-width:0;max-width:100%}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .panel :is(form,.grid){min-width:0}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .panel :is(input,select,textarea){max-width:100%;min-width:0}
+html[data-hesabyar-industry="restaurant"] #restaurantSection .panel table{display:block;max-width:100%;overflow-x:auto}
+html[data-hesabyar-industry="restaurant"] #restaurantSection pre{white-space:pre-wrap;word-break:break-word}
+@media(max-width:600px){
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .panel :is(form.grid,.grid){grid-template-columns:minmax(0,1fr)!important}
+ html[data-hesabyar-industry="restaurant"] #restaurantSection .panel .actions{flex-wrap:wrap}
+}
+html[data-hesabyar-industry="restaurant"] .app-toast{font-size:var(--t-sm)!important}
+html[data-hesabyar-industry="restaurant"] .drawer{z-index:60!important}
+html[data-hesabyar-industry="restaurant"] .drawer-backdrop{z-index:59!important}
+html[data-hesabyar-industry="restaurant"] .nav-link{min-height:var(--tap-min)}
+
+/* ---------- مؤلفه‌های پوسته (با متغیرهای تم اصلی) ---------- */
+.cafe-page{display:grid;gap:var(--s4);margin-bottom:var(--s4)}
+.cafe-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s3)}
+.cafe-head .cafe-ttl{flex:1;min-width:200px}
+.cafe-head small{display:block;font-size:var(--t-sm);color:var(--text-2);font-weight:600}
+.cafe-head h2{margin:2px 0 0;font-size:var(--t-xl);font-weight:800;color:var(--text);letter-spacing:-.2px}
+.cafe-head p{margin:0;color:var(--text-2);font-size:var(--t-sm)}
+.cafe-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
+.cafe-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:96px;padding:var(--s3);border-radius:var(--r-lg);border:1px solid var(--line);background:var(--hero);box-shadow:var(--e1);color:var(--text);font:inherit;font-weight:700;font-size:var(--t-sm);cursor:pointer;text-align:center}
+.cafe-action .cafe-tile{width:var(--tile);height:var(--tile)}
+.cafe-action.is-primary{background:var(--primary-fill);color:var(--on-primary);border-color:#f5cde2;box-shadow:0 7px 20px rgba(232,169,202,.22)}
+.cafe-action.is-primary .cafe-tile{background:rgba(16,43,80,.12);color:var(--on-primary)}
+.cafe-tile{display:grid;place-items:center;flex:none;width:var(--tile);height:var(--tile);border-radius:var(--r-tile);background:var(--icon-tile);color:var(--icon);border:1px solid rgba(142,185,229,.24)}
+.cafe-tile .hy-ico{width:21px;height:21px}
+.cafe-grid{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr)}
+.cafe-card{background:var(--hero);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--e1);color:var(--text);min-width:0}
+.cafe-card-hd{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
+.cafe-card-hd h3{margin:0;font-size:var(--t-md);font-weight:800;flex:1;display:flex;align-items:center;gap:8px;color:var(--text)}
+.cafe-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:7px;background:var(--surface-2);color:var(--text);font-size:var(--t-xs);font-weight:800}
+.cafe-profit{padding:var(--s4)}
+.cafe-profit .cafe-total{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s2)}
+.cafe-profit .cafe-lbl{font-size:var(--t-sm);color:var(--text-2);font-weight:600}
+.cafe-profit .cafe-total b{font-size:var(--t-amount);font-weight:800;font-variant-numeric:tabular-nums}
+.cafe-profit .cafe-total b.is-neg{color:var(--danger)}
+.cafe-profit .cafe-total b.is-pos{color:var(--ok)}
+.cafe-profit dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0;font-size:var(--t-sm)}
+.cafe-profit dt{color:var(--text-2)}
+.cafe-profit dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:end}
+.cafe-profit .cafe-note{margin:10px 0 0;font-size:var(--t-xs);color:var(--text-2)}
+.cafe-list{list-style:none;margin:0;padding:0 0 6px}
+.cafe-row{display:flex;align-items:center;gap:var(--s3);min-height:64px;padding:8px 16px;border-top:1px solid var(--line)}
+.cafe-row:first-child{border-top:0}
+.cafe-row .cafe-main{flex:1;min-width:0}
+.cafe-row .cafe-main b{display:block;font-weight:800;font-size:var(--t-base);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cafe-row .cafe-main span{display:block;font-size:var(--t-xs);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cafe-row .cafe-num{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-tile);background:var(--surface-2);font-weight:800;color:var(--text);flex:none}
+.cafe-row button.cafe-go{min-height:var(--tap-min);min-width:var(--tap-min)}
+.cafe-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:7px;font-size:var(--t-xs);font-weight:700;white-space:nowrap;background:var(--surface-2);color:var(--text-2)}
+.cafe-badge.ok{background:var(--ok-soft);color:var(--ok)}.cafe-badge.warn{background:var(--warn-soft);color:var(--warn)}.cafe-badge.danger{background:var(--danger-soft);color:var(--danger)}.cafe-badge.info{background:var(--info-soft);color:var(--info)}.cafe-badge.res{background:var(--st-res-soft);color:var(--st-res)}
+.cafe-empty{display:grid;place-items:center;gap:6px;text-align:center;padding:24px 16px;color:var(--text-2);font-size:var(--t-sm)}
+.cafe-empty .cafe-tile{width:52px;height:52px;border-radius:16px}
+.cafe-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+.cafe-hub-item{display:flex;align-items:center;gap:var(--s3);min-height:72px;padding:var(--s3) var(--s4);text-align:start;border-radius:var(--r-lg);border:1px solid var(--line);background:var(--hero);box-shadow:var(--e1);color:var(--text);font:inherit;cursor:pointer}
+.cafe-hub-item b{display:block;font-weight:800;font-size:var(--t-base)}
+.cafe-hub-item span.hint{display:block;font-size:var(--t-xs);color:var(--text-2);font-weight:500}
+.cafe-hub-item[hidden]{display:none!important}
+.cafe-search{display:flex;align-items:center;gap:10px;min-height:var(--tap);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2);padding:0 14px;color:var(--text-3)}
+.cafe-search input{flex:1;border:0!important;outline:0;background:transparent!important;min-height:44px;color:var(--text);font:inherit;box-shadow:none!important}
+.cafe-signin{display:grid;gap:var(--s3);padding:var(--s4)}
+.cafe-signin form{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+.cafe-signin :is(select,input){min-height:var(--tap)!important;flex:1 1 160px}
+.cafe-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap);padding:0 var(--s5);border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.cafe-btn.is-primary{background:var(--primary-fill);color:var(--on-primary);border-color:#f5cde2}
+.cafe-btn .hy-ico{width:20px;height:20px}
+@media(min-width:700px){.cafe-hub{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1100px){.cafe-grid.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){
+ .cafe-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}
+ .cafe-action{min-height:84px;padding:var(--s2);font-size:var(--t-xs)}
+ .cafe-head h2{font-size:var(--t-lg)}
+}
+@media(prefers-reduced-motion:reduce){html[data-hesabyar-industry="restaurant"] *{transition:none!important;animation:none!important}}
+@media(max-width:600px){
+ html[data-hesabyar-industry="restaurant"] .top .brand-lockup>div{display:none}
+ html[data-hesabyar-industry="restaurant"] .cafe-chip{padding:0 10px}
+}
+@media(max-width:520px){.cafe-hub{grid-template-columns:minmax(0,1fr)}.cafe-hub-item{min-height:64px}}
