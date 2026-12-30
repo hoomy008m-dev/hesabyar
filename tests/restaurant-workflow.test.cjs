@@ -282,3 +282,36 @@ test('kitchen exception: a cancelled (non-void) ticket can be requeued once, dup
  assert.throws(()=>api.recordRestaurantPrint('menu','x'),/نوع چاپ/);
  assert.match(api.restaurantBillHtml(order.id,{title:'فاکتور فروش'}),/<h1>فاکتور فروش<\/h1>/);
 });
+
+test('café POS request IDs make order creation and kitchen-send retries idempotent',async()=>{
+ const c=cafe(' · شناسه ارسال'),item=await latte(c,6200);
+ const requestId='pos-open-retry-'+c.warehouse.id;
+ const payload={serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:1}],notes:'آزمون ارسال مجدد'};
+ const first=api.openRestaurantOrder({...payload,requestId});
+ const replay=api.openRestaurantOrder({...payload,requestId});
+ assert.equal(replay.id,first.id,'retry returns the already-created order');
+ assert.equal(api.findRestaurantPosOrder(requestId).id,first.id,'pending request lookup finds the durable order without storing its payload in session storage');
+ assert.throws(()=>api.openRestaurantOrder({...payload,lines:[{goodsId:item.good.id,quantity:2}],requestId}),/اطلاعات متفاوت/);
+ const tickets=api.sendRestaurantOrderToKitchen(first.id,requestId);
+ const resent=api.sendRestaurantOrderToKitchen(first.id,requestId);
+ assert.deepEqual(resent.map(x=>x.id),tickets.map(x=>x.id),'retry returns the original kitchen tickets');
+ assert.equal(api.restaurantSnapshot().tickets.filter(x=>x.orderId===first.id).length,tickets.length,'retry never creates duplicate KOT tickets');
+});
+
+test('café POS add-round request IDs prevent duplicate lines and duplicate KOT tickets',async()=>{
+ const c=cafe(' · دور تکراری'),item=await latte(c,7100);
+ const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:1}]});
+ api.sendRestaurantOrderToKitchen(order.id);
+ const requestId='pos-add-retry-'+c.warehouse.id,lines=[{goodsId:item.good.id,quantity:2,note:'دور دوم'}];
+ const first=api.addRestaurantOrderItems(order.id,lines,{requestId});
+ const replay=api.addRestaurantOrderItems(order.id,lines,{requestId});
+ assert.equal(replay.lines.length,first.lines.length,'retry does not append the same round again');
+ assert.equal(api.findRestaurantPosOrder(requestId).id,order.id);
+ assert.equal(replay.round,first.round);
+ assert.throws(()=>api.addRestaurantOrderItems(order.id,[{goodsId:item.good.id,quantity:3,note:'دور دوم'}],{requestId}),/اطلاعات متفاوت/);
+ const tickets=api.sendRestaurantOrderToKitchen(order.id,requestId);
+ const resent=api.sendRestaurantOrderToKitchen(order.id,requestId);
+ assert.deepEqual(resent.map(x=>x.id),tickets.map(x=>x.id));
+ assert.equal(api.restaurantSnapshot().tickets.filter(x=>x.orderId===order.id).length,1+tickets.length,'replayed round does not create duplicate kitchen tickets');
+});
+
