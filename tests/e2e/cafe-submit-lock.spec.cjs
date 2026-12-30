@@ -56,3 +56,43 @@ test('café POS send ignores repeated presses while the order is being saved', a
   await expect(send).not.toHaveAttribute('aria-busy', 'true');
   expect(pageErrors).toEqual([]);
 });
+
+test('café checkout pay ignores repeated presses while the settlement is being saved', async ({ page }) => {
+  const { openRestaurantWorkspace } = require('./financial-workflow-helpers.cjs');
+  const pageErrors = await startFinancialApp(page);
+  const ids = await page.evaluate(async () => {
+    const b = window.HesabyarBusiness;
+    const warehouse = b.createWarehouse({ name: 'انبار قفل تسویه' });
+    const g = b.createGood({ name: 'قلم قفل تسویه', kind: 'goods', price: 80000, cost: 20000, initialQty: 20, warehouseId: warehouse.id });
+    b.linkRestaurantMenuItem({ goodsId: g.id, category: 'آزمون', taxRate: 0 });
+    const order = b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: warehouse.id, lines: [{ goodsId: g.id, quantity: 1 }] });
+    b.sendRestaurantOrderToKitchen(order.id);
+    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === order.id)) { b.updateKitchenTicket(t.id, 'preparing'); b.updateKitchenTicket(t.id, 'ready'); }
+    await window.HesabyarVault.flush();
+    return { orderId: order.id, number: order.number };
+  });
+  await openRestaurantWorkspace(page);
+  const card = page.locator('.rest-order-card', { hasText: ids.number });
+  await card.getByRole('button', { name: 'صفحه تسویه سفارش ' + ids.number }).click();
+  const sheet = page.locator('#cafeCheckout');
+  await expect(sheet).toBeVisible();
+  await page.evaluate(() => {
+    const api = window.HesabyarBusiness;
+    window.__settleCalls = 0;
+    const settle = api.settleRestaurantOrder.bind(api);
+    api.settleRestaurantOrder = (...args) => { window.__settleCalls++; return settle(...args); };
+  });
+  await gateFlush(page);
+  const pay = sheet.locator('button.co-pay');
+  await page.evaluate(() => document.querySelector('#cafeCheckout button.co-pay').click());
+  await expect.poll(() => page.evaluate(() => window.__settleCalls)).toBe(1);
+  await expect(pay).toBeDisabled();
+  await expect(pay).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => document.querySelector('#cafeCheckout button.co-pay').click());
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.__settleCalls)).toBe(1);
+  await page.evaluate(() => window.__releaseCafeGate());
+  await expect(sheet.locator('.co-done, .co-change, :text("چاپ رسید")').first()).toBeVisible();
+  expect(await page.evaluate(id => window.HesabyarBusiness.restaurantSnapshot().orders.find(o => o.id === id).status, ids.orderId)).toBe('settled');
+  expect(pageErrors).toEqual([]);
+});
