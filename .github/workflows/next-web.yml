@@ -1,0 +1,38 @@
+name: HesabYar Next.js foundation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/next-web.yml'
+  push:
+    branches: ['feat/nextjs-app-router-foundation']
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/next-web.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  next-web:
+    name: Next.js typecheck and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package.json
+      - name: Install isolated web dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Build Next.js application
+        run: npm run build
