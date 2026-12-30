@@ -135,10 +135,10 @@ test('manager-only discount: preset needs a manager PIN once permissions are on;
  assert.equal(b.discount,12000);assert.equal(b.total,108000);
  assert.equal(api.restaurantOperator(),null,'the one-shot approval does not change who is signed in');
  assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='order.bill.adjusted'&&e.entityId===o.id&&e.details.approvedBy===mgr.id&&e.details.approvedByName==='مدیر تسویه'),'approval is audited with the approving manager');
+ // settling needs the bill_settle permission (enforced on main); later tests (wallet cash-out needs refund) also run signed in as this manager
+ await api.restaurantSignIn(mgr.id,'7391');
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:108000}]});
  assert.equal(r.invoice.total,108000);balanced();
- // later tests (wallet cash-out needs the refund permission) run signed in as this manager
- await api.restaurantSignIn(mgr.id,'7391');
 });
 
 test('store-credit wallet (2308): top-up, pay a checkout from wallet, idempotent replay, overdraw refused, cash-out; every voucher balanced and shift sees top-up cash',async()=>{
