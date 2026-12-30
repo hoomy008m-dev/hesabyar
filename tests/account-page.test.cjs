@@ -80,7 +80,7 @@ test('account database enforces workspace isolation and encrypted-only vault pay
  const hardening=read('supabase/migrations/202612150002_harden_encrypted_vault_constraint.sql');
  assert.match(hardening,/drop constraint if exists encrypted_vault_envelope_format/i);
  assert.match(hardening,/add constraint encrypted_vault_envelope_format check \([\s\S]*\) is true/i);
- assert.match(hardening,/jsonb_object_length\(envelope\) = 8/i);
+ assert.match(hardening,/public\.jsonb_key_count\(envelope\) = 8/i);
  assert.match(hardening,/length\(envelope->>'salt'\) = 24/i);
  assert.match(hardening,/length\(envelope->>'iv'\) = 16/i);
  assert.match(hardening,/mod\(length\(envelope->>'ciphertext'\),4\) = 0/i);

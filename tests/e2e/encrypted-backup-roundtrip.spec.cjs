@@ -29,6 +29,8 @@ test('encrypted backup round-trip restores the exact stored data after local cha
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#quickAdd')).toBeVisible({ timeout: 45000 });
   await expect.poll(() => page.evaluate(() => !!window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__hesabyarAppReady === true), { timeout: 45000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__hesabyarAppReady === true), { timeout: 45000 }).toBe(true);
 
   const originalCategories = ['خوراک', 'حمل‌ونقل', 'E2E نسخه پشتیبان'];
   await page.evaluate(async (categories) => {
@@ -37,7 +39,8 @@ test('encrypted backup round-trip restores the exact stored data after local cha
   }, originalCategories);
 
   await page.locator('#menuToggle').click();
-  await expect(page.locator('#appDrawer')).toHaveClass(/open/);
+  await expect(page.locator('#appDrawer')).toHaveAttribute('aria-hidden', 'false');
+  await expect(page.locator('#menuToggle')).toHaveAttribute('aria-expanded', 'true');
   const backupNav = page.locator('#appDrawer [data-target="backupSection"]');
   await page.locator('#appDrawer').evaluate(drawer => { drawer.scrollTop = drawer.scrollHeight; });
   await expect(backupNav).toBeInViewport();

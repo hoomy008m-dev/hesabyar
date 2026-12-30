@@ -62,7 +62,7 @@ test('icons are bundled for offline use (Tabler subset, licence), café files pr
  const sw=read('sw.js');
  for(const f of ['./cafe-core.js','./cafe-icons.js','./cafe-shell.js','./cafe-tokens.css'])assert.ok(sw.includes("'"+f+"'"),f+' precached');
  assert.ok(!sw.includes('.woff2'),'the café adds no font files to the precache');
- assert.match(sw,/const C='hesabyar-pwa-v231';/);
+ assert.match(sw,/const C='hesabyar-pwa-v236';/);
  const boot=read('vault-bootstrap.js');const bo=boot.indexOf("loadScript('./business-operations.js')");
  assert.ok(boot.indexOf("loadScript('./cafe-core.js')")>0&&boot.indexOf("loadScript('./cafe-core.js')")<bo);
  assert.ok(boot.indexOf("loadScript('./cafe-icons.js')")>0&&boot.indexOf("loadScript('./cafe-icons.js')")<bo);
