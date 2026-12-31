@@ -7,10 +7,7 @@ async function collectHorizontalOverflow(page) {
     return [...document.querySelectorAll('body *')].filter(node => {
       const style = getComputedStyle(node);
       if (style.position === 'fixed' || style.position === 'absolute' || style.display === 'none' || node.hidden) return false;
-      // Closed drawers and other inert/aria-hidden overlays may sit off-canvas by design.
       if (node.closest('[inert], [aria-hidden="true"]')) return false;
-      // Children of a horizontal scroller may extend beyond the viewport by design;
-      // the scroller itself is still measured so a genuinely oversized nav is caught.
       for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
         const ancestorStyle = getComputedStyle(ancestor);
         if (/(auto|scroll)/.test(ancestorStyle.overflowX) && ancestor.scrollWidth > ancestor.clientWidth + 1) return false;
@@ -38,7 +35,10 @@ test('mobile layout: general and restaurant workspaces stay inside a 375px viewp
   const selector = page.locator('#hesabyar-industry-profile-dialog');
   await expect(selector).toBeVisible();
   await selector.locator('[data-profile="restaurant"]').click();
-  await expect(page.locator('#restWorkspaceNav')).toBeVisible();
+  // With the café shell (#212) phones navigate the restaurant workspace with the five-destination bottom bar;
+  // main's section rail stays in the DOM (desktop rail) but is hidden under 900px.
+  await expect(page.locator('#restWorkspaceNav')).toBeAttached();
+  await expect(page.locator('#cafeBottomNav')).toBeVisible();
 
   const restaurantOverflow = await collectHorizontalOverflow(page);
   expect(restaurantOverflow, 'restaurant workspace elements must not overflow the mobile viewport').toEqual([]);
