@@ -1066,32 +1066,36 @@ function sendRestaurantOrderToKitchen(orderId,requestIdValue){
  persist({orders:replaceOrder(updated),tickets:nextTickets,audit:[...state.audit,event('order.sent_to_kitchen',orderId,{ticketCount:created.length,round:created[0].round,requestId:requestId||null})]});
  return copy(created);
 }
-function updateKitchenTicket(ticketId,status){
- assertRestaurantPermission('kitchen_update',ticketId,{status});
- const C=RC();
- if(!['preparing','ready','served','cancelled'].includes(status))throw Error('وضعیت تیکت آشپزخانه معتبر نیست.');
- const ticket=state.tickets.find(x=>x.id===ticketId);if(!ticket)throw Error('تیکت آشپزخانه پیدا نشد.');
- const allowed={queued:['preparing','cancelled'],preparing:['ready','cancelled'],ready:['served'],served:[],cancelled:[]};
- if(!allowed[ticket.status].includes(status))throw Error('انتقال وضعیت تیکت مجاز نیست.');
- const order=findOrder(ticket.orderId);if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش این تیکت بسته شده است.');
- const now=nowIso(),next=state.tickets.map(x=>x.id===ticketId?{...x,status,updatedAt:now}:x);
- const updated={...order,lines:order.lines.map((line,index)=>({...line,status:next.find(t=>t.orderId===order.id&&t.lineIndex===index)?.status||line.status})),updatedAt:now};updated.status=C.deriveOrderStatus(updated,next);
- persist({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.'+status,ticket.orderId,{ticketId})]});
- return copy(next.find(x=>x.id===ticketId));
+async function updateKitchenTicket(ticketId,status){
+ return runKitchenTicketTransaction(async()=>{
+  assertRestaurantPermission('kitchen_update',ticketId,{status});
+  const C=RC();
+  if(!['preparing','ready','served','cancelled'].includes(status))throw Error('وضعیت تیکت آشپزخانه معتبر نیست.');
+  const ticket=state.tickets.find(x=>x.id===ticketId);if(!ticket)throw Error('تیکت آشپزخانه پیدا نشد.');
+  const allowed={queued:['preparing','cancelled'],preparing:['ready','cancelled'],ready:['served'],served:[],cancelled:[]};
+  if(!allowed[ticket.status].includes(status))throw Error('انتقال وضعیت تیکت مجاز نیست.');
+  const order=findOrder(ticket.orderId);if(order.invoiceId||['settled','cancelled','merged'].includes(order.status))throw Error('سفارش این تیکت بسته شده است.');
+  const now=nowIso(),next=state.tickets.map(x=>x.id===ticketId?{...x,status,updatedAt:now}:x);
+  const updated={...order,lines:order.lines.map((line,index)=>({...line,status:next.find(t=>t.orderId===order.id&&t.lineIndex===index)?.status||line.status})),updatedAt:now};updated.status=C.deriveOrderStatus(updated,next);
+  await persistDurable({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.'+status,ticket.orderId,{ticketId})]});
+  return copy(next.find(x=>x.id===ticketId));
+ });
 }
 /** تیکت لغوشده (غیر ابطالی) پس از تعیین‌تکلیف دوباره به صف آشپزخانه برمی‌گردد. */
-function requeueKitchenTicket(ticketId){
- assertRestaurantPermission('kitchen_update',ticketId,{action:'requeue'});
- const C=RC(),ticket=state.tickets.find(x=>x.id===ticketId);
- if(!ticket||ticket.status!=='cancelled'||ticket.voided)throw Error('فقط تیکت لغوشده قابل بازگردانی است.');
- const order=findOrder(ticket.orderId);
- if(order.invoiceId||order.status!=='exception')throw Error('سفارش در وضعیت نیازمند تعیین‌تکلیف نیست.');
- if(C.lineState(order.lines[ticket.lineIndex]||{})==='void')throw Error('قلم ابطال‌شده به آشپزخانه بازنمی‌گردد.');
- const now=nowIso(),next=state.tickets.map(x=>x.id===ticketId?{...x,status:'queued',requeuedAt:now,updatedAt:now}:x);
- const updated={...order,lines:order.lines.map((line,index)=>index===ticket.lineIndex?{...line,status:'queued'}:line),updatedAt:now};
- const derived=C.deriveOrderStatus(updated,next);updated.status=derived==='sent_to_kitchen'?'preparing':derived;
- persist({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.requeued',order.id,{ticketId})]});
- return copy(next.find(x=>x.id===ticketId));
+async function requeueKitchenTicket(ticketId){
+ return runKitchenTicketTransaction(async()=>{
+  assertRestaurantPermission('kitchen_update',ticketId,{action:'requeue'});
+  const C=RC(),ticket=state.tickets.find(x=>x.id===ticketId);
+  if(!ticket||ticket.status!=='cancelled'||ticket.voided)throw Error('فقط تیکت لغوشده قابل بازگردانی است.');
+  const order=findOrder(ticket.orderId);
+  if(order.invoiceId||order.status!=='exception')throw Error('سفارش در وضعیت نیازمند تعیین‌تکلیف نیست.');
+  if(C.lineState(order.lines[ticket.lineIndex]||{})==='void')throw Error('قلم ابطال‌شده به آشپزخانه بازنمی‌گردد.');
+  const now=nowIso(),next=state.tickets.map(x=>x.id===ticketId?{...x,status:'queued',requeuedAt:now,updatedAt:now}:x);
+  const updated={...order,lines:order.lines.map((line,index)=>index===ticket.lineIndex?{...line,status:'queued'}:line),updatedAt:now};
+  const derived=C.deriveOrderStatus(updated,next);updated.status=derived==='sent_to_kitchen'?'preparing':derived;
+  await persistDurable({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.requeued',order.id,{ticketId})]});
+  return copy(next.find(x=>x.id===ticketId));
+ });
 }
 /** نمایشگر آشپزخانه (بازطراحی فاز ۴): جابه‌جایی گروهی تیکت‌ها در یک ذخیره و بازگردانی آخرین اقدام.
  * ترتیب مجاز همان updateKitchenTicket است (در صف → در حال آماده‌سازی → آماده → تحویل‌شده) و پرش رو به جلو از مسیر همان مراحل می‌گذرد؛
