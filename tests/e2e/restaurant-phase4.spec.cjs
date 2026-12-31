@@ -291,7 +291,7 @@ test('Z-report: shown from the reports page, printed at 80 mm and exported as CS
     const b = window.HesabyarBusiness;
     const o = b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: i.warehouseId, lines: [{ goodsId: i.cakeId, quantity: 2 }] });
     b.sendRestaurantOrderToKitchen(o.id);
-    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === o.id)) { b.updateKitchenTicket(t.id, 'preparing'); b.updateKitchenTicket(t.id, 'ready') }
+    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === o.id)) { await b.updateKitchenTicket(t.id, 'preparing'); await b.updateKitchenTicket(t.id, 'ready'); }
     await b.settleRestaurantOrder(o.id, { payments: [{ cashCode: '1001', amount: 8000 }], tip: { amount: 500, cashCode: '1001' } });
     b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: i.warehouseId, lines: [{ goodsId: i.cakeId, quantity: 1 }] });
     await window.HesabyarVault.flush();

@@ -15,7 +15,7 @@ async function seed(page, opts = {}) {
     const customer = withCustomer ? b.createParty({ name: 'مشتری کیف پول', type: 'customer', phone: '09120000001' }) : null;
     const order = b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: warehouse.id, partyId: customer ? customer.id : undefined, lines: [{ goodsId: g.id, quantity: qty }] });
     b.sendRestaurantOrderToKitchen(order.id);
-    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === order.id)) { b.updateKitchenTicket(t.id, 'preparing'); b.updateKitchenTicket(t.id, 'ready'); }
+    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === order.id)) { await b.updateKitchenTicket(t.id, 'preparing'); await b.updateKitchenTicket(t.id, 'ready'); }
     await window.HesabyarVault.flush();
     return { orderId: order.id, number: order.number, bank: bank.accountCode, partyId: customer ? customer.id : null };
   }, { qty: opts.qty || 2, withCustomer: !!opts.withCustomer });
@@ -122,7 +122,7 @@ test('café checkout: customer tier badge, wallet top-up on liability 2308 and p
     const b = window.HesabyarBusiness; const wh = b.createWarehouse({ name: 'انبار سابقه' });
     const g = b.createGood({ name: 'کیک سابقه', kind: 'goods', price: 50000, cost: 10000, initialQty: 10, warehouseId: wh.id }); b.linkRestaurantMenuItem({ goodsId: g.id, category: 'دسر', taxRate: 0 });
     const o = b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: wh.id, partyId, lines: [{ goodsId: g.id, quantity: 1 }] }); b.sendRestaurantOrderToKitchen(o.id);
-    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === o.id)) { b.updateKitchenTicket(t.id, 'preparing'); b.updateKitchenTicket(t.id, 'ready'); }
+    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === o.id)) { await b.updateKitchenTicket(t.id, 'preparing'); await b.updateKitchenTicket(t.id, 'ready'); }
     await b.settleRestaurantOrder(o.id, { payments: [{ cashCode: '1001', amount: 50000 }] });
     await window.HesabyarVault.flush();
   }, ids);

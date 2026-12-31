@@ -150,7 +150,7 @@ test('café pay-first: a full refund of an order paid while still queued takes i
     b.sendRestaurantOrderToKitchen(o.id);
     await b.settleRestaurantOrder(o.id, { payments: [{ cashCode: '1001', amount: 120000 }] });
     const t = b.restaurantSnapshot().tickets.find(x => x.orderId === o.id);
-    try { b.updateKitchenTicket(t.id, 'cancelled'); return ''; } catch (e) { return e.message; }
+    try { await b.updateKitchenTicket(t.id, 'cancelled'); return ''; } catch (e) { return e.message; }
   }, ids).catch(e => 'setup:' + e.message);
   expect(err).toContain('برگشت فروش');
   expect(pageErrors, 'browser runtime errors').toEqual([]);

@@ -42,7 +42,7 @@ function cafe(){
  return {warehouse,customer,milk,bean,cake,suffix};
 }
 async function latte(c,price=5000){const r=await api.createRestaurantMenuItem({name:'لاته'+c.suffix,price,taxRate:0,category:'نوشیدنی گرم'+c.suffix,ingredients:[{goodsId:c.milk.id,quantity:0.2},{goodsId:c.bean.id,quantity:0.018}]});api.linkRestaurantMenuItem({goodsId:c.cake.id,category:'شیرینی'+c.suffix});return r}
-function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
+async function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}}
 const order=id=>api.restaurantSnapshot().orders.find(o=>o.id===id);
 
 test('table map: default zones, VIP table, occupancy time and total, bill requested, reservation colour; edit, rename and remove rules',async()=>{
@@ -96,7 +96,7 @@ test('order types and queue: takeaway and counter get daily queue numbers that r
  let board=api.restaurantPickupBoard('2026-12-20');
  assert.deepEqual(board.preparing.map(x=>x.queueNumber),[1,2]);assert.equal(board.ready.length,0);
  assert.throws(()=>api.markRestaurantPickedUp(q2.id),/آماده/);
- readyAll(q2.id);
+ await readyAll(q2.id);
  board=api.restaurantPickupBoard('2026-12-20');
  assert.deepEqual(board.ready.map(x=>x.queueNumber),[2]);
  const r=await api.settleRestaurantOrder(q2.id,{date:DATE,payments:[{cashCode:'1001',amount:4000}]});
@@ -129,14 +129,14 @@ test('kitchen stations: category and item routing, KDS and KOT per station, per-
  assert.throws(()=>api.restaurantKotHtml(o.id,{stationId:kitchen.id}),/ایستگاه/);
  const lay=api.restaurantEscPosLayout('kot',o.id,{stationId:pastry.id});
  assert.ok(JSON.stringify(lay).includes('کیک'+c.suffix)&&!JSON.stringify(lay).includes('لاته'+c.suffix));
- readyAll(o.id);
+ await readyAll(o.id);
  assert.notEqual(order(o.id).status,'ready','held item keeps the order from being ready');
  await assert.rejects(api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:17000}]}),/ارسال نشده/);
  assert.throws(()=>api.sendRestaurantOrderToKitchen(o.id),/ارسال بعدی|نگه داشته/);
  const fired=api.fireRestaurantHeldItems(o.id);
  assert.equal(fired.length,1);assert.equal(fired[0].stationId,pastry.id);assert.equal(fired[0].quantity,2);
  assert.throws(()=>api.fireRestaurantHeldItems(o.id),/نگه‌داشته‌ای/);
- readyAll(o.id);
+ await readyAll(o.id);
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:17000}]});
  assert.equal(r.invoice.total,17000);
  assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='order.held.fired'));
@@ -156,7 +156,7 @@ test('happy hour: time window, weekday, scope and overnight rules; best discount
  const off=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,at:local(18,0),lines:[{goodsId:item.good.id,quantity:1}]});
  assert.equal(off.lines[0].discount,0,'end of window is exclusive');
  assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='pricing.rule.applied'&&e.entityId===o.id&&e.details.discount===4000));
- api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+ api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:26500}]});
  assert.equal(r.invoice.total,20000-4000+12000-1500);
  assert.equal(r.invoice.lines[0].discount,4000);
@@ -194,7 +194,7 @@ test('promo codes: percent and fixed, validity window, minimum, usage limit coun
  const lb=api.setRestaurantLineDiscount(b.id,0,{type:'percent',value:25,reason:'مشتری دائمی'});
  assert.equal(lb.lines[0].lineDiscount,5000);
  assert.throws(()=>api.setRestaurantLineDiscount(b.id,0,{type:'amount',value:100,reason:''}),/دلیل/);
- for(const o of [a,b]){api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id)}
+ for(const o of [a,b]){api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id)}
  const ra=await api.settleRestaurantOrder(a.id,{date:DATE,payments:[{cashCode:'1001',amount:18000}]});
  assert.equal(ra.invoice.total,18000);
  assert.equal(ra.invoice.lines[0].discount,2000,'promo discount allocated into the invoice line');
@@ -224,7 +224,7 @@ test('customer club: link by phone, earn points to a liability, redeem as a disc
  assert.equal(linked.created,true);
  assert.equal(api.findRestaurantCustomerByPhone('+98'+phone.slice(1)).id,linked.party.id,'phone lookup normalises +98');
  assert.throws(()=>api.redeemRestaurantPoints(o1.id,5),/کافی نیست/);
- api.sendRestaurantOrderToKitchen(o1.id);readyAll(o1.id);
+ api.sendRestaurantOrderToKitchen(o1.id);await readyAll(o1.id);
  const r1=await api.settleRestaurantOrder(o1.id,{date:DATE,payments:[{cashCode:'1001',amount:20000}]});
  assert.equal(r1.order.settlement.pointsEarned,20);
  assert.equal(bal('2305'),-200,'earned points are a liability (20 × 10)');
@@ -242,7 +242,7 @@ test('customer club: link by phone, earn points to a liability, redeem as a disc
  assert.throws(()=>api.redeemRestaurantPoints(o3.id,10),/کافی نیست/,'points reserved by an open order cannot be spent twice');
  api.cancelRestaurantOrder(o3.id,'تست');
  assert.match(api.restaurantBillHtml(o2.id),/امتیاز باشگاه مشتریان/);
- api.sendRestaurantOrderToKitchen(o2.id);readyAll(o2.id);
+ api.sendRestaurantOrderToKitchen(o2.id);await readyAll(o2.id);
  const revenue0=bal('4001');
  const r2=await api.settleRestaurantOrder(o2.id,{date:DATE,payments:[{cashCode:'1001',amount:3850}]});
  assert.equal(r2.invoice.total,3850);
@@ -257,7 +257,7 @@ test('customer club: link by phone, earn points to a liability, redeem as a disc
  assert.ok(global.chartAccounts.some(a=>a.code==='2305'&&a.type==='liability')&&global.chartAccounts.some(a=>a.code==='4012'&&a.type==='revenue'));
  // split with points applied: the whole redemption lands on the chosen guest's share (not refused, not spread)
  const o4=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,lines:[{goodsId:c.cake.id,quantity:2}]});api.attachRestaurantCustomer(o4.id,{phone});api.redeemRestaurantPoints(o4.id,5);
- api.sendRestaurantOrderToKitchen(o4.id);readyAll(o4.id);
+ api.sendRestaurantOrderToKitchen(o4.id);await readyAll(o4.id);
  const sp4=api.createRestaurantSplit(o4.id,{mode:'equal',guests:2,loyaltyGuest:2});
  assert.equal(sp4.loyaltyGuest,2);assert.deepEqual(sp4.guests.map(g=>g.total),[4000,3950]);assert.equal(sp4.total,api.restaurantBill(o4.id).total);
  assert.ok(api.cancelRestaurantSplit(o4.id));
@@ -271,7 +271,7 @@ test('reports: sales by item, category, hour, order type, waiter and payment rec
  const rows=[];
  for(const [svc,lines,pay] of [['takeaway',[{goodsId:item.good.id,quantity:3}],[{cashCode:'1001',amount:30000}]],['counter',[{goodsId:c.cake.id,quantity:2}],[{cashCode:bank.accountCode,amount:5000}]],['delivery',[{goodsId:item.good.id,quantity:1},{goodsId:c.cake.id,quantity:1}],[{cashCode:'1001',amount:14000}]]]){
   const o=api.openRestaurantOrder({serviceType:svc,warehouseId:c.warehouse.id,partyId:c.customer.id,waiterId:svc==='takeaway'?w.id:null,customerName:'گیرنده',delivery:{phone:'09121112233',address:'خیابان آزمایش'},lines});
-  api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+  api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
   rows.push(await api.settleRestaurantOrder(o.id,{date:DATE,payments:pay}));
  }
  const a=api.restaurantSalesAnalysis({from:ISO,to:ISO});
@@ -307,7 +307,7 @@ test('Z-report: sales, payments, tips, voids, waste, refunds and open orders; pr
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:1},{goodsId:c.cake.id,quantity:1}]});
  api.sendRestaurantOrderToKitchen(o.id);
  api.voidRestaurantOrderLine(o.id,1,{reason:'اشتباه ثبت شد'});
- readyAll(o.id);
+ await readyAll(o.id);
  await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:10000}],tip:{amount:500,cashCode:'1001'}});
  await api.refundRestaurantOrder(o.id,{full:true,restock:true,reason:'مشتری ناراضی',payments:[{cashCode:'1001',amount:10000}],requestId:'z-ref-'+n,date:DATE});
  await api.recordRestaurantManualWaste({goodsId:c.milk.id,warehouseId:c.warehouse.id,quantity:1,reasonCode:'spoilage',requestId:'z-w-'+n,date:DATE});
@@ -335,7 +335,7 @@ test('par levels: low-stock alert, purchase suggestion from consumption, and a d
  assert.equal(api.restaurantLowStock().filter(x=>x.warehouseId===c.warehouse.id).length,0);
  // sell 10 lattes: 2 litres milk consumed today
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:10}]});
- api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+ api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
  await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:100000}]});
  const low=api.restaurantLowStock().filter(x=>x.warehouseId===c.warehouse.id);
  assert.deepEqual(low.map(x=>x.goodsId),[c.milk.id]);assert.equal(low[0].balance,18);assert.equal(low[0].missing,1);
@@ -422,7 +422,7 @@ test('manager-only actions: void, comp, discount, refund, price override and Z-r
  api.sendRestaurantOrderToKitchen(o.id);
  api.restaurantSignOut();
  await api.restaurantSignIn(cook.id);
- readyAll(o.id);
+ await readyAll(o.id);
  api.restaurantSignOut();
  await api.restaurantSignIn(cashier.id,'1111');
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:26400}]});
