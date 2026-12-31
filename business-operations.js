@@ -1096,6 +1096,17 @@ function sendRestaurantOrderToKitchen(orderId,requestIdValue){
  persist({orders:replaceOrder(updated),tickets:nextTickets,audit:[...state.audit,event('order.sent_to_kitchen',orderId,{ticketCount:created.length,round:created[0].round,requestId:requestId||null})]});
  return copy(created);
 }
+async function submitRestaurantPosDurable(plan,requestIdValue){
+ const requestId=restaurantPosRequestId(requestIdValue);
+ return runRestaurantDurableTransaction(()=>{
+  if(!plan||!['open','add'].includes(plan.mode))throw Error('نوع ثبت صندوق معتبر نیست.');
+  let order;
+  if(plan.mode==='add')order=addRestaurantOrderItems(plan.orderId,plan.lines,{requestId});
+  else order=openRestaurantOrder({...plan.request,requestId});
+  const tickets=sendRestaurantOrderToKitchen(order.id,requestId);
+  return {order,tickets,mode:plan.mode};
+ });
+}
 async function updateKitchenTicket(ticketId,status){
  return runKitchenTicketTransaction(async()=>{
   assertRestaurantPermission('kitchen_update',ticketId,{status});

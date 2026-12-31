@@ -83,16 +83,16 @@ test('pay-first ON: counter order is paid while queued; one invoice, balanced le
  // KDS shows the paid order and moves it through the normal stages
  const card=api.restaurantKdsBoard().find(g=>g.orderId===o.id);
  assert.ok(card,'paid order is on the KDS');assert.equal(card.paid,true);
- api.bumpRestaurantKitchenTickets(ticketsOf(o.id).map(x=>x.id),'preparing');
+ await api.bumpRestaurantKitchenTickets(ticketsOf(o.id).map(x=>x.id),'preparing');
  assert.equal(orderOf(o.id).status,'settled','order stays settled while the kitchen works');
  assert.equal(orderOf(o.id).kitchenStatus,'preparing');
  let board=api.restaurantPickupBoard(DATE);
  assert.ok(board.preparing.some(x=>x.orderId===o.id),'ready board lists it as preparing');
- const first=ticketsOf(o.id)[0];api.updateKitchenTicket(first.id,'ready');
+ const first=ticketsOf(o.id)[0];await api.updateKitchenTicket(first.id,'ready');
  const rest=ticketsOf(o.id).filter(x=>x.status!=='ready').map(x=>x.id);
- const changes=api.bumpRestaurantKitchenTickets(rest,'ready');
- api.undoRestaurantKitchenBump(changes);assert.equal(orderOf(o.id).kitchenStatus,'preparing','undo works after payment');
- api.bumpRestaurantKitchenTickets(rest,'ready');
+ const changes=await api.bumpRestaurantKitchenTickets(rest,'ready');
+ await api.undoRestaurantKitchenBump(changes);assert.equal(orderOf(o.id).kitchenStatus,'preparing','undo works after payment');
+ await api.bumpRestaurantKitchenTickets(rest,'ready');
  assert.equal(orderOf(o.id).kitchenStatus,'ready');
  board=api.restaurantPickupBoard(DATE);
  assert.ok(board.ready.some(x=>x.orderId===o.id&&x.settled),'ready board calls the number');
@@ -153,7 +153,7 @@ test('pay-first split: each guest pays before the kitchen finishes; tickets stay
  assert.equal(api.stockBalance(c.bean.id,c.warehouse.id),beanBefore-54);
  assert.equal(recipeVouchers(o.id),1);
  balanced();
- api.bumpRestaurantKitchenTickets(ticketsOf(o.id).map(x=>x.id),'ready');
+ await api.bumpRestaurantKitchenTickets(ticketsOf(o.id).map(x=>x.id),'ready');
  assert.equal(orderOf(o.id).kitchenStatus,'ready');
  assert.equal(api.stockBalance(c.bean.id,c.warehouse.id),beanBefore-54);
  api.setRestaurantPayFirst(false);
@@ -166,7 +166,7 @@ test('after pay-first payment: void and ticket cancel are refused; a refund (sal
  await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:t}]});
  assert.throws(()=>api.voidRestaurantOrderLine(o.id,0,{reason:'اشتباه ثبت'}));
  const tk=ticketsOf(o.id)[0];
- assert.throws(()=>api.updateKitchenTicket(tk.id,'cancelled'),/برگشت فروش/);
+ await assert.rejects(()=>api.updateKitchenTicket(tk.id,'cancelled'),/برگشت فروش/);
  assert.throws(()=>api.addRestaurantOrderItems(o.id,[{goodsId:gid(c.esp),quantity:1}]));
  // partial refund: the espresso line (order line 1) only
  const inv=snap().orders.find(x=>x.id===o.id).invoiceId;
@@ -198,15 +198,15 @@ test('turning pay-first off restores the old rule for new orders; an order alrea
  const o=counterOrder(c);
  assert.equal(api.restaurantSettleState(o.id).payable,false);
  await assert.rejects(api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:total(o.id)}]}),/تا آماده‌شدن همه اقلام/);
- for(const t of ticketsOf(o.id)){api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}
+ for(const t of ticketsOf(o.id)){await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:total(o.id)}]});
  assert.ok(!r.payFirst);const done=orderOf(o.id);assert.equal(done.payFirst,undefined);
  assert.ok(ticketsOf(o.id).every(x=>x.status==='served'),'old path marks ready tickets served at settlement');
- api.bumpRestaurantKitchenTickets(ticketsOf(paid.id).map(x=>x.id),'ready');
+ await api.bumpRestaurantKitchenTickets(ticketsOf(paid.id).map(x=>x.id),'ready');
  assert.equal(orderOf(paid.id).kitchenStatus,'ready');
  balanced();
  // a normal (not pay-first) settled order still refuses kitchen moves
- assert.throws(()=>api.bumpRestaurantKitchenTickets(ticketsOf(o.id).map(x=>x.id),'served'),/بسته/);
+ await assert.rejects(()=>api.bumpRestaurantKitchenTickets(ticketsOf(o.id).map(x=>x.id),'served'),/بسته/);
 });
 
 test('kiosk: orders land in the pending queue with a daily queue number; approval opens a counter/takeaway order with the same number',async()=>{
