@@ -95,7 +95,7 @@ test('restaurant floor, multi-item KOT and tax-inclusive settlement work in the 
   expect(await page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().tickets.length)).toBe(2);
   await page.evaluate(async () => {
     const ticket = window.HesabyarBusiness.restaurantSnapshot().tickets[0];
-    window.HesabyarBusiness.updateKitchenTicket(ticket.id, 'cancelled');
+    await window.HesabyarBusiness.updateKitchenTicket(ticket.id, 'cancelled');
     await window.HesabyarVault.flush();
   });
   await page.locator('#restRefresh').click();
