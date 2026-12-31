@@ -43,7 +43,14 @@ async function fillOrder(page, { table, items, waiter }) {
 }
 
 async function kitchenAllReady(page) {
-  await page.evaluate(() => { const b = window.HesabyarBusiness; for (const t of b.restaurantSnapshot().tickets.filter(x => ['queued', 'preparing'].includes(x.status))) { if (t.status === 'queued') b.updateKitchenTicket(t.id, 'preparing'); b.updateKitchenTicket(t.id, 'ready'); } });
+  await page.evaluate(async () => {
+    const b = window.HesabyarBusiness;
+    const tickets = b.restaurantSnapshot().tickets.filter(x => ['queued', 'preparing'].includes(x.status));
+    for (const t of tickets) {
+      if (t.status === 'queued') await b.updateKitchenTicket(t.id, 'preparing');
+      await b.updateKitchenTicket(t.id, 'ready');
+    }
+  });
   await page.locator('#restRefresh').click();
 }
 
