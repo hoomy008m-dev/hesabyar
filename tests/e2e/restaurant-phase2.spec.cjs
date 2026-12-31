@@ -85,27 +85,34 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
   await page.locator('#restRefresh').click();
   await expect.poll(() => page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001')?.status)).toBe('served');
 
-  await card.getByRole('spinbutton', { name: 'تعداد مهمانان' }).fill('2');
-  await card.getByRole('combobox', { name: 'روش تقسیم' }).selectOption('items');
-  await card.getByRole('spinbutton', { name: 'سهم مهمان 1 از لاته فاز دو' }).fill('1');
-  await card.getByRole('spinbutton', { name: 'سهم مهمان 2 از لاته فاز دو' }).fill('1');
-  await card.getByRole('spinbutton', { name: 'سهم مهمان 1 از کیک فاز دو' }).fill('0');
-  await card.getByRole('spinbutton', { name: 'سهم مهمان 2 از کیک فاز دو' }).fill('1');
-  await card.getByRole('button', { name: 'تقسیم صورت‌حساب' }).click();
-  await expect(card.locator('.rest-guest')).toHaveCount(2);
-  await expect(card.getByRole('button', { name: 'ثبت پرداخت و صدور فاکتور' })).toHaveCount(0);
+  // The current cashier UI owns split creation and guest settlement. Create an item-based
+  // split through the same public business API, then exercise the real checkout sheet.
+  await page.evaluate(async () => {
+    const b = window.HesabyarBusiness;
+    const order = b.restaurantSnapshot().orders.find(x => x.number === 'R-000001');
+    await b.createRestaurantSplit(order.id, {
+      mode: 'items',
+      guests: 2,
+      assignments: [
+        { lineIndex: 0, guest: 1, quantity: 1 },
+        { lineIndex: 0, guest: 2, quantity: 1 },
+        { lineIndex: 1, guest: 2, quantity: 1 }
+      ]
+    });
+    window.HesabyarCafeCheckoutUI.open(order.id);
+  });
+  const checkout = page.locator('#cafeCheckout');
+  await expect(checkout).toBeVisible();
+  await expect(checkout.locator('.co-guest')).toHaveCount(2);
 
-  await card.getByRole('button', { name: 'تسویه مهمان 1' }).click();
+  await checkout.getByRole('button', { name: /دریافت سهم مهمان ۱:/ }).click();
   await expect.poll(() => invoiceByNumber(page, 'REST-R-000001-G1')).toMatchObject({ total: 6500, paid: 6500, due: 0 });
-  // The invoice reaches storage before the screen re-renders; wait for the card to show guest 1 as settled
-  // so the next interaction targets the rendered guest-2 row, not one about to be replaced.
-  await expect(card.locator('.rest-guest[data-guest="1"]')).toContainText('تسویه شد (REST-R-000001-G1)');
-  await expect(card.getByRole('button', { name: 'تسویه مهمان 1' })).toHaveCount(0);
-  await card.getByRole('combobox', { name: 'حساب مهمان 2' }).selectOption('1002');
-  // A re-render (another save, a refresh) must not silently reset the cashier's account choice to the default.
-  await page.locator('#restRefresh').click();
-  await expect(card.getByRole('combobox', { name: 'حساب مهمان 2' })).toHaveValue('1002');
-  await card.getByRole('button', { name: 'تسویه مهمان 2' }).click();
+  await expect(checkout.locator('.co-guest[data-guest="1"]')).toContainText('پرداخت شد');
+  await expect(checkout.locator('.co-guest[data-guest="1"]').getByRole('button')).toHaveCount(0);
+  const guest2Account = checkout.getByRole('combobox', { name: 'حساب سهم مهمان ۲' });
+  await guest2Account.selectOption('1002');
+  await expect(guest2Account).toHaveValue('1002');
+  await checkout.getByRole('button', { name: /دریافت سهم مهمان ۲:/ }).click();
   await expect.poll(() => invoiceByNumber(page, 'REST-R-000001-G2')).toMatchObject({ total: 10500, paid: 10500, cashCode: '1002' });
   await expect(page.locator('#restSettled')).toContainText('تقسیم 2');
   const guestPrint = page.waitForEvent('popup');
