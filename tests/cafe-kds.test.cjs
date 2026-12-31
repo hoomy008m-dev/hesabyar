@@ -200,6 +200,45 @@ test('POS flush failure rolls back before the queued KDS update reads state', as
  }
 });
 
+test('POS and KDS batch bump/undo share the queue and use the post-commit snapshot', async()=>{
+ const {order,tickets}=newOrder(),{g1}=setup();
+ const originalFlush=global.window.HesabyarVault.flush;
+ let releaseFlush,enteredFlush,holdNext=false;
+ let flushEntered=null,flushGate=null;
+ const armGate=()=>{holdNext=true;flushEntered=new Promise(resolve=>{enteredFlush=resolve});flushGate=new Promise(resolve=>{releaseFlush=resolve})};
+ global.window.HesabyarVault.flush=async()=>{if(holdNext){holdNext=false;enteredFlush();await flushGate}return true};
+ try{
+  armGate();
+  const pos1=api.submitRestaurantPosDurable({mode:'add',orderId:order.id,lines:[{goodsId:g1.id,quantity:1}]},'pos-kds-bump-race-001');
+  await flushEntered;
+  let bumpSettled=false;
+  const bump=api.bumpRestaurantKitchenTickets(tickets.map(x=>x.id),'preparing').then(value=>{bumpSettled=true;return value});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(bumpSettled,false,'batch KDS bump waits behind the POS commit');
+  releaseFlush();
+  await pos1;
+  const bumped=await bump;
+  assert.equal(bumped.changes.length,2);
+  assert.deepEqual(statuses(order.id),['preparing','preparing','queued']);
+
+  armGate();
+  const pos2=api.submitRestaurantPosDurable({mode:'add',orderId:order.id,lines:[{goodsId:g1.id,quantity:1}]},'pos-kds-undo-race-001');
+  await flushEntered;
+  let undoSettled=false;
+  const undo=api.undoRestaurantKitchenBump(bumped).then(value=>{undoSettled=true;return value});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(undoSettled,false,'KDS undo waits behind the second POS commit');
+  releaseFlush();
+  await pos2;
+  const undone=await undo;
+  assert.equal(undone.undone,true);
+  assert.deepEqual(statuses(order.id),['queued','queued','queued','queued']);
+ }finally{
+  if(releaseFlush)releaseFlush();
+  global.window.HesabyarVault.flush=originalFlush;
+ }
+});
+
 test('backend bump: whole order moves in one save, queued can jump to ready through preparing, order status follows, audit records from/to', async()=>{
  const {order,tickets}=newOrder();const ids=tickets.map(t=>t.id);
  const ch=await api.bumpRestaurantKitchenTickets(ids,'preparing');
