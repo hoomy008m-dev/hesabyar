@@ -607,3 +607,53 @@ test('invoice form can save and load one shared draft in two tabs before posting
   const count = await page.evaluate(() => JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]').filter(x => x.number === 'FORM-DRAFT-SHARED-01').length);
   expect(count).toBe(1);
 });
+
+test('recovering an already-persisted invoice also finalizes its shared draft', async ({ page }) => {
+  await startFinancialApp(page);
+  const draftId = 'draft-recovery-finalize-20270101';
+  const payload = {
+    type: 'sale',
+    date: '1405/10/11',
+    partyId: 'recovery-customer',
+    warehouseId: 'recovery-warehouse',
+    lines: [{ goodsId: 'recovery-good', quantity: 1, unitPrice: 1000 }]
+  };
+  const stable = value => {
+    if (Array.isArray(value)) return value.map(stable);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.keys(value).filter(key => key !== 'requestId' && key !== 'eventId').sort()
+        .filter(key => value[key] !== undefined).map(key => [key, stable(value[key])]));
+    }
+    return value;
+  };
+  const result = await page.evaluate(async input => {
+    const draft = await window.HesabyarBusiness.saveBusinessDraft('invoice', input.payload, input.draftId);
+    const operationPayload = { ...input.payload, requestId: 'draft-' + draft.id };
+    const requestHash = JSON.stringify(input.stable(operationPayload));
+    const requestKey = 'invoice:' + operationPayload.requestId;
+    const rows = JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]');
+    rows.push({
+      id: 'recovered-draft-invoice-20270101',
+      number: 'RECOVERED-0001',
+      status: 'posted',
+      requestKey,
+      requestHash
+    });
+    localStorage.setItem('hesabyar_business_invoices_v1', JSON.stringify(rows));
+    await window.HesabyarVault.flush();
+    const recovered = await window.HesabyarBusiness.postInvoiceFromSharedDraft(draft.id);
+    const savedDraft = window.HesabyarBusiness.getBusinessDraft(draft.id);
+    return {
+      recoveredId: recovered.id,
+      draftStatus: savedDraft.status,
+      documentId: savedDraft.documentId,
+      listed: window.HesabyarBusiness.listBusinessDrafts('invoice').some(row => row.id === draft.id)
+    };
+  }, { draftId, payload, stable });
+  expect(result).toEqual({
+    recoveredId: 'recovered-draft-invoice-20270101',
+    draftStatus: 'committed',
+    documentId: 'recovered-draft-invoice-20270101',
+    listed: false
+  });
+});
