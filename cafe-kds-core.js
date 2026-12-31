@@ -57,7 +57,7 @@ function buildColumns(board,opts={}){
   const tickets=(g.tickets||[]).filter(t=>STAGES.includes(t.status));if(!tickets.length)continue;
   const stage=orderStage(tickets),oldest=Date.parse(g.oldest),elapsed=Number.isFinite(oldest)?Math.max(0,Math.floor((now-oldest)/1000)):Math.max(0,Number(g.elapsedSeconds)||0);
   const place=g.tableName||SERVICE_LABELS[g.serviceType]||'';
-  cols[stage].push({orderId:String(g.orderId),orderNumber:String(g.orderNumber||''),number:shortNumber(g.orderNumber),place,serviceType:g.serviceType||'',waiterName:g.waiterName||'',notes:g.notes||'',stage,oldest:Number.isFinite(oldest)?new Date(oldest).toISOString():null,elapsedSeconds:elapsed,level:levelFor(elapsed,th,stage),
+  cols[stage].push({orderId:String(g.orderId),orderNumber:String(g.orderNumber||''),number:shortNumber(g.orderNumber),place,serviceType:g.serviceType||'',paid:g.paid===true,waiterName:g.waiterName||'',notes:g.notes||'',stage,oldest:Number.isFinite(oldest)?new Date(oldest).toISOString():null,elapsedSeconds:elapsed,level:levelFor(elapsed,th,stage),
    tickets:tickets.map(t=>({id:String(t.id),itemName:String(t.itemName||''),quantity:Number(t.quantity)||0,modifiers:Array.isArray(t.modifiers)?t.modifiers.slice():[],note:t.note||'',round:Number(t.round)||1,status:t.status}))});
  }
  for(const k of STAGES)cols[k].sort((a,b)=>b.elapsedSeconds-a.elapsedSeconds||a.number.localeCompare(b.number));

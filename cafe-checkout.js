@@ -66,12 +66,14 @@ function mount(ctx){
  injectCss();
  let current=null,host=null,opener=null;
  const S={}; // انتخاب‌های صفحه برای سفارش باز: روش، انعام، دریافتی نقد، ردیف‌های ترکیبی
- const reset=()=>{Object.assign(S,{method:'cash',cashCode:'1001',cardCode:'',c2cCode:'',ref:'',tendered:'',tip:0,tipCustom:'',rows:[{method:'cash',amount:'',ref:''},{method:'card',amount:'',ref:''}],guests:2,pin:null,done:null,guestMethod:{},guestTip:{}})};
+ const reset=()=>{Object.assign(S,{method:'cash',cashCode:'1001',cardCode:'',c2cCode:'',ref:'',tendered:'',tip:0,tipCustom:'',rows:[{method:'cash',amount:'',ref:''},{method:'card',amount:'',ref:''}],guests:2,pin:null,done:null,guestMethod:{},guestTip:{},requestId:'co-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)})};
  reset();
  const banks=()=>(ctx.accounts?ctx.accounts():[]).filter(a=>!ctx.isCashBox(a.id));
  const cashBoxes=()=>(ctx.accounts?ctx.accounts():[]).filter(a=>ctx.isCashBox(a.id));
  const snapOrder=id=>{try{return api.restaurantSnapshot().orders.find(o=>o.id===id)||null}catch{return null}};
- const payable=o=>o&&['ready','served'].includes(o.status);
+ const settleState=o=>{if(!o||typeof api.restaurantSettleState!=='function')return null;try{return api.restaurantSettleState(o.id)}catch{return null}};
+ // «اول پرداخت» (فاز ۵): سفارش پیشخوان/بیرون‌بر با روشن بودن گزینه پیش از آماده‌شدن هم قابل پرداخت است.
+ const payable=o=>{if(!o)return false;if(['ready','served'].includes(o.status))return true;const st=settleState(o);return !!(st&&st.payable)};
  const perm=()=>{try{return api.restaurantPermissionState()}catch{return {enforced:false}}};
  const managers=()=>{try{return api.restaurantStaff().filter(s=>s.role==='manager'&&s.hasPin)}catch{return []}};
  const walletOf=o=>{if(!o||!o.partyId||typeof api.restaurantWalletBalance!=='function')return 0;try{return api.restaurantWalletBalance(o.partyId)}catch{return 0}};
@@ -114,6 +116,7 @@ function mount(ctx){
   const hasSplit=!!(order.split&&order.split.guests&&order.split.guests.length);
   if(bill&&!payable(order)){sheet.append(h('div',{className:'co-card'},[h('p',{className:'co-note',role:'status',text:'پرداخت پس از آماده‌شدن همه اقلام در آشپزخانه فعال می‌شود. تا آن زمان می‌توانی تخفیف را تنظیم یا پیش‌صورت‌حساب چاپ کنی.'})]));sheet.append(footer([printButton(order,'چاپ پیش‌صورت‌حساب')]));host.replaceChildren(sheet);return}
   if(bill&&hasSplit){sheet.append(guestsCard(order));host.replaceChildren(sheet);return}
+  {const st=settleState(order);if(bill&&st&&st.payFirst)sheet.append(h('div',{className:'co-card co-payfirst',role:'status'},[h('b',{text:'اول پرداخت'}),h('p',{className:'co-note',text:st.needsSend?'با ثبت پرداخت، اقلام به آشپزخانه فرستاده می‌شوند و سفارش روی تابلوی تحویل اعلام می‌شود.':'سفارش پس از پرداخت در آشپزخانه آماده و روی تابلوی تحویل اعلام می‌شود.'})]))}
   if(bill){sheet.append(discountCard(order,bill),splitCard(order),methodCard(order,bill),tipCard(bill));sheet.append(footer([payButton(order,bill),printButton(order,'چاپ پیش‌صورت‌حساب')]))}
   host.replaceChildren(sheet);
  }
@@ -311,13 +314,15 @@ function mount(ctx){
   if(S.method==='cash'){const c=K.changeFor(S.tendered,bill.total+tipValue);if(!c.valid){notify('مبلغ دریافتی نقد معتبر نیست.',true);return}if(!c.empty&&c.short){notify('مبلغ دریافتی '+T(c.short)+' کمتر از مبلغ قابل پرداخت است.',true);return}}
   const change=S.method==='cash'?K.changeFor(S.tendered,bill.total+tipValue).change:0;
   const tipAcc=tipAccount();
+  const st=settleState(order);
   const r=await act(async()=>{
-   const res=await api.settleRestaurantOrder(orderId,{date:ctx.dateNow(),payments:p.payments,tip:tipValue?{amount:tipValue,cashCode:tipAcc}:null});
+   if(st&&st.payFirst&&st.needsSend)api.sendRestaurantOrderToKitchen(orderId);
+   const res=await api.settleRestaurantOrder(orderId,{date:ctx.dateNow(),payments:p.payments,tip:tipValue?{amount:tipValue,cashCode:tipAcc}:null,requestId:S.requestId});
    let walletPaid=0;
    if(p.wallet){try{const w=await api.payRestaurantInvoiceFromWallet({invoiceId:res.invoice.id,amount:p.wallet,requestId:'co-'+String(orderId).replace(/[^A-Za-z0-9_-]/g,'')});walletPaid=p.wallet;res.invoice=w.invoice||res.invoice}catch(e){notify('فاکتور صادر شد اما برداشت از کیف پول انجام نشد: '+e.message+' — مانده در حساب مشتری است.',true)}}
    api.refresh?.();return {...res,walletPaid};
   },res=>res.invoice.due===0?'پرداخت کامل و فاکتور '+res.invoice.number+' صادر شد.':'فاکتور '+res.invoice.number+' صادر شد؛ مانده '+K.fmt(res.invoice.due)+' تومان در حساب مشتری ثبت شد.');
-  if(r){S.done={title:'تسویه سفارش '+K.faDigits(order.number),where:order.tableName||'',orderId,invoiceNumber:r.invoice.number,total:bill.total,tip:tipValue,due:r.invoice.due,change};render()}
+  if(r){S.done={title:'تسویه سفارش '+K.faDigits(order.number),where:order.tableName||'',orderId,invoiceNumber:r.invoice.number,total:bill.total,tip:tipValue,due:r.invoice.due,change,payFirst:!!r.payFirst,queueNumber:order.queueNumber||null};render()}
  }
  function doneView(){
   const d=S.done;
@@ -325,6 +330,7 @@ function mount(ctx){
   if(d.invoiceNumber)box.append(h('span',{text:'فاکتور '+d.invoiceNumber}),h('span',{text:'مبلغ: '+T(d.total)}));
   if(d.tip)box.append(h('span',{text:'انعام: '+T(d.tip)}));
   if(d.due)box.append(h('span',{className:'co-warn',text:'مانده نسیه: '+T(d.due)}));
+  if(d.payFirst)box.append(h('span',{className:'co-payfirst-done',text:(d.queueNumber?'شماره صف '+K.faDigits(d.queueNumber)+'؛ ':'')+'سفارش در آشپزخانه آماده می‌شود و روی تابلوی تحویل اعلام می‌شود.'}));
   if(d.change)box.append(h('div',{className:'co-change',style:'width:100%'},[h('span',{text:'باقی پول مشتری'}),h('b',{className:'co-change-amount',text:T(d.change)})]));
   const foot=footer([d.split?null:h('button',{type:'button',className:'primary',text:'چاپ رسید',onclick:()=>{ctx.printDoc('bill',d.orderId).catch(e=>notify(e.message,true))}}),h('button',{type:'button',className:'secondary',text:'بستن و سفارش بعدی',onclick:close})]);
   const wrap=h('div',{},[box,foot]);return wrap;

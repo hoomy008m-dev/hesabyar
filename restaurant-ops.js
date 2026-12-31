@@ -300,8 +300,9 @@ function kdsBoard(tickets,orders,now,opts={}){
  for(const k of tickets||[]){
   if(!['queued','preparing','ready'].includes(k.status))continue;
   const order=(orders||[]).find(o=>o.id===k.orderId);
-  if(order&&['settled','cancelled','merged'].includes(order.status))continue;
-  const g=groups.get(k.orderId)||{orderId:k.orderId,orderNumber:k.orderNumber,tableName:k.tableName||null,serviceType:k.serviceType,waiterName:order&&order.waiterName||'',notes:order&&order.notes||'',oldest:Infinity,tickets:[]};
+  const paidFirst=!!(order&&order.status==='settled'&&order.payFirst===true);
+  if(order&&['settled','cancelled','merged'].includes(order.status)&&!paidFirst)continue;
+  const g=groups.get(k.orderId)||{orderId:k.orderId,orderNumber:k.orderNumber,tableName:k.tableName||null,serviceType:k.serviceType,waiterName:order&&order.waiterName||'',notes:order&&order.notes||'',paid:paidFirst,queueNumber:order&&Number.isSafeInteger(order.queueNumber)?order.queueNumber:null,oldest:Infinity,tickets:[]};
   const created=Date.parse(k.createdAt);g.oldest=Math.min(g.oldest,Number.isFinite(created)?created:t);
   g.tickets.push({id:k.id,itemName:k.itemName,quantity:k.quantity,modifiers:k.modifiers||[],note:k.note||'',round:k.round||1,status:k.status,elapsedSeconds:Math.max(0,Math.floor((t-(Number.isFinite(created)?created:t))/1000))});
   groups.set(k.orderId,g);

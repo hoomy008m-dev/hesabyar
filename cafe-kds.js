@@ -48,6 +48,7 @@ const CSS=`
 #cafeKds .cafe-kds-card[data-level="late"]{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
 #cafeKds .cafe-kds-cardhead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 #cafeKds .cafe-kds-num{font-size:28px;font-weight:900;line-height:1.1}
+#cafeKds .cafe-kds-paid{display:inline-flex;align-items:center;height:26px;margin-top:4px;padding:0 10px;border-radius:999px;border:1px solid var(--green);color:var(--green);font-size:12px;font-weight:800}
 #cafeKds .cafe-kds-place{display:block;margin-top:2px;font-size:15px;font-weight:700;color:var(--muted)}
 #cafeKds .cafe-kds-timer{flex:none;display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;direction:ltr}
 #cafeKds .cafe-kds-card[data-level="warn"] .cafe-kds-timer{background:var(--gold);color:var(--bg);border-color:var(--gold)}
@@ -256,7 +257,7 @@ function mount(ctx){
   const action=K.cardAction(card);
   const el=make('article',{class:'cafe-kds-card',role:'listitem','data-order':card.orderId,'data-stage':card.stage,'data-level':card.level,'data-oldest':card.oldest||'',aria:'سفارش '+fa(card.number)+(card.place?'، '+card.place:'')});
   el.append(make('div',{class:'cafe-kds-cardhead'},[
-   make('div',{},[make('div',{class:'cafe-kds-num',text:fa(card.number)}),make('span',{class:'cafe-kds-place',text:[card.place,card.waiterName].filter(Boolean).join('، ')})]),
+   make('div',{},[make('div',{class:'cafe-kds-num',text:fa(card.number)}),make('span',{class:'cafe-kds-place',text:[card.place,card.waiterName].filter(Boolean).join('، ')}),card.paid?make('span',{class:'cafe-kds-paid',text:'پرداخت‌شده'}):null]),
    make('span',{class:'cafe-kds-timer',aria:'زمان سپری‌شده'},[ico('alert',16),make('span',{'data-timer':'',text:K.formatElapsed(card.elapsedSeconds)})])]));
   el.append(make('ul',{class:'cafe-kds-items'},card.tickets.map(t=>itemNode(card,t))));
   if(card.notes)el.append(make('div',{class:'cafe-kds-note',text:card.notes}));
@@ -292,7 +293,7 @@ function mount(ctx){
   paintStations();
   const sid=stationId(),b=board(sid);
   const next=K.buildColumns(b,{thresholds:thresholds()});
-  const s=sid+'|'+JSON.stringify(K.STAGES.map(st=>next[st].map(c=>[c.orderId,c.tickets.map(t=>t.id+t.status)])));
+  const s=sid+'|'+JSON.stringify(K.STAGES.map(st=>next[st].map(c=>[c.orderId,c.paid?1:0,c.tickets.map(t=>t.id+t.status)])));
   const q=K.newQueuedTickets(prevQueued,next);
   if(q.fresh.length&&settings.sound)beep();
   prevQueued=q.ids;
