@@ -724,7 +724,7 @@ test('restaurant workflow persists tables and KOT lifecycle and settles once thr
  const tickets=api.sendRestaurantOrderToKitchen(order.id);
  assert.equal(tickets.length,2);assert.ok(tickets.every(ticket=>ticket.status==='queued'));
  await assert.rejects(api.settleRestaurantOrder(order.id,{date:'1405/09/25'}),/آماده/);
- for(const ticket of tickets){api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready')}
+ for(const ticket of tickets){await api.updateKitchenTicket(ticket.id,'preparing');await api.updateKitchenTicket(ticket.id,'ready')}
  const settled=await api.settleRestaurantOrder(order.id,{date:'1405/09/25',paid:2945,cashCode:'1001'});
  assert.equal(settled.invoice.type,'sale');
  assert.equal(settled.invoice.total,2945);
@@ -743,7 +743,7 @@ test('restaurant settlement recovers an existing invoice by stable order number 
  const good=api.createGood({name:'غذای بازیابی رستوران',kind:'goods',price:1000,cost:300,initialQty:5,warehouseId:warehouse.id});
  const table=api.createDiningTable({name:'میز بازیابی',area:'سالن',seats:2});
  const order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
- const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready');
+ const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];await api.updateKitchenTicket(ticket.id,'preparing');await api.updateKitchenTicket(ticket.id,'ready');
  const expectedNumber='REST-'+order.number;
  const alreadyPosted=api.postInvoice({type:'sale',number:expectedNumber,partyId:customer.id,warehouseId:warehouse.id,date:'1405/09/25',paid:0,lines:[{goodsId:good.id,quantity:1,unitPrice:1000}]});
  const stockAfterFirstPost=api.stockBalance(good.id,warehouse.id);
