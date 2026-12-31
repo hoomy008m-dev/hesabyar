@@ -52,6 +52,12 @@ test('refund plan is cumulative: partial refunds never exceed the original net a
  const p3=O.refundPlan(inv,[{invoiceLineIndex:0,quantity:1}],{0:2000});assert.equal(p3.net,14000-9333);
  assert.equal(p1.net+p2.net+p3.net,14000);
  assert.throws(()=>O.refundPlan(inv,[{invoiceLineIndex:0,quantity:1}],{0:3000}),/باقیمانده/);
+ assert.throws(()=>O.refundPlan(inv,[{invoiceLineIndex:0,quantity:0}]),/مثبت/);
+ assert.throws(()=>O.refundPlan(inv,[{invoiceLineIndex:0,quantity:NaN}]),/مثبت/);
+ assert.throws(()=>O.refundPlan(inv,[{invoiceLineIndex:0,quantity:-1}]),/مثبت/);
+ assert.throws(()=>O.refundPlan(inv,[{invoiceLineIndex:0,quantity:1}],{0:-1000}),/قبلی.*معتبر/);
+ assert.throws(()=>O.refundPlan(inv,[{invoiceLineIndex:0,quantity:1}],{0:1000.5}),/قبلی.*معتبر/);
+ assert.throws(()=>O.refundPlan(inv,[{invoiceLineIndex:0,quantity:1}],{0:4000}),/قبلی.*معتبر/);
  assert.throws(()=>O.refundPlan(inv,[]),/حداقل یک قلم/);
  assert.throws(()=>O.refundPlan({type:'purchase',lines:[]},[{invoiceLineIndex:0,quantity:1}]),/فروش اصلی/);
  const svc=O.refundPlan(inv,[{invoiceLineIndex:1,quantity:1}]);assert.equal(svc.details[0].kind,'service');assert.equal(svc.total,1400);
