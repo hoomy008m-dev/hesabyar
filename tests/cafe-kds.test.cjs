@@ -241,6 +241,24 @@ test('single-ticket KDS update rolls back when Vault.flush fails and can be retr
  assert.deepEqual(statuses(order.id),['preparing','queued']);
 });
 
+test('cancelled single-ticket requeue rolls back on Vault.flush failure and can be retried', async()=>{
+ const {order,tickets}=newOrder();
+ await api.updateKitchenTicket(tickets[0].id,'cancelled');
+ assert.deepEqual(statuses(order.id),['cancelled','queued']);
+ const originalFlush=global.window.HesabyarVault.flush;
+ let fail=true;
+ global.window.HesabyarVault.flush=async()=>{if(fail){fail=false;throw Error('simulated requeue flush failure')}};
+ try{
+  await assert.rejects(()=>api.requeueKitchenTicket(tickets[0].id),/simulated requeue flush failure/);
+  assert.deepEqual(statuses(order.id),['cancelled','queued'],'failed requeue restores the cancelled ticket');
+  assert.equal(api.restaurantSnapshot().audit.some(e=>e.action==='kitchen.ticket.requeued'&&e.entityId===order.id),false,'failed requeue leaves no success audit event');
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+ await api.requeueKitchenTicket(tickets[0].id);
+ assert.deepEqual(statuses(order.id),['queued','queued']);
+ assert.equal(orderStatus(order.id),'preparing');
+ assert.equal(api.restaurantSnapshot().audit.filter(e=>e.action==='kitchen.ticket.requeued'&&e.entityId===order.id).length,1);
+});
+
 test('KDS SLA settings are durable and roll back on a failed vault flush', async()=>{
  const originalFlush=global.window.HesabyarVault.flush;
  const before=api.restaurantBackofficeSettings();
