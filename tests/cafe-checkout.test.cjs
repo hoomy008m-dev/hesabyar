@@ -34,7 +34,7 @@ const api=global.window.HesabyarBusiness;
 const DATE='1405/09/25';
 const bal=code=>global.journalEntries.reduce((n,v)=>n+(v.lines||[]).filter(l=>String(l.accountCode)===code).reduce((m,l)=>m+Number(l.debit||0)-Number(l.credit||0),0),0);
 const balanced=()=>{assert.ok(global.journalEntries.length>0);for(const v of global.journalEntries){const d=v.lines.reduce((n,l)=>n+Number(l.debit||0),0),c=v.lines.reduce((n,l)=>n+Number(l.credit||0),0);assert.equal(d,c,'voucher '+v.sourceKey+' is balanced')}const all=global.journalEntries.flatMap(v=>v.lines);assert.equal(all.reduce((n,l)=>n+Number(l.debit||0),0),all.reduce((n,l)=>n+Number(l.credit||0),0),'whole ledger balances')};
-const readyAll=id=>{for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===id&&['queued','preparing'].includes(x.status))){if(t.status==='queued')api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}};
+const readyAll=async id=>{for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===id&&['queued','preparing'].includes(x.status))){if(t.status==='queued')await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}};
 const isCashBox=c=>['1001','1002'].includes(String(c));
 let fx=null;
 function setup(){
@@ -46,7 +46,7 @@ function setup(){
  const bank=api.createBankAccount({name:'کارتخوان ملت',accountCode:'1188'});
  fx={wh,cust,latte,bank};return fx;
 }
-function readyOrder(qty,extra={}){const {wh,latte,cust}=setup();const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:wh.id,partyId:extra.walkIn?undefined:cust.id,lines:[{goodsId:latte.id,quantity:qty}]});api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);return o}
+async function readyOrder(qty,extra={}){const {wh,latte,cust}=setup();const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:wh.id,partyId:extra.walkIn?undefined:cust.id,lines:[{goodsId:latte.id,quantity:qty}]});api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);return o}
 
 test('core: Persian money parsing/formatting, tip presets, change and cash suggestions',()=>{
  assert.equal(K.money('۱۲۰٬۰۰۰'),120000);assert.equal(K.money('120,000'),120000);assert.equal(K.money(''),0);assert.ok(Number.isNaN(K.money('12a')));assert.ok(Number.isNaN(K.money('-5')));
@@ -96,7 +96,7 @@ test('core: discount approval rule and read-only customer tiers from settled sal
 });
 
 test('checkout settle: mixed cash + card POS + card-to-card with a tip posts a balanced invoice; cash and bank get exactly their share; tip goes to 2304',async()=>{
- const {bank}=setup();const o=readyOrder(3);
+ const {bank}=setup();const o=await readyOrder(3);
  const bill=api.restaurantSnapshot().orders.find(x=>x.id===o.id);assert.ok(bill);
  const total=360000;
  const p=K.buildPayments({total,method:'mixed',cashCode:'1001',cardCode:bank.accountCode,c2cCode:bank.accountCode,isCashBox,rows:[{method:'cash',amount:'160000'},{method:'card',amount:'150000'},{method:'card2card',amount:'50000',ref:'4455'}]});
@@ -112,7 +112,7 @@ test('checkout settle: mixed cash + card POS + card-to-card with a tip posts a b
 });
 
 test('per-guest split keeps working from the checkout: equal split, each guest settles by cash or card POS, ledger stays balanced',async()=>{
- const {bank}=setup();const o=readyOrder(2);
+ const {bank}=setup();const o=await readyOrder(2);
  const split=api.createRestaurantSplit(o.id,{mode:'equal',guests:2});assert.equal(split.guestCount,2);
  const g=api.restaurantSnapshot().orders.find(x=>x.id===o.id).split.guests;
  const r1=await api.settleRestaurantGuest(o.id,1,{date:DATE,payments:[{amount:g[0].total,cashCode:'1001'}],tip:{amount:K.tipFor(g[0].total,5),cashCode:'1001'}});
@@ -123,7 +123,7 @@ test('per-guest split keeps working from the checkout: equal split, each guest s
 });
 
 test('manager-only discount: preset needs a manager PIN once permissions are on; wrong PIN refused and audited; right PIN applies without signing the manager in',async()=>{
- const o=readyOrder(1);
+ const o=await readyOrder(1);
  const mgr=await api.saveRestaurantStaff({name:'مدیر تسویه',role:'manager',pin:'7391'});
  assert.equal(api.restaurantOperator(),null);
  assert.equal(K.discountNeedsApproval(api.restaurantPermissionState()),true);
@@ -152,7 +152,7 @@ test('store-credit wallet (2308): top-up, pay a checkout from wallet, idempotent
  assert.equal(bal('2308'),-500000);assert.equal(bal('1001')-cash0,500000);balanced();
  assert.ok(api._shiftCashMovements().some(m=>m.kind==='restaurant-wallet'&&m.amount===500000&&m.cashCode==='1001'));
  // checkout: 240,000 bill, 200,000 from wallet + 40,000 cash
- const o=readyOrder(2);
+ const o=await readyOrder(2);
  const p=K.buildPayments({total:240000,method:'mixed',cashCode:'1001',isCashBox,walletBalance:api.restaurantWalletBalance(cust.id),rows:[{method:'cash',amount:'40000'},{method:'wallet',amount:'200000'}]});
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:p.payments});
  assert.equal(r.invoice.due,200000);
@@ -161,7 +161,7 @@ test('store-credit wallet (2308): top-up, pay a checkout from wallet, idempotent
  const again=await api.payRestaurantInvoiceFromWallet({invoiceId:r.invoice.id,amount:p.wallet,requestId:'co-1',date:DATE});assert.equal(again.replay,true);assert.equal(api.restaurantWalletBalance(cust.id),300000);
  assert.equal(bal('2308'),-300000);balanced();
  const s=api.restaurantSnapshot().orders.find(x=>x.id===o.id).settlement;assert.ok(s.payments.some(x=>x.cashCode==='2308'&&x.amount===200000),'Z/sales see the wallet payment');assert.equal(s.due,0);
- const o2=readyOrder(5);const r2=await api.settleRestaurantOrder(o2.id,{date:DATE,payments:[]});
+ const o2=await readyOrder(5);const r2=await api.settleRestaurantOrder(o2.id,{date:DATE,payments:[]});
  await assert.rejects(api.payRestaurantInvoiceFromWallet({invoiceId:r2.invoice.id,amount:600000,requestId:'big'}),/موجودی کیف پول/);
  assert.deepEqual(api.restaurantWalletHistory(cust.id).map(x=>x.kind).sort(),['redeem','topup']);
  const c=await api.refundRestaurantWallet({partyId:cust.id,cashCode:'1001',requestId:'out1',date:DATE});
@@ -219,7 +219,7 @@ test('wallet operations serialize concurrent requests, recheck balances in-trans
  const other=api.createParty({name:'مشتری دیگر برای آزمون کیف پول',type:'customer'});
  await assert.rejects(api.topUpRestaurantWallet({...topup,partyId:other.id}),/اطلاعات متفاوت/,'request ID cannot be reused for another customer');
 
- const order=readyOrder(3),settled=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[]});
+ const order=await readyOrder(3),settled=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[]});
  const payIds=['wallet-concurrent-pay-a','wallet-concurrent-pay-b'];
  const pays=await Promise.allSettled(payIds.map(requestId=>api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:150000,requestId,date:DATE})));
  assert.equal(pays.filter(x=>x.status==='fulfilled').length,1,'only one 150,000 payment can use a 200,000 balance');
@@ -228,7 +228,7 @@ test('wallet operations serialize concurrent requests, recheck balances in-trans
  const replay=await api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:150000,requestId:winnerId,date:DATE});
  assert.equal(replay.replay,true);
  await assert.rejects(api.payRestaurantInvoiceFromWallet({invoiceId:settled.invoice.id,amount:140000,requestId:winnerId,date:DATE}),/اطلاعات متفاوت/);
- const secondOrder=readyOrder(1),secondInvoice=await api.settleRestaurantOrder(secondOrder.id,{date:DATE,payments:[]});
+ const secondOrder=await readyOrder(1),secondInvoice=await api.settleRestaurantOrder(secondOrder.id,{date:DATE,payments:[]});
  await assert.rejects(api.payRestaurantInvoiceFromWallet({invoiceId:secondInvoice.invoice.id,amount:150000,requestId:winnerId,date:DATE}),/اطلاعات متفاوت/,'same request ID cannot be replayed against another invoice');
  assert.equal(api.restaurantUnpaidInvoices().find(x=>x.id===settled.invoice.id).due,210000,'invoice due is updated once');
 
