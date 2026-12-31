@@ -272,7 +272,7 @@ test('kitchen exception: a cancelled (non-void) ticket can be requeued once, dup
  const snap=api.restaurantSnapshot();
  assert.equal(snap.tickets.find(x=>x.id===sent[0].id).status,'queued');
  assert.equal(snap.orders.find(x=>x.id===order.id).status,'preparing');
- assert.throws(()=>api.requeueKitchenTicket(sent[0].id),/فقط تیکت لغوشده/);
+ await assert.rejects(()=>api.requeueKitchenTicket(sent[0].id),/فقط تیکت لغوشده/);
  // a void-cancelled ticket never goes back to the kitchen
  api.voidRestaurantOrderLine(order.id,1,{mode:'void',reason:'منصرف شد'});
  await assert.rejects(()=>api.requeueKitchenTicket(sent[1].id),/فقط تیکت لغوشده/);
