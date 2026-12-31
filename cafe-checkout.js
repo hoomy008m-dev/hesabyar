@@ -211,7 +211,7 @@ function mount(ctx){
    row.append(ms,h('div',{className:'co-row'},[h('label',{},['حساب',acc])]),tips);
    if(m==='card'&&!banks().length)row.append(h('p',{className:'co-warn',text:'ابتدا یک حساب بانکی برای کارتخوان تعریف کن.'}));
    const tip=K.tipFor(g.total,tp);
-   row.append(h('button',{type:'button',className:'primary',style:'min-height:48px',text:'دریافت سهم مهمان '+K.faDigits(g.guest)+': '+T(g.total+tip),onclick:()=>{if(!acc.value){notify('حساب دریافت را انتخاب کن.',true);return}act(async()=>{const r=await api.settleRestaurantGuest(order.id,g.guest,{date:ctx.dateNow(),payments:[{amount:g.total,cashCode:acc.value}],tip:tip?{amount:tip,cashCode:acc.value}:null});if(r.allSettled)S.done={title:'تسویه سفارش '+K.faDigits(order.number),where:'همه مهمانان پرداخت کردند',orderId:order.id,change:0,split:true};api.refresh?.();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.'))}}));
+   row.append(h('button',{type:'button',className:'primary',style:'min-height:48px',text:'دریافت سهم مهمان '+K.faDigits(g.guest)+': '+T(g.total+tip),onclick:()=>{if(!acc.value){notify('حساب دریافت را انتخاب کن.',true);return}act(async()=>{const r=await api.settleRestaurantGuest(order.id,g.guest,{date:ctx.dateNow(),payments:[{amount:g.total,cashCode:acc.value}],tip:tip?{amount:tip,cashCode:acc.value}:null});if(r.allSettled)close();api.refresh?.();return r},r=>'فاکتور '+r.invoice.number+' صادر شد'+(r.allSettled?'؛ همه مهمانان تسویه شدند.':'.'))}}));
    box.append(row);
   }
   if(!s.guests.some(g=>g.invoiceId))box.append(h('div',{className:'co-row'},[h('button',{type:'button',className:'secondary',style:'min-height:44px',text:'برداشتن تقسیم',onclick:()=>act(()=>api.cancelRestaurantSplit(order.id),'تقسیم لغو شد.')})]));
