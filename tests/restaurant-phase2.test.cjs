@@ -41,7 +41,7 @@ function cafe(){
  return {warehouse,customer,milk,bean,syrup,cake,suffix};
 }
 async function latte(c,price=5000,extra={}){return api.createRestaurantMenuItem({name:'لاته'+c.suffix,price,taxRate:0,category:'نوشیدنی گرم',ingredients:[{goodsId:c.milk.id,quantity:0.2},{goodsId:c.bean.id,quantity:0.018}],...extra})}
-function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
+async function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}}
 function table(name,seats=4){return api.createDiningTable({name:name+' '+(++n),area:'سالن',seats})}
 
 test('modifiers: priced add-ons from the menu, extra ingredient consumption, carried to KOT, bill and invoice; 86 hides the item',async()=>{
@@ -58,7 +58,7 @@ test('modifiers: priced add-ons from the menu, extra ingredient consumption, car
  const tickets=api.sendRestaurantOrderToKitchen(order.id);
  assert.deepEqual(tickets[0].modifiers,['شات اضافه','سیروپ وانیل']);
  assert.ok(api.restaurantKotHtml(order.id).includes('سیروپ وانیل'));
- readyAll(order.id);
+ await readyAll(order.id);
  const bill=api.restaurantBill(order.id);assert.equal(bill.total,2*7500+6000);
  assert.ok(api.restaurantBillHtml(order.id).includes('شات اضافه (+'));
  const milk0=api.stockBalance(c.milk.id,c.warehouse.id),bean0=api.stockBalance(c.bean.id,c.warehouse.id),syrup0=api.stockBalance(c.syrup.id,c.warehouse.id);
@@ -90,7 +90,7 @@ test('modifiers: priced add-ons from the menu, extra ingredient consumption, car
 test('per-guest split: equal shares with exact remainder allocation, separate invoices and payments, idempotent and balanced',async()=>{
  const c=cafe();const item=await latte(c,10000);const t=table('میز تقسیم');
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:1},{goodsId:c.cake.id,quantity:1}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  api.setRestaurantBillAdjustments(order.id,{discountType:'amount',discountValue:1001,serviceChargePercent:10});
  const bill=api.restaurantBill(order.id); // 14000-1001=12999, service 1300 → 14299
  assert.equal(bill.total,14299);
@@ -131,7 +131,7 @@ test('split by line and quantity: assignments must cover each line exactly; VAT 
  const c=cafe();const t=table('میز اقلام');
  const tea=api.createGood({name:'چای'+c.suffix,kind:'goods',price:1005,cost:100,taxRate:9,initialQty:10,warehouseId:c.warehouse.id});
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:tea.id,quantity:3},{goodsId:c.cake.id,quantity:2}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  assert.throws(()=>api.createRestaurantSplit(order.id,{mode:'items',guests:2,assignments:[{lineIndex:0,guest:1,quantity:2},{lineIndex:1,guest:2,quantity:2}]}),/برابر نیست/);
  assert.throws(()=>api.createRestaurantSplit(order.id,{mode:'items',guests:2,assignments:[{lineIndex:0,guest:1,quantity:3},{lineIndex:1,guest:1,quantity:2}]}),/هیچ قلمی/);
  const split=api.createRestaurantSplit(order.id,{mode:'items',guests:2,assignments:[{lineIndex:0,guest:1,quantity:2},{lineIndex:0,guest:2,quantity:1},{lineIndex:1,guest:2,quantity:2}]});
@@ -149,7 +149,7 @@ test('split by line and quantity: assignments must cover each line exactly; VAT 
 test('split guest settlement rolls back on a failed commit and recovers without double consumption',async()=>{
  const c=cafe();const item=await latte(c,6000);const t=table('میز بازیابی');
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:2}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  api.createRestaurantSplit(order.id,{mode:'equal',guests:2});
  const entries=ledger().length,original=global.window.HesabyarVault.flush;let calls=0;
  global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('vault commit failed')};
@@ -169,7 +169,7 @@ test('split guest settlement rolls back on a failed commit and recovers without 
 test('refund: partial lines via sale return, ingredient stock restored for recipe items, cash reversed, original invoice kept, idempotent',async()=>{
  const c=cafe();const item=await latte(c,5000);
  const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:3},{goodsId:c.cake.id,quantity:2}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  api.setRestaurantBillAdjustments(order.id,{discountType:'percent',discountValue:10});
  const sale=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:20700}]});
  assert.equal(sale.invoice.total,20700);
@@ -210,7 +210,7 @@ test('refund: partial lines via sale return, ingredient stock restored for recip
 test('refund of a split guest invoice and partial cash refund keeps the rest as payable to the customer',async()=>{
  const c=cafe();const t=table('میز استرداد');
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:2}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  api.createRestaurantSplit(order.id,{mode:'equal',guests:2});
  await api.settleRestaurantGuest(order.id,1,{date:DATE,payments:[{cashCode:'1001',amount:4000}]});
  await assert.rejects(api.refundRestaurantOrder(order.id,{guest:2,full:true,reason:'تست مهمان دوم'}),/مبدأ/);
@@ -276,7 +276,7 @@ test('staff: waiter per order, card and cash tips to 2304 (not revenue), per-wai
  const o1=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,waiterId:ali.id,lines:[{goodsId:c.cake.id,quantity:2}]});
  const o2=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:1}]});
  api.setRestaurantOrderWaiter(o2.id,sara.id);
- for(const o of [o1,o2]){api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id)}
+ for(const o of [o1,o2]){api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id)}
  const revenue0=bal('4001');
  const r1=await api.settleRestaurantOrder(o1.id,{date:DATE,payments:[{cashCode:'1001',amount:8000}],tip:{amount:1000,cashCode:'1001'}});
  assert.equal(r1.tip.method,'cash');
@@ -330,7 +330,7 @@ test('reservations: create, conflicts on same table/time window rejected, confir
  assert.equal(api.restaurantSnapshot().tables.find(x=>x.id===t.id).status,'occupied');
  assert.ok(global.window.HesabyarBackupValidation.validateStorage(Object.fromEntries(storage)),'an empty seated order is a valid backup');
  api.addRestaurantOrderItems(seated.order.id,[{goodsId:c.cake.id,quantity:2}]);
- api.sendRestaurantOrderToKitchen(seated.order.id);readyAll(seated.order.id);
+ api.sendRestaurantOrderToKitchen(seated.order.id);await readyAll(seated.order.id);
  const r=await api.settleRestaurantOrder(seated.order.id,{date:DATE,payments:[{cashCode:'1001',amount:8000}]});
  assert.equal(r.invoice.total,8000);
  assert.ok(api.restaurantSnapshot().reservations.find(x=>x.id===r1.id).completedAt);
@@ -376,7 +376,7 @@ test('split tax equals single-bill tax: three equal guests of 3 × 1005 at 9% po
  const c=cafe();const t=table('میز مالیات');
  const tea=api.createGood({name:'چای مالیات'+c.suffix,kind:'goods',price:1005,cost:100,taxRate:9,initialQty:10,warehouseId:c.warehouse.id});
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:tea.id,quantity:3}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const bill=api.restaurantBill(order.id);assert.equal(bill.tax,271);
  const split=api.createRestaurantSplit(order.id,{mode:'equal',guests:3});
  assert.equal(split.taxRoundingDelta,0);assert.equal(split.total,bill.total);
@@ -404,7 +404,7 @@ test('refund of add-ons on an item without a recipe: extra ingredients go back t
  const c=cafe();
  api.linkRestaurantMenuItem({goodsId:c.cake.id,category:'شیرینی',modifiers:[{id:'cream',name:'خامه',price:2000,ingredients:[{goodsId:c.milk.id,quantity:0.05}]}]});
  const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:3,modifierIds:['cream']}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const milkStart=api.stockBalance(c.milk.id,c.warehouse.id),cakeStart=api.stockBalance(c.cake.id,c.warehouse.id);
  const sale=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:18000}]});
  assert.equal(sale.invoice.total,18000);
