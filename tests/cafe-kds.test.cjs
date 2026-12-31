@@ -201,6 +201,21 @@ test('backend undo enforces the two-minute window even when the client still off
  assert.equal(orderStatus(order.id),'ready','expired undo leaves the kitchen tickets unchanged');
 });
 
+test('backend KDS bump rejects a failed vault flush and restores the original ticket state', async()=>{
+ const {order,tickets}=newOrder();
+ const originalFlush=global.window.HesabyarVault.flush;
+ let fail=true;
+ global.window.HesabyarVault.flush=async()=>{if(fail){fail=false;throw Error('simulated vault flush failure')}};
+ try{
+  await assert.rejects(api.bumpRestaurantKitchenTickets(tickets.map(t=>t.id),'preparing'),/simulated vault flush failure/);
+  assert.deepEqual(statuses(order.id),['queued','queued'],'failed durable write restores the original in-memory ticket state');
+  assert.equal(api.restaurantSnapshot().audit.some(e=>e.action==='kitchen.tickets.bump'&&e.entityId===order.id),false,'failed operation does not leave a success audit event');
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+ const retry=await api.bumpRestaurantKitchenTickets(tickets.map(t=>t.id),'preparing');
+ assert.ok(retry.operationId,'a retry succeeds after the transient flush failure');
+ assert.deepEqual(statuses(order.id),['preparing','preparing']);
+});
+
 test('the existing single-ticket API is unchanged next to the batch API', async()=>{{
  const {order,tickets}=newOrder();
  api.updateKitchenTicket(tickets[0].id,'preparing');
