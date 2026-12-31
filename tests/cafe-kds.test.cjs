@@ -143,7 +143,7 @@ function newOrder(){const {wh,g1,g2}=setup();const o=api.openRestaurantOrder({se
 const statuses=id=>api.restaurantSnapshot().tickets.filter(t=>t.orderId===id).map(t=>t.status).sort();
 const orderStatus=id=>api.restaurantSnapshot().orders.find(o=>o.id===id).status;
 
-test('backend bump: whole order moves in one save, queued can jump to ready through preparing, order status follows, audit records from/to', async()=>{{
+test('backend bump: whole order moves in one save, queued can jump to ready through preparing, order status follows, audit records from/to', async()=>{
  const {order,tickets}=newOrder();const ids=tickets.map(t=>t.id);
  const ch=await api.bumpRestaurantKitchenTickets(ids,'preparing');
  assert.ok(ch.operationId,'the bump returns its audited operation identity');
@@ -152,7 +152,7 @@ test('backend bump: whole order moves in one save, queued can jump to ready thro
  assert.equal(orderStatus(order.id),'preparing');
  const r=await api.bumpRestaurantKitchenTickets(ids,'ready');assert.equal(r.changes.length,2);
  assert.equal(orderStatus(order.id),'ready');
- assert.equal(await api.bumpRestaurantKitchenTickets(ids,'ready').changes.length,0,'already there: nothing to do');
+ assert.equal((await api.bumpRestaurantKitchenTickets(ids,'ready')).changes.length,0,'already there: nothing to do');
  const ev=api.restaurantSnapshot().audit.filter(e=>e.action==='kitchen.tickets.bump'&&e.entityId===order.id);
  assert.equal(ev.length,2);assert.deepEqual(ev[1].details.changes.map(c=>c.to),['ready','ready']);
  const {order:o2,tickets:t2}=newOrder();
@@ -164,7 +164,7 @@ test('backend bump: whole order moves in one save, queued can jump to ready thro
  await assert.rejects(()=>api.bumpRestaurantKitchenTickets([],'ready'),/انتخاب نشده/);
 });
 
-test('backend undo: requires the exact latest audited operation, rejects forged/replayed payloads, and reverses only its recorded changes', async()=>{{
+test('backend undo: requires the exact latest audited operation, rejects forged/replayed payloads, and reverses only its recorded changes', async()=>{
  const {order,tickets}=newOrder();const ids=tickets.map(t=>t.id);
  const ch=await api.bumpRestaurantKitchenTickets(ids,'ready');
  assert.equal(orderStatus(order.id),'ready');
@@ -190,7 +190,7 @@ test('backend undo: requires the exact latest audited operation, rejects forged/
  assert.ok(served.changes.length>=1);
 });;
 
-test('backend undo enforces the two-minute window even when the client still offers the undo button', async()=>{{
+test('backend undo enforces the two-minute window even when the client still offers the undo button', async()=>{
  const {order,tickets}=newOrder(),bump=await api.bumpRestaurantKitchenTickets(tickets.map(t=>t.id),'ready');
  const key='hesabyar_restaurant_audit_v1',audit=JSON.parse(global.localStorage.getItem(key)||'[]');
  const row=audit.find(e=>e.action==='kitchen.tickets.bump'&&e.details?.operationId===bump.operationId);
@@ -216,7 +216,7 @@ test('backend KDS bump rejects a failed vault flush and restores the original ti
  assert.deepEqual(statuses(order.id),['preparing','preparing']);
 });
 
-test('the existing single-ticket API is unchanged next to the batch API', async()=>{{
+test('the existing single-ticket API is unchanged next to the batch API', async()=>{
  const {order,tickets}=newOrder();
  api.updateKitchenTicket(tickets[0].id,'preparing');
  assert.throws(()=>api.updateKitchenTicket(tickets[0].id,'queued'),/معتبر نیست/);
