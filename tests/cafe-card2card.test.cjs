@@ -29,7 +29,7 @@ const DATE='1405/09/25',ISO='2026-12-15';
 const ledger=()=>global.journalEntries;
 const bal=(code,filter=()=>true)=>ledger().filter(filter).reduce((n,v)=>n+v.lines.filter(x=>x.accountCode===code).reduce((m,x)=>m+x.debit-x.credit,0),0);
 function balanced(){for(const v of ledger()){const d=v.lines.reduce((n,x)=>n+x.debit,0),c=v.lines.reduce((n,x)=>n+x.credit,0);assert.equal(d,c,'voucher '+v.sourceKey+' must balance')}}
-const readyAll=id=>{for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===id&&['queued','preparing'].includes(x.status))){if(t.status==='queued')api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}};
+const readyAll=async id=>{for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===id&&['queued','preparing'].includes(x.status))){if(t.status==='queued')await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}};
 
 test('normalizePayments keeps card-to-card apart from a plain payment to the same bank, keeps the reference and rejects a cash box',()=>{
  const isCashBox=c=>['1001','1002'].includes(String(c));
@@ -49,7 +49,7 @@ test('settling a café order with cash + card-to-card posts a balanced invoice, 
  api.linkRestaurantMenuItem({goodsId:cake.id,category:'شیرینی'});
  const bank=api.createBankAccount({name:'بانک کارت‌به‌کارت',accountCode:'1177'});
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:wh.id,partyId:customer.id,lines:[{goodsId:cake.id,quantity:3}]});
- api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+ api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
  const bankBefore=bal(bank.accountCode),cashBefore=bal('1001');
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:4000},{cashCode:bank.accountCode,amount:8000,method:'card2card',ref:'پیگیری 998877'}]});
  assert.equal(r.invoice.total,12000);assert.equal(r.invoice.paid,12000);assert.equal(r.invoice.due,0);
@@ -66,7 +66,7 @@ test('settling a café order with cash + card-to-card posts a balanced invoice, 
  const z=api.restaurantZReport(DATE);
  assert.ok(z.payments.some(p=>/کارت‌به‌کارت/.test(p.label)&&p.amount===8000),'Z report lists card-to-card');
  assert.match(api.restaurantBillHtml(o.id),/کارت‌به‌کارت/,'printed bill names the card-to-card payment');
- await assert.rejects(()=>{const o2=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:wh.id,partyId:customer.id,lines:[{goodsId:cake.id,quantity:1}]});api.sendRestaurantOrderToKitchen(o2.id);readyAll(o2.id);return api.settleRestaurantOrder(o2.id,{date:DATE,payments:[{cashCode:'1001',amount:4000,method:'card2card'}]})},/حساب بانکی/);
+ await assert.rejects(async()=>{const o2=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:wh.id,partyId:customer.id,lines:[{goodsId:cake.id,quantity:1}]});api.sendRestaurantOrderToKitchen(o2.id);await readyAll(o2.id);return api.settleRestaurantOrder(o2.id,{date:DATE,payments:[{cashCode:'1001',amount:4000,method:'card2card'}]})},/حساب بانکی/);
 });
 
 test('café customers list and payroll source for the real-profit card read the business data without writing',()=>{

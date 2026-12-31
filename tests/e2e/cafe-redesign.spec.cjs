@@ -30,7 +30,7 @@ async function readyOrder(page, ids, quantity) {
     const b = window.HesabyarBusiness;
     const o = b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: ids.warehouseId, partyId: ids.customerId, lines: [{ goodsId: ids.cakeId, quantity }] });
     b.sendRestaurantOrderToKitchen(o.id);
-    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === o.id)) { b.updateKitchenTicket(t.id, 'preparing'); b.updateKitchenTicket(t.id, 'ready'); }
+    for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === o.id)) { await b.updateKitchenTicket(t.id, 'preparing'); await b.updateKitchenTicket(t.id, 'ready'); }
     await window.HesabyarVault.flush();
     b.refresh?.();
     return o.number;
