@@ -241,6 +241,21 @@ test('single-ticket KDS update rolls back when Vault.flush fails and can be retr
  assert.deepEqual(statuses(order.id),['preparing','queued']);
 });
 
+test('KDS SLA settings are durable and roll back on a failed vault flush', async()=>{
+ const originalFlush=global.window.HesabyarVault.flush;
+ const before=api.restaurantBackofficeSettings();
+ let fail=true;
+ global.window.HesabyarVault.flush=async()=>{if(fail){fail=false;throw Error('simulated KDS SLA flush failure')}};
+ try{
+  await assert.rejects(()=>api.setRestaurantKdsSla(12,20),/simulated KDS SLA flush failure/);
+  assert.deepEqual(api.restaurantBackofficeSettings(),before,'failed settings write restores the previous SLA values');
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+ await api.setRestaurantKdsSla(12,20);
+ const after=api.restaurantBackofficeSettings();
+ assert.equal(after.warnMinutes,12);
+ assert.equal(after.lateMinutes,20);
+});
+
 test('wiring: modules load before business-operations, are precached with the ready board page, mount on the kitchen page; legacy kitchen IDs kept', ()=>{
  const boot=read('vault-bootstrap.js'),bo=boot.indexOf("loadScript('./business-operations.js')");
  for(const f of ['cafe-kds-core.js','cafe-kds.js']){const i=boot.indexOf("loadScript('./"+f+"')");assert.ok(i>0&&i<bo,f+' loads before business-operations')}
