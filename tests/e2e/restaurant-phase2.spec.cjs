@@ -91,6 +91,7 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
   await card.getByRole('button', { name: 'تسویه مهمان 2' }).click();
   await expect.poll(() => invoiceByNumber(page, 'REST-R-000001-G2')).toMatchObject({ total: 10500, paid: 10500, cashCode: '1002' });
   await expect(page.locator('#restSettled')).toContainText('تقسیم 2');
+  await expect(page.locator('#cafeCheckout')).toHaveCount(0);
   const guestPrint = page.waitForEvent('popup');
   await page.locator('#restSettled').getByRole('button', { name: 'چاپ فاکتور مهمان 1' }).click();
   const guestInvoice = await guestPrint;
