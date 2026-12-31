@@ -158,10 +158,10 @@ test('backend bump: whole order moves in one save, queued can jump to ready thro
  const {order:o2,tickets:t2}=newOrder();
  await api.bumpRestaurantKitchenTickets([t2[0].id],'ready');
  assert.deepEqual(statuses(o2.id),['queued','ready'],'single-item tick jumps straight to ready');
- assert.throws(()=>await api.bumpRestaurantKitchenTickets([t2[1].id],'served'),/فقط تیکت آماده/);
- assert.throws(()=>await api.bumpRestaurantKitchenTickets([t2[1].id],'queued'),/معتبر نیست/);
- assert.throws(()=>await api.bumpRestaurantKitchenTickets(['nope'],'ready'),/پیدا نشد/);
- assert.throws(()=>await api.bumpRestaurantKitchenTickets([],'ready'),/انتخاب نشده/);
+ await assert.rejects(()=>api.bumpRestaurantKitchenTickets([t2[1].id],'served'),/فقط تیکت آماده/);
+ await assert.rejects(()=>api.bumpRestaurantKitchenTickets([t2[1].id],'queued'),/معتبر نیست/);
+ await assert.rejects(()=>api.bumpRestaurantKitchenTickets(['nope'],'ready'),/پیدا نشد/);
+ await assert.rejects(()=>api.bumpRestaurantKitchenTickets([],'ready'),/انتخاب نشده/);
 });
 
 test('backend undo: requires the exact latest audited operation, rejects forged/replayed payloads, and reverses only its recorded changes', async()=>{{
@@ -169,21 +169,21 @@ test('backend undo: requires the exact latest audited operation, rejects forged/
  const ch=await api.bumpRestaurantKitchenTickets(ids,'ready');
  assert.equal(orderStatus(order.id),'ready');
  const forged={operationId:ch.operationId,changes:ch.changes.map(x=>({...x,from:'queued',to:'served'}))};
- assert.throws(()=>await api.undoRestaurantKitchenBump(forged),/همخوانی/,'a forged from/to payload cannot jump stages');
+ await assert.rejects(()=>api.undoRestaurantKitchenBump(forged),/همخوانی/,'a forged from/to payload cannot jump stages');
  assert.equal(orderStatus(order.id),'ready','a refused forged undo changes nothing');
- assert.throws(()=>await api.undoRestaurantKitchenBump({operationId:ch.operationId,changes:ch.changes.slice(0,1)}),/دقیقاً همه/,'partial undo of a batch is refused');
+ await assert.rejects(()=>api.undoRestaurantKitchenBump({operationId:ch.operationId,changes:ch.changes.slice(0,1)}),/دقیقاً همه/,'partial undo of a batch is refused');
  const undone=await api.undoRestaurantKitchenBump(ch);
  assert.equal(undone.undone,true);
  assert.deepEqual(statuses(order.id),['queued','queued']);
  assert.equal(orderStatus(order.id),'sent_to_kitchen');
  assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='kitchen.tickets.undo'&&e.details.undoOf===ch.operationId));
- assert.throws(()=>await api.undoRestaurantKitchenBump(ch),/قبلاً بازگردانی/,'the same operation can be undone only once');
+ await assert.rejects(()=>api.undoRestaurantKitchenBump(ch),/قبلاً بازگردانی/,'the same operation can be undone only once');
  const c2=await api.bumpRestaurantKitchenTickets(ids,'preparing');
  api.updateKitchenTicket(ids[0],'ready');
- assert.throws(()=>await api.undoRestaurantKitchenBump(c2),/تغییر کرده/,'stale undo refused after another kitchen action');
+ await assert.rejects(()=>api.undoRestaurantKitchenBump(c2),/تغییر کرده/,'stale undo refused after another kitchen action');
  assert.deepEqual(statuses(order.id),['preparing','ready'],'a refused stale undo changes nothing');
- assert.throws(()=>await api.undoRestaurantKitchenBump([{id:ids[0],from:'ready',to:'queued'}]),/معتبر/,'legacy payload without operation identity is refused');
- assert.throws(()=>await api.undoRestaurantKitchenBump([]),/بازگردانی نیست/);
+ await assert.rejects(()=>api.undoRestaurantKitchenBump([{id:ids[0],from:'ready',to:'queued'}]),/معتبر/,'legacy payload without operation identity is refused');
+ await assert.rejects(()=>api.undoRestaurantKitchenBump([]),/بازگردانی نیست/);
  const served=await api.bumpRestaurantKitchenTickets(ids,'ready');
  const hand=await api.bumpRestaurantKitchenTickets(ids,'served');assert.equal(orderStatus(order.id),'served');
  await api.undoRestaurantKitchenBump(hand);assert.equal(orderStatus(order.id),'ready','hand-over can be undone while the bill is open');
@@ -197,7 +197,7 @@ test('backend undo enforces the two-minute window even when the client still off
  assert.ok(row,'the server-side bump audit is present');
  row.createdAt=new Date(Date.now()-120001).toISOString();
  global.localStorage.setItem(key,JSON.stringify(audit));api.reloadRestaurantState();
- assert.throws(()=>await api.undoRestaurantKitchenBump(bump),/مهلت دو دقیقه/);
+ await assert.rejects(()=>api.undoRestaurantKitchenBump(bump),/مهلت دو دقیقه/);
  assert.equal(orderStatus(order.id),'ready','expired undo leaves the kitchen tickets unchanged');
 });
 
