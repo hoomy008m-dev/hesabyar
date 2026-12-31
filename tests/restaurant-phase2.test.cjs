@@ -224,7 +224,7 @@ test('waste: voided prepared lines post ingredients at weighted cost to 5104 onc
  const c=cafe();const item=await latte(c,5000);
  const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:2},{goodsId:c.cake.id,quantity:1},{goodsId:c.cake.id,quantity:1}]});
  const tickets=api.sendRestaurantOrderToKitchen(order.id);
- api.updateKitchenTicket(tickets[0].id,'preparing');
+ await api.updateKitchenTicket(tickets[0].id,'preparing');
  api.voidRestaurantOrderLine(order.id,0,{mode:'void',reason:'مشتری رفت'});
  api.voidRestaurantOrderLine(order.id,2,{mode:'void',reason:'اشتباه ثبت شد'});
  const snap=api.restaurantSnapshot().orders.find(x=>x.id===order.id);
@@ -352,7 +352,7 @@ test('kitchen display board groups active tickets by order with elapsed time and
  const created=Date.parse(tickets[0].createdAt);
  let board=api.restaurantKdsBoard(created+16*60*1000).find(g=>g.orderId===o.id);
  assert.equal(board.tickets.length,2);assert.equal(board.level,'late');assert.equal(board.elapsed,'16:00');
- api.updateKitchenTicket(tickets[0].id,'preparing');api.updateKitchenTicket(tickets[0].id,'ready');
+ await api.updateKitchenTicket(tickets[0].id,'preparing');await api.updateKitchenTicket(tickets[0].id,'ready');
  board=api.restaurantKdsBoard(created+60*1000).find(g=>g.orderId===o.id);
  assert.deepEqual(board.tickets.map(x=>x.status).sort(),['queued','ready']);assert.equal(board.level,'ok');
  const layout=api.restaurantEscPosLayout('kot',o.id);assert.ok(layout.some(r=>r.text&&r.text.includes('گرم شود')));
