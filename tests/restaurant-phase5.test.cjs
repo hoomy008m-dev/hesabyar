@@ -39,8 +39,8 @@ function cafe(){
  return {warehouse,customer,bean,milk,cake,s};
 }
 async function menuItem(c,name,price,ingredients){return api.createRestaurantMenuItem({name:name+c.s,price,category:'نوشیدنی',ingredients})}
-function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
-async function sell(c,lines,pay,extra={}){const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines,...extra});api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);const total=api.restaurantBill(o.id).total;await api.settleRestaurantOrder(o.id,{date:DATE,payments:pay===undefined?[{cashCode:'1001',amount:total}]:pay});return api.restaurantSnapshot().orders.find(x=>x.id===o.id)}
+async function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}}
+async function sell(c,lines,pay,extra={}){const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines,...extra});api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);const total=api.restaurantBill(o.id).total;await api.settleRestaurantOrder(o.id,{date:DATE,payments:pay===undefined?[{cashCode:'1001',amount:total}]:pay});return api.restaurantSnapshot().orders.find(x=>x.id===o.id)}
 
 test('pure helpers: combo allocation, schedules, nested recipe cost, gift breakage, tip pool, self-order code',()=>{
  const price={a:50000,b:30000,c:20000};
@@ -204,7 +204,7 @@ test('reservation deposit: held as 2307, applied to the seated order invoice, fo
  await assert.rejects(api.applyRestaurantDeposit(dep.id),/رزرو/);
  const seated=api.seatRestaurantReservation(res.id,{warehouseId:c.warehouse.id});
  assert.equal(seated.order.covers,4);
- api.addRestaurantOrderItems(seated.order.id,[{goodsId:c.cake.id,quantity:2}]);api.sendRestaurantOrderToKitchen(seated.order.id);readyAll(seated.order.id);
+ api.addRestaurantOrderItems(seated.order.id,[{goodsId:c.cake.id,quantity:2}]);api.sendRestaurantOrderToKitchen(seated.order.id);await readyAll(seated.order.id);
  await api.settleRestaurantOrder(seated.order.id,{date:DATE,payments:[{cashCode:'1001',amount:70000}]});
  const applied=await api.applyRestaurantDeposit(dep.id);
  assert.equal(applied.status,'applied');assert.equal(applied.remaining,0);assert.equal(bal('2307')-d0,0);
@@ -227,7 +227,7 @@ test('tip pooling redistributes the 2304 subledger without a cash or GL movement
  const w1=api.createEmployee({name:'پیشخدمت الف'+c.s,baseSalary:0});const w2=api.createEmployee({name:'آشپز ب'+c.s,baseSalary:0});
  await api.saveRestaurantStaff({employeeId:w1.id,role:'waiter'});await api.saveRestaurantStaff({employeeId:w2.id,role:'cook'});
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,waiterId:w1.id,lines:[{goodsId:c.cake.id,quantity:1}]});
- api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+ api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
  await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:60000}],tip:{amount:16000,cashCode:'1001'}});
  const t0=bal('2304'),j0=global.journalEntries.length;
  const pool=api.createRestaurantTipPool({from:'2026-12-01',to:'2026-12-31',participants:[{employeeId:w1.id,hours:8},{employeeId:w2.id,hours:8}]});
@@ -245,8 +245,8 @@ test('tip pooling redistributes the 2304 subledger without a cash or GL movement
 
 test('KDS SLA settings, sales dashboard, end-of-day checklist, tax export and backup validation of the new keys',async()=>{
  const c=cafe();api.linkRestaurantMenuItem({goodsId:c.cake.id,category:'شیرینی'});
- api.setRestaurantKdsSla(5,8);assert.deepEqual([api.restaurantBackofficeSettings().warnMinutes,api.restaurantBackofficeSettings().lateMinutes],[5,8]);
- assert.throws(()=>api.setRestaurantKdsSla(9,8),/دیرکرد/);
+ await api.setRestaurantKdsSla(5,8);assert.deepEqual([api.restaurantBackofficeSettings().warnMinutes,api.restaurantBackofficeSettings().lateMinutes],[5,8]);
+ await assert.rejects(()=>api.setRestaurantKdsSla(9,8),/دیرکرد/);
  await sell(c,[{goodsId:c.cake.id,quantity:2}],undefined,{covers:2});
  const dash=api.restaurantSalesDashboard({from:'2026-12-15',to:'2026-12-15'});
  assert.ok(dash.orderCount>=1);assert.ok(dash.covers>=2);assert.ok(dash.topItems.length>=1);assert.equal(dash.heat.length,7);assert.equal(dash.heat[0].length,24);
