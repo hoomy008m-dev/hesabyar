@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Referrer-Policy" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; upgrade-insecure-requests">
+<meta name="robots" content="noindex">
+<title>وضعیت سفارش‌ها | حساب‌یار</title>
+<!-- تابلوی مشتری (بازطراحی کافه فاز ۴): روی مانیتور دوم همان رایانه صندوق باز می‌شود و فقط شماره سفارش‌ها را نشان می‌دهد.
+     مخزن رمزگذاری‌شده را باز نمی‌کند؛ داده را از نمایشگر آشپزخانه با BroadcastChannel و رویداد storage می‌گیرد.
+     رنگ‌ها همان متغیرهای تم اصلی برنامه‌اند که صفحه اصلی همراه پیام می‌فرستد. -->
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg,Canvas);color:var(--text,CanvasText);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Tahoma,sans-serif}
+body{display:flex;flex-direction:column;min-height:100vh;padding:clamp(12px,2.5vw,32px);gap:clamp(12px,2vw,24px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:clamp(22px,3vw,44px);font-weight:900}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools button{min-height:48px;min-width:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line,GrayText);background:var(--panel2,ButtonFace);color:var(--text,ButtonText);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.tools button[aria-pressed="true"]{border-color:var(--gold,Highlight)}
+.tools button[hidden]{display:none}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(12px,2vw,24px)}
+section{display:flex;flex-direction:column;gap:12px;padding:clamp(12px,2vw,24px);border-radius:24px;border:1px solid var(--line,GrayText);background:var(--panel,Canvas);min-width:0}
+section h2{margin:0;font-size:clamp(20px,2.6vw,38px);font-weight:900}
+#readyCol{border-color:var(--green,GrayText)}
+#readyCol h2{color:var(--green,CanvasText)}
+#preparingCol h2{color:var(--muted,CanvasText)}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:clamp(8px,1.4vw,18px)}
+li{display:grid;place-items:center;min-width:2.2em;padding:.1em .35em;border-radius:.3em;font-weight:900;line-height:1.25;font-variant-numeric:tabular-nums}
+#preparingList li{font-size:clamp(40px,6vw,96px);color:var(--muted,CanvasText);background:var(--panel2,transparent)}
+#readyList li{font-size:clamp(56px,9vw,150px);color:var(--bg,Canvas);background:var(--green,CanvasText)}
+#readyList li.fresh{animation:pulse 1s ease-in-out 6}
+@keyframes pulse{50%{transform:scale(1.08);box-shadow:0 0 0 .08em var(--gold,Highlight)}}
+.empty{font-size:clamp(16px,1.8vw,26px);color:var(--muted,GrayText)}
+.empty[hidden]{display:none}
+#boardState{font-size:clamp(14px,1.4vw,20px);color:var(--muted,GrayText);min-height:1.5em}
+#boardState[data-stale="true"]{color:var(--red,CanvasText);font-weight:800}
+@media (max-width:700px){main{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){#readyList li.fresh{animation:none;outline:.06em solid var(--gold,Highlight)}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="boardTitle">وضعیت سفارش‌ها</h1>
+<div class="tools">
+<button type="button" id="boardSound" aria-pressed="false">صدای اعلام: خاموش</button>
+<button type="button" id="boardFull">تمام‌صفحه</button>
+</div>
+</header>
+<main>
+<section id="preparingCol" aria-labelledby="preparingTitle"><h2 id="preparingTitle">در حال آماده‌سازی</h2><ol id="preparingList" aria-live="off"></ol><p class="empty" id="preparingEmpty">سفارشی در حال آماده‌سازی نیست.</p></section>
+<section id="readyCol" aria-labelledby="readyTitle"><h2 id="readyTitle">آماده تحویل</h2><ol id="readyList" aria-live="polite"></ol><p class="empty" id="readyEmpty">هنوز سفارشی آماده نیست.</p></section>
+</main>
+<div id="boardState" role="status">در انتظار نمایشگر آشپزخانه…</div>
+<script src="./cafe-kds-core.js"></script>
+<script src="./ready-board.js"></script>
+</body>
+</html>

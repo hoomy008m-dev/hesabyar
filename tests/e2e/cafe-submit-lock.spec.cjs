@@ -96,3 +96,43 @@ test('café checkout pay ignores repeated presses while the settlement is being 
   expect(await page.evaluate(id => window.HesabyarBusiness.restaurantSnapshot().orders.find(o => o.id === id).status, ids.orderId)).toBe('settled');
   expect(pageErrors).toEqual([]);
 });
+
+test('café KDS bump ignores repeated presses while the kitchen change is being saved', async ({ page }) => {
+  const pageErrors = await startFinancialApp(page);
+  const ids = await page.evaluate(async () => {
+    const b = window.HesabyarBusiness;
+    const warehouse = b.createWarehouse({ name: 'انبار قفل آشپزخانه' });
+    const g = b.createGood({ name: 'قلم قفل آشپزخانه', kind: 'goods', price: 70000, cost: 20000, initialQty: 20, warehouseId: warehouse.id });
+    b.linkRestaurantMenuItem({ goodsId: g.id, category: 'آزمون', taxRate: 0 });
+    const order = b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: warehouse.id, lines: [{ goodsId: g.id, quantity: 1 }] });
+    b.sendRestaurantOrderToKitchen(order.id);
+    await window.HesabyarVault.flush();
+    return { orderId: order.id };
+  });
+  await selectIndustryProfile(page, 'restaurant');
+  await openSection(page, 'restaurantSection');
+  await expect(page.locator('#cafeToday')).toBeVisible({ timeout: 15000 });
+  const bottom = page.locator('#cafeBottomNav button[data-cafe-dest="kitchen"]');
+  if (await bottom.isVisible()) await bottom.click();
+  else await page.locator('#restaurantSection #restWorkspaceNav button[data-workspace-target="kitchen"]').click();
+  const card = page.locator('#cafeKds .cafe-kds-card[data-order="' + ids.orderId + '"]');
+  await expect(card).toBeVisible();
+  await page.evaluate(() => {
+    const api = window.HesabyarBusiness;
+    window.__bumpCalls = 0;
+    const bump = api.bumpRestaurantKitchenTickets.bind(api);
+    api.bumpRestaurantKitchenTickets = (...args) => { window.__bumpCalls++; return bump(...args); };
+  });
+  await gateFlush(page);
+  const go = card.locator('button.cafe-kds-go');
+  await page.evaluate(id => document.querySelector('#cafeKds .cafe-kds-card[data-order="' + id + '"] button.cafe-kds-go').click(), ids.orderId);
+  await expect.poll(() => page.evaluate(() => window.__bumpCalls)).toBe(1);
+  await expect(go).toBeDisabled();
+  await expect(go).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(id => document.querySelector('#cafeKds .cafe-kds-card[data-order="' + id + '"] button.cafe-kds-go').click(), ids.orderId);
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.__bumpCalls)).toBe(1);
+  await page.evaluate(() => window.__releaseCafeGate());
+  await expect(page.locator('#cafeKds .cafe-kds-card[data-order="' + ids.orderId + '"]')).toHaveAttribute('data-stage', 'preparing');
+  expect(pageErrors).toEqual([]);
+});
