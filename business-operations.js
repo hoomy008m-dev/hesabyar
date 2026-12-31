@@ -969,8 +969,7 @@ async function runRestaurantDurableTransaction(work){
   const keys=Object.values(KEY),before=keys.map(k=>localStorage.getItem(k)),memory=snapshotState();
   try{
    restaurantAtomicWrite=true;
-   const result=work();
-   if(result&&typeof result.then==='function')throw Error('عملیات صندوق باید همگام باشد و فقط یک بار در پایان ذخیره شود.');
+   const result=await work();
    restaurantAtomicWrite=false;
    const flush=window.HesabyarVault?.flush;if(typeof flush==='function')await flush();
    return result;
@@ -1119,7 +1118,7 @@ async function updateKitchenTicket(ticketId,status){
   if(status==='cancelled'&&kitchenOpenAfterPay(order))throw Error('این سفارش پیش از آماده‌شدن پرداخت شده است؛ برای لغو قلم، برگشت فروش (استرداد) ثبت کن.');
   const now=nowIso(),next=state.tickets.map(x=>x.id===ticketId?{...x,status,updatedAt:now}:x);
   const updated=withKitchenLines(order,next,now);
-  await persistDurable({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.'+status,ticket.orderId,{ticketId})]});
+  persist({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.'+status,ticket.orderId,{ticketId})]});
   return copy(next.find(x=>x.id===ticketId));
  });
 }
@@ -1135,7 +1134,7 @@ async function requeueKitchenTicket(ticketId){
   const now=nowIso(),next=state.tickets.map(x=>x.id===ticketId?{...x,status:'queued',requeuedAt:now,updatedAt:now}:x);
   const updated={...order,lines:order.lines.map((line,index)=>index===ticket.lineIndex?{...line,status:'queued'}:line),updatedAt:now};
   const derived=C.deriveOrderStatus(updated,next);updated.status=derived==='sent_to_kitchen'?'preparing':derived;
-  await persistDurable({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.requeued',order.id,{ticketId})]});
+  persist({tickets:next,orders:replaceOrder(updated),audit:[...state.audit,event('kitchen.ticket.requeued',order.id,{ticketId})]});
   return copy(next.find(x=>x.id===ticketId));
  });
 }
@@ -1143,11 +1142,10 @@ async function requeueKitchenTicket(ticketId){
  * ترتیب مجاز همان updateKitchenTicket است (در صف → در حال آماده‌سازی → آماده → تحویل‌شده) و پرش رو به جلو از مسیر همان مراحل می‌گذرد؛
  * تیکت لغوشده یا سفارش بسته جابه‌جا نمی‌شود. بازگردانی فقط یک قدم برعکسِ همان تغییرها را می‌پذیرد و فقط وقتی تیکت هنوز در وضعیت ثبت‌شده باشد. */
 const KITCHEN_FLOW=['queued','preparing','ready','served'];
-let kitchenTicketQueue=Promise.resolve();
+/* POS and KDS share one durable queue. The callback runs only after earlier POS
+ * commits have flushed, so KDS validates against the committed in-memory snapshot. */
 function runKitchenTicketTransaction(work){
- const pending=kitchenTicketQueue.then(work,work);
- kitchenTicketQueue=pending.catch(()=>{});
- return pending;
+ return runRestaurantDurableTransaction(work);
 }
 async function applyKitchenTicketChanges(changes,action,meta={}){
  const C=RC(),now=nowIso(),operationId=String(meta.operationId||id()),undoOf=meta.undoOf?String(meta.undoOf):null;let next=state.tickets.slice();const touched=new Set();
@@ -1155,7 +1153,7 @@ async function applyKitchenTicketChanges(changes,action,meta={}){
  let orders=state.orders.slice();
  for(const orderId of touched){const order=findOrder(orderId);const updated=withKitchenLines(order,next,now);orders=orders.map(o=>o.id===updated.id?updated:o)}
  const audit=[...state.audit,...[...touched].map(orderId=>event(action,orderId,{operationId,undoOf,changes:changes.filter(ch=>next.find(t=>t.id===ch.id).orderId===orderId).map(ch=>({ticketId:ch.id,from:ch.from,to:ch.to}))}))];
- await persistDurable({tickets:next,orders,audit});
+ persist({tickets:next,orders,audit});
  return {operationId,changes:copy(changes),action,undoOf};
 }
 async function bumpRestaurantKitchenTickets(ticketIds,target){
@@ -3304,7 +3302,7 @@ async function setRestaurantKdsSla(warn,late){
  return runKitchenTicketTransaction(async()=>{
   assertRestaurantPermission('staff_manage','kds-sla');
   const patch=BOF().normalizeSlaMinutes(warn,late),row={...p5Settings(),id:'restaurant',...patch,updatedAt:nowIso()};
-  await persistDurable({settings:[...state.settings.filter(x=>!(x&&x.id==='restaurant')),row],audit:[...state.audit,event('kds.sla','settings',patch)]});
+  persist({settings:[...state.settings.filter(x=>!(x&&x.id==='restaurant')),row],audit:[...state.audit,event('kds.sla','settings',patch)]});
   return copy(row);
  });
 }
