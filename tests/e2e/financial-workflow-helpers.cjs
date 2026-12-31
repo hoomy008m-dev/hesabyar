@@ -96,7 +96,13 @@ async function openRestaurantWorkspace(page) {
   // kitchen and reports in one scenario, so show every workspace page here instead of coupling each business
   // assertion to a navigation click. Navigation itself (icons, grouping, page switching) is asserted by
   // industry-profile.spec.cjs through real clicks.
-  await expect(page.locator('#restaurantSection #restWorkspaceNav')).toBeVisible({ timeout: 15000 });
+  const mobileWorkspace = await page.evaluate(() => window.matchMedia('(max-width: 900px)').matches);
+  if (mobileWorkspace) {
+    // The desktop rail is intentionally hidden on phones; the five-destination bottom bar is the mobile navigation.
+    await expect(page.locator('#cafeBottomNav')).toBeVisible({ timeout: 15000 });
+  } else {
+    await expect(page.locator('#restaurantSection #restWorkspaceNav')).toBeVisible({ timeout: 15000 });
+  }
   await page.evaluate(() => {
     document.querySelectorAll('#restaurantSection [data-workspace-page]').forEach(node => { node.hidden = false; });
   });
