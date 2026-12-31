@@ -3160,7 +3160,14 @@ function createRestaurantTipPool(d={}){
 }
 
 /* ---------- SLA آشپزخانه، داشبورد، پایان روز، خروجی مودیان ---------- */
-function setRestaurantKdsSla(warn,late){assertRestaurantPermission('staff_manage','kds-sla');return saveP5Settings(BOF().normalizeSlaMinutes(warn,late),'kds.sla')}
+async function setRestaurantKdsSla(warn,late){
+ return runKitchenTicketTransaction(async()=>{
+  assertRestaurantPermission('staff_manage','kds-sla');
+  const patch=BOF().normalizeSlaMinutes(warn,late),row={...p5Settings(),id:'restaurant',...patch,updatedAt:nowIso()};
+  await persistDurable({settings:[...state.settings.filter(x=>!(x&&x.id==='restaurant')),row],audit:[...state.audit,event('kds.sla','settings',patch)]});
+  return copy(row);
+ });
+}
 const kdsSlaMinutes=()=>{const s=p5Settings();try{return BOF().normalizeSlaMinutes(s.warnMinutes??10,s.lateMinutes??15)}catch{return {warnMinutes:10,lateMinutes:15}}};
 function restaurantKdsSla(d={}){const from=d.from?isoOrJalali(d.from):p5Today(),to=d.to?isoOrJalali(d.to):from;const day=t=>String(t.createdAt||'').slice(0,10);return {...BOF().kdsSla(state.tickets.filter(t=>day(t)>=from&&day(t)<=to),kdsSlaMinutes()),...kdsSlaMinutes(),from,to,stations:state.stations.map(s=>({id:s.id,name:s.name}))}}
 function restaurantSalesDashboard(d={}){const from=d.from?isoOrJalali(d.from):p5Today(),to=d.to?isoOrJalali(d.to):from;return BOF().salesDashboard(state.orders,{from,to})}
