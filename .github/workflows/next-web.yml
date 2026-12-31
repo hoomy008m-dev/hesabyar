@@ -1,0 +1,42 @@
+name: Next.js web foundation
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/next-web.yml"
+  push:
+    branches:
+      - main
+      - "feat/nextjs-app-router-foundation"
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/next-web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-web-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: TypeScript and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
