@@ -169,6 +169,37 @@ test('POS and KDS serialize through the same durable queue and KDS reads after t
  }
 });
 
+test('POS flush failure rolls back before the queued KDS update reads state', async()=>{
+ const {order,tickets}=newOrder(),{g1}=setup();
+ let releaseFlush,enteredFlush;
+ const flushEntered=new Promise(resolve=>{enteredFlush=resolve});
+ const flushGate=new Promise(resolve=>{releaseFlush=resolve});
+ const originalFlush=global.window.HesabyarVault.flush;
+ let failFirst=true;
+ global.window.HesabyarVault.flush=async()=>{
+  if(failFirst){failFirst=false;enteredFlush();await flushGate;throw Error('simulated POS flush failure')}
+  return true;
+ };
+ try{
+  const pos=api.submitRestaurantPosDurable({mode:'add',orderId:order.id,lines:[{goodsId:g1.id,quantity:1}]},'pos-kds-failure-001');
+  await flushEntered;
+  let kdsSettled=false;
+  const kds=api.updateKitchenTicket(tickets[0].id,'preparing').then(value=>{kdsSettled=true;return value});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(kdsSettled,false,'KDS must remain queued until POS rollback completes');
+  releaseFlush();
+  await assert.rejects(pos,/simulated POS flush failure/);
+  await kds;
+  const current=api.restaurantSnapshot();
+  assert.equal(current.orders.find(x=>x.id===order.id).lines.length,2,'failed POS line is rolled back');
+  assert.equal(current.tickets.filter(x=>x.orderId===order.id).length,2,'failed POS KOT is not retained or duplicated');
+  assert.equal(statuses(order.id).filter(x=>x==='preparing').length,1,'KDS applies once to the rolled-back committed order');
+ }finally{
+  releaseFlush();
+  global.window.HesabyarVault.flush=originalFlush;
+ }
+});
+
 test('backend bump: whole order moves in one save, queued can jump to ready through preparing, order status follows, audit records from/to', async()=>{
  const {order,tickets}=newOrder();const ids=tickets.map(t=>t.id);
  const ch=await api.bumpRestaurantKitchenTickets(ids,'preparing');
