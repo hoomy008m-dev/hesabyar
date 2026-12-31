@@ -757,7 +757,7 @@ test('restaurant settlement recovers an existing invoice by stable order number 
 test('restaurant settlement resumes from its durable invoice when order-state flush fails',async()=>{
  const api=global.window.HesabyarBusiness,customer=api.createParty({name:'مشتری بازیابی پایدار رستوران',type:'customer'}),warehouse=api.createWarehouse({name:'انبار بازیابی پایدار رستوران'}),good=api.createGood({name:'غذای بازیابی پایدار رستوران',kind:'goods',price:900,cost:300,initialQty:5,warehouseId:warehouse.id});
  const table=api.createDiningTable({name:'میز بازیابی پایدار',area:'سالن',seats:2}),order=api.openRestaurantOrder({tableId:table.id,serviceType:'dine_in',warehouseId:warehouse.id,partyId:customer.id,lines:[{goodsId:good.id,quantity:1,unitPrice:900}]});
- const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];api.updateKitchenTicket(ticket.id,'preparing');api.updateKitchenTicket(ticket.id,'ready');
+ const ticket=api.sendRestaurantOrderToKitchen(order.id)[0];await api.updateKitchenTicket(ticket.id,'preparing');await api.updateKitchenTicket(ticket.id,'ready');
  const before=api.stockBalance(good.id,warehouse.id),originalFlush=global.window.HesabyarVault.flush;let calls=0;
  global.window.HesabyarVault.flush=async()=>{calls++;if(calls===2)throw Error('temporary restaurant state flush failure')};
  try{
