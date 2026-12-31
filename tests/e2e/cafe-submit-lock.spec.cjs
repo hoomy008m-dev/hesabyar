@@ -92,7 +92,7 @@ test('café checkout pay ignores repeated presses while the settlement is being 
   await page.waitForTimeout(150);
   expect(await page.evaluate(() => window.__settleCalls)).toBe(1);
   await page.evaluate(() => window.__releaseCafeGate());
-  await expect(sheet.locator('.co-done, .co-change, :text("چاپ رسید")').first()).toBeVisible();
+  await expect(sheet.locator('.co-done')).toBeVisible();
   expect(await page.evaluate(id => window.HesabyarBusiness.restaurantSnapshot().orders.find(o => o.id === id).status, ids.orderId)).toBe('settled');
   expect(pageErrors).toEqual([]);
 });
