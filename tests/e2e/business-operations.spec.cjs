@@ -618,18 +618,18 @@ test('recovering an already-persisted invoice also finalizes its shared draft', 
     warehouseId: 'recovery-warehouse',
     lines: [{ goodsId: 'recovery-good', quantity: 1, unitPrice: 1000 }]
   };
-  const stable = value => {
-    if (Array.isArray(value)) return value.map(stable);
-    if (value && typeof value === 'object') {
-      return Object.fromEntries(Object.keys(value).filter(key => key !== 'requestId' && key !== 'eventId').sort()
-        .filter(key => value[key] !== undefined).map(key => [key, stable(value[key])]));
-    }
-    return value;
-  };
   const result = await page.evaluate(async input => {
     const draft = await window.HesabyarBusiness.saveBusinessDraft('invoice', input.payload, input.draftId);
     const operationPayload = { ...input.payload, requestId: 'draft-' + draft.id };
-    const requestHash = JSON.stringify(input.stable(operationPayload));
+    const stable = value => {
+      if (Array.isArray(value)) return value.map(stable);
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.keys(value).filter(key => key !== 'requestId' && key !== 'eventId').sort()
+          .filter(key => value[key] !== undefined).map(key => [key, stable(value[key])]));
+      }
+      return value;
+    };
+    const requestHash = JSON.stringify(stable(operationPayload));
     const requestKey = 'invoice:' + operationPayload.requestId;
     const rows = JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]');
     rows.push({
@@ -649,7 +649,7 @@ test('recovering an already-persisted invoice also finalizes its shared draft', 
       documentId: savedDraft.documentId,
       listed: window.HesabyarBusiness.listBusinessDrafts('invoice').some(row => row.id === draft.id)
     };
-  }, { draftId, payload, stable });
+  }, { draftId, payload });
   expect(result).toEqual({
     recoveredId: 'recovered-draft-invoice-20270101',
     draftStatus: 'committed',
