@@ -27,7 +27,7 @@ test('workspace industry is stored per tenant with a safe legacy default', () =>
 
 test('account UI creates workspaces with explicit industry and reads each workspace industry', () => {
   assert.ok(page.includes('id="createWorkspaceIndustry"'));
-  for (const key of ['general', 'restaurant', 'retail', 'manufacturing', 'services', 'clinic', 'education']) {
+  for (const key of ['general', 'restaurant', 'retail', 'manufacturing', 'services', 'clinic', 'education', 'apparel', 'watch', 'mobile', 'supermarket', 'autoparts']) {
     assert.ok(page.includes('value="' + key + '"'));
   }
   assert.ok(account.includes('select=id,name,industry_key,created_at'));
@@ -41,7 +41,7 @@ test('account UI creates workspaces with explicit industry and reads each worksp
 
 test('the app shell follows the active workspace industry without overriding legacy profiles', () => {
   assert.ok(account.includes('activeWorkspaceRow=workspaces.find(w=>w.id===activeWorkspace())'));
-  assert.ok(industryMode.includes("workspaceIndustry==='restaurant'?'restaurant':'general'"));
+  assert.ok(industryMode.includes("profile.profiles.includes(workspaceIndustry)?workspaceIndustry:'general'"));
   assert.ok(industryMode.includes("profile.set(workspaceProfile)"));
 });
 

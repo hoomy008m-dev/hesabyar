@@ -135,7 +135,9 @@ test('combo set sold through the combo panel (IFRS 15 allocation), a menu time w
   await expect(dash).toContainText('سفارش تسویه‌شده');
   await expect(dash).toContainText('۱۶٬۰۰۰');
   await expect(dash).toContainText(ids.latte);
+  // The heatmap must include overnight sales too (00:00–05:59), not only daytime hours.
   await expect(dash.locator('table.rb-heat td[title^="1 سفارش"]')).toHaveCount(1);
+  expect(await dash.locator('table.rb-heat thead th').count()).toBe(25);
   expect(await ledgerIsBalanced(page)).toBe(true);
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
