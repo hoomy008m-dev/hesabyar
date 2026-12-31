@@ -41,7 +41,7 @@ function cafe(){
  api.linkRestaurantMenuItem({goodsId:cake.id,category:'شیرینی'});
  return {warehouse,customer,cake,suffix};
 }
-function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
+async function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}}
 const delivery=(c,extra={})=>api.openRestaurantOrder({serviceType:'delivery',warehouseId:c.warehouse.id,partyId:c.customer.id,customerName:'سارا محمدی',delivery:{phone:'09121112233',address:'تهران، ولیعصر، کوچه ۵'},lines:[{goodsId:c.cake.id,quantity:1}],...extra});
 
 test('delivery dispatch on the single restaurant state: eligible orders, staff or outside courier, full flow, audit, courier report, backup',async()=>{
@@ -65,7 +65,7 @@ test('delivery dispatch on the single restaurant state: eligible orders, staff o
  assert.ok(api.restaurantDeliveryOrders().some(o=>o.id===o2.id),'a failed delivery can be re-dispatched');
  const d3=api.assignRestaurantCourier(o2.id,{courier:'پیک بیرونی'});api.advanceRestaurantDispatch(d3.id,'cancelled');
  // a delivery paid before it leaves (settled) still gets a courier
- api.sendRestaurantOrderToKitchen(o3.id);readyAll(o3.id);
+ api.sendRestaurantOrderToKitchen(o3.id);await readyAll(o3.id);
  await api.settleRestaurantOrder(o3.id,{date:DATE,payments:[{cashCode:'1001',amount:api.restaurantBill(o3.id).total}]});
  assert.ok(api.restaurantDeliveryOrders().some(o=>o.id===o3.id&&o.status==='settled'));
  api.assignRestaurantCourier(o3.id,{courier:'پیک بیرونی'});
