@@ -42,7 +42,7 @@ function cafe(){
  return {warehouse,customer,milk,bean,cake,suffix};
 }
 async function latte(c,price=5000){const r=await api.createRestaurantMenuItem({name:'لاته'+c.suffix,price,taxRate:0,category:'نوشیدنی گرم'+c.suffix,ingredients:[{goodsId:c.milk.id,quantity:0.2},{goodsId:c.bean.id,quantity:0.018}]});api.linkRestaurantMenuItem({goodsId:c.cake.id,category:'شیرینی'+c.suffix});return r}
-function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
+async function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&['queued','preparing'].includes(x.status))){if(t.status==='queued')await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}}
 const order=id=>api.restaurantSnapshot().orders.find(o=>o.id===id);
 const L=require('../restaurant-loyalty.js');
 const ledgerRows=()=>api.restaurantLoyaltyOverview().ledger;
@@ -53,7 +53,7 @@ function assertLiabilityReconciles(){const owed=-bal('2305'),liability=api.resta
 async function settled(c,lines,extra={}){
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines});
  if(extra.redeem)api.redeemRestaurantPoints(o.id,extra.redeem);
- api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+ api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
  const bill=api.restaurantBill(o.id);
  const r=await api.settleRestaurantOrder(o.id,{date:DATE,payments:[{cashCode:'1001',amount:extra.paid===undefined?bill.total:extra.paid}]});
  return {o,r,bill};
@@ -131,7 +131,7 @@ test('refund after the points were spent never drives the balance below zero; th
 test('split bills: each guest invoice earns on its own net (proportional) and a guest refund reverses only that guest',async()=>{
  const c=cafe();
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:6}]});
- api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+ api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
  const split=api.createRestaurantSplit(o.id,{mode:'equal',guests:2});
  assert.throws(()=>api.redeemRestaurantPoints(o.id,5),/تقسیم/,'no redemption once the bill is split');
  const invs=[];for(const g of split.guests){const r=await api.settleRestaurantGuest(o.id,g.guest,{date:DATE,payments:[{cashCode:'1001',amount:g.total}]});invs.push(r.invoice)}
@@ -149,7 +149,7 @@ test('split bills: each guest invoice earns on its own net (proportional) and a 
 test('redeemed points on a split bill land on the chosen guest invoice; redeem after split needs the guest; nothing posted until that guest settles',async()=>{
  const c=cafe();await settled(c,[{goodsId:c.cake.id,quantity:3}]);   // +12 · 120
  const o=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:c.cake.id,quantity:2}]});
- api.redeemRestaurantPoints(o.id,5);api.sendRestaurantOrderToKitchen(o.id);readyAll(o.id);
+ api.redeemRestaurantPoints(o.id,5);api.sendRestaurantOrderToKitchen(o.id);await readyAll(o.id);
  const before=ledger().length;
  const split=api.createRestaurantSplit(o.id,{mode:'equal',guests:2,loyaltyGuest:1});
  assert.equal(ledger().length,before,'creating the split posts nothing');
