@@ -143,6 +143,32 @@ function newOrder(){const {wh,g1,g2}=setup();const o=api.openRestaurantOrder({se
 const statuses=id=>api.restaurantSnapshot().tickets.filter(t=>t.orderId===id).map(t=>t.status).sort();
 const orderStatus=id=>api.restaurantSnapshot().orders.find(o=>o.id===id).status;
 
+test('POS and KDS serialize through the same durable queue and KDS reads after the POS commit', async()=>{
+ const {order,tickets}=newOrder(),{g1}=setup();
+ let releaseFlush,enteredFlush;
+ const flushEntered=new Promise(resolve=>{enteredFlush=resolve});
+ const flushGate=new Promise(resolve=>{releaseFlush=resolve});
+ const originalFlush=global.window.HesabyarVault.flush;
+ let hold=true;
+ global.window.HesabyarVault.flush=async()=>{if(hold){hold=false;enteredFlush();await flushGate}return true};
+ try{
+  const pos=api.submitRestaurantPosDurable({mode:'add',orderId:order.id,lines:[{goodsId:g1.id,quantity:1}]},'pos-kds-race-001');
+  await flushEntered;
+  let kdsSettled=false;
+  const kds=api.updateKitchenTicket(tickets[0].id,'preparing').then(value=>{kdsSettled=true;return value});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(kdsSettled,false,'KDS must wait while the POS durable commit owns the shared queue');
+  releaseFlush();
+  await pos;
+  await kds;
+  assert.equal(statuses(order.id).filter(x=>x==='preparing').length,1);
+  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).lines.length,3,'the POS-added line remains committed');
+ }finally{
+  releaseFlush();
+  global.window.HesabyarVault.flush=originalFlush;
+ }
+});
+
 test('backend bump: whole order moves in one save, queued can jump to ready through preparing, order status follows, audit records from/to', async()=>{
  const {order,tickets}=newOrder();const ids=tickets.map(t=>t.id);
  const ch=await api.bumpRestaurantKitchenTickets(ids,'preparing');
