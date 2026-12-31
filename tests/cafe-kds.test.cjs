@@ -179,7 +179,7 @@ test('backend undo: requires the exact latest audited operation, rejects forged/
  assert.ok(api.restaurantSnapshot().audit.some(e=>e.action==='kitchen.tickets.undo'&&e.details.undoOf===ch.operationId));
  await assert.rejects(()=>api.undoRestaurantKitchenBump(ch),/قبلاً بازگردانی/,'the same operation can be undone only once');
  const c2=await api.bumpRestaurantKitchenTickets(ids,'preparing');
- api.updateKitchenTicket(ids[0],'ready');
+ await api.updateKitchenTicket(ids[0],'ready');
  await assert.rejects(()=>api.undoRestaurantKitchenBump(c2),/تغییر کرده/,'stale undo refused after another kitchen action');
  assert.deepEqual(statuses(order.id),['preparing','ready'],'a refused stale undo changes nothing');
  await assert.rejects(()=>api.undoRestaurantKitchenBump([{id:ids[0],from:'ready',to:'queued'}]),/معتبر/,'legacy payload without operation identity is refused');
@@ -216,12 +216,29 @@ test('backend KDS bump rejects a failed vault flush and restores the original ti
  assert.deepEqual(statuses(order.id),['preparing','preparing']);
 });
 
-test('the existing single-ticket API is unchanged next to the batch API', async()=>{
+test('single-ticket KDS updates are durable, serialized, and retain one-step validation', async()=>{
  const {order,tickets}=newOrder();
- api.updateKitchenTicket(tickets[0].id,'preparing');
- assert.throws(()=>api.updateKitchenTicket(tickets[0].id,'queued'),/معتبر نیست/);
- assert.throws(()=>api.updateKitchenTicket(tickets[1].id,'ready'),/مجاز نیست/,'single-ticket path still enforces one step at a time');
+ await api.updateKitchenTicket(tickets[0].id,'preparing');
+ await assert.rejects(()=>api.updateKitchenTicket(tickets[0].id,'queued'),/معتبر نیست/);
+ await assert.rejects(()=>api.updateKitchenTicket(tickets[1].id,'ready'),/مجاز نیست/,'single-ticket path still enforces one step at a time');
  assert.equal(orderStatus(order.id),'preparing');
+ assert.deepEqual(statuses(order.id),['preparing','queued']);
+ const audit=api.restaurantSnapshot().audit.filter(e=>e.action==='kitchen.ticket.preparing'&&e.entityId===order.id);
+ assert.equal(audit.length,1,'single-ticket state change is audited after durable persistence');
+});
+
+test('single-ticket KDS update rolls back when Vault.flush fails and can be retried', async()=>{
+ const {order,tickets}=newOrder();
+ const originalFlush=global.window.HesabyarVault.flush;
+ let fail=true;
+ global.window.HesabyarVault.flush=async()=>{if(fail){fail=false;throw Error('simulated single-ticket flush failure')}};
+ try{
+  await assert.rejects(()=>api.updateKitchenTicket(tickets[0].id,'preparing'),/simulated single-ticket flush failure/);
+  assert.deepEqual(statuses(order.id),['queued','queued']);
+  assert.equal(api.restaurantSnapshot().audit.some(e=>e.action==='kitchen.ticket.preparing'&&e.entityId===order.id),false);
+ }finally{global.window.HesabyarVault.flush=originalFlush}
+ await api.updateKitchenTicket(tickets[0].id,'preparing');
+ assert.deepEqual(statuses(order.id),['preparing','queued']);
 });
 
 test('wiring: modules load before business-operations, are precached with the ready board page, mount on the kitchen page; legacy kitchen IDs kept', ()=>{
