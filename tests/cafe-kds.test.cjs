@@ -239,7 +239,7 @@ test('wiring: modules load before business-operations, are precached with the re
  assert.ok(ops.includes("printDoc('kot',ticket.orderId"),'legacy KOT reprint kept');
  const ui=read('cafe-kds.js');
  assert.ok(ui.includes("ctx.printDoc('kot',card.orderId"),'reprint uses the existing printDoc');
- assert.ok(ui.includes('await api.bumpRestaurantKitchenTickets(ids,target)')&&ui.includes('await api.undoRestaurantKitchenBump({operationId:entry.operationId,changes:entry.changes})')&&ui.includes('api.setRestaurantKdsSla('),'uses the restaurant API');
+ assert.ok(ui.includes('api.bumpRestaurantKitchenTickets(ids,target)')&&ui.includes('api.undoRestaurantKitchenBump({operationId:entry.operationId,changes:entry.changes})')&&ui.includes('ctx.run?await ctx.run(fn):fn()')&&ui.includes('api.setRestaurantKdsSla('),'uses the async restaurant API and awaits the durable operation runner');
  assert.ok(ui.includes("root.open('./ready-board.html'"),'ready board opens on the same origin with window.open');
  assert.ok(/new root\.BroadcastChannel\(K\.READY_CHANNEL\)/.test(ui),'board sync uses BroadcastChannel');
  assert.ok(!/<audio|\.mp3|\.wav|\.ogg/i.test(ui),'sound cue uses WebAudio, no files');
