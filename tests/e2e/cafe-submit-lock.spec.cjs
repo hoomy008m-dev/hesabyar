@@ -39,8 +39,8 @@ test('café POS send ignores repeated presses while the order is being saved', a
   await page.evaluate(() => {
     const api = window.HesabyarBusiness;
     window.__posOpenCalls = 0;
-    const open = api.openRestaurantOrder.bind(api);
-    api.openRestaurantOrder = (...args) => { window.__posOpenCalls++; return open(...args); };
+    const submit = api.submitRestaurantPosDurable.bind(api);
+    api.submitRestaurantPosDurable = (...args) => { window.__posOpenCalls++; return submit(...args); };
   });
   await gateFlush(page);
   const send = page.locator('#cafePosSend');

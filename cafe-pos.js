@@ -317,7 +317,7 @@ function mount(ctx){
   await sendLock.run([sendBtn,barSend],async()=>{
   busy=true;renderCart();
   try{
-   result=await ctx.run(()=>{let order;if(plan.mode==='add')order=api.addRestaurantOrderItems(plan.orderId,plan.lines,{requestId:pending.requestId});else order=api.openRestaurantOrder(plan.request);const tickets=api.sendRestaurantOrderToKitchen(order.id,pending.requestId);return {order,tickets,mode:plan.mode}},r=>(r.mode==='add'?'دور جدید سفارش ':'سفارش ')+K.faDigits(r.order.number)+' به آشپزخانه ارسال شد.');
+   result=await ctx.run(()=>api.submitRestaurantPosDurable(plan,pending.requestId),r=>(r.mode==='add'?'دور جدید سفارش ':'سفارش ')+K.faDigits(r.order.number)+' به آشپزخانه ارسال شد.',{flush:false});
   }finally{busy=false}
   });
   if(!result){renderCart();return}

@@ -171,7 +171,9 @@ test('wiring: modules load before business-operations, are precached, mount on t
  assert.match(ops,/window\.HesabyarCafePos;if\(POS\)POS\.mount\(\{api,section,notify,run,printDoc,/);
  for(const id of ['restOrderForm','restService','restTable','restLines','restAddLine','restNote','restWarehouse'])assert.ok(ops.includes('id="'+id+'"'),'legacy #'+id+' kept');
  const ui=read('cafe-pos.js');
- assert.ok(ui.includes("api.openRestaurantOrder(plan.request)")&&ui.includes('api.addRestaurantOrderItems(plan.orderId,plan.lines,{requestId:pending.requestId})')&&ui.includes('api.sendRestaurantOrderToKitchen(order.id,pending.requestId)'),'uses the existing order API with a stable retry identity');
+ assert.ok(ui.includes('api.submitRestaurantPosDurable(plan,pending.requestId)'),'POS submits order creation/addition and KOT through one durable transaction with a stable retry identity');
+ assert.match(ops,/const run=async\(fn,ok,options=\{\}\)=>[\s\S]*?if\(options\.flush!==false\)/,'the UI runner does not issue a second flush for an already durable POS transaction');
+ assert.match(ops,/function runRestaurantDurableTransaction\(work\)[\s\S]*?Restaurant POS transaction rollback failed/,'POS transaction snapshots and restores restaurant state when durable flush fails');
  assert.ok(ui.includes('pendingPosSubmission(sending,()=>K.orderRequest')&&ui.includes('hesabyar_cafe_pos_pending_submissions_v1'),'pending POS submissions persist across retry attempts');
  assert.ok(ui.includes("ctx.printDoc('kot',result.order.id)"),'auto-print goes through the existing printDoc');
  const css=/const CSS=`([\s\S]*?)`;/.exec(ui)[1];
