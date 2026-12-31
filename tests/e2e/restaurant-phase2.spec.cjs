@@ -74,6 +74,16 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
   await expect(page.locator('#restKitchen')).toContainText('شات اضافه');
   await kitchenAllReady(page);
   await expect(card.locator('.rest-bill-summary')).toContainText('۱۷٬۰۰۰');
+  // A ready KOT is handed to the guest before cashier split/settlement.
+  // The order domain intentionally enables bill splitting only in ready/served states.
+  await page.evaluate(async () => {
+    const b = window.HesabyarBusiness;
+    const order = b.restaurantSnapshot().orders.find(x => x.number === 'R-000001');
+    const tickets = b.restaurantSnapshot().tickets.filter(x => x.orderId === order.id);
+    for (const ticket of tickets) if (ticket.status === 'ready') await b.updateKitchenTicket(ticket.id, 'served');
+  });
+  await page.locator('#restRefresh').click();
+  await expect.poll(() => page.evaluate(() => window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.number === 'R-000001')?.status)).toBe('served');
 
   await card.getByRole('spinbutton', { name: 'تعداد مهمانان' }).fill('2');
   await card.getByRole('combobox', { name: 'روش تقسیم' }).selectOption('items');
