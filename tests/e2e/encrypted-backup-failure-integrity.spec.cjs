@@ -51,18 +51,11 @@ async function makeEnvelope(page, password, storage) {
 }
 
 async function openRestore(page, envelope) {
-  // Vault activation can finish before app-core binds the drawer handler.
-  await page.waitForFunction(() => typeof document.querySelector('#menuToggle')?.onclick === 'function');
-  await page.locator('#menuToggle').click();
-  const drawer = page.locator('#appDrawer');
-  const backupLink = drawer.locator('[data-target="backupSection"]');
-  await expect(drawer).toHaveClass(/open/);
-  // The desktop drawer can be taller than the viewport. Scroll its own
-  // overflow container before clicking the lower navigation entries.
-  await drawer.evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await backupLink.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-  await expect(backupLink).toBeInViewport();
-  await backupLink.click();
+  // This suite verifies backup integrity, not drawer animation or navigation.
+  // Use the app's public page router so a drawer timing issue cannot mask restore coverage.
+  await expect.poll(() => page.evaluate(() => typeof window.showPage === 'function'), { timeout: 15000 }).toBe(true);
+  await page.evaluate(() => window.showPage('backupSection'));
+  await expect(page.locator('#backupSection')).toHaveClass(/menu-page-open/);
   await page.locator('#encryptedRestoreBtn').click();
   await page.locator('#encryptedRestoreFile').setInputFiles({
     name: 'integrity-test.hesabyar',
