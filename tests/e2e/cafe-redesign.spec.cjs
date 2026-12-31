@@ -86,6 +86,13 @@ test('café shell on the main theme: rail with five destinations, Today page wit
   await page.locator('#cafeManageSearch').fill('مشتری');
   await expect(page.locator('#cafeHub [data-hub-page="customers"]')).toBeVisible();
   await expect(page.locator('#cafeHub [data-hub-page="menu"]')).toBeHidden();
+  await expect(page.locator('#cafeManageNoResults')).toBeHidden();
+  await page.locator('#cafeManageSearch').fill('عبارت ناموجود');
+  await expect(page.locator('#cafeManageNoResults')).toBeVisible();
+  await page.locator('#cafeManageSearch').press('Escape');
+  await expect(page.locator('#cafeManageSearch')).toHaveValue('');
+  await expect(page.locator('#cafeManageNoResults')).toBeHidden();
+  await expect(page.locator('#cafeHub [data-hub-page="menu"]')).toBeVisible();
   await page.locator('#cafeHub [data-hub-page="customers"]').click();
   await expect(page.locator('[data-workspace-page="customers"]')).toBeVisible();
   await expect(rail.locator('button[data-workspace-target="customers"]')).toHaveAttribute('aria-current', 'page');
