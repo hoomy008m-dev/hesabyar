@@ -35,13 +35,13 @@ function cafe(tag=''){
  return {warehouse,customer,milk,bean,cake,suffix};
 }
 async function latte(c,price=5000){return api.createRestaurantMenuItem({name:'لاته'+c.suffix,price,taxRate:0,category:'نوشیدنی گرم',ingredients:[{goodsId:c.milk.id,quantity:0.2},{goodsId:c.bean.id,quantity:0.018}]})}
-function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&x.status==='queued')){api.updateKitchenTicket(t.id,'preparing');api.updateKitchenTicket(t.id,'ready')}}
+async function readyAll(orderId){for(const t of api.restaurantSnapshot().tickets.filter(x=>x.orderId===orderId&&x.status==='queued')){await api.updateKitchenTicket(t.id,'preparing');await api.updateKitchenTicket(t.id,'ready')}}
 function table(name){return api.createDiningTable({name:name+' '+(++n),area:'سالن',seats:4})}
 
 test('restaurant loyalty awards once per fully settled invoice and reverses points on a full refund',async()=>{
  const c=cafe(),item=await latte(c,6000),t=table('باشگاه مشتریان');
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:3}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const bill=api.restaurantBill(order.id);
  const result=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:bill.total}]});
  assert.equal(result.invoice.due,0);
@@ -60,7 +60,7 @@ test('restaurant loyalty awards once per fully settled invoice and reverses poin
 test('partial restaurant invoice earns no points until later durable settlement completes it',async()=>{
  const c=cafe(),item=await latte(c,6000),t=table('تسویه مرحله‌ای');
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:3}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const bill=api.restaurantBill(order.id);
  const result=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:1000}]});
  assert.ok(result.invoice.due>0);
@@ -71,7 +71,7 @@ test('partial restaurant invoice earns no points until later durable settlement 
 test('split guest invoices each earn their own idempotent loyalty award',async()=>{
  const c=cafe(),item=await latte(c,6000),t=table('فاکتور مهمانان');
  const order=api.openRestaurantOrder({tableId:t.id,serviceType:'dine_in',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:6}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const split=api.createRestaurantSplit(order.id,{mode:'equal',guests:2});
  for(const guest of split.guests)await api.settleRestaurantGuest(order.id,guest.guest,{date:DATE,payments:[{cashCode:'1001',amount:guest.total}]});
  const settledGuests=api.restaurantSnapshot().orders.find(x=>x.id===order.id).split.guests;
@@ -103,7 +103,7 @@ test('full café flow: recipe consumption at weighted cost, rounds, void, comp, 
  assert.equal(order.lines[0].unitPrice,5000);assert.deepEqual(order.lines[0].modifiers,['شات اضافه']);
  const first=api.sendRestaurantOrderToKitchen(order.id);
  assert.equal(first.length,2);assert.equal(first[0].note,'کم‌شکر');assert.deepEqual(first[0].modifiers,['شات اضافه']);
- readyAll(order.id);
+ await readyAll(order.id);
  const round=api.addRestaurantOrderItems(order.id,[{goodsId:item.good.id,quantity:1},{goodsId:c.cake.id,quantity:1}]);
  assert.equal(round.lines.length,4);assert.equal(round.round,2);
  await assert.rejects(api.settleRestaurantOrder(order.id,{date:DATE}),/آماده|ارسال نشده/);
@@ -114,7 +114,7 @@ test('full café flow: recipe consumption at weighted cost, rounds, void, comp, 
  api.voidRestaurantOrderLine(order.id,3,{mode:'void',reason:'مشتری منصرف شد'});
  api.voidRestaurantOrderLine(order.id,1,{mode:'comp',reason:'مهمان مدیر'});
  assert.equal(api.restaurantSnapshot().tickets.find(x=>x.orderId===order.id&&x.lineIndex===3).status,'cancelled');
- readyAll(order.id);
+ await readyAll(order.id);
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'ready');
  const bill=api.setRestaurantBillAdjustments(order.id,{discountType:'percent',discountValue:10,serviceChargePercent:10});
  // billable: latte 3 × 5000 = 15000; discount 1500; service 10% of 13500 = 1350
@@ -167,7 +167,7 @@ test('insufficient ingredient stock blocks settlement with a clear message and p
  const c=cafe();const item=await latte(c);
  const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:200}]});
  assert.ok(api.restaurantStockCheck(order.id).shortages.some(x=>x.goodsId===c.bean.id));
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const invoicesBefore=JSON.parse(storage.get('hesabyar_business_invoices_v1')).length,entries=ledger().length,milk=api.stockBalance(c.milk.id,c.warehouse.id);
  await assert.rejects(api.settleRestaurantOrder(order.id,{date:DATE,paid:0}),/موجودی کافی نیست: .*شیر/);
  assert.equal(JSON.parse(storage.get('hesabyar_business_invoices_v1')).length,invoicesBefore);assert.equal(ledger().length,entries);assert.equal(api.stockBalance(c.milk.id,c.warehouse.id),milk);
@@ -177,7 +177,7 @@ test('insufficient ingredient stock blocks settlement with a clear message and p
 test('a failed durable commit rolls back invoice, payments, ingredient consumption and food-cost vouchers together',async()=>{
  const c=cafe();const item=await latte(c);
  const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:1}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const milk=api.stockBalance(c.milk.id,c.warehouse.id),entries=ledger().length,stockRows=JSON.parse(storage.get('hesabyar_business_stock_ledger_v1')).length,paymentsRaw=storage.get('hesabyar_business_payments_v1');
  const original=global.window.HesabyarVault.flush;let calls=0;
  global.window.HesabyarVault.flush=async()=>{calls++;if(calls===1)throw Error('vault commit failed')};
@@ -195,7 +195,7 @@ test('a failed durable commit rolls back invoice, payments, ingredient consumpti
 test('order-state failure after a committed sale recovers without consuming ingredients twice',async()=>{
  const c=cafe();const item=await latte(c);
  const order=api.openRestaurantOrder({serviceType:'takeaway',warehouseId:c.warehouse.id,partyId:c.customer.id,lines:[{goodsId:item.good.id,quantity:2}]});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  const original=global.window.HesabyarVault.flush;let calls=0;
  global.window.HesabyarVault.flush=async()=>{calls++;if(calls===2)throw Error('order state flush failed')};
  try{
@@ -220,7 +220,7 @@ test('delivery orders carry customer, phone, address, courier and a delivery-fee
  const order=api.openRestaurantOrder({serviceType:'delivery',warehouseId:c.warehouse.id,partyId:c.customer.id,customerName:'سارا محمدی',delivery:{phone:'۰۹۱۲۱۱۱۲۲۳۳',address:'تهران، ولیعصر، کوچه ۵، پلاک ۸'},deliveryFee:30000,lines:[{goodsId:c.cake.id,quantity:2}]});
  assert.equal(order.tableId,null);assert.equal(order.delivery.phone,'09121112233');assert.equal(order.deliveryFee,30000);
  api.setRestaurantDeliveryInfo(order.id,{courier:'پیک علی'});
- api.sendRestaurantOrderToKitchen(order.id);readyAll(order.id);
+ api.sendRestaurantOrderToKitchen(order.id);await readyAll(order.id);
  assert.throws(()=>api.setRestaurantBillAdjustments(order.id,{deliveryFee:'12.5'}),/صحیح/);
  const r=await api.settleRestaurantOrder(order.id,{date:DATE,payments:[{cashCode:'1001',amount:38000}]});
  assert.equal(r.invoice.total,8000+30000);assert.equal(r.invoice.due,0);
@@ -245,7 +245,7 @@ test('table transfer moves an open order to a free table; merge combines two din
  assert.equal(snap.tables.find(x=>x.id===t3.id).status,'available');assert.equal(snap.tables.find(x=>x.id===t2.id).status,'occupied');
  assert.ok(snap.tickets.filter(x=>x.orderId===b.id).map(x=>x.lineIndex).sort().join()==='0,1');
  assert.ok(global.window.HesabyarBackupValidation.validateStorage(Object.fromEntries(storage)));
- readyAll(b.id);
+ await readyAll(b.id);
  const r=await api.settleRestaurantOrder(b.id,{date:DATE,paid:12000,cashCode:'1001'});
  assert.equal(r.invoice.total,12000);
  assert.throws(()=>api.mergeRestaurantOrders(b.id,a.id),/قابل تغییر نیست/);
@@ -265,17 +265,17 @@ test('kitchen exception: a cancelled (non-void) ticket can be requeued once, dup
  const sent=api.sendRestaurantOrderToKitchen(order.id);assert.equal(sent.length,2);
  assert.throws(()=>api.sendRestaurantOrderToKitchen(order.id),/فقط سفارش باز/);
  assert.equal(api.restaurantSnapshot().tickets.filter(x=>x.orderId===order.id).length,2,'duplicate send must not create tickets');
- assert.throws(()=>api.requeueKitchenTicket(sent[0].id),/فقط تیکت لغوشده/);
- api.updateKitchenTicket(sent[0].id,'cancelled');
+ await assert.rejects(()=>api.requeueKitchenTicket(sent[0].id),/فقط تیکت لغوشده/);
+ await api.updateKitchenTicket(sent[0].id,'cancelled');
  assert.equal(api.restaurantSnapshot().orders.find(x=>x.id===order.id).status,'exception');
- api.requeueKitchenTicket(sent[0].id);
+ await api.requeueKitchenTicket(sent[0].id);
  const snap=api.restaurantSnapshot();
  assert.equal(snap.tickets.find(x=>x.id===sent[0].id).status,'queued');
  assert.equal(snap.orders.find(x=>x.id===order.id).status,'preparing');
  assert.throws(()=>api.requeueKitchenTicket(sent[0].id),/فقط تیکت لغوشده/);
  // a void-cancelled ticket never goes back to the kitchen
  api.voidRestaurantOrderLine(order.id,1,{mode:'void',reason:'منصرف شد'});
- assert.throws(()=>api.requeueKitchenTicket(sent[1].id),/فقط تیکت لغوشده/);
+ await assert.rejects(()=>api.requeueKitchenTicket(sent[1].id),/فقط تیکت لغوشده/);
  const entry=api.recordRestaurantPrint('kot',sent[0].id);
  assert.equal(entry.action,'print.kot');
  assert.ok(api.restaurantSnapshot().audit.some(x=>x.action==='print.kot'&&x.entityId===sent[0].id));
