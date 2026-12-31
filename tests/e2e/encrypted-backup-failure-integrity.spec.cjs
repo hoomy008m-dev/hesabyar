@@ -51,6 +51,8 @@ async function makeEnvelope(page, password, storage) {
 }
 
 async function openRestore(page, envelope) {
+  // Vault activation can finish before app-core binds the drawer handler.
+  await page.waitForFunction(() => typeof document.querySelector('#menuToggle')?.onclick === 'function');
   await page.locator('#menuToggle').click();
   const drawer = page.locator('#appDrawer');
   const backupLink = drawer.locator('[data-target="backupSection"]');
