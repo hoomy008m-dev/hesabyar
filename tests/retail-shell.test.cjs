@@ -18,7 +18,7 @@ test('retail has its own operational navigation rather than the shared guild tab
 
 test('retail sales use the durable shared financial transaction API',()=>{
   assert.match(shell,/quickSaleDurable\(/);
-  assert.match(shell,/createGood\(/);
+  assert.match(shell,/createGood\(/);\n  assert.match(shell,/createWarehouse\(/);
   assert.match(shell,/createParty\(/);
   assert.match(shell,/closeCashShiftAndPost\(/);
   assert.doesNotMatch(shell,/localStorage\.setItem\(/);
