@@ -5,7 +5,8 @@
  'use strict';
  const COMMON_PARTIES=/تعریف طرف حساب|مانده اشخاص|اقساط فاکتورها/;
  const TREASURY=/خزانه، بانک و چک/;
- const PEOPLE=/کارکنان و حقوق|حضور و غیاب/;
+ const PAYROLL=/کارکنان و حقوق و دستمزد/;
+ const ATTENDANCE=/حضور و غیاب و مرخصی/;
  const REPORTS=/گزارش‌های مالی بازرگانی|نمای کلی عملیات|گزارش عملکرد مراکز هزینه|گزارش‌ساز/;
  const INVOICE=/ثبت فاکتور و سند خودکار/;
  const STOCK=/تعریف کالا و خدمات|انبارها|انتقال بین انبارها|شمارش و اصلاح موجودی|کاردکس و موجودی انبار|عملیات بازرگانی و انبارداری/;
@@ -20,7 +21,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'distribution',label:'پخش و فروشندگان',match:/پخش · مسیر|CRM/},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'payroll',label:'کارکنان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب و مرخصی',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   manufacturing:{label:'تولید و صنعت',pages:[
    HOME,
@@ -30,7 +32,8 @@
    {id:'parties',label:'طرف‌حساب‌ها',match:COMMON_PARTIES},
    {id:'costs',label:'مراکز هزینه',match:/مراکز هزینه|مدیریت شعب/},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'payroll',label:'کارکنان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب و مرخصی',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   services:{label:'شرکت و خدمات',pages:[
    HOME,
@@ -39,7 +42,8 @@
    {id:'invoice',label:'صورتحساب',match:INVOICE},
    {id:'parties',label:'طرف‌حساب‌ها',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'تیم',match:PEOPLE},
+   {id:'payroll',label:'تیم و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   clinic:{label:'کلینیک و درمانگاه',pages:[
    HOME,
@@ -47,7 +51,8 @@
    {id:'invoice',label:'صورتحساب و تسویه',match:INVOICE},
    {id:'parties',label:'بیماران و طرف‌حساب‌ها',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کادر درمان',match:PEOPLE},
+   {id:'payroll',label:'کادر درمان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب کادر',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   education:{label:'آموزش',pages:[
    HOME,
@@ -55,7 +60,8 @@
    {id:'parties',label:'دانش‌پذیران و طرف‌حساب‌ها',match:COMMON_PARTIES},
    {id:'invoice',label:'صورتحساب',match:INVOICE},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'مدرسان و کارکنان',match:PEOPLE},
+   {id:'payroll',label:'مدرسان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   apparel:{label:'پوشاک',pages:[
    HOME,
@@ -64,7 +70,8 @@
    {id:'stock',label:'کالا و انبار',match:STOCK},
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'payroll',label:'کارکنان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب و مرخصی',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   watch:{label:'ساعت و جواهر',pages:[
    HOME,
@@ -73,7 +80,8 @@
    {id:'stock',label:'کالا و انبار',match:STOCK},
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'payroll',label:'کارکنان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب و مرخصی',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   mobile:{label:'موبایل و لوازم دیجیتال',pages:[
    HOME,
@@ -82,7 +90,8 @@
    {id:'stock',label:'کالا و انبار',match:STOCK},
    {id:'parties',label:'مشتریان و اقساط',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'payroll',label:'کارکنان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب و مرخصی',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   supermarket:{label:'سوپرمارکت و خواربار',pages:[
    HOME,
@@ -90,7 +99,8 @@
    {id:'stock',label:'کالا و انبار',match:STOCK},
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'payroll',label:'کارکنان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب و مرخصی',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   autoparts:{label:'لوازم یدکی و خودرو',pages:[
    HOME,
@@ -99,7 +109,8 @@
    {id:'serial',label:'سریال و سابقه کالا',match:SERIAL},
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
-   {id:'people',label:'کارکنان',match:PEOPLE},
+   {id:'payroll',label:'کارکنان و حقوق',match:PAYROLL},
+   {id:'attendance',label:'حضور و غیاب و مرخصی',match:ATTENDANCE},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]}
  });
  const KEYS=Object.freeze(Object.keys(WORKSPACES));
