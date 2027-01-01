@@ -14,8 +14,8 @@ test('retail has its own operational navigation rather than the shared guild tab
   assert.match(shell,/id:'hesabyarRetailShell'/);
   assert.match(shell,/پنل مستقل فروشگاه/);
   assert.match(shell,/businessSection/);
-  assert.match(shell,/ROLE_PAGE=\\{pos:'sale',goods:'stock',inventory:'stock',customers:'parties',shifts:'sale',reports:'reports'\\}/);
-  assert.match(shell,/HesabyarRoleAccess\\?\\.canPage/);
+  assert.match(shell,/ROLE_PAGE=\{pos:'sale',goods:'stock',inventory:'stock',customers:'parties',shifts:'sale',reports:'reports'\}/);
+  assert.match(shell,/HesabyarRoleAccess\?\.canPage/);
 });
 
 test('retail sales use the durable shared financial transaction API',()=>{
