@@ -12,6 +12,7 @@ const appIndex = scope + 'index.html';
 function createHarness(fetchImpl, seedIndex = true) {
   const handlers = {};
   const store = new Map();
+  let skipWaitingCalls = 0;
   if (seedIndex) store.set(appIndex, new Response('cached app shell', { status: 200 }));
   const cache = {
     async match(key) {
@@ -33,10 +34,10 @@ function createHarness(fetchImpl, seedIndex = true) {
     registration: { scope },
     clients: { claim: async () => {} },
     addEventListener(name, callback) { handlers[name] = callback; },
-    skipWaiting: async () => {}
+    skipWaiting: async () => { skipWaitingCalls += 1; }
   };
   vm.runInNewContext(source, { self, caches, fetch: fetchImpl, URL, Promise, Response });
-  return { handlers, store };
+  return { handlers, store, skipWaitingCalls: () => skipWaitingCalls };
 }
 
 async function requestNavigation(harness) {
@@ -48,6 +49,20 @@ async function requestNavigation(harness) {
   assert.ok(responsePromise, 'navigation request must be intercepted');
   return responsePromise;
 }
+
+
+test('service worker keeps updates waiting until the app explicitly authorizes activation', async () => {
+  const harness = createHarness(async () => new Response('asset', { status: 200 }));
+  let installPromise;
+  harness.handlers.install({ waitUntil(value) { installPromise = value; } });
+  assert.ok(installPromise, 'install must wait for all precache assets');
+  await installPromise;
+  assert.equal(harness.skipWaitingCalls(), 0, 'install must not force activation');
+
+  harness.handlers.message({ data: { type: 'SKIP_WAITING' } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(harness.skipWaitingCalls(), 1, 'explicit app authorization may activate the waiting worker');
+});
 
 test('service worker serves the cached app shell when navigation is offline', async () => {
   const harness = createHarness(async () => { throw new Error('offline'); });

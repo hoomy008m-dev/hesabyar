@@ -957,10 +957,9 @@ $('updateApp').onclick=async()=>{
   }
   candidate=reg.waiting||reg.installing||candidate;
   if(reg.waiting){
-   setStatus('در حال فعال‌سازی نسخه جدید…');
-   reg.waiting.postMessage({type:'SKIP_WAITING'});
-  }
-  if(candidate&&candidate.state==='installed'&&reg.waiting){
+   setStatus('در حال نهایی‌سازی اطلاعات پایدار…');
+   if(!window.HesabyarVault||typeof window.HesabyarVault.flush!=='function')throw new Error('مخزن امن برای نهایی‌سازی نسخه جدید در دسترس نیست؛ هیچ نسخه‌ای فعال نشد.');
+   await window.HesabyarVault.flush();
    setStatus('در حال فعال‌سازی نسخه جدید…');
    reg.waiting.postMessage({type:'SKIP_WAITING'});
   }
