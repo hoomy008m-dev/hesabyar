@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+// This spec covers account-page selectors and IndexedDB namespaces, not teardown of another tab's decrypted app memory.
 
 test('logout clears identity and workspace selectors before a different account signs in', async ({ page }) => {
   const base = 'https://demo.supabase.co';
