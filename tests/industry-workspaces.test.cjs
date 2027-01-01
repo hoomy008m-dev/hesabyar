@@ -23,6 +23,7 @@ test('each industry puts its own module panel on a dedicated page', () => {
   assert.equal(W.classify('education', 'آموزشی · دوره و شهریه'), 'courses');
   assert.equal(W.classify('manufacturing', 'تولید پیشرفته · ظرفیت و کیفیت'), 'production');
   assert.equal(W.classify('services', 'خدماتی · سفارش کار'), 'work');
+  assert.equal(W.classify('services', 'پیمانکاری · صورت‌وضعیت'), 'contracts');
   assert.equal(W.classify('retail', 'شیفت صندوق و گزارش Z'), 'sale');
 });
 
