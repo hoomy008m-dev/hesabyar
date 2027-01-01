@@ -136,14 +136,20 @@ test('signing out in the account tab locks the other app tab and clears its work
   await accountPage.locator('#loginPassword').fill('account-a-password');
   await accountPage.locator('#signInForm button[type=submit]').click();
   await expect(accountPage.locator('#profilePanel')).toBeVisible();
+  // The storage event locks and reloads the app tab. Observe that navigation directly;
+  // polling page.evaluate during the reload can lose its execution context.
+  const appReload = appPage.waitForNavigation({ waitUntil: 'load', timeout: 45000 });
   await accountPage.locator('#signOut').click();
-  // Local revocation must reach the app tab before the deliberately delayed server response.
-  await expect.poll(() => appPage.evaluate(() => sessionStorage.getItem('hesabyar_account_user_v1'))).toBeNull();
+  await appReload;
+  // Local revocation and vault lock must finish before the deliberately delayed server response.
   expect(remoteLogoutFinished).toBe(false);
   await expect(accountPage.locator('#signInForm')).toBeVisible();
 
-  await expect.poll(() => appPage.evaluate(() => sessionStorage.getItem('hesabyar_account_user_v1'))).toBeNull();
-  await expect.poll(() => appPage.evaluate(() => sessionStorage.getItem('hesabyar_active_workspace_v1'))).toBeNull();
+  const revokedIdentity = await appPage.evaluate(() => ({
+    userId: sessionStorage.getItem('hesabyar_account_user_v1'),
+    workspaceId: sessionStorage.getItem('hesabyar_active_workspace_v1')
+  }));
+  expect(revokedIdentity).toEqual({ userId: null, workspaceId: null });
   await expect.poll(() => appPage.evaluate(() => window.__hesabyarAppReady === true && window.HesabyarVault?.enabled), { timeout: 45000 }).toBe(true);
   const isolatedState = await appPage.evaluate(() => ({
     transactions: JSON.parse(localStorage.getItem('hesabyar_transactions_v1') || '[]'),
