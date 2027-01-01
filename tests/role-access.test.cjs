@@ -9,14 +9,14 @@ const root=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 
 test('owner, admin and unknown-local (no role) see everything',()=>{
  for(const r of ['owner','admin',null,undefined,'']){
-  for(const p of ['treasury','people','sale','reports'])assert.equal(R.canPage(r,p),true,String(r)+p);
+  for(const p of ['treasury','payroll','attendance','sale','reports'])assert.equal(R.canPage(r,p),true,String(r)+p);
   assert.equal(R.canTarget(r,'backupSection'),true);
   assert.equal(R.canWrite(r),true);
  }
 });
 
 test('editor cannot open treasury, payroll or admin sections but can sell and manage stock',()=>{
- for(const p of ['treasury','people','costs'])assert.equal(R.canPage('editor',p),false,p);
+ for(const p of ['treasury','payroll','attendance','costs'])assert.equal(R.canPage('editor',p),false,p);
  for(const p of ['sale','stock','variants','serial','parties','reports','home'])assert.equal(R.canPage('editor',p),true,p);
  for(const t of ['accountingSection','backupSection','accountsSection','transactionsSection'])assert.equal(R.canTarget('editor',t),false,t);
  assert.equal(R.canTarget('editor','businessSection'),true);
