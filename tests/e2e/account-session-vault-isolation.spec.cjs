@@ -119,7 +119,12 @@ test('signing out in the account tab locks the other app tab and clears its work
     activeUser = userA;
     await route.fulfill({ json: { access_token: 'access-' + activeUser.id, refresh_token: 'refresh-' + activeUser.id, user: activeUser } });
   });
-  await accountPage.route(base + '/auth/v1/logout', route => route.fulfill({ status: 204, body: '' }));
+  let remoteLogoutFinished = false;
+  await accountPage.route(base + '/auth/v1/logout', async route => {
+    await new Promise(resolve => setTimeout(resolve, 1800));
+    remoteLogoutFinished = true;
+    await route.fulfill({ status: 204, body: '' });
+  });
   await accountPage.route(base + '/rest/v1/profiles**', route => route.fulfill({ json: [{ display_name: 'Account A' }] }));
   await accountPage.route(base + '/rest/v1/workspaces**', route => route.fulfill({ json: [{ id: workspaceA, name: 'دفتر A', industry_key: 'general' }] }));
   await accountPage.route(base + '/rest/v1/workspace_members**', route => route.fulfill({ json: [{ user_id: accountId, role: 'owner' }] }));
@@ -132,6 +137,9 @@ test('signing out in the account tab locks the other app tab and clears its work
   await accountPage.locator('#signInForm button[type=submit]').click();
   await expect(accountPage.locator('#profilePanel')).toBeVisible();
   await accountPage.locator('#signOut').click();
+  // Local revocation must reach the app tab before the deliberately delayed server response.
+  await expect.poll(() => appPage.evaluate(() => sessionStorage.getItem('hesabyar_account_user_v1'))).toBeNull();
+  expect(remoteLogoutFinished).toBe(false);
   await expect(accountPage.locator('#signInForm')).toBeVisible();
 
   await expect.poll(() => appPage.evaluate(() => sessionStorage.getItem('hesabyar_account_user_v1'))).toBeNull();
