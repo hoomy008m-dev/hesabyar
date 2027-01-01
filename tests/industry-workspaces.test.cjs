@@ -29,7 +29,8 @@ test('each industry puts its own module panel on a dedicated page', () => {
 
 test('switching industries reclassifies the same panel instead of retaining a stale page assignment', () => {
   const heading = 'CRM و پیگیری مشتریان';
-  assert.equal(W.classify('retail', heading), 'distribution');
+  assert.equal(W.classify('retail', heading), 'crm');
+  assert.equal(W.classify('retail', 'پخش · مسیر و ویزیت'), 'distribution');
   assert.equal(W.classify('services', heading), 'crm');
   const source = fs.readFileSync(path.join(root, 'industry-workspaces.js'), 'utf8');
   assert.match(source, /el\.dataset\.guildPage\s*=\s*classify\(kind,headingOf\(el\)\)/);
