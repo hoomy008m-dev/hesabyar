@@ -22,7 +22,7 @@
  let host=null,page='home',busy=false;
  const pages=[['home','نمای کلی','⌂'],['pos','صندوق فروش','▣'],['goods','کالاها و بارکد','▦'],['inventory','موجودی انبار','▤'],['customers','مشتریان','♙'],['shifts','شیفت صندوق','◷'],['reports','گزارش فروش','▥']];
  function ensureStyle(){if(doc.getElementById('retail-shell-style'))return;const s=el('style');s.id='retail-shell-style';s.textContent=`
- #hesabyarRetailShell{direction:rtl;color:var(--text,#f4f6fb);margin:0 0 28px}
+ html[data-hesabyar-industry=retail] .section:not(#hesabyarRetailShell),html[data-hesabyar-industry=retail] #dashboard,html[data-hesabyar-industry=retail] #homePanel,html[data-hesabyar-industry=retail] #mobileNav{display:none!important}\n html[data-hesabyar-industry=retail] .nav-link:not(#hesabyar-industry-profile-switch){display:none!important}\n html[data-hesabyar-industry=retail] #hesabyarRetailShell{display:block!important}\n #hesabyarRetailShell{direction:rtl;color:var(--text,#f4f6fb);margin:0 0 28px}
  #hesabyarRetailShell .retail-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px}
  #hesabyarRetailShell .retail-side,#hesabyarRetailShell .retail-card{background:var(--panel,#141b27);border:1px solid var(--line,#293548);border-radius:18px}
  #hesabyarRetailShell .retail-side{padding:12px;align-self:start;position:sticky;top:88px}
