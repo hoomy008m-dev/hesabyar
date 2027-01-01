@@ -30,7 +30,14 @@ test('retail sales and cash shifts use shared durable business APIs',()=>{
  assert.doesNotMatch(shell,/localStorage\.setItem\(/);
 });
 
-test('retail purchases and returns use durable invoice posting and link returns to original sales',()=>{\n assert.match(shell,/postInvoiceDurable\(\{type:'purchase'/);\n assert.match(shell,/postInvoiceDurable\(\{type:'sale_return',[\\s\\S]*?originalInvoiceId:inv\.id/);\n assert.match(shell,/function renderPurchases\\(/);\n assert.match(shell,/function renderReturns\\(/);\n});\n\ntest('retail workspace is loaded after business APIs and refreshed when industry changes',()=>{
+test('retail purchases and returns use durable invoice posting and link returns to original sales',()=>{
+ assert.match(shell,/postInvoiceDurable\(\{type:'purchase'/);
+ assert.match(shell,/postInvoiceDurable\(\{type:'sale_return',[\\s\\S]*?originalInvoiceId:inv\.id/);
+ assert.match(shell,/function renderPurchases\\(/);
+ assert.match(shell,/function renderReturns\\(/);
+});
+
+test('retail workspace is loaded after business APIs and refreshed when industry changes',()=>{
  assert.ok(boot.indexOf("loadScript('./business-operations.js')")<boot.indexOf("loadScript('./retail-shell.js')"));
  assert.ok(boot.includes("loadScript('./retail-shell.js')"));
  assert.match(mode,/HesabyarRetailWorkspace\?\.refresh\?\.\(\)/);
