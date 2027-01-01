@@ -22,8 +22,8 @@
    {id:'distribution',label:'پخش و فروشندگان',match:/پخش · مسیر|CRM/},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   manufacturing:{label:'تولید و صنعت',pages:[
    HOME,
    {id:'production',label:'تولید و فرمول ساخت',match:/فرمول ساخت و تولید|تولید پیشرفته/},
@@ -33,8 +33,8 @@
    {id:'costs',label:'مراکز هزینه',match:/مراکز هزینه|مدیریت شعب/},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   services:{label:'شرکت و خدمات',pages:[
    HOME,
    {id:'crm',label:'مشتریان و فروش',match:/CRM/},
@@ -43,6 +43,7 @@
    {id:'parties',label:'طرف‌حساب‌ها',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'تیم',match:PEOPLE},
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
    {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   clinic:{label:'کلینیک و درمانگاه',pages:[
    HOME,
@@ -59,8 +60,7 @@
    {id:'invoice',label:'صورتحساب',match:INVOICE},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'مدرسان و کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   apparel:{label:'پوشاک',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -69,8 +69,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   watch:{label:'ساعت و جواهر',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -79,8 +79,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   mobile:{label:'موبایل و لوازم دیجیتال',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -89,8 +89,8 @@
    {id:'parties',label:'مشتریان و اقساط',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   supermarket:{label:'سوپرمارکت و خواربار',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -98,8 +98,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
   autoparts:{label:'لوازم یدکی و خودرو',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -108,9 +108,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]}   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
-
- });
+   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]} });
  const KEYS=Object.freeze(Object.keys(WORKSPACES));
  const OTHER={id:'other',label:'سایر ابزارها'};
  function pagesFor(industry){const w=WORKSPACES[industry];return w?[...w.pages.map(p=>({id:p.id,label:p.label})),OTHER]:[]}
