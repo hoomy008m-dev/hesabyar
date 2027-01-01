@@ -13,7 +13,7 @@ test('retail has its own operational navigation rather than the shared guild tab
   for(const id of ['home','pos','goods','inventory','customers','shifts','reports'])assert.match(shell,new RegExp("['\"]"+id+"['\"]"));
   assert.match(shell,/id:'hesabyarRetailShell'/);
   assert.match(shell,/پنل مستقل فروشگاه/);
-  assert.match(shell,/businessSection/);
+  assert.match(shell,/businessSection/);\n  assert.match(shell,/ROLE_PAGE=\\{pos:'sale',goods:'stock',inventory:'stock',customers:'parties',shifts:'sale',reports:'reports'\\}/);\n  assert.match(shell,/HesabyarRoleAccess\\.canPage/);
 });
 
 test('retail sales use the durable shared financial transaction API',()=>{
