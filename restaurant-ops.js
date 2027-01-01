@@ -171,12 +171,14 @@ function refundPlan(invoice,request,priorQty={}){
  if(!invoice||invoice.type!=='sale'||!Array.isArray(invoice.lines))throw Error('فاکتور فروش اصلی برای برگشت معتبر نیست.');
  const list=Array.isArray(request)?request:[];
  const merged=new Map();
- for(const r of list){const index=Number(r.invoiceLineIndex),q=Number(r.quantity);if(!q)continue;if(!Number.isInteger(index)||!invoice.lines[index])throw Error('ردیف فاکتور برای برگشت معتبر نیست.');merged.set(index,(merged.get(index)||0)+milli(q))}
+ for(const r of list){const index=Number(r&&r.invoiceLineIndex),q=Number(r&&r.quantity);if(!Number.isSafeInteger(index)||index<0||!invoice.lines[index])throw Error('ردیف فاکتور برای برگشت معتبر نیست.');if(!Number.isFinite(q)||q<=0)throw Error('مقدار برگشت باید عددی مثبت باشد.');const qm=milli(q),next=(merged.get(index)||0)+qm;if(!Number.isSafeInteger(next))throw Error('مقدار برگشت از محدوده مجاز بیشتر است.');merged.set(index,next)}
  if(!merged.size)throw Error('حداقل یک قلم و مقدار برای برگشت انتخاب کن.');
  const lines=[],details=[];
  for(const [index,qm] of [...merged].sort((a,b)=>a[0]-b[0])){
-  const src=invoice.lines[index],Qm=milli(src.baseQuantity??src.quantity),done=Number(priorQty[index]||0),cum=done+qm;
-  if(cum>Qm)throw Error('مقدار برگشت «'+(src.name||src.goodsId)+'» بیش از مقدار باقیمانده فاکتور است (باقیمانده '+round3((Qm-done)/1000)+').');
+  const src=invoice.lines[index],Qm=milli(src.baseQuantity??src.quantity),rawDone=priorQty&&priorQty[index]!==undefined?Number(priorQty[index]):0;
+  if(!Number.isSafeInteger(rawDone)||rawDone<0||rawDone>Qm)throw Error('مقدار برگشت‌های قبلی برای «'+(src.name||src.goodsId)+'» معتبر نیست.');
+  const done=rawDone,cum=done+qm;
+  if(!Number.isSafeInteger(cum)||cum>Qm)throw Error('مقدار برگشت «'+(src.name||src.goodsId)+'» بیش از مقدار باقیمانده فاکتور است (باقیمانده '+round3((Qm-done)/1000)+').');
   const net=Number(src.net||0),target=c=>c===Qm?net:Money.mulRatio(net,c,Qm);
   const lineNet=target(cum)-target(done);
   const unitPrice=Number(src.unitPrice||0)*(src.unitFactor&&src.unitFactor!==1?1/src.unitFactor:1);
