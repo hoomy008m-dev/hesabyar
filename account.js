@@ -92,6 +92,8 @@
  });
  $('signOut').addEventListener('click',async()=>{
   stopAutomaticSync();
+  // Revoke every same-origin app tab immediately; never wait for the remote logout request.
+  try{localStorage.setItem('hesabyar_account_logout_signal_v1',String(Date.now()))}catch{}
   try{if(current())await request('/auth/v1/logout',{method:'POST',token:current()})}catch(err){message('نشست محلی بسته شد؛ سرور پاسخ نداد: '+err.message,true)}
   finally{saveSession(null);sessionStorage.removeItem(pendingInvitationKey);renderSignedOut()}
  });
