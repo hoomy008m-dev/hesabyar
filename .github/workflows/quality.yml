@@ -2,9 +2,9 @@ name: Hesabyar Quality Gate
 
 on:
   push:
-    branches: [main, release/secure-accounts-20261215, 'chatgpt/**', 'fix/**']
+    branches: [main, release/secure-accounts-20261215, 'chatgpt/**', 'fix/**', 'feat/**']
   pull_request:
-    branches: [main, release/secure-accounts-20261215, 'claude/**', 'fix/**']
+    branches: [main, release/secure-accounts-20261215, 'claude/**', 'fix/**', 'feat/**']
   workflow_dispatch:
 
 permissions:
@@ -54,6 +54,16 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Set up Python for repository audit
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Run multi-industry repository inventory
+        run: python scripts/audit-industry-panels.py --json
+      - name: Validate Python audit syntax
+        run: python -m py_compile scripts/audit-industry-panels.py
+      - name: Type-check platform contracts
+        run: npx --yes --package typescript@5.9.3 tsc --noEmit -p tsconfig.json
       - name: Validate executable project plan
         run: npm run plan:check
       - name: Check JavaScript syntax
