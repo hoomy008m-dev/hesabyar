@@ -35,7 +35,8 @@
   services:{label:'شرکت و خدمات',pages:[
    HOME,
    {id:'crm',label:'مشتریان و فروش',match:/CRM/},
-   {id:'work',label:'سفارش کار و پروژه',match:/خدماتی · سفارش کار|پیمانکاری|مراکز هزینه و پروژه‌ها/},
+   {id:'work',label:'سفارش کار و پروژه',match:/خدماتی · سفارش کار|مراکز هزینه و پروژه‌ها/},
+   {id:'contracts',label:'قرارداد و صورت‌وضعیت',match:/پیمانکاری · صورت‌وضعیت/},
    {id:'invoice',label:'صورتحساب',match:INVOICE},
    {id:'parties',label:'طرف‌حساب‌ها',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
