@@ -212,9 +212,4 @@ export const INDUSTRY_PANEL_MANIFESTS = {
 export function getIndustryPanelManifest(industry: IndustryKey): IndustryPanelManifest {
   return INDUSTRY_PANEL_MANIFESTS[industry];
 }
-
-export function isIndustryPanelComplete(industry: IndustryKey): boolean {
-  return INDUSTRY_PANEL_MANIFESTS[industry].implementationStatus === "partial"
-    ? false
-    : INDUSTRY_PANEL_MANIFESTS[industry].shell.status === "partial";
-}
+ 
