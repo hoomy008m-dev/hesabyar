@@ -65,6 +65,22 @@ test('bill and KOT layouts carry Persian items, modifiers, totals and payments f
  assert.throws(()=>P.kotLayout(order,[],{}),/تیکتی/);
 });
 
+test('guest invoice thermal layout prints only the selected guest document, payments and balance',()=>{
+ const order={id:'split-order',number:'R-000021',serviceType:'dine_in',tableName:'میز ۷'};
+ const guest={guest:2,invoiceNumber:'REST-R-000021-G2',businessDate:'۱۴۰۵/۱۰/۱۲',total:10500,paid:10000,due:500,payments:[{label:'کارتخوان',amount:10000}]};
+ const invoice={number:'REST-R-000021-G2',date:'۱۴۰۵/۱۰/۱۲',lines:[{name:'لاته',quantity:1,unitPrice:6500,total:6500},{name:'کیک',quantity:1,unitPrice:4000,total:4000}]};
+ const rows=P.guestInvoiceLayout(order,guest,invoice,{fmt:String});
+ assert.equal(rows[0].text,'فاکتور فروش · مهمان 2');
+ assert.ok(rows.some(r=>r.text&&r.text.includes('R-000021 · فاکتور REST-R-000021-G2')));
+ assert.ok(rows.some(r=>r.cols&&r.cols[0]==='لاته'&&r.cols[2]==='6500'));
+ assert.ok(rows.some(r=>r.cols&&r.cols[0]==='کیک'&&r.cols[2]==='4000'));
+ assert.ok(rows.some(r=>r.pair&&r.pair[0]==='جمع فاکتور'&&r.pair[1]==='10500'));
+ assert.ok(rows.some(r=>r.pair&&r.pair[0]==='پرداخت‌شده'&&r.pair[1]==='10000'));
+ assert.ok(rows.some(r=>r.pair&&r.pair[0]==='مانده'&&r.pair[1]==='500'));
+ assert.ok(rows.some(r=>r.pair&&r.pair[0]==='پرداخت · کارتخوان'&&r.pair[1]==='10000'));
+ assert.throws(()=>P.guestInvoiceLayout(order,guest,null),/اطلاعات فاکتور مهمان/);
+});
+
 test('printer preference is stored as a plain object and transport falls back when unsupported',async()=>{
  const store=new Map(),s={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const saved=P.writePreference({kind:'usb',vendorId:1208,productId:3587,label:'TM'},s);
