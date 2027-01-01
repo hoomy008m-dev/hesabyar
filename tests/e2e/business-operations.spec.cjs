@@ -657,3 +657,52 @@ test('recovering an already-persisted invoice also finalizes its shared draft', 
     listed: false
   });
 });
+
+test('recovering an already-persisted quick sale also finalizes its shared draft', async ({ page }) => {
+  await startFinancialApp(page);
+  const result = await page.evaluate(async () => {
+    const warehouse = window.HesabyarBusiness.createWarehouse({ name: 'انبار بازیابی فروش سریع' });
+    const party = window.HesabyarBusiness.createParty({ name: 'مشتری بازیابی فروش سریع', type: 'customer' });
+    const good = window.HesabyarBusiness.createGood({
+      name: 'کالای بازیابی فروش سریع', price: 1000, cost: 0, initialQty: 0,
+      warehouseId: warehouse.id, unit: 'عدد', kind: 'goods'
+    });
+    const draftId = 'quick-sale-recovery-20270101';
+    const source = {
+      partyId: party.id, warehouseId: warehouse.id, date: '1405/10/11',
+      description: 'فروش سریع بازیابی', paid: 1000, cashCode: '1001',
+      lines: [{ goodsId: good.id, unit: 'عدد', quantity: 1, unitPrice: 1000 }]
+    };
+    const draft = await window.HesabyarBusiness.saveBusinessDraft('quick-sale', source, draftId);
+    const payload = { ...source, requestId: 'draft-' + draft.id, type: 'sale' };
+    const stable = value => {
+      if (Array.isArray(value)) return value.map(stable);
+      if (value && typeof value === 'object') return Object.fromEntries(
+        Object.keys(value).filter(key => key !== 'requestId' && key !== 'eventId').sort()
+          .filter(key => value[key] !== undefined).map(key => [key, stable(value[key])])
+      );
+      return value;
+    };
+    const requestHash = JSON.stringify(stable(payload));
+    const requestKey = 'invoice:' + payload.requestId;
+    const rows = JSON.parse(localStorage.getItem('hesabyar_business_invoices_v1') || '[]');
+    rows.push({ id: 'recovered-quick-sale-20270101', number: 'RECOVERED-QS-001',
+      status: 'posted', requestKey, requestHash });
+    localStorage.setItem('hesabyar_business_invoices_v1', JSON.stringify(rows));
+    await window.HesabyarVault.flush();
+    const recovered = await window.HesabyarBusiness.postQuickSaleFromSharedDraft(draft.id);
+    const savedDraft = window.HesabyarBusiness.getBusinessDraft(draft.id);
+    return {
+      recoveredId: recovered.id, draftStatus: savedDraft.status,
+      documentId: savedDraft.documentId,
+      listed: window.HesabyarBusiness.listBusinessDrafts('quick-sale').some(row => row.id === draft.id)
+    };
+  });
+  expect(result).toEqual({
+    recoveredId: 'recovered-quick-sale-20270101',
+    draftStatus: 'committed',
+    documentId: 'recovered-quick-sale-20270101',
+    listed: false
+  });
+});
+
