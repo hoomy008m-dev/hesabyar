@@ -284,7 +284,7 @@ async function postInvoiceFromSharedDraft(draftId){
  if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فاکتور ثبت نشد.');
  const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},async()=>{const row=await postInvoiceDurable(payload);await markBusinessDraftCommitted(draft.id,row.id);return row});
  if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
- if(result.recovered){try{await refreshBusinessStateFromVault()}catch(error){window.dispatchEvent(new CustomEvent('hesabyar-business-refresh-required',{detail:{message:String(error.message||error)}}))}}
+ if(result.recovered){try{await refreshBusinessStateFromVault();await markBusinessDraftCommitted(draft.id,result.result?.id||'')}catch(error){window.dispatchEvent(new CustomEvent('hesabyar-business-refresh-required',{detail:{message:String(error.message||error)}}))}}
  return result.result||result.value;
 }
 async function postQuickSaleFromSharedDraft(draftId){
@@ -298,7 +298,7 @@ async function postQuickSaleFromSharedDraft(draftId){
  if(typeof shared!=='function')throw Error('قفل امن پیش‌نویس مشترک در این نسخه فعال نیست؛ فروش ثبت نشد.');
  const result=await shared({draftId:draft.id,operation:'invoice',requestKey:'invoice:'+payload.requestId,requestHash,collectionKey:K.invoices},async()=>{const row=await quickSaleDurable(payload);await markBusinessDraftCommitted(draft.id,row.id);return row});
  if(!result.recovered&&draft.status!=='committed')await markBusinessDraftCommitted(draft.id,result.result?.id||result.value?.id);
- if(result.recovered){try{await refreshBusinessStateFromVault()}catch(error){window.dispatchEvent(new CustomEvent('hesabyar-business-refresh-required',{detail:{message:String(error.message||error)}}))}}
+ if(result.recovered){try{await refreshBusinessStateFromVault();await markBusinessDraftCommitted(draft.id,result.result?.id||'')}catch(error){window.dispatchEvent(new CustomEvent('hesabyar-business-refresh-required',{detail:{message:String(error.message||error)}}))}}
  return result.result||result.value;
 }
 
