@@ -228,8 +228,16 @@
    const input=make('input',{type:'search',id:'cafeManageSearch',aria:'جستجو در ابزارهای مدیریت',placeholder:'جستجو: منو، انبار، مشتری، گزارش Z…'});
    search.append(input);
    const hub=make('div',{class:'cafe-hub',id:'cafeHub'});
-   input.addEventListener('input',()=>{const q=input.value.trim();hub.querySelectorAll('[data-hub-page]').forEach(b=>{b.hidden=!!q&&!b.textContent.includes(q)})});
-   host.append(search,hub);
+   const empty=make('p',{class:'cafe-empty',id:'cafeManageNoResults',role:'status',text:'موردی با این عبارت پیدا نشد. عبارت دیگری را جستجو کن.'});
+   empty.hidden=true;
+   input.addEventListener('input',()=>{
+    const q=CC.latinDigits(input.value).trim().toLocaleLowerCase();
+    const items=[...hub.querySelectorAll('[data-hub-page]')];
+    for(const b of items)b.hidden=!!q&&!CC.latinDigits(b.textContent).toLocaleLowerCase().includes(q);
+    empty.hidden=items.some(b=>!b.hidden);
+   });
+   input.addEventListener('keydown',e=>{if(e.key==='Escape'&&input.value){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));input.focus()}});
+   host.append(search,hub,empty);
   }
   const hub=doc.getElementById('cafeHub');hub.replaceChildren();
   for(const m of CC.MANAGE_PAGES){
