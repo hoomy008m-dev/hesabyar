@@ -10,6 +10,7 @@
  const INVOICE=/ثبت فاکتور و سند خودکار/;
  const STOCK=/تعریف کالا و خدمات|انبارها|انتقال بین انبارها|شمارش و اصلاح موجودی|کاردکس و موجودی انبار|عملیات بازرگانی و انبارداری/;
  const SERIAL=/ردیابی سریال/;
+ const COMMISSION=/پورسانت فروشندگان/;
  const HOME={id:'home',label:'خانه',match:/^\u0000$/};
  const WORKSPACES=Object.freeze({
   retail:{label:'فروشگاه و خرده‌فروشی',pages:[
@@ -21,7 +22,8 @@
    {id:'distribution',label:'پخش و فروشندگان',match:/پخش · مسیر|CRM/},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
   manufacturing:{label:'تولید و صنعت',pages:[
    HOME,
    {id:'production',label:'تولید و فرمول ساخت',match:/فرمول ساخت و تولید|تولید پیشرفته/},
@@ -31,7 +33,8 @@
    {id:'costs',label:'مراکز هزینه',match:/مراکز هزینه|مدیریت شعب/},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
   services:{label:'شرکت و خدمات',pages:[
    HOME,
    {id:'crm',label:'مشتریان و فروش',match:/CRM/},
@@ -56,7 +59,8 @@
    {id:'invoice',label:'صورتحساب',match:INVOICE},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'مدرسان و کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
   apparel:{label:'پوشاک',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -65,7 +69,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
   watch:{label:'ساعت و جواهر',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -74,7 +79,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
   mobile:{label:'موبایل و لوازم دیجیتال',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -83,7 +89,8 @@
    {id:'parties',label:'مشتریان و اقساط',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
   supermarket:{label:'سوپرمارکت و خواربار',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -91,7 +98,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]},   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
   autoparts:{label:'لوازم یدکی و خودرو',pages:[
    HOME,
    {id:'sale',label:'فروش و صندوق',match:/فروش سریع|ثبت فاکتور|شیفت صندوق/},
@@ -100,7 +108,8 @@
    {id:'parties',label:'مشتریان و تأمین‌کنندگان',match:COMMON_PARTIES},
    {id:'treasury',label:'خزانه و بانک',match:TREASURY},
    {id:'people',label:'کارکنان',match:PEOPLE},
-   {id:'reports',label:'گزارش‌ها',match:REPORTS}]}
+   {id:'reports',label:'گزارش‌ها',match:REPORTS}]}   {id:'commission',label:'پورسانت فروشندگان',match:COMMISSION},
+
  });
  const KEYS=Object.freeze(Object.keys(WORKSPACES));
  const OTHER={id:'other',label:'سایر ابزارها'};
