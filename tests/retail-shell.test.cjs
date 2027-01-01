@@ -11,7 +11,7 @@ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 
 test('retail has a separately rendered workspace and dedicated operational screens',()=>{
- for(const id of ['home','pos','goods','inventory','customers','shifts','reports'])assert.match(shell,new RegExp("id:'"+id+"'"));
+ for(const id of ['home','pos','goods','inventory','customers','shifts','reports'])assert.ok(shell.includes("['"+id+"'"),id);
  for(const fn of ['renderHome','renderPos','renderGoods','renderInventory','renderCustomers','renderShifts','renderReports'])assert.match(shell,new RegExp('function '+fn+'\\('));
  assert.match(shell,/id:'hesabyarRetailShell'/);
  assert.match(shell,/پنل مستقل فروشگاه/);
