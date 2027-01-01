@@ -27,6 +27,7 @@
   installRestaurantDrawerNavigation();
   /* Profile changes do not emit a storage event in this tab; refresh the guild tabs explicitly. */
   root.HesabyarGuildWorkspaces?.refresh?.();
+  root.HesabyarManufacturingWorkspace?.refresh?.();
  }
  function updateSwitchLabel(){
   const button=doc.getElementById(SWITCH_ID);
