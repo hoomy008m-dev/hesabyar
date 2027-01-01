@@ -11,8 +11,8 @@ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 
 test('retail has a separately rendered workspace and dedicated operational screens',()=>{
- for(const id of ['home','pos','goods','inventory','customers','shifts','reports'])assert.ok(shell.includes("['"+id+"'"),id);
- for(const fn of ['renderHome','renderPos','renderGoods','renderInventory','renderCustomers','renderShifts','renderReports'])assert.match(shell,new RegExp('function '+fn+'\\('));
+ for(const id of ['home','pos','goods','inventory','customers','shifts','purchases','returns','reports'])assert.ok(shell.includes("['"+id+"'"),id);
+ for(const fn of ['renderHome','renderPos','renderGoods','renderInventory','renderCustomers','renderShifts','renderPurchases','renderReturns','renderReports'])assert.match(shell,new RegExp('function '+fn+'\\('));
  assert.match(shell,/id:'hesabyarRetailShell'/);
  assert.match(shell,/پنل مستقل فروشگاه/);
  assert.match(shell,/PROFILE\(\)==='retail'/);
@@ -30,11 +30,11 @@ test('retail sales and cash shifts use shared durable business APIs',()=>{
  assert.doesNotMatch(shell,/localStorage\.setItem\(/);
 });
 
-test('retail workspace is loaded after business APIs and refreshed when industry changes',()=>{
+test('retail purchases and returns use durable invoice posting and link returns to original sales',()=>{\n assert.match(shell,/postInvoiceDurable\(\{type:'purchase'/);\n assert.match(shell,/postInvoiceDurable\(\{type:'sale_return',[\\s\\S]*?originalInvoiceId:inv\.id/);\n assert.match(shell,/function renderPurchases\\(/);\n assert.match(shell,/function renderReturns\\(/);\n});\n\ntest('retail workspace is loaded after business APIs and refreshed when industry changes',()=>{
  assert.ok(boot.indexOf("loadScript('./business-operations.js')")<boot.indexOf("loadScript('./retail-shell.js')"));
  assert.ok(boot.includes("loadScript('./retail-shell.js')"));
  assert.match(mode,/HesabyarRetailWorkspace\?\.refresh\?\.\(\)/);
- assert.match(shell,/ROLE_PAGE=\{pos:'sale',goods:'stock',inventory:'stock',customers:'parties',shifts:'sale',reports:'reports'\}/);
+ assert.match(shell,/ROLE_PAGE=\{pos:'sale',goods:'stock',inventory:'stock',customers:'parties',shifts:'sale',purchases:'sale',returns:'sale',reports:'reports'\}/);
  assert.match(shell,/HesabyarRoleAccess\?\.canPage/);
  assert.ok(sw.includes("'./retail-shell.js'"));
  assert.match(pkg.scripts['test:syntax'],/node --check retail-shell\.js/);
