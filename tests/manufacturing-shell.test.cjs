@@ -24,7 +24,7 @@ test('manufacturing workflows use shared durable production and inventory APIs',
  assert.doesNotMatch(shell,/localStorage\.setItem\(/);
 });
 
-test('manufacturing workspace loads after business APIs and is PWA cached',()=>{
+test('manufacturing consumes the generic inventory contract, not a restaurant API',()=>{\n assert.match(shell,/inventoryProcurementSnapshot/);\n assert.doesNotMatch(shell,/restaurantProcurementSnapshot/);\n const business=fs.readFileSync(path.join(root,'business-operations.js'),'utf8');\n assert.match(business,/inventoryProcurementSnapshot:/);\n assert.match(business,/restaurantProcurementSnapshot:\\(\\)=>window\\.HesabyarBusiness\\.inventoryProcurementSnapshot\\(\\)/);\n});\n\ntest('manufacturing workspace loads after business APIs and is PWA cached',()=>{
  assert.ok(boot.indexOf("loadScript('./business-operations.js')")<boot.indexOf("loadScript('./manufacturing-shell.js')"));
  assert.ok(boot.includes("loadScript('./manufacturing-shell.js')"));
  assert.match(mode,/HesabyarManufacturingWorkspace\?\.refresh\?\.\(\)/);
