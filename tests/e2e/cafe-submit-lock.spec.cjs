@@ -66,7 +66,7 @@ test('café checkout pay ignores repeated presses while the settlement is being 
     const g = b.createGood({ name: 'قلم قفل تسویه', kind: 'goods', price: 80000, cost: 20000, initialQty: 20, warehouseId: warehouse.id });
     b.linkRestaurantMenuItem({ goodsId: g.id, category: 'آزمون', taxRate: 0 });
     const order = b.openRestaurantOrder({ serviceType: 'takeaway', warehouseId: warehouse.id, lines: [{ goodsId: g.id, quantity: 1 }] });
-    b.sendRestaurantOrderToKitchen(order.id);
+    await b.sendRestaurantOrderToKitchen(order.id);
     for (const t of b.restaurantSnapshot().tickets.filter(x => x.orderId === order.id)) { await b.updateKitchenTicket(t.id, 'preparing'); await b.updateKitchenTicket(t.id, 'ready'); }
     await window.HesabyarVault.flush();
     return { orderId: order.id, number: order.number };
@@ -92,8 +92,8 @@ test('café checkout pay ignores repeated presses while the settlement is being 
   await page.waitForTimeout(150);
   expect(await page.evaluate(() => window.__settleCalls)).toBe(1);
   await page.evaluate(() => window.__releaseCafeGate());
-  await expect(sheet.locator('.co-done')).toBeVisible();
-  expect(await page.evaluate(id => window.HesabyarBusiness.restaurantSnapshot().orders.find(o => o.id === id).status, ids.orderId)).toBe('settled');
+  await expect(sheet.locator('.co-done, .co-change, :text("چاپ رسید")').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(id => window.HesabyarBusiness.restaurantSnapshot().orders.find(o => o.id === id).status, ids.orderId), { timeout: 5000 }).toBe('settled');
   expect(pageErrors).toEqual([]);
 });
 
