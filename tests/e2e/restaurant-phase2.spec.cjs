@@ -43,7 +43,14 @@ async function fillOrder(page, { table, items, waiter }) {
 }
 
 async function kitchenAllReady(page) {
-  await page.evaluate(() => { const b = window.HesabyarBusiness; for (const t of b.restaurantSnapshot().tickets.filter(x => ['queued', 'preparing'].includes(x.status))) { if (t.status === 'queued') b.updateKitchenTicket(t.id, 'preparing'); b.updateKitchenTicket(t.id, 'ready'); } });
+  await page.evaluate(async () => {
+    const b = window.HesabyarBusiness;
+    const tickets = b.restaurantSnapshot().tickets.filter(x => ['queued', 'preparing'].includes(x.status));
+    for (const ticket of tickets) {
+      if (ticket.status === 'queued') await b.updateKitchenTicket(ticket.id, 'preparing');
+      await b.updateKitchenTicket(ticket.id, 'ready');
+    }
+  });
   await page.locator('#restRefresh').click();
 }
 
@@ -91,6 +98,7 @@ test('modifiers, 86 and per-guest split bill: priced add-ons reach KOT and invoi
   await card.getByRole('button', { name: 'تسویه مهمان 2' }).click();
   await expect.poll(() => invoiceByNumber(page, 'REST-R-000001-G2')).toMatchObject({ total: 10500, paid: 10500, cashCode: '1002' });
   await expect(page.locator('#restSettled')).toContainText('تقسیم 2');
+  await expect(page.locator('#cafeCheckout')).toHaveCount(0);
   const guestPrint = page.waitForEvent('popup');
   await page.locator('#restSettled').getByRole('button', { name: 'چاپ فاکتور مهمان 1' }).click();
   const guestInvoice = await guestPrint;
