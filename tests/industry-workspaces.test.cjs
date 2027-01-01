@@ -25,6 +25,8 @@ test('each industry puts its own module panel on a dedicated page', () => {
   assert.equal(W.classify('services', 'خدماتی · سفارش کار'), 'work');
   assert.equal(W.classify('services', 'پیمانکاری · صورت‌وضعیت'), 'contracts');
   assert.equal(W.classify('retail', 'شیفت صندوق و گزارش Z'), 'sale');
+  assert.equal(W.classify('retail', 'کارکنان و حقوق و دستمزد'), 'payroll');
+  assert.equal(W.classify('retail', 'حضور و غیاب و مرخصی'), 'attendance');
 });
 
 
