@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+// This spec proves workspace-key isolation in one app tab; it does not claim account logout or cloud-sync coverage.
 const { startFinancialApp } = require('./financial-workflow-helpers.cjs');
 
 const accountId = '11111111-1111-4111-8111-111111111111';
