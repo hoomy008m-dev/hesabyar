@@ -182,7 +182,7 @@ test('café checkout: with a manager PIN set, a discount preset asks for the man
   expect(pageErrors, 'browser runtime errors').toEqual([]);
 });
 
-test('café checkout: equal split inside the sheet, each guest pays by cash or card POS, then the sheet shows all shares paid', async ({ page }) => {
+test('café checkout: equal split inside the sheet, each guest pays by cash or card POS, then the sheet closes after all shares are paid', async ({ page }) => {
   const pageErrors = await startFinancialApp(page);
   const ids = await seed(page, { qty: 2 });
   const sheet = await openCheckout(page, ids.number);
@@ -194,7 +194,8 @@ test('café checkout: equal split inside the sheet, each guest pays by cash or c
   await sheet.locator('.co-guest').nth(0).getByRole('button', { name: /^دریافت سهم مهمان ۱/ }).click();
   await expect(sheet.locator('.co-guest').nth(0)).toContainText('پرداخت شد');
   await sheet.locator('.co-guest').nth(1).getByRole('button', { name: /^دریافت سهم مهمان ۲/ }).click();
-  await expect(sheet.locator('.co-done')).toContainText('همه سهم‌ها پرداخت شد');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('#restSettled')).toContainText('تقسیم 2');
   const o = await page.evaluate(id => window.HesabyarBusiness.restaurantSnapshot().orders.find(x => x.id === id), ids.orderId);
   expect(o.status).toBe('settled');
   expect(o.split.guests.map(g => g.status)).toEqual(['settled', 'settled']);
