@@ -14,7 +14,7 @@ self.addEventListener('install',event=>{
    if(!response.ok)throw new Error('Precache failed: '+path+' ('+response.status+')');
    await cache.put(url,response);
   }));
-  await self.skipWaiting();
+  // Updates remain waiting until the application flushes its durable vault.
  })());
 });
 self.addEventListener('message',event=>{
