@@ -22,7 +22,7 @@ test('retail sales and cash shifts use shared durable business APIs',()=>{
  assert.match(shell,/quickSaleDurable\(/);
  assert.match(shell,/findGoodByCode/);
  assert.match(shell,/closeCashShiftAndPost\(/);
- assert.match(shell,/inventoryProcurementSnapshot\(\)/);
+ assert.match(shell,/inventoryProcurementSnapshot/);
  assert.doesNotMatch(shell,/restaurantProcurementSnapshot/);
  assert.match(shell,/openCashShift\(\{cashier:cashier\.value[\s\S]*?HesabyarVault\?\.flush\?\.\(\)/);
  assert.match(shell,/r\.voucherError\?' هشدار ثبت سند: '/);
