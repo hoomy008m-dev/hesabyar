@@ -102,8 +102,13 @@ test('signing out in the account tab locks the other app tab and clears its work
   const context = await browser.newContext();
   const appPage = await context.newPage();
   await appPage.addInitScript(({ accountId, workspaceA }) => {
+    // Playwright init scripts run again after location.reload(); seed only the first document,
+    // otherwise this fixture silently restores the revoked identity after the logout test reload.
+    const seededKey = '__hesabyar_test_account_identity_seeded';
+    if (sessionStorage.getItem(seededKey) === '1') return;
     sessionStorage.setItem('hesabyar_account_user_v1', accountId);
     sessionStorage.setItem('hesabyar_active_workspace_v1', workspaceA);
+    sessionStorage.setItem(seededKey, '1');
   }, { accountId, workspaceA });
   const { startFinancialApp, createIncome } = require('./financial-workflow-helpers.cjs');
   const appErrors = await startFinancialApp(appPage);
