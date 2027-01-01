@@ -6,7 +6,7 @@
  const KEY='hesabyar_active_workspace_role_v1';
  const KNOWN=['owner','admin','editor','viewer'];
  /* Pages inside a guild workspace that each limited role may NOT open. */
- const DENY_PAGES={editor:['treasury','people','costs'],viewer:['treasury','people','costs','sale','variants','serial','parties','crm','work','invoice','production','distribution','appointments','courses','other']};
+ const DENY_PAGES={editor:['treasury','people','costs'],viewer:['treasury','people','costs','sale','variants','serial','parties','crm','work','invoice','production','distribution','appointments','courses','commission','other']};
  /* App sections (drawer data-target values) a limited role may open. */
  const ALLOW_TARGETS={editor:['businessSection','reportsSection','restaurantSection'],viewer:['businessSection','reportsSection']};
  const normalize=r=>r==null||r===''?null:(KNOWN.includes(r)?r:'viewer');

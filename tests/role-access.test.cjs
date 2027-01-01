@@ -32,6 +32,12 @@ test('viewer is read-only: only home, stock and reports pages',()=>{
  assert.equal(R.canTarget('viewer','backupSection'),false);
 });
 
+test('commission rule management is unavailable to read-only viewers',()=>{
+ assert.equal(R.canPage('viewer','commission'),false);
+ assert.equal(R.canPage('editor','commission'),true);
+ assert.equal(R.canPage('owner','commission'),true);
+});
+
 test('an unrecognised role string fails closed to viewer',()=>{
  assert.equal(R.normalize('superuser'),'viewer');
  assert.equal(R.canPage('superuser','treasury'),false);

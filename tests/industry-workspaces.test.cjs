@@ -121,3 +121,9 @@ test('guild modes hide unrelated drawer entries, the restaurant group and the pe
   assert.ok(src.includes("showPage('businessSection')"));
   for (const k of ['accountingSection', 'reportsSection', 'backupSection']) assert.ok(src.includes('[data-target="' + k + '"]'), k);
 });
+
+test('sales commission has a dedicated workspace in sales-oriented industries and is excluded from clinic/education', () => {
+  for (const k of ['retail','manufacturing','services','apparel','watch','mobile','supermarket','autoparts']) assert.equal(W.classify(k, 'پورسانت فروشندگان'), 'commission', k);
+  assert.notEqual(W.classify('clinic', 'پورسانت فروشندگان'), 'commission');
+  assert.notEqual(W.classify('education', 'پورسانت فروشندگان'), 'commission');
+});

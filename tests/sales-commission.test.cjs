@@ -34,7 +34,7 @@ test('returns never push the base below zero',()=>{
   assert.equal(r[0].base,0);assert.equal(r[0].commission,0);
 });
 
-test('postInvoice records a valid salesperson and the report reads it from the shared invoices',()=>{
+test('postInvoice records a valid salesperson and the report reads persisted rules from the shared invoices',async()=>{
   global.window={HesabyarVault:{flush:async()=>{}},alert:()=>{}};
   const storage=new Map();
   global.localStorage={getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
@@ -51,6 +51,12 @@ test('postInvoice records a valid salesperson and the report reads it from the s
   assert.equal(inv.salespersonId,emp.id);
   assert.throws(()=>mk({salespersonId:'nobody'}),/فعال نیست/);
   assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:c.id,warehouseId:w.id,paid:0,cashCode:'1001',originalInvoiceId:inv.id,salespersonId:emp.id,lines:[{goodsId:g.id,quantity:1,unitPrice:1000,discount:0}]}),/فقط برای فاکتور فروش/);
-  const rep=api.salesCommissionReport({[emp.id]:{rate:10}});
+  await api.saveSalesCommissionRule(emp.id,{rate:10,basis:'net'});
+  assert.deepEqual(api.salesCommissionRules()[emp.id],{basis:'net',tiers:[{from:0,rate:10}]});
+  await assert.rejects(api.saveSalesCommissionRule('nobody',{rate:10}),/فعال/);
+  const rep=api.salesCommissionReport(api.salesCommissionRules());
   assert.equal(rep[0].base,2000);assert.equal(rep[0].commission,200);
+  await api.saveSalesCommissionRule(emp.id,{rate:10,basis:'collected'});
+  assert.deepEqual(api.salesCommissionRules()[emp.id],{basis:'collected',tiers:[{from:0,rate:10}]});
+  await assert.rejects(api.saveSalesCommissionRule(emp.id,{rate:101}),/بین ۰ تا ۱۰۰/);
 });
