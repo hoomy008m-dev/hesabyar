@@ -13,18 +13,18 @@ const expected = [
 ];
 
 test('typed manifest covers every supported industry profile exactly once', () => {
-  const contract = platform.match(/export type IndustryKey =[\\s\\S]*?;/);
+  const contract = platform.match(/export type IndustryKey =[\s\S]*?;/);
   assert.ok(contract, 'IndustryKey contract must exist');
   const platformKeys = [...contract[0].matchAll(/"([a-z]+)"/g)].map(match => match[1]);
   assert.deepEqual(platformKeys, expected);
-  const keys = [...manifest.matchAll(/^  ([a-z]+): \\{/gm)].map(match => match[1]);
+  const keys = [...manifest.matchAll(/^  ([a-z]+): \{/gm)].map(match => match[1]);
   assert.deepEqual(keys, expected);
 });
 
 test('each industry declares shell, navigation, workflows, forms, KPIs, reports, permissions and modules', () => {
   for (const key of expected) {
     const start = manifest.indexOf('  ' + key + ': {');
-    const next = manifest.indexOf('\\n  },', start);
+    const next = manifest.indexOf('\n  },', start);
     assert.notEqual(start, -1, key + ' manifest is missing');
     const block = manifest.slice(start, next === -1 ? manifest.length : next);
     assert.match(block, new RegExp('key: "' + key + '"'));
@@ -44,7 +44,7 @@ test('tenant isolation is not overstated and unfinished capabilities remain visi
 
 test('restaurant manifest explicitly tracks KOT, thermal printing and reprint audit', () => {
   const start = manifest.indexOf('  restaurant: {');
-  const next = manifest.indexOf('\\n  },', start);
+  const next = manifest.indexOf('\n  },', start);
   const block = manifest.slice(start, next);
   for (const capability of ['آشپزخانه و KOT', 'چاپ حرارتی', 'چاپ مجدد و ثبت رویداد']) {
     assert.ok(block.includes(capability), 'restaurant manifest missing ' + capability);
