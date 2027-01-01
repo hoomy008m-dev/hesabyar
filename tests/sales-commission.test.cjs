@@ -53,4 +53,7 @@ test('postInvoice records a valid salesperson and the report reads it from the s
   assert.throws(()=>api.postInvoice({type:'sale_return',date:'1405/09/24',partyId:c.id,warehouseId:w.id,paid:0,cashCode:'1001',originalInvoiceId:inv.id,salespersonId:emp.id,lines:[{goodsId:g.id,quantity:1,unitPrice:1000,discount:0}]}),/فقط برای فاکتور فروش/);
   const rep=api.salesCommissionReport({[emp.id]:{rate:10}});
   assert.equal(rep[0].base,2000);assert.equal(rep[0].commission,200);
+  await api.saveSalesCommissionRule(emp.id,{rate:10,basis:'collected'});
+  assert.deepEqual(api.salesCommissionRules()[emp.id],{basis:'collected',tiers:[{from:0,rate:10}]});
+  await assert.rejects(api.saveSalesCommissionRule(emp.id,{rate:101}),/بین ۰ تا ۱۰۰/);
 });
