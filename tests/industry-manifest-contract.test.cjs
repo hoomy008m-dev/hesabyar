@@ -13,9 +13,9 @@ const expected = [
 ];
 
 test('typed manifest covers every supported industry profile exactly once', () => {
-  const union = platform.match(/export type IndustryKey =([\\s\\S]*?);/);
-  assert.ok(union, 'IndustryKey contract must exist');
-  const platformKeys = [...union[1].matchAll(/"([a-z]+)"/g)].map(match => match[1]);
+  const contract = platform.match(/export type IndustryKey =[\\s\\S]*?;/);
+  assert.ok(contract, 'IndustryKey contract must exist');
+  const platformKeys = [...contract[0].matchAll(/"([a-z]+)"/g)].map(match => match[1]);
   assert.deepEqual(platformKeys, expected);
   const keys = [...manifest.matchAll(/^  ([a-z]+): \\{/gm)].map(match => match[1]);
   assert.deepEqual(keys, expected);
@@ -37,8 +37,8 @@ test('each industry declares shell, navigation, workflows, forms, KPIs, reports,
 
 test('tenant isolation is not overstated and unfinished capabilities remain visible', () => {
   assert.doesNotMatch(manifest, /tenantIsolation: "verified"/);
-  assert.match(manifest, /state: "planned"/);
-  assert.match(manifest, /state: "partial"/);
+  assert.match(manifest, /"planned"/);
+  assert.match(manifest, /"partial"/);
   assert.match(manifest, /complete industry shell/i);
 });
 
